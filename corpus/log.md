@@ -2932,3 +2932,9 @@ The routes other than the library home load lazily, and `react`, `base-ui`, `mot
 ## [2026-11-29] brief | 13 Discover's own catalog; 14 downloads; 15 gray, not beige
 
 Filed from the owner's reports of 2026-11-29. 13: Gutendex answers 403 (a Cloudflare challenge) to the box on every request, so Discover keeps its own copy of Gutenberg's catalog from the PGLAF mirror. 14: download a library item, or a LaTeX draft as a zip and its PDF. 15: the Light palette's paper turns neutral gray; sepia stays.
+
+Brief 15 was built the same day. The Light and Dark gallery palettes and the light and dark reading themes take
+the estate's grays. The page to raised gap is 5.2 (light) and 5.6 (dark) OKLCH points. Sepia, the kind tints,
+the PDF cover colours, text and accents stay. The design gate's palette tables in `wiki/design.md` changed
+with the code. Shots are in `verify/2026-11-29-gray-not-beige/`. Ships with `node cli.ts atrium deploy`. See
+[briefs/done/15-the-page-sits-on-gray-not-beige.md](briefs/done/15-the-page-sits-on-gray-not-beige.md).

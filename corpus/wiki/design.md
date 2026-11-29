@@ -38,22 +38,23 @@ decoration.
 4. **Playback persists.** A dock at the foot of the app survives navigation.
 
 ## Colours
-Warm neutrals, one faded-ink accent, four kind tints. The ground is a warm
-off-white with a faint grey cast — paper that has been in a room, not bleached
-stock. **Accent means state only** (progress, active, focus, links); it never
+Cool gray neutrals, one faded-ink accent, four kind tints. Since 2026-11-29
+(brief 15) the Light and Dark grounds are neutral gray instead of warm paper,
+because the owner asked for gray backgrounds instead of beige. Sepia stays
+warm: it is the reading theme chosen for its warmth. **Accent means state only** (progress, active, focus, links); it never
 fills a button. The solid button is ink, not colour.
 
 ### Light (canonical)
 | Token | Hex | Use |
 |---|---|---|
-| `paper` | `#eeeae2` | Page ground |
-| `paper-raised` | `#fdfbf7` | Rail, band, bars, cards, sheets |
-| `paper-low` | `#e6e0d6` | Recessed wells, hover |
-| `paper-container` | `#e4ded3` | Fallback fills (revalued onto the new ground) |
+| `paper` | `#eceef1` | Page ground |
+| `paper-raised` | `#ffffff` | Rail, band, bars, cards, sheets |
+| `paper-low` | `#e2e5e9` | Recessed wells, hover |
+| `paper-container` | `#dcdfe2` | Fallback fills (revalued onto the new ground) |
 | `ink` | `#1c1a16` | Primary text |
 | `ink-variant` | `#5f594f` | Secondary text |
-| `line` / `line-soft` | `#d0c7b9` | Borders and hairlines (one value) |
-| `outline` | `#887f72` | The 3:1 edge of fields, chips, secondary buttons, search |
+| `line` / `line-soft` | `#d5d9df` | Borders and hairlines (one value) |
+| `outline` | `#7e8084` | The 3:1 edge of fields, chips, secondary buttons, search |
 | `accent` | `#2b5185` | State only |
 | `place-current` / `on-place-current` | `#e6ecf5` / `#2b5185` | The current place in the rail and bar |
 | `ink-fill` / `ink-fill-hover` / `on-ink-fill` | `#26231f` / `#403b34` / `#faf8f4` | Solid button |
@@ -70,7 +71,9 @@ fills a button. The solid button is ink, not colour.
 | `tint-note` | `#d9e8dc` | `#1c2a21` | Notes |
 
 The tints gained chroma in D63: the closest pair is **0.029** apart in OKLab (0.030 dark and
-sepia), up from 0.018. `tile-initial` (the faint coverless letter) is `#dccfb2` light, `#3b3224` dark.
+sepia), up from 0.018. The tints didn't change when the grounds turned gray (2026-11-29). Their distance from
+the page is 0.036 to 0.049 in light (was 0.030 to 0.036) and 0.078 to 0.088 in dark (was 0.093 to 0.102), so
+each still reads off the page. `tile-initial` (the faint coverless letter) is `#dccfb2` light, `#3b3224` dark.
 
 **Coverless tiles (D42, coverless tiles of 2026-08-29).** A tile with no cover art — a video that
 won't decode, a track never played — carries a **large title initial** in
@@ -90,10 +93,10 @@ No mix value works; by 4% the spread still beat the kind signal while the
 steps had already fallen below visibility. **The rule: vary a coverless tile's
 foreground, never its ground.**
 
-### Dark (warm, not neutral)
-`paper #110f0d` · `paper-raised #25221d` · `paper-low #0c0b09` ·
-`paper-container #2f2b25` · `ink #ede8df` · `ink-variant #a69e92` ·
-`line #3d3831` · `outline #7b7368` · `accent #97b8e0` · `place-current #2a3442` ·
+### Dark (neutral gray since 2026-11-29)
+`paper #111316` · `paper-raised #1d2024` · `paper-low #0b0c0e` ·
+`paper-container #2a2b2e` · `ink #ede8df` · `ink-variant #a69e92` ·
+`line #34383e` · `outline #727578` · `accent #97b8e0` · `place-current #2a3442` ·
 `ink-fill #ede8df` / `on-ink-fill #191712` · `danger #f0a097` · `progress #4f7fc0`.
 
 **Why warm dark:** a neutral `#181818` under warm cover art makes every cover

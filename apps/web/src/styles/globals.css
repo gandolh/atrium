@@ -51,10 +51,10 @@
    hex. Light/dark are Reading Room's warm axis; sepia is unchanged (it was
    already warm). */
 :root {
-  --theme-light-bg: #eeeae2;
+  --theme-light-bg: #eceef1;
   --theme-light-fg: #1c1a16;
-  --theme-light-surface: #fdfbf7;
-  --theme-light-border: #d0c7b9;
+  --theme-light-surface: #ffffff;
+  --theme-light-border: #d5d9df;
   --theme-light-accent: #2b5185;
 
   --theme-sepia-bg: #f4ecd8;
@@ -63,10 +63,10 @@
   --theme-sepia-border: #d9c9a3;
   --theme-sepia-accent: #92400e;
 
-  --theme-dark-bg: #110f0d;
+  --theme-dark-bg: #111316;
   --theme-dark-fg: #ede8df;
-  --theme-dark-surface: #25221d;
-  --theme-dark-border: #3d3831;
+  --theme-dark-surface: #1d2024;
+  --theme-dark-border: #34383e;
   --theme-dark-accent: #97b8e0;
 
   /* EPUB search hit. Injected as an SVG `fill` INSIDE the section iframe, so it
@@ -122,20 +122,20 @@
 
 /* ── 3. Gallery palette (library + chrome). design.md "Colours" — Light. ──── */
 :root {
-  --paper: #eeeae2;
-  --paper-raised: #fdfbf7;
-  --paper-low: #e6e0d6;
-  --paper-container: #e4ded3;
+  --paper: #eceef1;
+  --paper-raised: #ffffff;
+  --paper-low: #e2e5e9;
+  --paper-container: #dcdfe2;
   /* Not in design.md's table — one step past `paper-container` for the rare
      double-recessed fill (checked select option, active shelf chip). */
-  --paper-container-high: #d9d2c5;
+  --paper-container-high: #d0d3d7;
   --ink: #1c1a16;
   --ink-variant: #5f594f;
-  --line: #d0c7b9;
+  --line: #d5d9df;
   /* The design has one hairline, so `line-soft` carries the same value as `line`. */
-  --line-soft: #d0c7b9;
+  --line-soft: #d5d9df;
   /* The 3:1 edge of a field, a chip, a secondary button and the search box. */
-  --outline: #887f72;
+  --outline: #7e8084;
   /* Accent means STATE only (progress, active, focus, links) — never a button
      fill, never decoration. The solid button is ink. */
   --accent: #2b5185;
@@ -165,9 +165,9 @@
   --pdf-ink: #3a3832;
 
   /* Elevation, per theme so a shadow can differ on a dark ground. */
-  --elev-1: 0 1px 2px rgb(40 30 10 / 0.1), 0 2px 6px rgb(40 30 10 / 0.08);
-  --elev-2: 0 8px 24px rgb(40 30 10 / 0.16), 0 1px 3px rgb(40 30 10 / 0.12);
-  --elev-bar: 0 -1px 6px rgb(40 30 10 / 0.08);
+  --elev-1: 0 1px 2px rgb(17 19 22 / 0.1), 0 2px 6px rgb(17 19 22 / 0.08);
+  --elev-2: 0 8px 24px rgb(17 19 22 / 0.16), 0 1px 3px rgb(17 19 22 / 0.12);
+  --elev-bar: 0 -1px 6px rgb(17 19 22 / 0.08);
 
   /* ── Code surface (latex/SourceEditor) ────────────────────────────────────
      The LaTeX editor is a WORKING surface, not a reading surface, but it lives
@@ -236,16 +236,16 @@
 }
 
 [data-theme="dark"] {
-  --paper: #110f0d;
-  --paper-raised: #25221d;
-  --paper-low: #0c0b09;
-  --paper-container: #2f2b25;
-  --paper-container-high: #38332c;
+  --paper: #111316;
+  --paper-raised: #1d2024;
+  --paper-low: #0b0c0e;
+  --paper-container: #2a2b2e;
+  --paper-container-high: #313336;
   --ink: #ede8df;
   --ink-variant: #a69e92;
-  --line: #3d3831;
-  --line-soft: #3d3831;
-  --outline: #7b7368;
+  --line: #34383e;
+  --line-soft: #34383e;
+  --outline: #727578;
   --accent: #97b8e0;
   --accent-soft: #a9c6e8;
   --on-accent: #17150f;

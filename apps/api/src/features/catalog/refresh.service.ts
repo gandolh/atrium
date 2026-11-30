@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, renameSync, rmSync } from "node:fs";
+import { existsSync, mkdirSync, renameSync, rmSync, statSync } from "node:fs";
 import { dirname } from "node:path";
 import type { FastifyBaseLogger } from "fastify";
 import { CATALOG_DB_PATH } from "../../config.js";
@@ -140,6 +140,15 @@ export function refreshDownloadCounts(options: SourceOptions = {}): Promise<numb
 
 const ageOf = (iso: string | null, now: number) => (iso === null ? Infinity : now - Date.parse(iso));
 
+/*
+ * What an import cost, in its log line, so the box's log answers how long a real
+ * import takes and how much memory it needs. The peak is the process's since it
+ * started, which on the first start is the import's.
+ */
+const megabytes = (bytes: number) => Math.round(bytes / 100_000) / 10;
+const secondsSince = (started: number) => Math.round((performance.now() - started) / 100) / 10;
+const peakRss = () => ({ processPeakRssMb: megabytes(process.resourceUsage().maxRSS * 1024) });
+
 /**
  * Refresh whatever is due: the copy when it is missing or a week old, then the
  * counts when they are missing or 30 days old. A failure is logged in one line
@@ -149,8 +158,12 @@ export async function refreshWhenDue(log: FastifyBaseLogger, options: SourceOpti
   if (ageOf(live?.importedAt() ?? null, Date.now()) >= CATALOG_MAX_AGE_MS) {
     const kept = live?.importedAt() ?? null;
     try {
+      const started = performance.now();
       const books = await refreshCatalog(options);
-      log.info({ books }, "imported the Project Gutenberg catalog");
+      log.info(
+        { books, seconds: secondsSince(started), fileMb: megabytes(statSync(CATALOG_DB_PATH).size), ...peakRss() },
+        "imported the Project Gutenberg catalog",
+      );
     } catch (err) {
       if (options.signal?.aborted) return;
       log.warn(
@@ -164,8 +177,9 @@ export async function refreshWhenDue(log: FastifyBaseLogger, options: SourceOpti
   if (live !== null && ageOf(live.countsImportedAt(), Date.now()) >= COUNTS_MAX_AGE_MS) {
     const kept = live.countsImportedAt();
     try {
+      const started = performance.now();
       const books = await refreshDownloadCounts(options);
-      log.info({ books }, "imported Project Gutenberg download counts");
+      log.info({ books, seconds: secondsSince(started), ...peakRss() }, "imported Project Gutenberg download counts");
     } catch (err) {
       if (options.signal?.aborted) return;
       log.warn(

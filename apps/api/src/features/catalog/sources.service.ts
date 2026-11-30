@@ -127,8 +127,14 @@ export class OverCapError extends Error {
   }
 }
 
-/** How long one source may take over one EPUB before the next is tried. */
-const EPUB_TIMEOUT_MS = 30_000;
+/**
+ * How long one source may take over one EPUB before the next is tried. An
+ * illustrated edition runs to tens of MB (Pride and Prejudice's was 24.9 MB on
+ * 2026-11-30), which 30 s allowed only above about 0.8 MB/s. Two sources at a
+ * minute each stay inside the server's connection timeout, which the waiting
+ * request is silent against.
+ */
+const EPUB_TIMEOUT_MS = 60_000;
 
 /**
  * Read a body into memory, aborting past `maxBytes`. Buffered, like an upload,

@@ -15,6 +15,7 @@ import {
   latexProjectSchema,
 } from "@ebook-reader/shared";
 import { DOCUMENT_VERSIONS_DIR } from "../../config.js";
+import { attachmentDisposition } from "../../lib/content-disposition.js";
 import { coverPathFor, filePathFor, projectDirFor, versionPdfPathFor, versionZipPathFor } from "../../lib/paths.js";
 import { toLibraryBook } from "../library/index.js";
 import { deleteBook, getBook, insertBook } from "../../db/library-store.js";
@@ -750,18 +751,48 @@ export const latexRoutes: FastifyPluginAsyncZod = async (app) => {
    * moment a compile fails.
    */
   // The draft PDF's bytes: its params only, no response schema (scripts/conventions.json).
-  app.get("/latex/:id/pdf", { schema: { params: idParams } }, async (request, reply) => {
+  app.get(
+    "/latex/:id/pdf",
+    { schema: { params: idParams, querystring: z.object({ download: z.string().optional().catch(undefined) }) } },
+    async (request, reply) => {
+      const project = await requireProject(request, reply);
+      if (!project) return reply;
+      const path = draftPdfPathFor(project.id);
+      let info;
+      try {
+        info = await stat(path);
+      } catch {
+        return reply.status(404).send({ error: "NOT_COMPILED", message: "This project has no compiled PDF yet." });
+      }
+      // `?download=1` saves the last good compile under the draft's title instead of showing it.
+      reply.header(
+        "Content-Disposition",
+        request.query.download === "1"
+          ? attachmentDisposition(project.title, "pdf", "draft")
+          : 'inline; filename="out.pdf"',
+      );
+      return sendFile(request, reply, path, info, "application/pdf");
+    },
+  );
+
+  /**
+   * `GET /latex/:id/source.zip` — the draft's tree as a zip, the same files a published version carries.
+   *
+   * A tree the walk cannot fully list is a 409, as at publish: an archive missing files would look complete.
+   */
+  // The zip's bytes: its params only, no response schema (scripts/conventions.json).
+  app.get("/latex/:id/source.zip", { schema: { params: idParams } }, async (request, reply) => {
     const project = await requireProject(request, reply);
     if (!project) return reply;
-    const path = draftPdfPathFor(project.id);
-    let info;
-    try {
-      info = await stat(path);
-    } catch {
-      return reply.status(404).send({ error: "NOT_COMPILED", message: "This project has no compiled PDF yet." });
+    const archive = await zipProjectTree(project.id);
+    if (!archive.ok) {
+      return reply.status(409).send({ error: "PROJECT_TREE_TRUNCATED", message: archive.message });
     }
-    reply.header("Content-Disposition", 'inline; filename="out.pdf"');
-    return sendFile(request, reply, path, info, "application/pdf");
+    return reply
+      .header("Content-Type", "application/zip")
+      .header("Content-Disposition", attachmentDisposition(project.title, "zip", "draft"))
+      .header("Cache-Control", "private, no-store")
+      .send(archive.bytes);
   });
 
   /** `GET /latex/:id/log` — the last compile's result, or 404 if never compiled. */

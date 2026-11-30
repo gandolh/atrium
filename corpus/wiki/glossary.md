@@ -1,6 +1,6 @@
 ---
 summary: The project's vocabulary — one canonical name per concept Atrium uses in a specific way, with the synonyms it displaces; the page that stops the same thing being called three names.
-updated: 2026-11-02
+updated: 2026-11-30
 ---
 
 # Glossary
@@ -70,8 +70,8 @@ The persistent player strip at the foot of the app that survives navigation
 _Avoid_: player bar, mini player, footer, now-playing bar, Player (a Jukebox term)
 
 **Discover**:
-The `/discover` page for browsing Project Gutenberg through the API's Gutendex
-proxy and importing an EPUB into the library (2026-07-16).
+The `/discover` page for browsing Project Gutenberg and importing an EPUB into
+the library (2026-07-16); it searches Atrium's own copy of the catalog (D64).
 _Avoid_: store, search, browse, catalog (that is the shared contract module and
 the upstream data, not the page)
 

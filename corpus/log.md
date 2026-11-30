@@ -2938,3 +2938,18 @@ the estate's grays. The page to raised gap is 5.2 (light) and 5.6 (dark) OKLCH p
 the PDF cover colours, text and accents stay. The design gate's palette tables in `wiki/design.md` changed
 with the code. Shots are in `verify/2026-11-29-gray-not-beige/`. Ships with `node cli.ts atrium deploy`. See
 [briefs/done/15-the-page-sits-on-gray-not-beige.md](briefs/done/15-the-page-sits-on-gray-not-beige.md).
+
+## [2026-11-30] done | Brief 13: Discover searches its own copy of the Gutenberg catalog
+
+Gutendex is gone (D64). The API imports Gutenberg's `pg_catalog.csv.gz` from the PGLAF mirror (then gutenberg.org)
+into `catalog.db`, a SQLite file beside `library.db` with an FTS5 index over title, authors, subjects and bookshelves;
+search, topic, languages, page and sort keep their wire shapes. The copy refreshes at start when a week old, then on an
+hourly check; an import builds a new file and renames it into place, and a failed one keeps the old copy and logs one
+line. Popular's counts are streamed out of `rdf-files.tar.bz2` monthly; until the first count import Popular sorts by
+newest. Adding a book downloads `pg<id>-images-3.epub` from the mirror, then gutenberg.org. The real feed (79,769 books)
+imports in 2.8 s with a 158 MB process peak into a 25.8 MB file; the live mirror transfer and the counts tarball could
+not finish through this build machine's proxy, so the box's first start is their real run. A real EPUB (book 2) was
+added from the mirror through the route. On the build machine `npm run check` fails only on three LaTeX worker test
+files (Node 22 there), as on 2026-11-26. Needs `node cli.ts atrium all`. New page:
+[wiki/discover.md](wiki/discover.md). Details:
+[briefs/done/13-discover-searches-its-own-copy-of-the-gutenberg-catalog.md](briefs/done/13-discover-searches-its-own-copy-of-the-gutenberg-catalog.md).

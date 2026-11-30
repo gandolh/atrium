@@ -1,6 +1,6 @@
 ---
 summary: How the app is put together — the npm-workspaces monorepo (web/api/shared), the API's feature folders (routes/service/store, the house code structure), Knex migrations, the auth guard, and the upload→store→read data flow.
-updated: 2026-11-02
+updated: 2026-11-30
 ---
 
 # Architecture
@@ -48,10 +48,10 @@ Since 2026-07-16: extraction also pulls `series`/`seriesIndex`/
 `subjects` (EPUB OPF; best-effort PDF Info) with a one-time startup backfill
 for older rows, and books carry `source`/`source_id` provenance
 (`upload` | `gutenberg`). Two catalog routes sit beside the library:
-`GET /catalog/gutenberg` (proxies the public Gutendex API with a 15-min
-in-memory TTL cache; base URL env-overridable via `GUTENDEX_BASE_URL`) and
-`POST /library/import` (downloads a Gutenberg EPUB server-side, size-capped,
-then reuses the exact upload pipeline above). The library home groups by
+`GET /catalog/gutenberg` (searches Atrium's own copy of the Gutenberg catalog,
+`catalog.db`, since 2026-11-30; D64, [discover.md](discover.md)) and
+`POST /library/import` (downloads a Gutenberg EPUB server-side from the PGLAF
+mirror or gutenberg.org, size-capped, then reuses the exact upload pipeline above). The library home groups by
 author/series/subject behind a Shelves ⇄ Stacks view toggle; the drilled
 group lives in the `?g` search param.
 

@@ -277,13 +277,42 @@ export const NOTE_MAX_MB = numericOverride("NOTE_MAX_MB", 16);
 export const NOTE_MAX_BYTES = Math.floor(maxUploadBytesFromMb(NOTE_MAX_MB));
 
 /**
- * Base URL of the Gutendex instance the catalog proxy talks to.
- * Env-overridable (`GUTENDEX_BASE_URL`) for a self-hosted mirror or tests;
- * defaults to the public community instance. Not part of the required .env
- * contract — an optional deploy override, like `LIBRARY_DATA_DIR`. The trailing
- * slash is trimmed so URL joins are predictable.
+ * Atrium's own copy of the Project Gutenberg catalog: a SQLite file with an
+ * FTS5 index, rebuilt from Gutenberg's `pg_catalog.csv.gz` (D64). A file of its
+ * own beside `library.db`, never a table inside it, so it can be deleted and
+ * rebuilt without touching anyone's library. It moves with `LIBRARY_DATA_DIR`.
  */
-export const GUTENDEX_BASE_URL = (process.env.GUTENDEX_BASE_URL?.trim() || "https://gutendex.com").replace(/\/+$/, "");
+export const CATALOG_DB_PATH = resolve(DATA_DIR, "catalog.db");
+
+/**
+ * Where the catalog feeds and the EPUBs come from, tried in this order: the
+ * PGLAF mirror first, then gutenberg.org itself (D64). Each is a base the
+ * `cache/epub/...` paths resolve against, and the first also serves the cover
+ * images the browser loads. `GUTENBERG_SOURCES` (comma- or space-separated
+ * URLs) replaces the list, for another mirror; like `LIBRARY_DATA_DIR` it is an
+ * optional override, not part of the required contract, and an entry that is
+ * not an http(s) URL stops the boot.
+ */
+export const GUTENBERG_SOURCES: readonly string[] = gutenbergSources(process.env.GUTENBERG_SOURCES);
+
+function gutenbergSources(raw: string | undefined): string[] {
+  const listed = (raw ?? "").split(/[\s,]+/).filter((entry) => entry !== "");
+  const sources = listed.length > 0 ? listed : ["https://gutenberg.pglaf.org", "https://www.gutenberg.org"];
+  return sources.map((source) => {
+    if (!z.url({ protocol: /^https?$/ }).safeParse(source).success) {
+      console.error(
+        `\n============================================================\n` +
+          `  Invalid environment configuration.\n\n` +
+          `  - GUTENBERG_SOURCES: ${JSON.stringify(source)} is not an http(s) URL.\n` +
+          `\n  (This variable is optional — unset it to use the PGLAF mirror, then gutenberg.org.)\n` +
+          `============================================================\n`,
+      );
+      process.exit(1);
+    }
+    // One trailing slash, so `cache/epub/...` resolves beneath a base that has a path.
+    return source.replace(/\/*$/, "/");
+  });
+}
 
 /**
  * `AUTH_TRUSTED_PROXIES`, one comma- or space-separated string, as a list: the

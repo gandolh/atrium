@@ -6,7 +6,7 @@ import { request } from "node:http";
 import type { AddressInfo } from "node:net";
 import { join } from "node:path";
 import { PDFDocument, StandardFonts } from "pdf-lib";
-import { GUTENDEX_BASE_URL, LIBRARY_FILES_DIR, THUMBNAILS_DIR } from "../src/config.js";
+import { LIBRARY_FILES_DIR, THUMBNAILS_DIR } from "../src/config.js";
 import { knex } from "../src/db/knex.js";
 import { sweepInterruptedOutputs } from "../src/features/library/convert.service.js";
 import { buildTestApp, type TestApp } from "./harness.js";
@@ -132,20 +132,15 @@ describe("an upload that does not finish leaves nothing behind", () => {
 
   describe("the catalog import", () => {
     const realFetch = globalThis.fetch;
-    const epubUrl = "https://www.gutenberg.org/ebooks/99999.epub.images";
+    const epubUrl = "https://gutenberg.pglaf.org/cache/epub/99999/pg99999-images-3.epub";
 
     before(() => {
-      // Gutendex and the download, answered locally. Extraction of these bytes
-      // fails, which the import already treats as "no cover"; the file write and
-      // the insert are what is under test.
+      // The mirror's download, answered locally; with no catalog copy in this
+      // process the download alone decides. Extraction of these bytes fails,
+      // which the import already treats as "no cover"; the file write and the
+      // insert are what is under test.
       globalThis.fetch = (async (input: string | URL | Request) => {
         const url = String(input instanceof Request ? input.url : input);
-        if (url.startsWith(GUTENDEX_BASE_URL)) {
-          return Response.json({
-            count: 1,
-            results: [{ id: 99999, title: "Stub", formats: { "application/epub+zip": epubUrl } }],
-          });
-        }
         if (url === epubUrl) return new Response(Buffer.from("not really an epub"));
         return realFetch(input);
       }) as typeof fetch;

@@ -11,7 +11,7 @@ import {
   type LibraryBook,
 } from "@ebook-reader/shared";
 import { z } from "zod";
-import { ApiError, apiFetch } from "../lib/api-client";
+import { ApiError, apiFetch, apiUrl } from "../lib/api-client";
 
 /**
  * LaTeX project API calls. Thin wrappers over the Fastify
@@ -224,6 +224,18 @@ export async function fetchLatexPdf(projectId: string): Promise<File | null> {
     if (isNotCompiled(error)) return null;
     throw error;
   }
+}
+
+/** `GET /latex/:id/source.zip` — the URL that saves the draft's tree as a zip, named from its title. */
+export function latexSourceDownloadUrl(projectId: string): string {
+  return apiUrl(`/latex/${projectId}/source.zip`).toString();
+}
+
+/** `GET /latex/:id/pdf?download=1` — the URL that saves the last good compile, named from the draft's title. */
+export function latexPdfDownloadUrl(projectId: string): string {
+  const url = apiUrl(`/latex/${projectId}/pdf`);
+  url.searchParams.set("download", "1");
+  return url.toString();
 }
 
 // --- Publish ---------------------------------------------

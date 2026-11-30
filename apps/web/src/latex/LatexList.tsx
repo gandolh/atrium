@@ -7,6 +7,7 @@ import { AppHeader } from "../components/AppHeader";
 import { BUTTON_SOLID } from "../components/button-styles";
 import { PAGE_FRAME, PAGE_TITLE } from "../components/page-frame";
 import { PlusIcon } from "../components/places";
+import { DownloadMenu } from "./DownloadMenu";
 import { useCreateLatexProject, useDeleteLatexProject, useLatexProjects } from "./use-latex";
 
 /**
@@ -147,6 +148,13 @@ function ProjectRow({
           <span>{formatRelative(project.updatedAt)}</span>
         </span>
       </button>
+      {/* A project that has never compiled has no PDF; a failed first compile has none either, and the server says so. */}
+      <DownloadMenu
+        projectId={project.id}
+        title={project.title}
+        hasPdf={project.compileStatus !== "none"}
+        triggerClassName="h-11 rounded-card px-3 font-ui text-ui font-medium text-ink-variant transition hover:text-ink focus-visible:text-ink focus-visible:outline-2 focus-visible:outline-accent"
+      />
       <button
         type="button"
         aria-label={`Delete ${project.title}`}

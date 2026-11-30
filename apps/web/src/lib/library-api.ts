@@ -253,3 +253,15 @@ export async function fetchBookFile(
   onProgress?.(1);
   return new File([blob], safeName, { type: mime });
 }
+
+/**
+ * The URL that saves a library item's file to the computer, named from its title. It is the reader's file route
+ * with `?download=1`, which only switches the disposition to `attachment`; a plain URL, because the session cookie
+ * rides on it like it does on a cover. A book with versions saves the newest, or the one named by `versionId`.
+ */
+export function downloadUrl(id: string, versionId?: string): string {
+  const url = apiUrl(`/library/${id}/file`);
+  if (versionId) url.searchParams.set("version", versionId);
+  url.searchParams.set("download", "1");
+  return url.toString();
+}

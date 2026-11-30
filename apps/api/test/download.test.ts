@@ -50,10 +50,7 @@ describe("the Content-Disposition helper", () => {
   });
 
   it("escapes the characters the extended grammar leaves out", () => {
-    assert.match(
-      attachmentDisposition("it's (a) test", "pdf", "x"),
-      /filename\*=UTF-8''it%27s%20%28a%29%20test\.pdf$/,
-    );
+    assert.match(attachmentDisposition("it's (a) test", "pdf", "x"), /filename\*=UTF-8''it%27s%20%28a%29%20test\.pdf$/);
   });
 });
 

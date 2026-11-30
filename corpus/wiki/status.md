@@ -76,6 +76,9 @@ numbering restarted at 01 on 2026-11-02 (see [`../log.md`](../log.md),
   for Popular monthly; Gutendex, which answered the box with a Cloudflare challenge, is gone.
   Adding a book downloads from the mirror, then gutenberg.org. Needs the API and web deploy
   (`node cli.ts atrium all`); the first start imports the catalog ([discover.md](discover.md)).
+- **Downloads** (2026-11-30). A library card's menu and the LaTeX editor and list can save to the computer: the item's
+  file named from its title, a draft's source as a `.zip`, its last PDF ([latex.md](latex.md)). Needs the API and web
+  deploy (`node cli.ts atrium all`).
 - **The web build** (2026-11-26). `npm run build` prints no warning: routes other than the library home are lazy, `react`,
   `base-ui`, `motion` and `zod` are their own chunks, and the entry chunk is 291 kB (was 1,080 kB). Needs the web deploy
   (`node cli.ts atrium deploy`); the API is unchanged ([performance.md](performance.md)).

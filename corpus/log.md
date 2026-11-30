@@ -2953,3 +2953,13 @@ added from the mirror through the route. On the build machine `npm run check` fa
 files (Node 22 there), as on 2026-11-26. Needs `node cli.ts atrium all`. New page:
 [wiki/discover.md](wiki/discover.md). Details:
 [briefs/done/13-discover-searches-its-own-copy-of-the-gutenberg-catalog.md](briefs/done/13-discover-searches-its-own-copy-of-the-gutenberg-catalog.md).
+
+## [2026-11-30] done | Brief 14: Download a library item or a LaTeX draft
+
+`GET /library/:id/file?download=1` saves the stored file as an attachment named from the title (plus the author for a
+book); `GET /latex/:id/pdf?download=1` saves the last good compile; the new `GET /latex/:id/source.zip` saves the
+draft's tree. One name helper (`lib/content-disposition.ts`) now serves these and Notes' PDF export, so Romanian
+titles survive. The card menu has a Download item, and the editor and the LaTeX list rows a Download menu (PDF
+disabled until the first compile). The brief's "detail view" has no home outside the reader and the players, which the
+brief keeps off limits, so it is not built. Needs `node cli.ts atrium all`. Details:
+[briefs/done/14-download-a-library-item-or-a-latex-draft.md](briefs/done/14-download-a-library-item-or-a-latex-draft.md).

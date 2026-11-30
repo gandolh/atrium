@@ -1,6 +1,6 @@
 ---
 summary: The /latex destination — projects, the compile job, publishing into the library as versioned documents, where the sandbox actually lives now that the engine is pure, and the worker thread the engine is hosted on.
-updated: 2026-11-02
+updated: 2026-11-30
 ---
 
 # LaTeX in Atrium
@@ -124,6 +124,13 @@ The Notes editor follows the same rules (2026-10-21) with two differences: the
 copy goes to IndexedDB (a note can be 16 MiB, past localStorage's limit), and
 it is written once per save, just before the request, rather than on every
 edit.
+
+## Downloads
+
+A draft can be saved to the computer (2026-11-30): `GET /latex/:id/source.zip` is `zipProjectTree`, the same files a
+published version carries, and `GET /latex/:id/pdf?download=1` is the last good compile. Both are named from the title
+and keep the profile check of every draft route. The editor's header and each list row carry the menu; the PDF item
+is disabled until a compile has succeeded.
 
 ## Storage
 

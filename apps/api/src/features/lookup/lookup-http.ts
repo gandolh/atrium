@@ -1,8 +1,7 @@
 /**
  * The outbound half of the metadata lookup: how the API talks to
- * MusicBrainz, the Cover Art Archive and Open Library. Shaped after the
- * Gutendex client (`catalog/gutendex.service.ts`): `fetch` with a timeout and
- * a descriptive `User-Agent`, an error thrown on anything but a 2xx.
+ * MusicBrainz, the Cover Art Archive and Open Library: `fetch` with a timeout
+ * and a descriptive `User-Agent`, an error thrown on anything but a 2xx.
  *
  * What a source sees from Atrium is the search terms, the ids of the covers
  * asked for, this User-Agent and the server's IP. Never the browser's: the
@@ -106,8 +105,8 @@ export class RateGate {
 }
 
 /**
- * A small TTL cache in front of a source, as the Gutendex client keeps one: a
- * repeat search inside the TTL never leaves the server. Oldest-out past
+ * A small TTL cache in front of a source: a repeat search inside the TTL
+ * never leaves the server. Oldest-out past
  * `maxEntries`, so a long-running API cannot grow it without bound.
  */
 export class TtlCache<T> {

@@ -1,11 +1,12 @@
 import { useState } from "react";
 import type { CatalogBook } from "@ebook-reader/shared";
 
+import { ApiError } from "../lib/api-client";
 import { CoverFallback } from "../library/CoverFallback";
 import { useImportBook } from "./use-catalog";
 
 /**
- * A single Gutendex search result. Mirrors `CoverCard`'s 2:3
+ * A single catalog search result. Mirrors `CoverCard`'s 2:3
  * portrait / 2px radius / typographic-fallback treatment so the catalog reads
  * as the same visual family as the library grid, plus the "In library" badge
  * and the import action this surface adds.
@@ -78,9 +79,12 @@ function ImportAction({
   }
 
   if (mutation.isError) {
+    // Adding a book is the one step that still reaches Project Gutenberg (search runs on Atrium's own copy),
+    // so a 502 says so; any other refusal stays generic.
+    const unreachable = mutation.error instanceof ApiError && mutation.error.status === 502;
     return (
       <div className="flex items-center gap-2">
-        <p className="text-xs text-danger">Import failed.</p>
+        <p className="text-xs text-danger">{unreachable ? "Couldn't reach Project Gutenberg." : "Import failed."}</p>
         <button
           type="button"
           onClick={() => mutation.mutate(book.id)}

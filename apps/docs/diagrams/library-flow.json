@@ -56,7 +56,7 @@
     {
       "id": "import",
       "type": "external",
-      "label": "Gutendex",
+      "label": "Gutenberg",
       "sublabel": "catalog import",
       "stage": 0,
       "row": 3,

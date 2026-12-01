@@ -5,17 +5,9 @@ import { SESSION_COOKIE } from "../src/plugins/auth/index.js";
 import { createWardClient, createWardIdentities } from "../vendor/ward/ward-auth.js";
 import { buildTestApp, type TestApp } from "./harness.js";
 
-/**
- * "Sign in with Ward" is wired (D58), against a Ward that is a fake `fetch`.
- * The library's own suite drives the whole flow against a real Ward; what
- * matters here is that atrium registered it with the right paths, and that a
- * Ward-originated session is checked while a local one never is.
- */
-
 const ISSUER = "http://localhost:8792/ward-api/oidc";
 const ORIGIN = "http://localhost:5173";
 
-/** The env value Ward's key script writes: base64url of a private Ed25519 JWK. */
 function clientKey(): string {
   const jwk = generateKeyPairSync("ed25519").privateKey.export({ format: "jwk" });
   return Buffer.from(
@@ -26,12 +18,9 @@ function clientKey(): string {
 const json = (status: number, body: unknown) =>
   new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
 
-/** Ward as far as these tests reach it: discovery and the 30-second check. */
 const ward = {
   up: true,
-  /** What `/session-status` says about every session. */
   active: true,
-  /** Every attempt to reach `/session-status`, answered or not. */
   sessionChecks: 0,
 };
 
@@ -66,7 +55,6 @@ describe("Sign in with Ward", () => {
       clientKey: clientKey(),
       redirectUri: `${ORIGIN}/atrium-api/auth/ward/callback`,
       fetch: fakeFetch,
-      // The 30-second cache, moved by hand below.
       now: () => now,
     });
     t = await buildTestApp({ wardClient });
@@ -75,7 +63,6 @@ describe("Sign in with Ward", () => {
     await t.close();
   });
 
-  /** A user linked to a Ward subject, and a session that began with Ward. */
   async function wardSession(subject: string): Promise<string> {
     const identities = createWardIdentities({ accounts: t.accounts });
     await identities.createLinkedUser({ subject, id: subject, username: subject, role: "member" });
@@ -141,7 +128,6 @@ describe("Sign in with Ward", () => {
     } finally {
       ward.up = true;
     }
-    // One check, the Ward session's: a local session never asks Ward.
     assert.equal(ward.sessionChecks, checksBefore + 1);
   });
 
@@ -152,7 +138,6 @@ describe("Sign in with Ward", () => {
     }
   });
 
-  /** A signed-in local user who has a password, and the cookie of its session. */
   async function withPassword(id: string, password = "correct horse battery") {
     await t.accounts.createUser({ id, username: id, password, role: "member" });
     const { token } = await t.accounts.startSession(id);
@@ -177,7 +162,6 @@ describe("Sign in with Ward", () => {
     assert.equal(right.statusCode, 200, right.body);
     assert.ok(String(right.json().url).startsWith(`${ISSUER}/auth?`));
 
-    // Not linked yet, so unlink is a 409 before the body is read.
     const notLinked = await post("/auth/ward/unlink", cookie, { currentPassword: password });
     assert.equal(notLinked.statusCode, 409, notLinked.body);
     assert.equal(notLinked.json().error, "not_linked");

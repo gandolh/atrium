@@ -4,32 +4,13 @@ import { Drawer, DrawerClose, DrawerPopup, DrawerTitle } from "../../components/
 import { CloseIcon } from "../../components/ui/icons";
 import { useChromeHold } from "./use-auto-hide-chrome";
 
-/**
- * A single entry in the shared table-of-contents (wiki/reader.md "Table of
- * contents drawer"). Format-agnostic: PDF derives these from the PDF outline
- * (page targets); EPUB derives them from the spine/nav (CFI/href
- * targets). The `target` is opaque to the drawer — the reader supplies an
- * `onNavigate` that knows how to resolve it.
- */
 export interface TocEntry {
   id: string;
   label: string;
-  /** Nesting depth (0 = top level) — used only for indentation. */
   depth: number;
-  /** Opaque jump target resolved by the reader's `onNavigate`. */
   target: unknown;
 }
 
-/**
- * Shared TOC drawer, rendered as a left-anchored Base UI Dialog panel. The
- * reader owns open/close state (it also owns the toolbar button that toggles
- * it) and passes the flattened entries + a navigate callback.
- *
- * PDF-specific note: the reader only renders the TOC toolbar button
- * when the PDF exposes an outline; if there's no outline, `entries` is empty
- * and the reader hides the control entirely (see wiki open question resolution:
- * "PDF gets TOC only when an outline exists").
- */
 export function TocDrawer({
   open,
   onOpenChange,
@@ -42,16 +23,11 @@ export function TocDrawer({
   onOpenChange: (open: boolean) => void;
   entries: TocEntry[];
   onNavigate: (entry: TocEntry) => void;
-  /** Entry id of the chapter currently being read — highlighted + scrolled to. */
   currentId?: string | null;
   title?: string;
 }) {
-  // Keep the chrome visible while the drawer is open so closing it doesn't
-  // land the user on a hidden toolbar.
   useChromeHold(open);
 
-  // Opening the drawer answers "where am I?" — bring the current chapter into
-  // view without animation (it's an initial position, not a movement).
   const currentRef = useRef<HTMLLIElement>(null);
   useEffect(() => {
     if (!open) return;

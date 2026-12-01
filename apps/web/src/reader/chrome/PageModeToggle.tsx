@@ -1,17 +1,6 @@
 import { useReaderStore } from "../../store/reader-store";
 import { ToolbarButton } from "./ReaderToolbar";
 
-/**
- * Reading-mode toggle for the bottom bar's format-adaptive cluster.
- * Flips the active reader between "paged" (one page/screen per view) and
- * "scroll" (continuous vertical scroll), reading + writing the durable
- * `pageMode` preference in the store. Format-agnostic: each reader interprets
- * the mode in its own terms (EPUB `flow`, PDF single-vs-multi-page render).
- *
- * The icon shows the mode the button will SWITCH TO (the affordance), while
- * `aria-pressed` reflects whether scroll mode is currently active — so screen
- * readers announce state and the button reads as pressed when scrolling.
- */
 export function PageModeToggle() {
   const pageMode = useReaderStore((s) => s.pageMode);
   const togglePageMode = useReaderStore((s) => s.togglePageMode);
@@ -28,7 +17,6 @@ export function PageModeToggle() {
   );
 }
 
-// Icons follow the reader chrome's 1.75-stroke line style (design.md "Icons").
 const stroke = {
   stroke: "currentColor",
   strokeWidth: 1.75,
@@ -36,7 +24,6 @@ const stroke = {
   strokeLinejoin: "round" as const,
 };
 
-// Single framed page — the affordance shown while in scroll mode.
 function PagedIcon() {
   return (
     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
@@ -46,8 +33,6 @@ function PagedIcon() {
   );
 }
 
-// A single framed page between top/bottom edge marks with a downward arrow,
-// suggesting continuous vertical flow — the affordance shown while in paged mode.
 function ScrollIcon() {
   return (
     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">

@@ -34,23 +34,9 @@ import { errorBody } from "../../plugins/errors.js";
 
 const idParams = z.object({ id: z.string() });
 
-/**
- * HTTP for notes and note folders. Per-profile since the profiles work
- * (D35, decision 3): every handler passes `request.authProfile` into the
- * service, and the app-wide guard has already 401'd anything without one, so no
- * route here does its own auth.
- */
 export const notesRoutes: FastifyPluginAsyncZod = async (app) => {
-  // The guard guarantees an authProfile on every route here.
   const pid = (request: FastifyRequest): string => present(request.authProfile, "the profile the guard resolved").id;
 
-  /**
-   * The note body routes' size ceiling. An autosave carries the whole
-   * notebook, so Fastify's 1 MiB default was a wall a real notebook would hit.
-   * Over the cap the answer is a stable code the editor can name, not
-   * Fastify's generic 413, because "this note is too large to save" is the one
-   * failure retrying will never fix.
-   */
   const noteBody = {
     bodyLimit: NOTE_MAX_BYTES,
     errorHandler: (error: Error & { code?: string }, _request: FastifyRequest, reply: FastifyReply) => {
@@ -66,7 +52,6 @@ export const notesRoutes: FastifyPluginAsyncZod = async (app) => {
     return rows.map(toSummary);
   });
 
-  // No body at all is a note with the default title, as `{}` is.
   app.post(
     "/notes",
     { ...noteBody, schema: { body: createNoteSchema.nullish(), response: { 201: noteSchema, 413: errorBody } } },
@@ -86,16 +71,6 @@ export const notesRoutes: FastifyPluginAsyncZod = async (app) => {
     },
   );
 
-  /**
-   * PDF export — all pages, vector, rendered by `note-pdf.service`. A binary
-   * reply, so no response schema (scripts/conventions.json).
-   *
-   * It reads the note through the profile-scoped `readNote`, exactly like
-   * `GET /notes/:id` above: the profile scope is part of the lookup, not a
-   * check bolted on after it, so a note on another profile is a 404 here for
-   * the same reason it is there. An export route that read by id alone would be
-   * a read of someone else's notebook.
-   */
   app.get("/notes/:id/export.pdf", { schema: { params: idParams } }, async (request, reply) => {
     const row = await readNote(pid(request), request.params.id);
     if (!row) return reply.status(404).send({ error: "NOT_FOUND" });
@@ -138,13 +113,6 @@ export const notesRoutes: FastifyPluginAsyncZod = async (app) => {
     },
   );
 
-  /**
-   * File a note into a folder — `{"folderId": null}` lifts it back to the root.
-   *
-   * Its own route rather than a field on `PATCH /notes/:id`: that
-   * route is the editor's autosave, firing many times a minute with the whole
-   * page set, and a move must not be something a save can undo by racing it.
-   */
   app.patch(
     "/notes/:id/folder",
     { schema: { params: idParams, body: moveNoteSchema, response: { 200: noteSchema, 404: errorBody } } },
@@ -154,16 +122,6 @@ export const notesRoutes: FastifyPluginAsyncZod = async (app) => {
       return reply.send(toNote(result.note));
     },
   );
-
-  /* -----------------------------------------------------------------------
-   * Note folders
-   *
-   * Mounted at `/note-folders`, NOT `/notes/folders`. Fastify would in fact
-   * route the static segment ahead of `/notes/:id`, but a resource whose
-   * correctness depends on router priority against a sibling parametric route
-   * is a trap for whoever adds the next `/notes/...` path. A separate root
-   * makes "folders are not a note" true in the URL space too.
-   * -------------------------------------------------------------------- */
 
   app.get("/note-folders", { schema: { response: { 200: noteFolderListSchema } } }, async (request) => {
     const rows = await listProfileFolders(pid(request));

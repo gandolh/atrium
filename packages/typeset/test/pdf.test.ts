@@ -12,17 +12,6 @@ import type { GlyphRun, Page, PlacedRule } from "../src/layout/page.ts";
 import { renderPdf } from "../src/pdf/index.ts";
 import { loadLatinModernBytes } from "../node/fonts.ts";
 
-/**
- * PDF emission tests.
- *
- * The interesting assertions are not "does it produce bytes" but the three
- * properties the chunk was specified on: the text a reader copies out is the
- * text the document said, the embedded face is a subset, and the same input
- * gives the same bytes. Each is checked by reading the produced file back —
- * with pdf-lib's parser, and (where the binary exists) with poppler, which
- * knows nothing about this code.
- */
-
 const fonts = createLatinModernProvider(loadLatinModernBytes());
 
 function face(
@@ -55,8 +44,6 @@ function pdfOf(pages: Page[], options = {}): Uint8Array {
   return result.pdf;
 }
 
-// --- reading the produced file back ----------------------------------------
-
 interface ExtractedRun {
   fontResource: string;
   size: number;
@@ -70,12 +57,10 @@ interface ExtractedRun {
 }
 
 function streamText(doc: PDFDocument, ref: unknown): string {
-  // `lookup` has no PDFRawStream overload; every stream this writer emits is one.
   const stream = doc.context.lookup(ref as PDFRef, PDFStream) as PDFRawStream;
   return new TextDecoder().decode(decodePDFRawStream(stream).decode());
 }
 
-/** Invert a `/ToUnicode` CMap into the map a reader uses: code → characters. */
 function parseToUnicode(cmap: string): Map<number, string> {
   const map = new Map<number, string>();
   const blocks = cmap.matchAll(/beginbfchar([\s\S]*?)endbfchar/g);
@@ -139,11 +124,6 @@ function parseFonts(doc: PDFDocument, pageIndex = 0): Map<string, ParsedFont> {
   return parsed;
 }
 
-/**
- * Walk a content stream's text objects the way a viewer does: `/W` supplies each
- * glyph's advance and a `TJ` number displaces the pen by `-n/1000 × size`. If
- * emission and the font dictionary disagree, `advance` comes out wrong here.
- */
 function extractRuns(content: string, faces: Map<string, ParsedFont>): ExtractedRun[] {
   const runs: ExtractedRun[] = [];
   for (const block of content.matchAll(/BT\n([\s\S]*?)\nET/g)) {
@@ -186,22 +166,18 @@ async function readBack(bytes: Uint8Array, pageIndex = 0) {
   return { doc, content, faces, runs: extractRuns(content, faces) };
 }
 
-/** Poppler's view of the file: extracted text, plus anything it complained about. */
 function pdftotext(bytes: Uint8Array): { text: string; stderr: string } | null {
   const dir = mkdtempSync(join(tmpdir(), "atrium-pdf-"));
   const file = join(dir, "out.pdf");
   writeFileSync(file, bytes);
   try {
     const result = spawnSync("pdftotext", ["-layout", file, "-"], { encoding: "utf8" });
-    // Poppler is not installed here; the pdf-lib read-back tests still run.
     if (result.error || result.status !== 0) return null;
     return { text: result.stdout, stderr: result.stderr };
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
 }
-
-// --- tests -----------------------------------------------------------------
 
 const SPECIMEN = "The quick brown fox";
 
@@ -235,8 +211,6 @@ test("text is recoverable through /ToUnicode", async () => {
 
 test("ligatures extract as the characters that were typed", async () => {
   const roman = face("serif");
-  // Latin Modern substitutes a single `fi` glyph; a naive /ToUnicode built from
-  // the font's cmap would give U+FB01 and a reader would paste that instead.
   const source = "the fifth office";
   const shaped = roman.shape(source, 11);
   assert.ok(shaped.glyphs.length < source.length, "expected a ligature substitution");
@@ -249,8 +223,6 @@ test("ligatures extract as the characters that were typed", async () => {
 test("kerned advances survive the round trip exactly", async () => {
   const roman = face("serif");
   const shaped = roman.shape(SPECIMEN, 10);
-  // The measurement that ruled out letting pdf-lib place the text itself:
-  // pdf-lib reports 91.15 pt for this string because it sums unkerned widths.
   assert.equal(Number(shaped.width.toFixed(2)), 90.31);
 
   const bytes = pdfOf([page(1, [run(roman, SPECIMEN, 10, 72, 100)])]);
@@ -285,8 +257,6 @@ test("the embedded face is a subset, not the whole font", async () => {
   );
   assert.equal(embedded.subtype, "/CIDFontType0");
   assert.match(embedded.baseFont, /^\/[A-Z]{6}\+LMRoman10-Regular$/);
-  // 19 characters, some repeated: the subset carries only what was used, plus
-  // .notdef.
   assert.ok(embedded.widths.size <= 20, `subset carries ${embedded.widths.size} glyphs`);
 });
 
@@ -296,10 +266,8 @@ test("y coordinates are flipped exactly once", async () => {
   const bytes = pdfOf([page(1, [run(roman, "x", 10, 72, baseline), rule(72, 200, 100, 2)])]);
   const { content, runs } = await readBack(bytes);
 
-  // Layout is y-down from the top; the page is 841.89 pt tall.
   assert.equal(runs[0]!.y, 841.89 - baseline);
   assert.equal(runs[0]!.x, 72);
-  // A rule's `y` is its top edge, so its PDF origin is one height lower.
   assert.match(content, /^72 639\.89 100 2 re f$/m);
 });
 
@@ -318,7 +286,6 @@ test("multiple pages, faces and sizes coexist", async () => {
 
   const first = await readBack(bytes, 0);
   const second = await readBack(bytes, 1);
-  // One shared resource dictionary, so every page sees all three faces.
   assert.equal(first.faces.size, 3);
   assert.deepEqual(
     first.runs.map((r) => [r.text, r.size]),
@@ -334,7 +301,6 @@ test("multiple pages, faces and sizes coexist", async () => {
       ["body text", 10],
     ],
   );
-  // The repeated face is embedded once and reused across pages.
   assert.equal(first.runs[0]!.fontResource, second.runs[1]!.fontResource);
 });
 
@@ -346,14 +312,9 @@ test("poppler extracts the same text", () => {
   ]);
 
   const poppler = pdftotext(bytes);
-  if (poppler === null) return; // poppler unavailable; the read-back tests cover it
+  if (poppler === null) return;
   assert.match(poppler.text, /The quick brown fox/);
   assert.match(poppler.text, /jumps over the lazy dog/);
-  // Poppler is strict about the font program in a way pdf-lib's own output is
-  // not, and says so on stderr rather than by failing. No error here is what
-  // says the embedded subset actually parses — see the CFF header note in
-  // `subset.ts`. Matched on "Error" rather than on emptiness so that an
-  // unrelated warning from another poppler build is not a test failure.
   assert.doesNotMatch(poppler.stderr, /Error/, poppler.stderr);
 });
 

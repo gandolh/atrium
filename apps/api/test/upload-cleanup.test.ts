@@ -11,10 +11,6 @@ import { knex } from "../src/db/knex.js";
 import { sweepInterruptedOutputs } from "../src/features/library/convert.service.js";
 import { buildTestApp, type TestApp } from "./harness.js";
 
-// An upload streamed straight to its final name, with no cleanup, so
-// a dropped client, a full disk or a throwing insert left a file (and maybe a
-// cover) that no row points at and nothing ever reclaims.
-
 const BOUNDARY = "----atriumcleanupboundary";
 const head = (filename: string, type: string) =>
   Buffer.from(
@@ -27,7 +23,6 @@ const multipartHeaders = { "content-type": `multipart/form-data; boundary=${BOUN
 const entries = (dir: string) => (existsSync(dir) ? readdirSync(dir).sort() : []);
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
-/** Poll until `check` holds or `ms` passes; the abort is cleaned up asynchronously. */
 async function eventually(check: () => boolean, ms = 3000): Promise<boolean> {
   for (const end = Date.now() + ms; Date.now() < end; await sleep(25)) {
     if (check()) return true;
@@ -35,7 +30,6 @@ async function eventually(check: () => boolean, ms = 3000): Promise<boolean> {
   return check();
 }
 
-/** A PDF with a title page, so extraction writes a cover thumbnail. */
 async function fixturePdf(): Promise<Buffer> {
   const doc = await PDFDocument.create();
   doc.addPage([300, 400]).drawText("cleanup fixture", {
@@ -47,7 +41,6 @@ async function fixturePdf(): Promise<Buffer> {
   return Buffer.from(await doc.save());
 }
 
-/** Make the next `books` insert throw, as a failing `insertBook` would. */
 const failInserts = () =>
   knex.raw("CREATE TRIGGER fail_book_insert BEFORE INSERT ON books BEGIN SELECT RAISE(ABORT, 'forced'); END");
 const allowInserts = () => knex.raw("DROP TRIGGER IF EXISTS fail_book_insert");
@@ -78,11 +71,10 @@ describe("an upload that does not finish leaves nothing behind", () => {
       path: "/library",
       headers: { cookie, ...multipartHeaders, "content-length": String(8 * 1024 * 1024) },
     });
-    req.on("error", () => undefined); // the abort below is the point
+    req.on("error", () => undefined);
     req.write(head("big.pdf", "application/pdf"));
     req.write(Buffer.alloc(1024 * 1024, 0x41));
 
-    // The partial body is on disk under the in-progress name, never the final one.
     const writing = await eventually(() => entries(LIBRARY_FILES_DIR).some((n) => n.endsWith(".pdf.uploading")));
     assert.ok(writing, `no in-progress file appeared: ${entries(LIBRARY_FILES_DIR).join(", ")}`);
     assert.ok(!entries(LIBRARY_FILES_DIR).some((n) => !before.includes(n) && n.endsWith(".pdf")));
@@ -135,10 +127,6 @@ describe("an upload that does not finish leaves nothing behind", () => {
     const epubUrl = "https://gutenberg.pglaf.org/cache/epub/99999/pg99999-images-3.epub";
 
     before(() => {
-      // The mirror's download, answered locally; with no catalog copy in this
-      // process the download alone decides. Extraction of these bytes fails,
-      // which the import already treats as "no cover"; the file write and the
-      // insert are what is under test.
       globalThis.fetch = (async (input: string | URL | Request) => {
         const url = String(input instanceof Request ? input.url : input);
         if (url === epubUrl) return new Response(Buffer.from("not really an epub"));

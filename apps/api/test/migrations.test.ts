@@ -8,7 +8,7 @@ import { closeDatabase, knex } from "../src/db/knex.js";
 describe("migrations", () => {
   it("a fresh database migrates, re-runs as a no-op, and has no foreign-key violations", async () => {
     await runMigrations();
-    assert.equal(existsSync(DB_PATH), true); // in the scratch root setup.ts proved
+    assert.equal(existsSync(DB_PATH), true);
     await runMigrations();
     const violations = await knex.raw("PRAGMA foreign_key_check");
     assert.deepEqual(violations, []);

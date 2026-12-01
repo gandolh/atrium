@@ -6,44 +6,8 @@ import { loadSeedConfig } from "../config.js";
 import { closeDatabase } from "../db/knex.js";
 import { JUKEBOX_ROLE, MEMBER_ROLE } from "../plugins/auth/index.js";
 
-/**
- * `npm run seed:user` — create one local account (D58).
- *
- * Atrium has no Register page, so its accounts come from here, or from a first
- * "Sign in with Ward" by somebody Ward holds an `atrium` grant for. The values
- * come from the environment, or from a prompt for whichever is missing, and
- * **never from a file in the repository**:
- *
- *   SEED_USERNAME=…  SEED_PASSWORD=…  SEED_ROLE=member  npm run seed:user
- *
- * `SEED_ROLE` is `member` (full access, the default) or `jukebox` (the Discord
- * bot's allowlist, D55). Safe to run again: an account that exists is left
- * exactly as it is, password and role included. In the deploy, run the built
- * copy inside the container: `node apps/api/dist/scripts/seed-user.js`.
- *
- * ## `--set-password`: a password for an account that exists
- *
- *   SEED_USERNAME=user-0a1b2c3d SEED_PASSWORD=…  npm run seed:user -- --set-password
- *
- * Sets the password of the account with that username and signs out every
- * session it holds; the role and everything the account owns stay as they
- * are, and `SEED_ROLE` is not read. An unknown username is an error, never a
- * new account. It exists for the accounts the D58 upgrade made from Ward
- * subjects: `user-<8 characters>`, no password, and the owner of all that
- * person's data. Seeding a new account for them would make an empty one, so
- * this is how such an account gets a password without signing in with Ward.
- * There is no `--rename`: the vendored library has no way to change a
- * username, and atrium does not write the library's tables itself (D58).
- *
- * It migrates and opens the accounts as the API's boot does, against the same
- * storage roots, so it needs the same `.env`. It skips the boot's job reapers,
- * so running it beside a live API leaves that API's conversions and compiles
- * alone.
- */
-
 const ROLES = [MEMBER_ROLE, JUKEBOX_ROLE];
 
-/** Echo-free stdout for the password prompt. */
 class Muted extends Writable {
   muted = false;
   override _write(chunk: Buffer, _encoding: BufferEncoding, done: () => void): void {
@@ -54,7 +18,6 @@ class Muted extends Writable {
 
 const SET_PASSWORD = "--set-password";
 
-/** The one flag. Anything else is refused, so a typo never creates an account. */
 function parseArgs(args: readonly string[]): { setPassword: boolean } {
   let setPassword = false;
   for (const arg of args) {
@@ -68,7 +31,6 @@ async function ask(setPassword: boolean): Promise<{ username: string; password: 
   const seed = loadSeedConfig();
   let username = seed.username;
   let password = seed.password;
-  // `--set-password` never changes a role, so it neither reads nor asks for one.
   let role = setPassword ? MEMBER_ROLE : seed.role;
   if (username && password) return { username, password, role: role || MEMBER_ROLE };
 
@@ -93,7 +55,6 @@ async function ask(setPassword: boolean): Promise<{ username: string; password: 
   return { username, password, role: role || MEMBER_ROLE };
 }
 
-/** `--set-password`: the existing account's new password, and nothing else. */
 async function setPasswordOf(accounts: Accounts, username: string, password: string): Promise<void> {
   const existing = await accounts.findUserByUsername(username);
   if (!existing) {

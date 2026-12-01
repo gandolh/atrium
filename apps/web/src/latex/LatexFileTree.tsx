@@ -3,28 +3,10 @@ import type { LatexFile } from "@ebook-reader/shared";
 
 import { buildFileTree, dirnameOf, formatBytes, isTextPath, type TreeNode } from "./latex-paths";
 
-/**
- * The project's file tree — the left rail of the editor on
- * desktop, the "Files" tab on a phone.
- *
- * Shape follows `NotesList`/`LatexList`'s rows rather than an IDE explorer: one
- * left-aligned column, hairline dividers, an accent left rule for the row
- * that's open. Accent is state (design.md), and "this is the file you have
- * open" is the only state a tree row carries.
- *
- * Create / rename / delete all happen inline, in the row or at the head of the
- * list — no modal, no context menu. A draft has no undo, so delete is a
- * two-step confirm in place ("Delete" → "Delete <name>?") rather than a
- * `window.confirm` the design system has no say over.
- */
-
 interface LatexFileTreeProps {
   files: LatexFile[];
-  /** The file currently in the source pane, if any. */
   openPath: string | null;
-  /** The project's `entrypoint` — the file `compile()` starts from. */
   entrypoint: string;
-  /** True while a create/rename/delete is in flight; disables the affordances. */
   busy?: boolean;
   onOpen: (path: string) => void;
   onCreate: (path: string) => void;
@@ -46,8 +28,6 @@ export function LatexFileTree({
 }: LatexFileTreeProps) {
   const tree = useMemo(() => buildFileTree(files), [files]);
   const [creating, setCreating] = useState(false);
-  // Folders are open by default; this holds only the ones deliberately closed,
-  // so a newly-appearing folder is never hidden behind a stale collapsed flag.
   const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(() => new Set());
 
   const totalBytes = files.reduce((sum, f) => sum + f.sizeBytes, 0);
@@ -116,7 +96,6 @@ export function LatexFileTree({
   );
 }
 
-/** One node — a collapsible directory, or a file row with its inline actions. */
 function TreeRow({
   node,
   depth,
@@ -284,10 +263,6 @@ function FileRow({
           </button>
         </span>
       ) : (
-        // Always visible on touch (there is no hover to reveal them); on a
-        // pointer device they are `hidden` — not merely transparent — until
-        // hover or focus, because at 240px an invisible-but-laid-out action
-        // cluster silently truncates every filename to one character.
         <span className="flex shrink-0 items-center gap-0.5 md:hidden md:group-focus-within:flex md:group-hover:flex">
           {editable && !isEntrypoint && (
             <RowAction
@@ -335,15 +310,6 @@ function RowAction({
   );
 }
 
-/**
- * The one inline text input the tree uses, for both "new file" and "rename".
- *
- * Paths are typed whole (`figures/plot.tex`), which is also how a folder is
- * created — there is no separate "new folder", because the server has no
- * concept of an empty one. Validation here is only the obvious client-side
- * shape check; the authority is `POST`/`PUT`, which answers `400 INVALID_PATH`
- * with a message written to be read, and the editor surfaces that verbatim.
- */
 function PathInput({
   label,
   placeholder,
@@ -364,8 +330,6 @@ function PathInput({
 
   useEffect(() => {
     ref.current?.focus();
-    // Select the basename only, so renaming `figures/plot.tex` does not mean
-    // retyping the folder.
     const dir = dirnameOf(initial);
     if (dir) ref.current?.setSelectionRange(dir.length + 1, initial.length);
     else ref.current?.select();
@@ -416,7 +380,6 @@ function PathInput({
   );
 }
 
-/** Disclosure chevron for a directory row. 1.75 stroke, inline SVG (design.md). */
 function Chevron({ open }: { open: boolean }) {
   return (
     <svg

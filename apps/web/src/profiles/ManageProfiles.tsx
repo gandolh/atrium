@@ -11,23 +11,6 @@ import { createProfile, deleteProfile, updateProfile } from "../lib/profiles-api
 import { PROFILE_COLOR_LABEL, profileTintClass, suggestProfileColor } from "../lib/profile-colors";
 import { noteCountFrom, profileErrorMessage } from "./profile-errors";
 
-/**
- * `/profiles` (the profiles work Part C) — create / rename / recolour / delete, capped
- * at `MAX_PROFILES_PER_ACCOUNT`. Shares the app shell (`AppHeader`) like
- * `/notes`, so the wordmark, search-less nav and theme control stay put; this
- * is a settings surface, not a media destination, so it gets the same plain
- * left-aligned-column treatment `NotesList` uses rather than a tinted tile
- * grid (the grid belongs to the picker's "quiet typographic grid", not to a
- * form-heavy management screen).
- *
- * The two rules the server enforces are enforced here FIRST, so the failure
- * mode a user sees is never a confusing one:
- *  - "Add profile" is hidden past the cap (server would otherwise answer a
- *    duplicate name at the cap with PROFILE_LIMIT instead of NAME_TAKEN).
- *  - the default profile is never offered Delete (server: 400 DEFAULT_PROFILE
- *    — nothing can promote a replacement default, so deleting it would break
- *    the auth guard's fallback).
- */
 export function ManageProfiles() {
   useApplyTheme();
   const profiles = useAuthStore((s) => s.profiles);
@@ -88,7 +71,6 @@ export function ManageProfiles() {
   );
 }
 
-/** One profile's row: colour + name (or its inline rename/recolour form) + actions. */
 function ProfileRow({
   profile,
   onSaved,
@@ -120,11 +102,6 @@ function ProfileRow({
     }
     const nextName = trimmed !== profile.name ? trimmed : undefined;
     const nextColor = color !== profile.color ? color : undefined;
-    // Nothing changed. Sending `{}` makes the server's `updateProfileSchema`
-    // refinement reject the empty patch as INVALID_REQUEST, which the client
-    // renders as "Names must be 1–24 characters." — a confusing complaint
-    // about a name the user never touched. Closing the form is what they meant
-    // by Save anyway.
     if (!nextName && !nextColor) {
       setEditing(false);
       return;
@@ -218,7 +195,6 @@ function ProfileRow({
   );
 }
 
-/** "Add profile" form, pre-selecting the first colour not already in use (`profile-colors.ts`). */
 function CreateProfileForm({
   existingColors,
   onCreated,
@@ -315,15 +291,6 @@ function CreateProfileForm({
   );
 }
 
-/**
- * Delete confirm, escalating in place (brief Part C: "show what is lost
- * before it happens"). Stage one always asks about progress, since deleting
- * ALWAYS drops it (`reading_progress` cascades) regardless of notes. The
- * first `deleteProfile` call carries no `reassign` flag; if the server
- * answers 409 `PROFILE_HAS_NOTES`, the dialog re-renders in place naming the
- * count and offering the move rather than a second silent attempt — the note
- * count only exists because that first call asked.
- */
 function DeleteProfileDialog({
   profile,
   defaultName,
@@ -348,8 +315,6 @@ function DeleteProfileDialog({
     } catch (err) {
       const notes = noteCountFrom(err);
       if (notes !== null && !reassign) {
-        // The server just told us what "delete" would destroy — escalate the
-        // dialog to name it instead of retrying blind.
         setNoteCount(notes);
       } else {
         setError(profileErrorMessage(err, "Couldn't delete this profile. Try again."));
@@ -360,7 +325,6 @@ function DeleteProfileDialog({
   }
 
   return (
-    // Esc and an outside tap cancel, except while the request runs.
     <Dialog
       open
       onOpenChange={(next) => {
@@ -413,7 +377,6 @@ function DeleteProfileDialog({
   );
 }
 
-/** Small tile swatch (never a circle — see `ProfileSwitcher`'s `ColorSwatch` comment). */
 function ColorSwatch({ color, large = false }: { color: ProfileColor; large?: boolean }) {
   return (
     <span
@@ -425,10 +388,6 @@ function ColorSwatch({ color, large = false }: { color: ProfileColor; large?: bo
   );
 }
 
-/**
- * The colour row: one swatch chosen, and it only sets what the form will save, so it is a RadioGroup (base-ui rule
- * 16). Selection uses `accent` (state only).
- */
 function ColorPicker({ color, onChange }: { color: ProfileColor; onChange: (color: ProfileColor) => void }) {
   return (
     <RadioGroup label="Colour" value={color} onValueChange={onChange} className="flex items-center gap-2">

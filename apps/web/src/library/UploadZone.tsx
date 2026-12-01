@@ -13,39 +13,6 @@ import {
   WEBM_MIME_TYPES,
 } from "@ebook-reader/shared";
 
-/**
- * "Add to Library" upload surface. Two variants (hierarchy fix — the uploader
- * used to consume half the first viewport even for an established library):
- *
- * - **hero** (empty library / first run): the original full dropzone — dashed
- *   soft border, centered upload glyph, Newsreader prompt, Ink button.
- * - **ambient** (library has content): renders no visible box at all. Upload
- *   lives behind (a) the header's "Add to library" button via `browseRef` and
- *   (b) a WINDOW-level drag target: dragging a file anywhere over the app
- *   raises a full-screen "drop to add" overlay, so drag-drop capability is
- *   never lost — it just stops outranking the library.
- *
- * Both validate every format the library understands — books (PDF/EPUB),
- * music (MP3), and video (MP4/WebM) — by ext/MIME (D13) before handing the
- * files up; the parent does the actual upload.
- *
- * **Every file, not the first** Music arrives as albums, and a
- * drop or pick of twelve files used to add one and discard eleven without a
- * word. All three entry points now hand up every valid file, in order, and
- * each file is validated on its own: the invalid ones are named with the
- * reason, and they never block the rest.
- *
- * `disabled` (offline, offline reading's spec) mutes the hero zone / suppresses the
- * overlay — upload is an online-only action.
- *
- * **Video cover capture is NOT here**, despite that brief naming
- * this file: this component only hands a `File` up and never learns the created
- * row's id, and the hero instance unmounts as soon as the library stops being
- * empty. The capture therefore lives at the seam that has the id, the `File`
- * and the resolved POST all at once — `startUploadCoverCapture` in
- * `../lib/use-library`, firing after the upload mutation succeeds.
- */
-
 const ACCEPT = [
   ...PDF_EXTENSIONS,
   ...EPUB_EXTENSIONS,
@@ -59,18 +26,12 @@ const ACCEPT = [
   ...WEBM_MIME_TYPES,
 ].join(",");
 
-/** `audioOnly` (the Jukebox): MP3 and nothing else. */
 const ACCEPT_AUDIO = [...MP3_EXTENSIONS, ...MP3_MIME_TYPES].join(",");
 
 const INVALID_TYPE_MESSAGE =
   "Unsupported file type. Please upload a book (PDF/EPUB), music (MP3), or video (MP4/WebM) file.";
 const INVALID_AUDIO_MESSAGE = "Unsupported file type. Only MP3 songs can be added here.";
 
-/**
- * The rejection message. One file alone keeps the original wording, so a
- * single-file drop reads exactly as it always did; with several, the rejected
- * ones are named, since the rest are being added.
- */
 function rejectionMessage(rejected: File[], total: number, audioOnly: boolean): string {
   if (total === 1) return audioOnly ? INVALID_AUDIO_MESSAGE : INVALID_TYPE_MESSAGE;
   const names = rejected.map((f) => f.name).join(", ");
@@ -80,9 +41,7 @@ function rejectionMessage(rejected: File[], total: number, audioOnly: boolean): 
     : `${count}: ${names} (unsupported type). Books (PDF/EPUB), music (MP3) and video (MP4/WebM) only.`;
 }
 
-/** Imperative surface for the header's "Add to library" button. */
 export interface UploadZoneHandle {
-  /** Open the file picker. */
   browse: () => void;
 }
 
@@ -95,16 +54,12 @@ export function UploadZone({
   browseRef,
   audioOnly = false,
 }: {
-  /** Every valid file of one drop or pick, in order. Never called empty. */
   onFiles: (files: File[]) => void;
   busy: boolean;
-  /** The hero button's text while busy, e.g. "Adding 3 of 12…". */
   busyLabel?: string;
   disabled?: boolean;
   variant?: "hero" | "ambient";
-  /** Filled with `{ browse }` so a sibling (the header button) can open the picker. */
   browseRef?: RefObject<UploadZoneHandle | null>;
-  /** Take MP3 only, and say so (the Jukebox page). Off by default: every library format. */
   audioOnly?: boolean;
 }) {
   const inputRef = useRef<HTMLInputElement>(null);
@@ -132,10 +87,6 @@ export function UploadZone({
     if (browseRef) browseRef.current = { browse: () => inputRef.current?.click() };
   }, [browseRef]);
 
-  // Window-level drag target: the whole app accepts a dropped file. A depth
-  // counter tames dragenter/dragleave churn as the pointer crosses child
-  // elements; only drags that actually carry files count (text selections
-  // dragged across the page shouldn't raise the overlay).
   useEffect(() => {
     if (disabled) return;
     let depth = 0;
@@ -146,7 +97,7 @@ export function UploadZone({
       setWindowDrag(true);
     };
     const onOver = (e: DragEvent) => {
-      if (hasFiles(e)) e.preventDefault(); // required to allow the drop
+      if (hasFiles(e)) e.preventDefault();
     };
     const onLeave = (e: DragEvent) => {
       if (!hasFiles(e)) return;
@@ -187,17 +138,14 @@ export function UploadZone({
       accept={audioOnly ? ACCEPT_AUDIO : ACCEPT}
       disabled={disabled}
       onChange={(e) => {
-        // Copied before the reset below, which empties the live FileList.
         const files = Array.from(e.target.files ?? []);
-        e.target.value = ""; // allow re-selecting the same file
+        e.target.value = "";
         accept(files);
       }}
       className="hidden"
     />
   );
 
-  // Full-screen "drop to add" overlay. pointer-events-none so the drop event
-  // falls through to the window handler above rather than the overlay eating it.
   const overlay = windowDrag && !disabled && (
     <div aria-hidden className="pointer-events-none fixed inset-0 z-popup bg-paper/90 p-6 backdrop-blur-sm">
       <div className="grid h-full w-full place-items-center rounded-card border-2 border-dashed border-accent">

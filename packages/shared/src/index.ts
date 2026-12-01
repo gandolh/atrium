@@ -6,14 +6,11 @@ import { z } from "zod";
  * drift (decisions.md D11).
  */
 
-// --- Format enum (kept from the original scaffold; apps/web and apps/api
-// import these directly, so the names/shape stay stable) -------------------
 export const SUPPORTED_FORMATS = ["pdf", "epub"] as const;
 
 export const formatSchema = z.enum(SUPPORTED_FORMATS);
 export type Format = z.infer<typeof formatSchema>;
 
-// --- File validation ---------------------------------------------------
 export {
   PDF_MIME_TYPES,
   PDF_EXTENSIONS,
@@ -41,7 +38,6 @@ export {
 } from "./file-validation.js";
 export type { PdfMimeType, EpubMimeType, FileType, MediaKind } from "./file-validation.js";
 
-// --- Library book contract (D24) ------------------------------------------
 export {
   libraryBookSchema,
   libraryListSchema,
@@ -65,7 +61,6 @@ export type {
   ConvertStatus,
 } from "./library-book.js";
 
-// --- Metadata lookup contract (D59) ------------------------------
 export {
   LOOKUP_SOURCES,
   lookupSourceSchema,
@@ -89,7 +84,6 @@ export type {
   LookupApplyRequest,
 } from "./lookup.js";
 
-// --- Catalog contract ------------------------------------------
 export {
   CATALOG_SORTS,
   catalogSortSchema,
@@ -100,20 +94,6 @@ export {
 } from "./catalog.js";
 export type { CatalogSort, CatalogSearchParams, CatalogBook, CatalogSearchResponse, ImportRequest } from "./catalog.js";
 
-/*
- * The auth contract is gone (2026-09-06). Atrium authenticates nobody: Ward
- * owns credentials, sessions and the one login page for the estate, so there is
- * no login request, no login response and no auth-status shape for the client
- * and the API to agree on. What replaced it is not a schema — it is the
- * `ward_session` cookie the browser already holds, validated server-side on
- * every request.
- *
- * The profile contract below **stays**, and stays atrium's: profiles are an
- * identity boundary inside one account and never a security one (D35), and Ward
- * does not know they exist.
- */
-
-// --- Notes contract (folders note folders) ----------------------------
 export {
   PAGE_ASPECT,
   NOTE_TOOLS,
@@ -166,7 +146,6 @@ export type {
   MoveNoteRequest,
 } from "./notes.js";
 
-// --- Profile contract -------------------------------------------
 export {
   PROFILE_COLORS,
   profileColorSchema,
@@ -187,7 +166,6 @@ export type {
   Preferences,
 } from "./profile.js";
 
-// --- LaTeX diagnostic + project/file/compile/version contract ---
 export {
   DIAGNOSTIC_SEVERITIES,
   diagnosticSeveritySchema,
@@ -212,7 +190,6 @@ export type {
   DocumentVersion,
 } from "./latex.js";
 
-// --- Jukebox contract (D55, D56, D57) -----------------------------
 export {
   DISCORD_ID_PATTERN,
   discordIdSchema,

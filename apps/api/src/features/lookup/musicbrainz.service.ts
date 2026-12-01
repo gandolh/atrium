@@ -2,25 +2,13 @@ import { z } from "zod";
 import { isLookupCoverRef, lookupCandidateSchema, type LookupCandidate } from "@ebook-reader/shared";
 import { RateGate, fetchJson } from "./lookup-http.js";
 
-/**
- * The MusicBrainz client: a recording search, mapped onto the
- * library's fields, and the Cover Art Archive URL for a match's cover.
- *
- * MusicBrainz asks for at most one request a second from a client; every
- * request here goes through `musicBrainzGate` first. The Cover Art Archive is
- * a separate service (served by the Internet Archive) and is not gated.
- */
-
 const MUSICBRAINZ_SEARCH_URL = "https://musicbrainz.org/ws/2/recording";
 const COVER_ART_ARCHIVE_URL = "https://coverartarchive.org";
 
-/** How many recordings to ask for. More than we show, so the ranking below has room. */
 const SEARCH_LIMIT = 25;
 
-/** The process-wide gate (see `RateGate`). */
 export const musicBrainzGate = new RateGate(1_000);
 
-// --- MusicBrainz's search shape, parsed defensively --------------------------
 const releaseSchema = z.object({
   id: z.string(),
   title: z.string(),
@@ -49,24 +37,14 @@ type Recording = z.infer<typeof recordingSchema>;
 
 const searchResponseSchema = z.object({ recordings: z.array(recordingSchema).default([]) });
 
-// --- The query ---------------------------------------------------------------
-
-/** Underscores and runs of space become one space: a filename's words, searchable. */
 export function searchWords(text: string | undefined | null): string {
   return (text ?? "").replace(/[_\s]+/g, " ").trim();
 }
 
-/** A Lucene phrase. Inside quotes only `\` and `"` are special. */
 function phrase(text: string): string {
   return `"${text.replace(/[\\"]/g, (c) => `\\${c}`)}"`;
 }
 
-/**
- * The fielded query: the title as a phrase in the recording's name, the
- * author as a phrase in its artist credit. Fielded because MusicBrainz's
- * unfielded search only matches the recording's name, so "get lucky daft
- * punk" finds recordings *titled* "… (Daft Punk)".
- */
 export function musicBrainzQuery(title: string, author: string): string {
   const parts: string[] = [];
   if (title) parts.push(`recording:${phrase(title)}`);
@@ -83,21 +61,12 @@ async function searchRecordings(query: string): Promise<Recording[]> {
   return searchResponseSchema.parse(await fetchJson(url.toString())).recordings;
 }
 
-// --- Ranking -----------------------------------------------------------------
-
-/**
- * MusicBrainz's own score ranks the canonical recording of a well-known song
- * below remixes and covers that happen to match the words better, so the
- * score is weighed against how many releases a recording is on: the album
- * track of a hit is on dozens, a bedroom remix on one.
- */
 function recordingRank(recording: Recording): number {
   return (recording.score ?? 0) + 10 * Math.log2(1 + (recording.releases?.length ?? 0));
 }
 
 const PRIMARY_TYPE_ORDER: Record<string, number> = { album: 0, single: 1, ep: 1 };
 
-/** The release to show for a recording: official, an album, not a compilation, the earliest. */
 function releaseKey(release: Release): [number, number, number, string] {
   const group = release["release-group"];
   return [
@@ -122,9 +91,6 @@ function bestRelease(recording: Recording): Release | null {
   return [...releases].sort((a, b) => compareKeys(releaseKey(a), releaseKey(b)))[0];
 }
 
-// --- Mapping -----------------------------------------------------------------
-
-/** "Daft Punk feat. Pharrell Williams & Nile Rodgers": names with their join phrases. */
 function artistCredit(recording: Recording): string | null {
   const credit = (recording["artist-credit"] ?? [])
     .map((part) => part.name + (part.joinphrase ?? ""))
@@ -133,7 +99,6 @@ function artistCredit(recording: Recording): string | null {
   return credit || null;
 }
 
-/** The track's number on the release, or null for a vinyl side like "B1". */
 function trackNumber(release: Release | null): number | null {
   const number = release?.media?.find((m) => m.track && m.track.length > 0)?.track?.[0]?.number;
   return number && /^\d+$/.test(number) ? Number(number) : null;
@@ -157,21 +122,11 @@ function toCandidate(recording: Recording): LookupCandidate | null {
     series: release ? clip(release.title) || null : null,
     seriesIndex: trackNumber(release),
     year: yearOf(release?.date) ?? yearOf(recording["first-release-date"]),
-    // The release GROUP's front cover: the album's cover, which the Cover Art
-    // Archive has for far more albums than it has for any one pressing.
     coverRef: group && isLookupCoverRef("musicbrainz", group) ? group : null,
   });
   return parsed.success ? parsed.data : null;
 }
 
-/**
- * Search MusicBrainz for recordings matching `title` and `author`, best first,
- * one candidate per recording, at most `limit`, duplicates (same title, artist
- * and album) folded. Throws when MusicBrainz cannot be reached.
- *
- * Official releases are asked for first; only when that finds nothing does a
- * second, unfiltered search go out, through the gate like the first.
- */
 export async function searchMusicBrainz(title: string, author: string, limit: number): Promise<LookupCandidate[]> {
   const query = musicBrainzQuery(title, author);
   let recordings = await searchRecordings(`${query} AND status:official`);
@@ -195,7 +150,6 @@ export async function searchMusicBrainz(title: string, author: string, limit: nu
   return candidates;
 }
 
-/** The Cover Art Archive's front cover for a release group, at 250px or 500px. */
 export function coverArtArchiveUrl(releaseGroupId: string, size: "thumb" | "full"): string {
   return `${COVER_ART_ARCHIVE_URL}/release-group/${releaseGroupId}/front-${size === "thumb" ? 250 : 500}`;
 }

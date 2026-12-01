@@ -1,9 +1,3 @@
-/**
- * Shared reading-progress indicator (wiki/reader.md "Progress indicator").
- * Shows "current / total" and a percentage. Format-agnostic: PDF passes page
- * numbers; EPUB passes a location index / total locations. `total`
- * may be `null` while the document is still loading.
- */
 export function ProgressIndicator({
   current,
   total,
@@ -13,11 +7,6 @@ export function ProgressIndicator({
   current: number;
   total: number | null;
   unitLabel?: string;
-  /**
-   * "pages" shows "Page 3 / 21" + a percent chip (PDF). "percent" shows just
-   * the percent chip — for reflowable formats where current/total IS the
-   * percentage and repeating it reads as a page count ("33 / 100 33%").
-   */
   variant?: "pages" | "percent";
 }) {
   const percent = total && total > 0 ? Math.round((current / total) * 100) : null;

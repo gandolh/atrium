@@ -7,27 +7,6 @@ import { useCancelConvert, useConvertingBook, useStartConvert } from "../../lib/
 import { SettingsPopover } from "./SettingsPopover";
 import { ToolbarButton } from "./ReaderToolbar";
 
-/**
- * The reader's convert status button + format switch.
- * ONE component owns the whole state machine — `none → running → ready|poor`,
- * with `failed` a dead end that only a retry escapes — because decision 9's
- * polling rule ("poll iff the fetched row currently reads `running`") only
- * stays simple if there is exactly one place deciding what the row currently
- * reads. Decision 10: this is the ONLY place a conversion can be started —
- * there is no library-card equivalent, by design.
- *
- * `book` is whatever the caller already has open (`useHydrateBook`'s
- * resolved row). It can be either half of a convert pair:
- *  - a SOURCE book (`convertedFrom === null`) — its `convertStatus` drives
- *    everything below.
- *  - a CONVERTED book (`convertedFrom !== null`) — its OWN `convertStatus` is
- *    always `"none"` on the wire (status lives on the source, never the
- *    derived row), so this side only ever offers the switch back.
- *
- * Renders nothing for a format with no convert target (`convertTargetForFormat`
- * is null for mp3/mp4/webm) — safe to mount unconditionally, though the right
- * call is still to only mount it for `kind === "book"`.
- */
 export function ConvertControl({ book }: { book: LibraryBook }) {
   if (book.convertedFrom !== null) {
     return <ConvertedBookSwitch book={book} sourceId={book.convertedFrom} />;
@@ -35,14 +14,6 @@ export function ConvertControl({ book }: { book: LibraryBook }) {
   return <SourceBookControl book={book} />;
 }
 
-/**
- * The converted-book side of the pair. Nothing to poll — the routes only
- * operate from the SOURCE side (library-routes.ts), and this row's own status
- * is always `"none"` — so this is a static link, not a state machine.
- * `book.format` is THIS row's format, and D34 restricts convert to pdf⇄epub
- * only, so the source's format is simply the other one — no extra fetch needed
- * just to label the button.
- */
 function ConvertedBookSwitch({ book, sourceId }: { book: LibraryBook; sourceId: string }) {
   const navigate = useNavigate();
   const sourceFormat: FileType = book.format === "epub" ? "pdf" : "epub";
@@ -70,8 +41,6 @@ function ConvertedBookSwitch({ book, sourceId }: { book: LibraryBook; sourceId: 
       <p className="text-sm text-reader-fg/80">
         You're reading the converted {labelFor(book.format)} — the original {labelFor(sourceFormat)} is one tap away.
       </p>
-      {/* design.md "accent means state only, never a button fill": ink-filled
-          primary, matching the system's one solid-button style. */}
       <button
         type="button"
         onClick={openSource}
@@ -83,18 +52,12 @@ function ConvertedBookSwitch({ book, sourceId }: { book: LibraryBook; sourceId: 
   );
 }
 
-/** Human label for a format — just the  extension; pulled out so the
- *  wording can't drift between the two components above. */
 function labelFor(format: FileType): string {
   return format.toUpperCase();
 }
 
 const POOR_NOTE_STORAGE_KEY = "atrium:convert:poorNoteSeen";
 
-/** Has this source book's "looks scanned" note already been shown once? Best-
- *  effort localStorage; a blocked/unavailable store fails toward SHOWING the
- *  note again rather than silently suppressing it (decision 12: warn, never
- *  hide) — the cost of a repeat is a one-line note, not a missed warning. */
 function hasSeenPoorNote(sourceId: string): boolean {
   try {
     const raw = window.localStorage.getItem(POOR_NOTE_STORAGE_KEY);
@@ -117,10 +80,6 @@ function markPoorNoteSeen(sourceId: string): void {
   }
 }
 
-/** Pull the route's person-facing `{error}` string out of a failed mutation,
- *  falling back to a generic message for anything else (a network error, a
- *  proxy's HTML page). Refusal copy is written for a person already
- *  (library-routes.ts) — this renders it verbatim, never rewords it. */
 function messageFor(err: unknown, fallback: string): string {
   if (err instanceof ApiError && err.body && typeof err.body === "object" && "error" in err.body) {
     const message = (err.body as { error?: unknown }).error;
@@ -144,12 +103,6 @@ function triggerLabel(status: LibraryBook["convertStatus"], target: FileType): s
   }
 }
 
-/**
- * The source-book side: the full `none → running → ready|poor` machine, plus
- * `failed`. Owns the live poll (`useConvertingBook`, D34 decisions 8/9) so the
- * trigger's badge and the popover body always reflect the SERVER's current
- * answer, never a locally-remembered "I clicked convert" flag.
- */
 function SourceBookControl({ book }: { book: LibraryBook }) {
   const navigate = useNavigate();
   const live = useConvertingBook(book);
@@ -159,18 +112,6 @@ function SourceBookControl({ book }: { book: LibraryBook }) {
   const current = live.data ?? book;
   const targetFormat = convertTargetForFormat(current.format);
 
-  // The "looks scanned" note shows "on first use" and must
-  // not retract mid-session when the trigger marks it seen. It LATCHES rather
-  // than being computed once at mount: the status arrives by polling, so the
-  // most ordinary way to reach `poor` is to start a conversion and wait for it
-  // with the reader open — and a mount-time initializer evaluates while the
-  // status is still `running`, freezing the note off for exactly that pass. It
-  // would then only appear if the reader were closed and reopened, which is the
-  // one path where the warning is least needed.
-  //
-  // Latching on the book id (not a boolean) also resets it for free when the
-  // reader moves to a different book, while `markPoorNoteSeen` — which changes
-  // storage, not `current.id` — cannot pull it back out from under the reader.
   const [poorNoteFor, setPoorNoteFor] = useState<string | null>(null);
   useEffect(() => {
     if (current.convertStatus === "poor" && !hasSeenPoorNote(current.id)) {
@@ -179,7 +120,7 @@ function SourceBookControl({ book }: { book: LibraryBook }) {
   }, [current.convertStatus, current.id]);
   const poorNoteVisible = poorNoteFor === current.id;
 
-  if (targetFormat === null) return null; // media: nothing to convert
+  if (targetFormat === null) return null;
 
   const openConverted = () => {
     if (current.convertedTo) {
@@ -191,8 +132,6 @@ function SourceBookControl({ book }: { book: LibraryBook }) {
     if (current.convertStatus === "poor") markPoorNoteSeen(current.id);
   };
 
-  // `title` matches the trigger's label exactly — see the comment in
-  // `ConvertedBookSwitch` on why (Base UI's aria-label merge).
   const label = triggerLabel(current.convertStatus, targetFormat);
 
   return (
@@ -300,8 +239,6 @@ function SourceBookControl({ book }: { book: LibraryBook }) {
   );
 }
 
-// 1.75-stroke line icon matching the reader chrome's icon set (design.md
-// "Icons"): two opposing arrows forming a cycle, reading as "convert/exchange".
 function ConvertIcon() {
   const stroke = {
     stroke: "currentColor",

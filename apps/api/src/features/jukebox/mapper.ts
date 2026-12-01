@@ -9,7 +9,6 @@ import {
 import { z } from "zod";
 import type { PlayerRow, QueueEntryRow, TrackSourceRow } from "./types.js";
 
-/** Row → wire for the Jukebox. Artist, album and track number are the library's own columns. */
 export function toTrack(row: TrackSourceRow): Track {
   return {
     id: row.id,
@@ -32,7 +31,6 @@ export function toQueueEntry(row: QueueEntryRow, track: Track): QueueEntry {
 
 const storedChannels = z.array(voiceChannelSchema);
 
-/** The stored channel list, or none if it no longer parses. Never a 500. */
 export function storedVoiceChannels(raw: string): VoiceChannel[] {
   try {
     const parsed = storedChannels.safeParse(JSON.parse(raw));
@@ -42,7 +40,6 @@ export function storedVoiceChannels(raw: string): VoiceChannel[] {
   }
 }
 
-/** The stored shuffle picks, as book ids. */
 export function storedPicks(raw: string): string[] {
   try {
     const decoded: unknown = JSON.parse(raw);

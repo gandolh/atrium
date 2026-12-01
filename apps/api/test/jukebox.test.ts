@@ -7,17 +7,8 @@ import { knex } from "../src/db/knex.js";
 import { migrationSource } from "../src/db/migrations/index.js";
 import { buildTestApp, type TestApp } from "./harness.js";
 
-/**
- * The Jukebox API. The bot signs in with `{atrium: ["jukebox"]}`
- *; a person has the default grant.
- *
- * The Playlist below is one, two, three (artist A's album X, tracks 1 and 2,
- * then artist B), plus a Track only the delete test uses, sorted last.
- */
-
 const VOICE = { id: "200000000000000001", name: "General" };
 
-/** One guild per scenario, so no test inherits another's Player. */
 const GUILD = {
   basics: "100000000000000001",
   order: "100000000000000002",
@@ -72,7 +63,6 @@ describe("the Jukebox API", () => {
     return { status: res.statusCode, body: res.json() };
   };
 
-  /** The bot reports a guild, with a stale `playId` unless one is given, so only liveness and voice change. */
   const report = (guildId: string, extra: object = {}) =>
     send(bot, "POST", "/jukebox/bot/status", {
       guildId,
@@ -101,8 +91,6 @@ describe("the Jukebox API", () => {
     (await knex("jukebox_players").where("guild_id", guildId).first()).playlist_cursor_book_id;
 
   it("the migration runs down and up again", async () => {
-    // By name: it is no longer the newest migration (D58's came after it). The
-    // later one that alters its table goes first, or latest would not re-add it.
     for (const name of [
       "20261027000001-jukebox-failures",
       "20261027000000-jukebox-idle-report",
@@ -117,7 +105,6 @@ describe("the Jukebox API", () => {
     for (const table of ["jukebox_players", "jukebox_queue_entries", "jukebox_history", "jukebox_commands"]) {
       assert.equal(await knex.schema.hasTable(table), true, table);
     }
-    // Seeded after the round trip, so the Playlist exists for every test below.
     await seedTrack("t1", "One", "Artist A", "Album X", 1);
     await seedTrack("t3", "Three", "Artist B", "Album Y", 1);
     await seedTrack("t2", "Two", "artist a", "album x", 2);
@@ -391,7 +378,6 @@ describe("the Jukebox API", () => {
 
   it("with no voice channel, a control that would start a song is 409 NOT_IN_VOICE", async () => {
     const g = GUILD.noVoice;
-    // The bot is in the guild but in no voice channel.
     await report(g, { voiceChannel: null });
     for (const body of [
       { action: "play" },
@@ -417,7 +403,6 @@ describe("the Jukebox API", () => {
       "nothing was queued for the bot",
     );
 
-    // Stop is still allowed, and Join then Play works before the bot reports the channel.
     assert.equal((await control(g, { action: "stop" })).state, "idle");
     await control(g, { action: "join", channelId: VOICE.id });
     p = await control(g, { action: "play" });
@@ -442,16 +427,13 @@ describe("the Jukebox API", () => {
     const g = GUILD.offline;
     await report(g);
     const playing = await control(g, { action: "playTrack", bookId: "t1" });
-    // One report without voice is a Discord voice reconnect: the audio carries on.
     await report(g, { voiceChannel: null, playId: playing.playId, state: "playing" });
     let p = await player(g);
     assert.equal(p.state, "playing");
     assert.equal(p.track?.id, "t1");
-    // The voice came back: a later gap starts counting again.
     await report(g, { playId: playing.playId, state: "playing" });
     await report(g, { voiceChannel: null, playId: playing.playId, state: "playing" });
     assert.equal((await player(g)).state, "playing");
-    // A second report in a row without voice is lost voice.
     await report(g, { voiceChannel: null, playId: playing.playId, state: "playing" });
     p = await player(g);
     assert.equal(p.state, "idle");
@@ -462,7 +444,6 @@ describe("the Jukebox API", () => {
     const g = GUILD.idleReport;
     await report(g);
     const playing = await control(g, { action: "playTrack", bookId: "t1" });
-    // The bot set itself idle at the Track's end and reported before advancing.
     await report(g, { playId: playing.playId, state: "idle" });
     const waiting = await player(g);
     assert.equal(waiting.state, "playing");
@@ -498,14 +479,12 @@ describe("the Jukebox API", () => {
     assert.equal(p.state, "idle");
     assert.equal(p.track, null);
     assert.equal(p.playId, playing.playId);
-    // An advance that comes after that finds the Player stopped.
     const late = await send(bot, "POST", `/jukebox/bot/players/${g}/advance`, {
       playId: playing.playId,
       reason: "ended",
     });
     assert.equal(late.body.play, null);
 
-    // A playing report after an idle one clears it: the grace never runs out.
     const again = await control(g, { action: "playTrack", bookId: "t3" });
     await report(g, { playId: again.playId, state: "idle" });
     await report(g, { playId: again.playId, state: "playing", positionMs: 1000 });
@@ -514,7 +493,6 @@ describe("the Jukebox API", () => {
     assert.equal((await player(g)).track?.id, "t3");
   });
 
-  /** The bot could not play the current Track, `times` times running. Answers each advance's play. */
   const failRepeatedly = async (guildId: string, times: number) => {
     const plays = [];
     for (let attempt = 0; attempt < times; attempt++) {
@@ -530,7 +508,6 @@ describe("the Jukebox API", () => {
     assert.equal(JUKEBOX_FAILURE_BUDGET, 5);
     const g = GUILD.failing;
     await report(g);
-    // Repeat-all never runs out, which is how the bot and atrium used to loop.
     await send(person, "PATCH", `/jukebox/players/${g}/settings`, { repeat: "all" });
     await control(g, { action: "playTrack", bookId: "t1" });
 
@@ -545,7 +522,6 @@ describe("the Jukebox API", () => {
     assert.equal(p.track, null);
     assert.match(p.failure ?? "", /^5 songs in a row would not play, the last “.+”\.$/);
 
-    // A person's Play starts afresh: the failure goes, and the count starts again.
     const again = await control(g, { action: "play" });
     assert.equal(again.state, "playing");
     assert.equal(again.failure, null);
@@ -578,13 +554,11 @@ describe("the Jukebox API", () => {
     const g = GUILD.offline;
     await report(g);
     const playing = await control(g, { action: "playTrack", bookId: "t2" });
-    // The bot has not reached the join and play yet: no voice, the old playId.
     await report(g, { voiceChannel: null, playId: playing.playId - 1, state: "idle" });
     let p = await player(g);
     assert.equal(p.state, "playing");
     assert.equal(p.track?.id, "t2");
 
-    // A report sent before the bot saw a stop cannot start the play again.
     await control(g, { action: "stop" });
     await report(g, { playId: playing.playId, state: "playing", positionMs: 5000 });
     p = await player(g);
@@ -597,7 +571,6 @@ describe("the Jukebox API", () => {
     assert.ok(res.statusCode < 300, res.body);
   };
 
-  /** The newest command atrium wrote for a guild, as the bot would read it. */
   const lastCommand = async (guildId: string) => {
     const row = await knex("jukebox_commands").where("guild_id", guildId).orderBy("id", "desc").first();
     return JSON.parse(row.body) as { kind: string; playId?: number; track?: Track };
@@ -621,7 +594,6 @@ describe("the Jukebox API", () => {
   });
 
   it("deleting the playing Track in the middle plays the one after it", async () => {
-    // The Playlist is now t1, t2, t3, then y1..y4 (artist Yan sorts before Zed).
     for (const n of [1, 2, 3, 4]) await seedTrack(`y${n}`, `Yan ${n}`, "Yan", "Mid", n);
     const g = GUILD.deleteMiddle;
     await report(g);
@@ -636,7 +608,6 @@ describe("the Jukebox API", () => {
     assert.equal(command.kind, "play");
     assert.equal(command.track?.id, "y3");
     assert.equal(command.playId, p.playId);
-    // The bot's advance for the deleted Track's play is stale.
     const late = await send(bot, "POST", `/jukebox/bot/players/${g}/advance`, {
       playId: playing.playId,
       reason: "ended",

@@ -2,8 +2,6 @@ import { before, after, describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { buildTestApp, type TestApp } from "./harness.js";
 
-// Another account's ids answer 404, never 403: a 403 would confirm the id
-// exists (api-layering.md).
 describe("profile scoping", () => {
   let t: TestApp;
   let owner: string;

@@ -2,11 +2,6 @@ import { after, before, describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { buildTestApp, type TestApp } from "./harness.js";
 
-// The publish-positions fix: a published card opens on the latest
-// version unless the reader explicitly opened an older one, and a new version
-// starts at page 0. The client keeps the version a position was measured in, so
-// the server releases positions on the version a publish supersedes.
-
 const document = (body: string) => `\\documentclass{article}\n\\begin{document}\n${body}\n\\end{document}\n`;
 
 describe("publishing releases positions on the version it supersedes", () => {

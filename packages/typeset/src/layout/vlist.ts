@@ -28,9 +28,6 @@ import type {
 } from "../doc/model.ts";
 import type { ImageContext, ImageFiles } from "../image/index.ts";
 import { placeImage } from "../image/index.ts";
-// Type-only, so `src/index.ts`'s static graph still never reaches MathJax: the
-// bridge keeps it behind a dynamic `import()` and a renderer is handed to this
-// file already built, exactly as a `FontProvider` is.
 import type { MathRenderer } from "../math/index.ts";
 import type { DisplayMathContext, MathContext } from "./math.ts";
 import { ABOVE_DISPLAY_SKIP, BELOW_DISPLAY_SKIP, setDisplayMath, setMathRun } from "./math.ts";
@@ -153,18 +150,7 @@ export function createLayoutContext(
   diagnostics: Diagnostic[],
   file: string,
   pageOf: ReadonlyMap<string, number>,
-  /**
-   * The project's files, for `\includegraphics`. Optional so a caller that
-   * lays out text alone (`test/fidelity.test.ts` does) needs no file map;
-   * `compile()` always passes the real one.
-   */
   files: ImageFiles = {},
-  /**
-   * The math renderer, for `$…$` and display environments. Optional and
-   * defaulting to `null` for the same reason `files` is: a caller laying out
-   * prose alone needs none, and it costs nothing until a document contains
-   * mathematics. `compile()` passes whatever `CompileOptions.math` held.
-   */
   math: MathRenderer | null = null,
 ): LayoutContext {
   const missingGlyphs = new Set<string>();
@@ -187,44 +173,6 @@ export function createLayoutContext(
   };
 }
 
-/**
- * Glyph id `0` is `.notdef` by OpenType construction — not a guess about this
- * particular font, a fact about the format (see `FontkitSubset.includeGlyph`'s
- * doc comment in `pdf/fontkit-types.ts`: "ids are handed out in call order
- * starting at 1; 0 is `.notdef`"). Shaping a character the face has no glyph
- * for silently produces one of these, which renders as nothing: without this
- * check, `"中"` in an otherwise-Latin document compiles to a clean-looking
- * blank with no trace anywhere that anything went wrong — exactly the
- * silently-wrong-output case D38 exists to rule out.
- *
- * Wrapping `Shaper` itself, rather than checking after each of the ten-odd
- * call sites in this file, is deliberate: automatic hyphenation re-shapes
- * syllable fragments from inside `hyphenate.ts`/`linebreak.ts` — files this
- * chunk does not own and cannot instrument at their own call sites — but
- * every one of those re-shapes still goes through this same function, since
- * once wrapped it *is* `ctx.shaper`. This is also why the diagnostic's
- * position is whole-document (`{ file, line: 0 }`, the same fallback
- * `resolveFace` uses below): `Shaper`'s signature is `(style, text) =>
- * ShapedText`, with no source location to attach, and changing that
- * signature would ripple into every module that calls a `Shaper` — squarely
- * the kind of cross-module contract this chunk was told to leave alone.
- *
- * Severity is `warning`, deliberately lighter than `missing-font`'s `error`:
- * a whole face being unavailable can blank out most of a document, but one
- * uncovered character is a narrow, local defect, much closer in kind to
- * `overfull-box`/`underfull-box` (also `warning`) than to losing a face
- * outright. `hasErrors()` gating PDF output on this would refuse an
- * otherwise-fine document over a single exotic character, which is a worse
- * outcome than shipping the document with a loud, precise note about the one
- * character that did not make it in.
- *
- * The diagnostic code is `missing-font`, not a new one: the underlying
- * problem is the same shape ("this face cannot show this text"), just
- * narrowed from a whole face down to one character. `DiagnosticCode` is a
- * closed union in `@ebook-reader/shared`, a different package the API and
- * editor also depend on — widening it is a cross-package contract change,
- * outside what this chunk should decide unilaterally.
- */
 function withGlyphCoverageCheck(
   shaper: Shaper,
   file: string,
@@ -269,15 +217,8 @@ export function floatMarker(index: number): string {
   return `float:${index}`;
 }
 
-/** What `\pageref` and the table of contents print for a page nobody recorded. */
 const UNKNOWN_PAGE = "??";
 
-// --- the column -------------------------------------------------------------
-
-/**
- * A vertical list under construction, plus TeX's `\prevdepth` — the depth of
- * the last box appended, which is what interline glue is computed from.
- */
 interface Column {
   list: VNode[];
   /** `null` is TeX's `ignore_depth`: no interline glue before the next box. */
@@ -305,24 +246,10 @@ function newColumn(design: PageDesign): Column {
   return { list: [], prevDepth: null, pendingPrefix: null, suppressIndent: false, design };
 }
 
-/**
- * Append a box, inserting TeX's interline glue first (§679): enough to put this
- * box's baseline `\baselineskip` below the previous one, or `\lineskip` when
- * the two boxes are too tall for that to leave `\lineskiplimit` between them.
- *
- * `left` displaces the box from the text body's left edge. It is expressed as a
- * kern inside a wrapper box rather than as `HBox.shift`, because `shift` means
- * *vertical* displacement in a horizontal list and reusing it for horizontal
- * displacement in a vertical one is exactly the kind of convention that reads
- * fine and places text 25 points off.
- */
 function pushBox(col: Column, box: HBox | VBox, baselineSkip: number, left: number): void {
   const prefix = col.pendingPrefix;
   col.pendingPrefix = null;
 
-  // `HBox | VBox` because a `tabular` and a float are
-  // vertical boxes appended exactly as a set line is; every field read below is
-  // common to both, and `hpack` already takes either as horizontal material.
   let placed: HBox | VBox = box;
   if (prefix !== null) {
     placed = hpack([...prefix, box], "natural").box;
@@ -343,12 +270,6 @@ function pushGlue(col: Column, natural: number, stretch = 0, shrink = 0): void {
   col.list.push(glue(natural, stretch, shrink));
 }
 
-/**
- * LaTeX's `\addvspace`: the space *and* whatever glue already sits at the end
- * of the list collapse to the larger of the two. Without it, a section that
- * follows a list gets the list's closing `\topsep` plus its own `beforeskip`
- * and floats visibly too far down the page.
- */
 function addVspace(col: Column, natural: number, stretch = 0, shrink = 0): void {
   const last = col.list[col.list.length - 1];
   if (last !== undefined && last.kind === "glue") {
@@ -362,16 +283,6 @@ function pushPenalty(col: Column, value: number): void {
   col.list.push(penalty(value));
 }
 
-// --- fonts ------------------------------------------------------------------
-
-/**
- * Resolve a document-level face selection at a chosen size.
- *
- * Returns `null` when the provider has no such face, after reporting it once.
- * **Never substitutes**: a document set in the wrong face is a worse outcome
- * than a document that refuses to compile, because nothing downstream can tell
- * the difference (D38).
- */
 function resolveFace(ctx: LayoutContext, selection: FontSelection, size: number): TextFace | null {
   const handle = ctx.fonts.get(selection);
   if (handle === undefined) {
@@ -390,8 +301,6 @@ function resolveFace(ctx: LayoutContext, selection: FontSelection, size: number)
   }
   return { font: handle, size };
 }
-
-// --- horizontal material ----------------------------------------------------
 
 interface InlineOptions {
   /** Point size for every run in this list. */
@@ -414,24 +323,10 @@ interface InlineOptions {
   prefix?: HNode[];
 }
 
-/**
- * A flat inline list as a horizontal list.
- *
- * Runs of text and the spaces between them are accumulated into one string per
- * style and handed to `textToHList` in one piece. That is not an optimisation:
- * `textToHList` implements TeX's `\sfcode` sentence spacing, which needs to see
- * the character *before* a space to know how wide the space is, and splitting
- * every word into its own call would set `dog. The` with an ordinary interword
- * space. A style change flushes the run, so `\textbf{Dr.} Who` loses the extra
- * space — as it does in LaTeX, for the same reason.
- */
 function inlinesToHList(inlines: readonly Inline[], ctx: LayoutContext, opts: InlineOptions): HList {
   const out: HList = [];
   for (const node of opts.prefix ?? []) out.push(node);
 
-  // A record rather than two `let`s: the accumulator is written from inside the
-  // two closures below, and TypeScript's flow analysis would otherwise keep
-  // narrowing `style` to `null` from its initialiser and refuse to read it.
   const run: { style: TextStyle | null; text: string } = { style: null, text: "" };
 
   const flush = (): void => {
@@ -454,16 +349,9 @@ function inlinesToHList(inlines: readonly Inline[], ctx: LayoutContext, opts: In
         append(inline.text, inline.style);
         break;
       case "reference":
-        // Read at shaping time, never captured earlier: the two-pass cycle
-        // rewrites `text` in place between passes and the second pass has to
-        // see the rewrite.
         append(inline.text, inline.style);
         break;
       case "space": {
-        // The space is set in the font *before* it — that is the font TeX
-        // would have used and the one whose space factor applies — but it
-        // takes its own underlining, so `\underline{a} b` does not draw a rule
-        // under the space that follows the group.
         const before = run.style;
         append(" ", before === null ? inline.style : { font: before.font, underline: inline.style.underline });
         break;
@@ -472,16 +360,12 @@ function inlinesToHList(inlines: readonly Inline[], ctx: LayoutContext, opts: In
         flush();
         const face = resolveFace(ctx, inline.style.font, opts.size);
         if (face === null) break;
-        // `~` is an ordinary interword space that may not be broken at.
         out.push(penalty(INFINITE_PENALTY));
         out.push(spaceGlue(fontSpacing(face, ctx.shaper)));
         break;
       }
       case "linebreak":
         flush();
-        // LaTeX's `\\` is `\newline`, which is `\hfil\break`: without the
-        // `\hfil` the line before the break would be justified to the full
-        // measure and the spaces stretched across it.
         out.push(glue(0, 1, 0, 1, 0));
         out.push(penalty(EJECT_PENALTY));
         break;
@@ -494,9 +378,6 @@ function inlinesToHList(inlines: readonly Inline[], ctx: LayoutContext, opts: In
         appendFootnote(out, inline, ctx, opts);
         break;
       case "citation":
-        // Read at shaping time for the same reason a `\ref` is: the
-        // bibliography pass rewrites `text` in place, and `\nocite` leaves it
-        // empty on purpose because it sets nothing.
         if (inline.text !== "") append(inline.text, inline.textStyle);
         break;
       case "image":
@@ -508,22 +389,6 @@ function inlinesToHList(inlines: readonly Inline[], ctx: LayoutContext, opts: In
         appendMath(out, inline, ctx, opts);
         break;
       default: {
-        /*
-         * **The reason chunk 40.4 exists.** The math work's spec added `math`
-         * to the `Inline` union and this switch grew no arm for it — and
-         * because the switch is a statement whose arms return nothing, TypeScript
-         * had nothing to complain about. Every `$x^2$` in every document then
-         * vanished from the page with zero diagnostics, which is the exact
-         * silent-wrong-output failure D38 exists to make impossible.
-         *
-         * The arms above are the fix for that instance. *This* is the fix for
-         * the class: assigning to `never` fails to compile the moment a new
-         * `Inline` member is added without an arm here, so the next kind cannot
-         * be dropped the same way. The throw is unreachable by construction —
-         * and if a JavaScript caller ever forges an inline past the type system,
-         * `compile()`'s boundary turns it into an `internal` diagnostic, which
-         * is still louder than silence.
-         */
         const unhandled: never = inline;
         throw new Error(`layout: unhandled inline kind ${String((unhandled as { kind: string }).kind)}`);
       }
@@ -533,40 +398,14 @@ function inlinesToHList(inlines: readonly Inline[], ctx: LayoutContext, opts: In
   return out;
 }
 
-/**
- * `\includegraphics`, placed — or not, in which case nothing is added and the
- * seam has said why. An image takes part in line breaking as a single
- * unbreakable box, exactly as `\underline`'s does.
- */
 function appendImage(out: HList, image: ImageInline, ctx: LayoutContext, opts: InlineOptions): void {
   const box = placeImage(image, imageContext(ctx, opts.size, ctx.design.textWidth));
   if (box === null) return;
   out.push(box);
 }
 
-/**
- * `$…$`, set and dropped into the horizontal list — the same shape as an image
- * and for the same reason: a formula is one rigid, unbreakable box that takes
- * part in line breaking like a very wide word (line breaking *inside* math is
- * explicitly Out).
- *
- * **The `ex` is taken from the run's own surrounding face**, resolved here at
- * `opts.size`. That is the detail the whole placement turns on: MathJax reports
- * its baseline offset in `ex`, an `ex` is the x-height of the *text* the formula
- * sits in, and this call site is the only place that knows which face and which
- * size those are. Inline math in a `\footnotesize` note therefore comes back
- * smaller, on that note's baseline, with no special case anywhere.
- *
- * No space is added on either side. MathJax's box already carries TeX's math
- * spacing, and the surrounding `SpaceInline`s are ordinary interword glue —
- * adding more here would set `a $x$ b` wider than `a x b`, which is not what
- * LaTeX does.
- */
 function appendMath(out: HList, math: MathInline, ctx: LayoutContext, opts: InlineOptions): void {
   const face = resolveFace(ctx, math.style.font, opts.size);
-  // `resolveFace` has already reported the missing face. Setting the formula
-  // anyway would need an x-height from somewhere, and every source for one
-  // would be a guess about a face the document does not have.
   if (face === null) return;
   const node = setMathRun(math.source, false, math.loc, math.construct, mathContext(ctx, face));
   if (node === null) return;
@@ -582,7 +421,6 @@ function sameStyle(a: TextStyle, b: TextStyle): boolean {
   );
 }
 
-/** TeX's default rule thickness; `\underline` draws with it at every size. */
 const RULE_THICKNESS = 0.4;
 
 function appendStyledText(out: HList, text: string, style: TextStyle, ctx: LayoutContext, size: number): void {
@@ -593,10 +431,6 @@ function appendStyledText(out: HList, text: string, style: TextStyle, ctx: Layou
     for (const node of nodes) out.push(node);
     return;
   }
-  // `\underline` makes an unbreakable box in LaTeX too, so the rule is drawn
-  // once under the whole run and the run cannot be split across lines. The rule
-  // is placed by backing the pen up over the text: it has negative height, so
-  // it is drawn *below* the baseline (`page.ts` reads a rule's `y` as its top).
   const inner = hpack(nodes, "natural").box;
   const drop = 0.12 * size;
   out.push(
@@ -607,19 +441,6 @@ function appendStyledText(out: HList, text: string, style: TextStyle, ctx: Layou
   );
 }
 
-/**
- * The footnote's *mark*, plus the marker that tells the page builder which line
- * carries it. The note's own text is laid out here too and parked in
- * `ctx.footnotes`; where it ends up is a page-breaking question.
- *
- * When the surrounding material refuses footnotes (`allowFootnotes: false` —
- * a footnote's own text, or an `\item[...]` label), the mark is still set so
- * the reference does not silently vanish, but nothing is registered: no note
- * to place, and therefore no marker, because the marker's only job is to tell
- * the page builder which line a note has to follow. The refusal is reported
- * with `opts.footnotesRefusedIn` naming the construct that did the refusing,
- * so the diagnostic says something true rather than guessing at the cause.
- */
 function appendFootnote(out: HList, note: FootnoteInline, ctx: LayoutContext, opts: InlineOptions): void {
   const name = footnoteMarker(note.number);
   if (opts.allowFootnotes) out.push({ kind: "marker", name });
@@ -627,8 +448,6 @@ function appendFootnote(out: HList, note: FootnoteInline, ctx: LayoutContext, op
   const face = resolveFace(ctx, note.style.font, ctx.design.sizes.scriptsize.size);
   if (face !== null) {
     const mark = hpack([shapeRun(face, note.label, ctx.shaper)], "natural").box;
-    // `\@makefnmark` sets the mark as a superscript. `HBox.shift` is a raise in
-    // a horizontal list, negative upwards.
     mark.shift = -SUPERSCRIPT_RAISE * opts.size;
     out.push(mark);
   }
@@ -649,17 +468,8 @@ function appendFootnote(out: HList, note: FootnoteInline, ctx: LayoutContext, op
   ctx.footnotes.set(name, prepareFootnote(note, ctx));
 }
 
-/**
- * How far a footnote mark is raised, as a fraction of the surrounding type
- * size. LaTeX gets this from the maths superscript parameters of the current
- * family; 0.35em reproduces Computer Modern's text superscript closely enough
- * that the mark clears the x-height without touching the line above.
- */
 const SUPERSCRIPT_RAISE = 0.35;
 
-// --- paragraphs -------------------------------------------------------------
-
-/** Everything a block needs to know about the column it is being set into. */
 interface BlockEnv {
   /** Line width, in points. */
   measure: number;
@@ -707,14 +517,11 @@ function breakOptions(
   return {
     at,
     shaper: ctx.shaper,
-    // Plain TeX sets `\hyphenchar\tt=-1`: a hyphen inserted into typewriter
-    // text reads as part of the code rather than as a line break.
     hyphenateFont: (font) => !font.id.startsWith("lmmono"),
     ...extra,
   };
 }
 
-/** Break `hlist` and append the lines, honouring TeX's club and widow penalties. */
 function pushParagraph(col: Column, ctx: LayoutContext, hlist: HList, env: BlockEnv, at: SourceRef): void {
   const result = breakParagraph(hlist, env.measure, breakOptions(ctx, at));
   for (const d of result.diagnostics) ctx.diagnostics.push(d);
@@ -725,8 +532,6 @@ function pushParagraph(col: Column, ctx: LayoutContext, hlist: HList, env: Block
     const line = result.lines[i] as HBox;
     pushBox(col, line, env.size.baselineSkip, env.left);
     if (result.lines.length <= 2) continue;
-    // §890: discourage leaving the first line of a paragraph alone at the foot
-    // of a page (club) or its last line alone at the head of the next (widow).
     if (i === 0) pushPenalty(col, clubPenalty);
     else if (i === result.lines.length - 2) pushPenalty(col, widowPenalty);
   }
@@ -747,8 +552,6 @@ function layoutParagraph(block: ParagraphBlock, col: Column, ctx: LayoutContext,
   pushParagraph(col, ctx, hlist, env, block.loc);
 }
 
-// --- headings ---------------------------------------------------------------
-
 function layoutHeading(block: HeadingBlock, col: Column, ctx: LayoutContext, env: BlockEnv): void {
   const design = ctx.design;
   const spec = HEADING_DESIGN[block.level];
@@ -768,8 +571,6 @@ function layoutHeading(block: HeadingBlock, col: Column, ctx: LayoutContext, env
     );
     if (face !== null) {
       prefix.push(shapeRun(face, block.number, ctx.shaper));
-      // `\@seccntformat` is `\thesection\quad`; `\quad` is 1em at the heading's
-      // own size, which is why a `\Large` section number sits further out.
       prefix.push(kern(size.size));
     }
   }
@@ -783,8 +584,6 @@ function layoutHeading(block: HeadingBlock, col: Column, ctx: LayoutContext, env
     prefix,
   });
   const headingEnv: BlockEnv = { ...env, size };
-  // Headings are set ragged right: a two-word `\section` justified to the
-  // measure would have a hand's width of space in the middle of it.
   const result = breakParagraph(
     hlist,
     hang > 0 ? [env.measure, env.measure - hang] : env.measure,
@@ -796,33 +595,10 @@ function layoutHeading(block: HeadingBlock, col: Column, ctx: LayoutContext, env
     pushBox(col, result.lines[i] as HBox, headingEnv.size.baselineSkip, env.left + (i === 0 ? 0 : hang));
   }
 
-  // `\@afterheading`'s `\nobreak`: a heading is never the last thing on a page.
   pushPenalty(col, INFINITE_PENALTY);
   addVspace(col, spec.afterEx * ex, ex / 5, 0);
 }
 
-/**
- * `\paragraph`'s afterskip is `-1em` in `article.cls` — negative, unlike
- * every other level's. That sign is not a magnitude to negate and use as a
- * vertical skip (which is what this engine did before this fix): in real
- * `\@startsection`'s `\@sect`/`\@xsect` (classes.dtx), a non-positive
- * afterskip takes an entirely different branch. Instead of setting the
- * title on its own line and adding `\vskip`, it stores the title as
- * `\@svsechd` and splices it onto `\everypar`, so it becomes the *leading
- * material of whatever paragraph comes textually next* — a run-in heading,
- * with no line break and no vertical space between title and body. There is
- * no synthetic gap baked into that splice beyond `\@svsechd`'s own
- * `\hskip\parindent` before the title (`\paragraph`'s indent argument is
- * literally `\parindent`) — whatever separates the bold title from the body
- * text is just whatever the author typed there, almost always one space,
- * which is why this merges in a single ordinary interword space rather than
- * a fixed kern.
- *
- * Only called when a `ParagraphBlock` genuinely follows in the block list —
- * the shape a real `\paragraph{...} text...` document produces. `\parindent`
- * is applied unconditionally, matching `\@svsechd`'s unconditional
- * `\hskip\parindent`, not `env`'s usual "is this paragraph indented" logic.
- */
 function layoutRunInParagraph(
   heading: HeadingBlock,
   next: ParagraphBlock,
@@ -852,9 +628,6 @@ function layoutRunInParagraph(
     }
   }
 
-  // The font this space actually renders in is whatever ran immediately
-  // before it (the bold title) — see `inlinesToHList`'s "space" case — so
-  // `style.font` here is never read; only `style.underline` is.
   const gap: Inline = {
     kind: "space",
     style: { font: { family: "serif", weight: "regular", slant: "upright" }, underline: false },
@@ -862,9 +635,6 @@ function layoutRunInParagraph(
   };
   const combined: Inline[] = [...heading.title, gap, ...next.content];
 
-  // `paragraph`'s own rung is `normalsize` — the same as the body — so the
-  // merged material never needs a size change mid-run, only the weight
-  // change each inline's own style already carries.
   const hlist = inlinesToHList(combined, ctx, {
     size: env.size.size,
     at: heading.loc,
@@ -875,23 +645,6 @@ function layoutRunInParagraph(
   pushParagraph(col, ctx, hlist, env, heading.loc);
 }
 
-// --- lists ------------------------------------------------------------------
-
-/**
- * Emit a label that never found a box to sit beside, on a line of its own.
- *
- * `col.pendingPrefix` holds an `\item`'s label until the first box of the
- * item's body comes along for it to hang beside. Two things can mean that box
- * never arrives: an item with an empty body, and — the case this exists for —
- * an item whose body *starts with a nested list*, whose own first `\item`
- * would otherwise overwrite the outstanding label and lose it silently.
- *
- * Real LaTeX puts the outer label on a line of its own there: `\item` starts
- * a paragraph, the nested `\list` ends it (`\par` inside `\@trivlist`), and
- * that paragraph — the label and nothing else — is set before the inner list's
- * `\topsep` opens. Hence the flush at the top of `layoutList`, ahead of its
- * own vertical space, rather than at the point of overwrite.
- */
 function flushPendingPrefix(col: Column, baselineSkip: number): void {
   const prefix = col.pendingPrefix;
   if (prefix === null) return;
@@ -906,16 +659,8 @@ function layoutList(
   env: BlockEnv,
   leftMarginOverride?: number,
 ): void {
-  // `env` is the *enclosing* environment — an outer item's, when this list is
-  // nested inside one — so this sets the stranded label at the size and
-  // baseline the item it belongs to is being set at.
   flushPendingPrefix(col, env.size.baselineSkip);
   const spacing = listSpacing(ctx.design, block.depth);
-  // `leftMarginOverride` is `layoutBibliography`'s measured column width for a
-  // `thebibliography` whose `widestLabel` was given — see that function's own
-  // doc comment. Every other caller leaves it `undefined` and gets exactly the
-  // fixed per-depth geometry `listSpacing` has always returned; `labelSep`
-  // never changes, only how far it is from the margin.
   const leftMargin = leftMarginOverride ?? spacing.leftMargin;
   const labelWidth = leftMargin - spacing.labelSep;
   addVspace(col, spacing.topSep, spacing.topStretch, spacing.topShrink);
@@ -932,9 +677,6 @@ function layoutList(
 
   for (let i = 0; i < block.items.length; i++) {
     if (!spend(ctx.budget)) break;
-    // `\itemsep` with its own stretch and shrink from `size10.clo` — which are
-    // asymmetric (`4pt plus2pt minus1pt` at depth 1), so neither is a function
-    // of the other or of `\parsep`.
     if (i > 0) addVspace(col, spacing.itemSep, spacing.itemStretch, spacing.itemShrink);
     layoutItem(block, block.items[i] as ListItem, col, ctx, inner, labelWidth, spacing.labelSep);
   }
@@ -960,9 +702,6 @@ function layoutItem(
 
   const label = itemLabel(block, item, ctx, env.size.size);
   if (label !== null) {
-    // `\makelabel` is `\hbox to\labelwidth{\hss #1}` followed by `\labelsep`:
-    // right-aligned in the margin, and `\hss` rather than `\hfil` so an
-    // over-wide label sticks out instead of being reported overfull.
     const box = hpack([glue(0, 1, 1, 1, 1), label], labelWidth).box;
     col.pendingPrefix = [kern(env.left - labelWidth - labelSep), box, kern(labelSep)];
   }
@@ -970,40 +709,9 @@ function layoutItem(
   col.suppressIndent = true;
   layoutBlocks(item.content, col, ctx, env);
   col.suppressIndent = false;
-  // An item whose body produced nothing would strand the label; emit it alone.
   flushPendingPrefix(col, env.size.baselineSkip);
 }
 
-/**
- * `description` in `article.cls`:
- * ```
- * \newenvironment{description}
- *                {\list{}{\labelwidth\z@ \itemindent-\leftmargin
- *                         \let\makelabel\descriptionlabel}}
- *                {\endlist}
- * \newcommand*\descriptionlabel[1]{\hspace\labelsep \normalfont\bfseries #1}
- * ```
- * `\itemindent -\leftmargin` pulls the *whole first line* of the item back
- * by exactly `leftMargin` — to the list's enclosing margin, one full
- * `\leftmargin` left of where the item's own text sits (`env.left`) — while
- * every line the term's paragraph wraps onto returns to `env.left`, same
- * shape as itemize/enumerate's hanging bullet/number. That first line is
- * therefore `leftMargin` *wider* too, so it still ends at the same right
- * margin as every other line: `breakParagraph` gets `env.measure +
- * leftMargin` for line 0 and plain `env.measure` from line 1 on.
- *
- * A previous pass deliberately did not do this — set at `env.left` instead,
- * see the old comment this replaced — reasoning that a long term could then
- * collide with whatever text sits just above the item. That risk is real,
- * but it is `article.cls`'s own risk, not one this engine would be
- * introducing: a long `description` term overrunning into the line above is
- * a known, if unloved, property of real LaTeX's `description` (authors hit
- * it and reach for `\item[Short term:]` or similar). Chunk 8's brief is to
- * match `article.cls` where "verify against the real definition" settles the
- * question, and it settles this one unambiguously — so this now does what
- * `\itemindent -\leftmargin` actually does, warts included, rather than a
- * gentler substitute LaTeX itself does not offer.
- */
 function layoutDescriptionItem(
   item: ListItem,
   col: Column,
@@ -1020,10 +728,6 @@ function layoutDescriptionItem(
     return;
   }
 
-  // `runInLabel` always marks its merged/synthetic paragraph `indent: false`
-  // (the run-in term takes the place of any `\parindent` box), so there is
-  // never a `paragraphIndent` prefix to add here — `\itemindent` positions
-  // the line directly.
   const hlist = inlinesToHList(first.content, ctx, {
     size: env.size.size,
     at: first.loc,
@@ -1043,8 +747,6 @@ function layoutDescriptionItem(
 
 function itemLabel(block: ListBlock, item: ListItem, ctx: LayoutContext, size: number): HBox | null {
   if (item.label === null) {
-    // `\labelitemi`..`\labelitemiv`, chosen by `variantDepth` because LaTeX's
-    // `\@itemdepth` counts only `itemize`s.
     const face = resolveFace(ctx, { family: "serif", weight: "regular", slant: "upright" }, size);
     if (face === null) return null;
     return hpack([shapeRun(face, itemizeLabel(block.variantDepth), ctx.shaper)], "natural").box;
@@ -1059,7 +761,6 @@ function itemLabel(block: ListBlock, item: ListItem, ctx: LayoutContext, size: n
   return hpack(nodes, "natural").box;
 }
 
-/** `description`: prepend the term to the item's first paragraph, without mutating it. */
 function runInLabel(item: ListItem, content: readonly Block[]): Block[] {
   const label = item.label;
   if (label === null || label.length === 0) return content.slice();
@@ -1083,8 +784,6 @@ function runInLabel(item: ListItem, content: readonly Block[]): Block[] {
   return [merged, ...content.slice(1)];
 }
 
-// --- verbatim ---------------------------------------------------------------
-
 function layoutVerbatim(block: VerbatimBlock, col: Column, ctx: LayoutContext, env: BlockEnv): void {
   const spacing = listSpacing(ctx.design, Math.max(env.listDepth, 1));
   addVspace(col, spacing.topSep, spacing.topStretch, spacing.topShrink);
@@ -1094,8 +793,6 @@ function layoutVerbatim(block: VerbatimBlock, col: Column, ctx: LayoutContext, e
 
   for (const line of block.lines) {
     if (!spend(ctx.budget)) break;
-    // Shaped whole, spaces included: `verbatim` is the one place where a space
-    // really is a glyph with a fixed advance and not stretchable glue.
     const nodes: HNode[] = line === "" ? [strut(env.size)] : [shapeRun(face, line, ctx.shaper)];
     const box = hpack(nodes, "natural").box;
     if (box.width > env.measure + ctx.design.lineSkip) {
@@ -1114,7 +811,6 @@ function layoutVerbatim(block: VerbatimBlock, col: Column, ctx: LayoutContext, e
   addVspace(col, spacing.topSep, spacing.topStretch, spacing.topShrink);
 }
 
-/** TeX's `\strut`: an invisible box that gives an empty line its full height. */
 function strut(size: FontSize): HBox {
   return {
     kind: "hbox",
@@ -1127,9 +823,6 @@ function strut(size: FontSize): HBox {
   };
 }
 
-// --- title, abstract, table of contents -------------------------------------
-
-/** `\centering`: `\leftskip` and `\rightskip` both `0pt plus 1fil`, `\parfillskip` zero. */
 function pushCentred(
   col: Column,
   ctx: LayoutContext,
@@ -1160,11 +853,6 @@ function pushCentred(
 function layoutTitle(block: TitleBlock, col: Column, ctx: LayoutContext, env: BlockEnv): void {
   const sizes = ctx.design.sizes;
   const em = sizes.normalsize.size;
-  // `\@maketitle`: `\null\vskip 2em`, `\LARGE` title, `\vskip 1.5em`,
-  // `\large` author, `\vskip 1em`, `\large` date, then `\vskip 1.5em`. The
-  // `\null` is load-bearing: glue at the very top of a page is discarded, so
-  // without a box in front of it the 2em would vanish and the title would sit
-  // hard against the top margin.
   pushBox(col, hpack([], "natural").box, env.size.baselineSkip, env.left);
   addVspace(col, 2 * em);
   pushCentred(col, ctx, block.title, env, sizes.LARGE, block.loc);
@@ -1197,7 +885,6 @@ function layoutAbstract(block: AbstractBlock, col: Column, ctx: LayoutContext, e
     block.loc,
   );
   pushGlue(col, 0.5 * em);
-  // `\quotation`: indented by `\leftmargin` on both sides, set `\small`.
   const quoted = listSpacing(ctx.design, 1).leftMargin;
   layoutBlocks(block.content, col, ctx, {
     ...env,
@@ -1241,30 +928,6 @@ function layoutToc(document: LatexDocument, col: Column, ctx: LayoutContext, env
   }
 }
 
-/**
- * The heading's title as a *table-of-contents entry*.
- *
- * A ToC entry is a **reference to** the heading, not a second occurrence of
- * it, and `entry.title` is the very same `Inline[]` the heading itself is set
- * from (`applySection` in `doc/build.ts` pushes the array, not a copy). So
- * everything in it that is an *occurrence* rather than *text* is dropped here
- * rather than copied through:
- *
- * - a `MarkerInline` — what `\label{k}` inside `\section{...}` leaves behind.
- *   Copied through, the ToC line carried a second `{kind:"marker"}` node, the
- *   page builder saw the name for the first time on the ToC's own page, and
- *   `\pageref{k}` then printed the ToC's page instead of the heading's.
- * - a `FootnoteInline`. It carries the note's number and marker, so copying it
- *   registered *one* note against *two* lines and the note's text was set at
- *   the foot of the ToC's page as well as the heading's. Real LaTeX does
- *   repeat the note in the ToC (a `\footnote` in a moving argument is a known
- *   trap authors reach for `\protect\footnotemark` to avoid); this engine
- *   sets it once, at the heading, and says so.
- *
- * `ReferenceInline`s are kept: `\ref` prints the same text wherever it is set,
- * and passing the very same object through means the resolution pass fills in
- * both appearances at once.
- */
 function tocTitle(entry: TocEntry, weight: "bold" | "regular", ctx: LayoutContext): Inline[] {
   const title: Inline[] = [];
   for (const inline of entry.title) {
@@ -1300,10 +963,6 @@ function pushTocEntry(
   const design = ctx.design;
   const size = design.sizes.normalsize;
   const { indent, numberWidth } = tocIndent(design, entry.level);
-  // `\l@section` sets its entries in `\bfseries` and puts 1em of space above
-  // them; `\l@subsection` and everything below it goes through
-  // `\@dottedtocline`, which sets `\normalfont` — plain, not bold. Verified
-  // against `article.cls` directly rather than assumed.
   const bold = entry.level === "section";
   if (bold) addVspace(col, design.sizes.normalsize.size, 1, 0);
 
@@ -1315,18 +974,8 @@ function pushTocEntry(
     }
   }
 
-  // `entry.title` is the very same inline list `applySection` built for the
-  // heading itself (doc/build.ts) — and headings are always bold in the body,
-  // regardless of level. The ToC's weight rule is different (only `section`
-  // is bold), so it must be set *explicitly* here, not merely added when
-  // `bold`: a `subsection` entry that only skipped adding bold would still
-  // carry the bold weight baked in from the heading it was copied from,
-  // which is exactly the bug this fixes (subsection/subsubsection entries
-  // rendering bold in the ToC).
   const tocWeight: "bold" | "regular" = bold ? "bold" : "regular";
   const title = tocTitle(entry, tocWeight, ctx);
-  // `allowFootnotes` is moot now that `tocTitle` drops footnotes outright, but
-  // it stays false: a ToC entry is never the right place for a note's text.
   const hlist = inlinesToHList(title, ctx, { size: size.size, at, allowFootnotes: false, prefix });
   while (hlist.length > 0 && (hlist[hlist.length - 1] as HNode).kind === "glue") hlist.pop();
 
@@ -1334,17 +983,6 @@ function pushTocEntry(
   const page = ctx.pageOf.get(entry.marker);
   const numberFace = resolveFace(ctx, { family: "serif", weight: "regular", slant: "upright" }, size.size);
   if (numberFace !== null) {
-    // `\nobreak ⟨connector⟩ \nobreak\hb@xt@\@pnumwidth{\hss #2}`: the folio is
-    // pinned to the right edge and never left alone on a line of its own.
-    //
-    // `\l@section`'s connector is plain `\hfil`. `\@dottedtocline`'s — every
-    // level below it — is `\leaders\hbox{...\hbox{.}...}\hfil`: a period
-    // repeated to fill whatever the glue resolves to. `buildDotLeader`
-    // approximates that (see its own doc comment for why it can only
-    // approximate) using the gap computed here on the assumption the entry
-    // sets on one line; when a title is too wide for that to hold, or there
-    // is no room for even one dot, it falls back to the same plain `\hfil`
-    // `\l@section` always uses.
     const titleWidth = measureNodes(hlist, "h").natural;
     const gap = measure - titleWidth - pnumWidth;
     const leader = bold ? null : buildDotLeader(numberFace, ctx.shaper, gap);
@@ -1367,39 +1005,6 @@ function pushTocEntry(
   for (const line of result.lines) pushBox(col, line, size.baselineSkip, env.left + indent);
 }
 
-/**
- * An approximation of `\@dottedtocline`'s connector — real TeX's
- * `\leaders\hbox{$\m@th\mkern\@dotsep mu\hbox{.}\mkern\@dotsep mu$}\hfil`
- * repeats that little box exactly as many times as fit the glue's *resolved*
- * width, which is only decided during justification, deep inside
- * `glue.ts`/`linebreak.ts` — files outside this chunk. This lays real period
- * glyphs at a fixed spacing instead, as many as comfortably fit under `width`
- * (the caller computes it assuming the entry sets on one line, true for
- * every entry in both golden fixtures) — then, critically, caps the run with
- * genuine order-1 (`\hfil`-strength) stretch, the same as the plain
- * connector this replaces, rather than a kern sized to make the total come
- * out exactly to `width`.
- *
- * That last part is not a style choice: a kern *exactly* filling the
- * estimate leaves the line with no forgiveness for the estimate being even a
- * fraction of a point off from what `breakParagraph` computes independently
- * for the same content, which surfaced as a real regression while building
- * this — a line coming back with nonzero badness made the breaker consider
- * hyphenating the title, and a title whose hyphenation was *considered* (even
- * though never taken) rendered as several adjacent glyph runs instead of one
- * word, in an otherwise unrelated golden line. Order-1 glue absorbs any such
- * slack at zero badness, exactly as `\hfil` always has, so this can only ever
- * add dots to the existing behaviour, never change how a line is chosen.
- *
- * `\@dotsep` is 4.5mu; taking 1mu as this face's `em/18` (`mu`'s usual
- * meaning relative to a text font's own quad, absent a loaded math font to
- * take it from) puts 0.25em of space on each side of a period, which is
- * where the ". . . . ." look comes from.
- *
- * Returns `null` when there is no room for even one dot, or the entry does
- * not fit on one line at all (`width <= 0`) — the caller then falls back to
- * plain glue, same as `\l@section`'s undotted connector.
- */
 function buildDotLeader(face: TextFace, shaper: Shaper, width: number): HNode[] | null {
   const dot = shapeRun(face, ".", shaper);
   const pad = 0.25 * face.size;
@@ -1413,9 +1018,6 @@ function buildDotLeader(face: TextFace, shaper: Shaper, width: number): HNode[] 
   return content;
 }
 
-// --- footnotes --------------------------------------------------------------
-
-/** `\@makefnmark` raises the mark in the note itself exactly as it does in the text. */
 function footnoteMarkBox(box: HBox, size: number): HBox {
   box.shift = -SUPERSCRIPT_RAISE * size;
   return box;
@@ -1430,7 +1032,6 @@ function prepareFootnote(note: FootnoteInline, ctx: LayoutContext): PreparedFoot
     measure: design.textWidth,
     left: 0,
     size,
-    // `\@makefntext` sets `\parindent 1em` inside the note.
     parIndent: em,
     parSkip: 0,
     parSkipStretch: 0,
@@ -1440,8 +1041,6 @@ function prepareFootnote(note: FootnoteInline, ctx: LayoutContext): PreparedFoot
     footnotesRefusedIn: "inside another footnote's text",
   };
 
-  // `\@makefntext` for `article`: `\noindent\hb@xt@1.8em{\hss\@makefnmark}`,
-  // so the mark hangs right-aligned in a fixed box and the text starts after it.
   const markFace = resolveFace(ctx, note.style.font, design.sizes.scriptsize.size);
   const markBox: HNode[] =
     markFace === null
@@ -1468,19 +1067,6 @@ function prepareFootnote(note: FootnoteInline, ctx: LayoutContext): PreparedFoot
   return { number: note.number, list: col.list, height: measureNodes(col.list, "v").natural, loc: note.loc };
 }
 
-// --- the figures, tables and bibliography work: floats, tables, images, bibliography ------------------------
-
-/*
- * The vertical list's side of the figures, tables and bibliography work's syntax half. Each of the
- * three capabilities below is a *seam*: this file works out what the material
- * is, how wide it may be and which faces are in force, then hands that to the
- * file whose chunk owns the capability. None of them can be filled in from
- * here, and none of them needs anything from here except through the callbacks
- * these context builders supply — deliberately, because a mutual import
- * between this file and `float.ts`/`table.ts` would be a real cycle.
- */
-
-/** Everything `layout/float.ts` needs, including this file's own setters. */
 function floatContext(ctx: LayoutContext, env: BlockEnv): FloatContext {
   return {
     design: ctx.design,
@@ -1496,17 +1082,12 @@ function floatContext(ctx: LayoutContext, env: BlockEnv): FloatContext {
       inlinesToHList(inlines, ctx, {
         size,
         at,
-        // A `\footnote` inside a float would have to be set at the foot of
-        // whatever page the float lands on, which is not known until the float
-        // is placed — LaTeX has the same problem and answers it with
-        // `\footnotetext` inside the float. Refused rather than misplaced.
         allowFootnotes: false,
         footnotesRefusedIn: "a float",
       }),
   };
 }
 
-/** Everything `layout/table.ts` needs, including this file's own setters. */
 function tableContext(ctx: LayoutContext, env: BlockEnv): TableContext {
   return {
     design: ctx.design,
@@ -1521,8 +1102,6 @@ function tableContext(ctx: LayoutContext, env: BlockEnv): TableContext {
       inlinesToHList(inlines, ctx, {
         size,
         at,
-        // Same reason as a float's: a note's text has nowhere to go from inside
-        // a cell, and LaTeX needs `\footnotemark`/`\footnotetext` there too.
         allowFootnotes: false,
         footnotesRefusedIn: "a table cell",
       }),
@@ -1535,16 +1114,10 @@ function tableContext(ctx: LayoutContext, env: BlockEnv): TableContext {
   };
 }
 
-/**
- * Everything `layout/math.ts` needs for one run. `face` is the **text** face the
- * run sits in — math is set in MathJax's own faces, and this one is here purely
- * to supply the x-height and size that turn MathJax's `ex` into points.
- */
 function mathContext(ctx: LayoutContext, face: TextFace): MathContext {
   return { renderer: ctx.math, face, diagnostics: ctx.diagnostics, reported: ctx.reportedMath };
 }
 
-/** A display's context: a run's, plus the measure it is centred in and a shaper for its number. */
 function displayMathContext(ctx: LayoutContext, face: TextFace, env: BlockEnv): DisplayMathContext {
   return {
     ...mathContext(ctx, face),
@@ -1553,17 +1126,12 @@ function displayMathContext(ctx: LayoutContext, face: TextFace, env: BlockEnv): 
       inlinesToHList(inlines, ctx, {
         size: env.size.size,
         at,
-        // An equation number is `(3)`. There is no `\footnote` in it, and the
-        // material does not come from the document at all — it is generated
-        // from a counter — so nothing is being refused here that an author
-        // could have written.
         allowFootnotes: false,
         footnotesRefusedIn: "an equation number",
       }),
   };
 }
 
-/** Everything `src/image/` needs to place one graphic. */
 function imageContext(ctx: LayoutContext, size: number, measure: number): ImageContext {
   return {
     design: ctx.design,
@@ -1576,28 +1144,12 @@ function imageContext(ctx: LayoutContext, size: number, measure: number): ImageC
   };
 }
 
-/**
- * A list of blocks as vertical material of its own — a float's content, and
- * whatever else a seam needs set without knowing how this file sets things.
- *
- * A fresh `Column`, not the one being built: the material is going into a box
- * that will be placed somewhere else entirely, so it must not inherit the
- * running `\prevdepth` or contribute interline glue to the main list.
- */
 function setBlocksAsVList(blocks: readonly Block[], ctx: LayoutContext, env: BlockEnv, measure: number): VList {
   const col = newColumn(ctx.design);
   layoutBlocks(blocks, col, ctx, { ...env, measure, left: 0 });
   return col.list;
 }
 
-/**
- * A float: prepared, parked under a marker, and left for the page builder.
- *
- * The `Marker` node is the whole mechanism. It costs no height, so a document
- * whose floats are all deferred sets exactly as it would with the floats
- * removed, and it records *where the author wrote the float*, which is what
- * `[h]` means and the line a float must never be placed above.
- */
 function layoutFloat(block: FloatBlock, col: Column, ctx: LayoutContext, env: BlockEnv): void {
   const prepared = prepareFloat(block, floatContext(ctx, env));
   if (prepared === null) return;
@@ -1609,78 +1161,21 @@ function layoutFloat(block: FloatBlock, col: Column, ctx: LayoutContext, env: Bl
 function layoutTable(block: TableBlock, col: Column, ctx: LayoutContext, env: BlockEnv): void {
   const box = setTable(block, tableContext(ctx, env));
   if (box === null) return;
-  // `\@tabular` puts a table in a box of its own and the surrounding vertical
-  // list appends it like any other; the space around it is the paragraph
-  // spacing already in force, which is why nothing is added here.
   pushBox(col, box, env.size.baselineSkip, env.left);
 }
 
-/**
- * `\[…\]`, `equation`, `align` — a display, centred in the measure with its
- * number at the right-hand margin, and `\abovedisplayskip`/`\belowdisplayskip`
- * around it.
- *
- * `addVspace` rather than `pushGlue` for the space above, so a display that
- * follows a list or a heading gets *the larger* of the two skips rather than
- * both — the same collapsing LaTeX's own `\addvspace` does, and the reason a
- * display after an `itemize` does not float half an inch down the page.
- *
- * The whole environment goes to the renderer as one run and comes back as one
- * box, which is why nothing here loops over `block.lines`: the alignment points
- * of an `align` are MathJax's to resolve, and splitting the source into lines
- * would discard them. `block.lines` is read only for the numbering.
- */
 function layoutDisplayMath(block: DisplayMathBlock, col: Column, ctx: LayoutContext, env: BlockEnv): void {
-  // The document's normal face at the block's size: a display is set in
-  // `\normalfont` regardless of what the surrounding paragraph was doing, and
-  // that is also the face whose x-height sizes the formula.
   const face = resolveFace(ctx, DEFAULT_TEXT_STYLE.font, env.size.size);
   if (face === null) return;
 
   const set = setDisplayMath(block, displayMathContext(ctx, face, env));
-  // `null` means the run was refused, and `layout/math.ts` has already said why.
-  // Nothing is appended — not even the surrounding skips, because a gap where a
-  // formula should be reads as deliberate white space rather than as a hole.
   if (set === null) return;
 
   addVspace(col, ABOVE_DISPLAY_SKIP.natural, ABOVE_DISPLAY_SKIP.stretch, ABOVE_DISPLAY_SKIP.shrink);
-  // A display is one box in the vertical list, exactly as a `tabular` is, so it
-  // is appended with the ordinary interline glue rule and the page builder never
-  // learns that mathematics exists.
   pushBox(col, set.box, env.size.baselineSkip, env.left);
   pushGlue(col, BELOW_DISPLAY_SKIP.natural, BELOW_DISPLAY_SKIP.stretch, BELOW_DISPLAY_SKIP.shrink);
 }
 
-/**
- * The reference list. `BibliographyBlock.content` is ordinary blocks, produced
- * by `doc/bib.ts` — so there is no bibliography *content* layout
- * here at all, by design: a numbered reference list is paragraphs with a
- * hanging label, and this file already sets those through the ordinary `list`
- * arm (`referenceList` in `doc/bib.ts` hands back an `enumerate`).
- *
- * What *is* this function's job: the label column's width.
- * `\begin{thebibliography}{widestLabel}`'s argument is the widest label real
- * LaTeX will print, and `\thebibliography`'s own definition
- * (`\settowidth\labelwidth{\@biblabel{#1}}`) sizes `\labelwidth` — and so
- * `\leftmargin` — from it. `doc/build.ts` already parses that argument into
- * `block.widestLabel`; nothing read it before this, so `layoutList`'s
- * `enumerate` arm sized the column off `listSpacing`'s fixed per-depth table
- * instead, which is only right by coincidence for one- and two-digit labels.
- *
- * The fix measures `[widestLabel]` — brackets included, because
- * `\@biblabel{#1}` prints `[#1]` and the brackets are part of the width being
- * reserved — exactly as `layout/table.ts`'s `measureColumns` measures a
- * column: shape it as one unbroken horizontal list and take its natural
- * width. That width plus `\labelsep` becomes *this* list's `leftMargin`,
- * passed down as `layoutList`'s override rather than folded into
- * `listSpacing`, which stays exactly as every other list (`itemize`,
- * `enumerate`, `description`) already uses it — none of those carry a
- * declared widest label, and their fixed margins are correct LaTeX.
- *
- * `widestLabel: null` — no argument, or an empty one — measures nothing and
- * keeps today's fixed geometry, because measuring an empty string would give
- * a zero-width column and jam the numbers straight into the text.
- */
 function layoutBibliography(block: BibliographyBlock, col: Column, ctx: LayoutContext, env: BlockEnv): void {
   if (block.content.length === 0) return;
 
@@ -1690,11 +1185,6 @@ function layoutBibliography(block: BibliographyBlock, col: Column, ctx: LayoutCo
     return;
   }
 
-  // `block.content` is exactly `[referenceHeading(...), referenceList(...)]`
-  // (see `doc/bib.ts`'s `formatBibliography`) — a "References" heading and
-  // the one `list` block whose column this measurement is for. Everything
-  // that is not that list goes through the ordinary dispatcher unchanged;
-  // only the list gets the measured override.
   for (const child of block.content) {
     if (!spend(ctx.budget)) return;
     if (child.kind === "list") {
@@ -1706,15 +1196,6 @@ function layoutBibliography(block: BibliographyBlock, col: Column, ctx: LayoutCo
   }
 }
 
-/**
- * Measure `\begin{thebibliography}{widestLabel}`'s argument the way it will
- * actually print — `[999]`, not `999` — by shaping it as one unbroken
- * horizontal list and taking its natural width, exactly as `layout/table.ts`'s
- * `measureColumns` measures a column's widest cell. One `spend` charges the
- * measurement so a pathological `{...}` argument cannot be measured for free;
- * `null` (budget exhausted, or nothing shaped) tells the caller to fall back
- * to the fixed geometry rather than treat an empty measurement as zero width.
- */
 function measureWidestLabel(widestLabel: string, ctx: LayoutContext, env: BlockEnv, at: SourceRef): number | null {
   if (!spend(ctx.budget)) return null;
   const inline: Inline = { kind: "text", text: `[${widestLabel}]`, style: DEFAULT_TEXT_STYLE, loc: at };
@@ -1728,15 +1209,6 @@ function measureWidestLabel(widestLabel: string, ctx: LayoutContext, env: BlockE
   return measureNodes(nodes, "h").natural;
 }
 
-/**
- * `\listoffigures` / `\listoftables`, set exactly as the table of contents is.
- *
- * `article.cls` defines `\l@figure` as `\@dottedtocline{1}{1.5em}{2.3em}` —
- * the same indent and number width as `\l@subsection`, and the same dotted
- * connector — so the entries go through the ToC's own entry setter at that
- * level rather than through a second implementation of the same thing. The
- * *heading* is a `\section*`, as `\listoffigures` writes it.
- */
 function layoutFloatList(
   document: LatexDocument,
   floatClass: FloatClass,
@@ -1774,17 +1246,9 @@ function layoutFloatList(
   }
 }
 
-/**
- * A float-list entry as a ToC entry. `subsection` is not a claim that a caption
- * is a subsection: it is the level whose `\@dottedtocline` parameters
- * `\l@figure` shares (see `layoutFloatList`), and the only thing `pushTocEntry`
- * reads the level for.
- */
 function floatListEntry(entry: FloatListEntry): TocEntry {
   return { level: "subsection", number: entry.number, title: entry.title, marker: entry.marker };
 }
-
-// --- the dispatcher ---------------------------------------------------------
 
 function layoutBlocks(blocks: readonly Block[], col: Column, ctx: LayoutContext, env: BlockEnv): void {
   for (let i = 0; i < blocks.length; i++) {
@@ -1793,12 +1257,6 @@ function layoutBlocks(blocks: readonly Block[], col: Column, ctx: LayoutContext,
     if (i > 0 && block.kind === "paragraph" && (blocks[i - 1] as Block).kind === "paragraph") {
       pushGlue(col, env.parSkip, env.parSkipStretch, env.parSkipShrink);
     }
-    // `\paragraph` is a run-in heading (see `layoutRunInParagraph`'s doc
-    // comment): when a paragraph genuinely follows, the two merge into one
-    // set of lines instead of the title getting a line to itself. Anything
-    // else following (nothing, a list, another heading) has no paragraph to
-    // run into, so `layoutBlock` below falls through to the ordinary,
-    // own-line `layoutHeading` — the same rendering used before this fix.
     if (block.kind === "heading" && block.level === "paragraph") {
       const next = blocks[i + 1];
       if (next !== undefined && next.kind === "paragraph") {
@@ -1812,18 +1270,6 @@ function layoutBlocks(blocks: readonly Block[], col: Column, ctx: LayoutContext,
   }
 }
 
-/**
- * **Adding a block kind starts here.** Every arm either produces vertical
- * material or reports why it cannot, and the `default` at the foot assigns the
- * block to `never` — so a new `Block` member in `doc/model.ts` is a typecheck
- * error in this switch rather than content that silently vanishes (D38).
- *
- * That `never` is not decoration. Before chunk 40.4 this comment claimed the
- * same guarantee and there was no `default` at all, which does not produce one:
- * a `switch` statement whose arms return `void` is exhaustive to nobody. Brief
- * 40's `displaymath` was added to the union, matched nothing here, and set
- * nothing at all with not one diagnostic to show for it.
- */
 function layoutBlock(block: Block, col: Column, ctx: LayoutContext, env: BlockEnv): void {
   switch (block.kind) {
     case "paragraph":
@@ -1831,9 +1277,6 @@ function layoutBlock(block: Block, col: Column, ctx: LayoutContext, env: BlockEn
       return;
     case "heading":
       layoutHeading(block, col, ctx, env);
-      // `\@afterheading`. A `\label` may sit between the heading and the text
-      // it belongs to, which is why the flag rides on the column and is only
-      // cleared by material that actually sets something.
       col.suppressIndent = true;
       return;
     case "marker":
@@ -1856,10 +1299,6 @@ function layoutBlock(block: Block, col: Column, ctx: LayoutContext, env: BlockEn
       layoutTitle(block, col, ctx, env);
       return;
     case "toc":
-      // Only `buildVerticalList` has the document — and therefore `document.toc`
-      // — in scope, so it intercepts the top-level case before dispatching here.
-      // Anything reaching this arm is a `\tableofcontents` nested inside another
-      // block, which is refused rather than dropped (D38).
       ctx.diagnostics.push(
         warning(
           "unsupported",
@@ -1889,24 +1328,6 @@ function layoutBlock(block: Block, col: Column, ctx: LayoutContext, env: BlockEn
       layoutBibliography(block, col, ctx, env);
       return;
     case "caption":
-      /*
-       * A caption is set as part of the float that owns it, so this arm is not
-       * the path a well-formed document takes: `doc/build.ts` only ever builds
-       * a `CaptionBlock` inside a `FloatBlock.content`, and chunk 39.4's
-       * `prepareFloat` sets that content itself. The arm exists because the
-       * dispatcher is exhaustive by contract (a new `Block` member must be
-       * handled here, not defaulted away) and because `FloatContext.setBlocks`
-       * hands float content straight back to this dispatcher.
-       *
-       * Chunk 39.4 has since landed and took the other of the two designs it
-       * was offered: `prepareFloat` sets captions itself and splits the float's
-       * content around them, because `\@makecaption` centres a one-line caption
-       * and only line-breaks a longer one — a branch that has to be taken after
-       * measuring, which a dispatcher handing back a finished vertical list
-       * cannot do. So no caption reaches this arm from a well-formed document,
-       * and it stays what it always was: the refusal that keeps a stray one
-       * from being dropped in silence.
-       */
       ctx.diagnostics.push(
         warning(
           "unsupported",
@@ -1917,10 +1338,6 @@ function layoutBlock(block: Block, col: Column, ctx: LayoutContext, env: BlockEn
       );
       return;
     case "listof":
-      // Only `buildVerticalList` has `document.floatList` in scope, so it
-      // intercepts the top-level case before dispatching here — exactly as it
-      // does for `toc`. Anything reaching this arm is nested inside another
-      // block, which is refused rather than dropped (D38).
       ctx.diagnostics.push(
         warning(
           "unsupported",
@@ -1931,17 +1348,6 @@ function layoutBlock(block: Block, col: Column, ctx: LayoutContext, env: BlockEn
       );
       return;
     default: {
-      /*
-       * The claim in this function's doc comment used to be false, and a whole
-       * chunk was spent on the consequence. Every arm returns `void`, so an
-       * unmatched `block.kind` simply fell out of the switch — which is how
-       * `displaymath` was added to the `Block` union with no arm here, no
-       * typecheck error, and every display equation vanishing from every
-       * document in silence (D38's exact failure mode).
-       *
-       * Assigning to `never` is what makes the claim true: a new `Block` member
-       * with no arm above is now a compile error at this line. Keep it.
-       */
       const unhandled: never = block;
       throw new Error(`layout: unhandled block kind ${String((unhandled as { kind: string }).kind)}`);
     }
@@ -1972,9 +1378,6 @@ export function buildVerticalList(document: LatexDocument, ctx: LayoutContext): 
     if (i > 0 && block.kind === "paragraph" && (document.blocks[i - 1] as Block).kind === "paragraph") {
       pushGlue(col, env.parSkip, env.parSkipStretch, env.parSkipShrink);
     }
-    // Same run-in merge `layoutBlocks` does below — duplicated rather than
-    // shared because this loop also owns the `toc` interception `layoutBlocks`
-    // does not need (only the top level can see `document.toc`).
     if (block.kind === "heading" && block.level === "paragraph") {
       const next = document.blocks[i + 1];
       if (next !== undefined && next.kind === "paragraph") {

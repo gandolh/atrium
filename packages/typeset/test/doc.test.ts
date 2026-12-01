@@ -14,14 +14,6 @@ import type {
 } from "../src/doc/index.ts";
 import type { Diagnostic } from "../src/diagnostics.ts";
 
-/**
- * The document model: blocks, inlines, counters, labels.
- *
- * Nearly every test goes through `buildDocument` with a whole (tiny) document
- * rather than through the walker directly, because the preamble/body split and
- * the reference pass are part of what is being asserted.
- */
-
 function build(body: string, preamble = ""): BuildResult {
   const source = `\\documentclass{article}\n${preamble}\\begin{document}\n${body}\n\\end{document}\n`;
   return buildDocument({ "main.tex": source }, "main.tex");
@@ -37,7 +29,6 @@ function blocks(body: string, preamble = ""): Block[] {
   return result.document.blocks;
 }
 
-/** Every character a block would set, ignoring style — enough for most assertions. */
 function textOf(nodes: readonly Inline[]): string {
   let out = "";
   for (const node of nodes) {
@@ -79,8 +70,6 @@ function paragraphs(body: string): string[] {
 function codes(diagnostics: readonly Diagnostic[]): string[] {
   return diagnostics.map((d) => d.code ?? "?");
 }
-
-// --- text -------------------------------------------------------------------
 
 test("prose becomes one paragraph per blank line", () => {
   assert.deepEqual(paragraphs("one two\n\nthree"), ["one two", "three"]);
@@ -159,8 +148,6 @@ test("\\noindent suppresses the indent of the paragraph it opens", () => {
   assert.equal(second!.indent, true);
 });
 
-// --- structure --------------------------------------------------------------
-
 test("sections number and nest, and reset their subordinates", () => {
   const headings = blocks("\\section{A}\\subsection{A1}\\subsubsection{A1a}\\section{B}\\subsection{B1}").filter(
     (b): b is HeadingBlock => b.kind === "heading",
@@ -226,9 +213,6 @@ test("a description item's term is its label", () => {
 });
 
 test("a nested list is found inside the preceding \\item's gobbled argument", () => {
-  // The parser's `\item` signature swallows everything up to the next
-  // `\item`/`\end`, nested environments included — walking only the outer
-  // environment's `body` would miss this one entirely.
   const [outer] = blocks(
     "\\begin{itemize}\\item one\\begin{itemize}\\item deep\\end{itemize}\\item two\\end{itemize}",
   ) as ListBlock[];
@@ -305,8 +289,6 @@ test("\\newpage becomes a page break block", () => {
   assert.equal(blocks("a\\newpage b")[1]!.kind, "pagebreak");
 });
 
-// --- cross-references -------------------------------------------------------
-
 test("\\ref resolves a label defined earlier", () => {
   assert.deepEqual(paragraphs("\\section{A}\\label{a}\n\ntext \\ref{a}"), ["text 1"]);
 });
@@ -321,10 +303,6 @@ test("\\label inside an enumerate item refers to the item, not the section", () 
 });
 
 test("\\ref to a nested enumerate item follows \\p@enumN, which parenthesises nothing at level 2", () => {
-  // `classes.dtx`: `\p@enumii{\theenumi}`, `\p@enumiii{\theenumi(\theenumii)}`,
-  // `\p@enumiv{\p@enumiii\theenumiii}`. The parentheses at level 2 belong to
-  // `\labelenumii` — what the item prints in its own margin — and to the
-  // *prefix* `\p@enumiii`, never to a reference that stops at level 2.
   const two = build(
     "\\begin{enumerate}\\item a\n\\begin{enumerate}\\item b\\label{deep}\\end{enumerate}\\end{enumerate}\n\n\\ref{deep}",
   );
@@ -378,8 +356,6 @@ test("a \\pageref whose marker never reaches a page is reported, not left silent
   assert.deepEqual(codes(extra), ["undefined-reference"]);
 });
 
-// --- files ------------------------------------------------------------------
-
 test("\\input splices another file in, with its macros in scope afterwards", () => {
   const result = buildDocument(
     {
@@ -406,11 +382,6 @@ test("a file that includes itself is stopped rather than looping", () => {
     { "main.tex": "\\documentclass{article}\\begin{document}\\input{main}\\end{document}" },
     "main.tex",
   );
-  // `syntax`, not `budget-exceeded`: a self-including file is a malformed
-  // document, not an exhausted resource. Borrowing the budget code told the
-  // writer the wrong thing, and — because compile() latched "already reported"
-  // off that code — could suppress a real budget exhaustion later in the same
-  // run, silently truncating the document with nothing to say why.
   const hit = result.diagnostics.find((d) => d.construct === "\\input");
   assert.ok(
     hit !== undefined,
@@ -426,19 +397,6 @@ test("a missing entrypoint is a diagnostic, not a throw", () => {
   assert.deepEqual(codes(result.diagnostics), ["missing-file"]);
 });
 
-// --- the loud-failure contract ----------------------------------------------
-
-/*
- * These two asserted, until chunk 40.3, that *all* math reported `unsupported`
- * — the placeholder the engine foundation left behind. The math work landed and math is
- * implemented, so the assertions now check the behaviour that replaced it: a
- * math run becomes a typed node carrying its TeX, and only a construct outside
- * the declared scope still reports `unsupported` (D41 §5). They are not
- * relaxed: each still pins a file, a line and a construct on the diagnostic,
- * because the position contract is what they were really guarding.
- *
- * `test/math-contract.test.ts` is where the In/Out inventory lives.
- */
 test("inline math becomes a math inline carrying its source, with a file and a line", () => {
   const result = build("before $x^2$ after");
   assert.deepEqual(codes(result.diagnostics), []);
@@ -451,9 +409,6 @@ test("inline math becomes a math inline carrying its source, with a file and a l
 });
 
 test("a math construct outside the declared math scope is still unsupported, with a file and a line", () => {
-  // `\mathfrak` needs a fraktur face this engine does not ship, so it is on
-  // the Out list — real LaTeX, declined, which is `unsupported` and never
-  // `undefined-command` (D38).
   const result = build("before $\\mathfrak{g}$ after");
   const [diagnostic] = result.diagnostics;
   assert.equal(diagnostic!.code, "unsupported");
@@ -472,18 +427,11 @@ test("display math becomes a display block, and \\[...\\] is what names it", () 
 });
 
 test("an unimplemented environment is `unsupported`, an unknown one is `undefined-environment`", () => {
-  // `tabular` used to be this exemplar: chunk 39.3 implemented it for real,
-  // so a valid one (as this fixture is) now sets quietly instead. `longtable`
-  // is still genuinely unsupported.
   assert.deepEqual(codes(build("\\begin{longtable}{ll}a\\end{longtable}").diagnostics), ["unsupported"]);
   assert.deepEqual(codes(build("\\begin{frobnicate}a\\end{frobnicate}").diagnostics), ["undefined-environment"]);
 });
 
 test("an unimplemented command is `unsupported`, an unknown one is `undefined-command`", () => {
-  // `\includegraphics` used to be this exemplar: chunk 39.2 implemented it
-  // for real, so it now produces no document-layer diagnostic at all (the
-  // image is decoded and placed at layout time instead). `\textsc` is still
-  // genuinely unsupported.
   assert.deepEqual(codes(build("\\textsc{s}").diagnostics), ["unsupported"]);
   assert.deepEqual(codes(build("\\frobnicate{x}").diagnostics), ["undefined-command"]);
 });
@@ -509,17 +457,6 @@ test("a class other than article is unsupported", () => {
 });
 
 test("every unsupported diagnostic carries a file, a line and the construct", () => {
-  // The fixture keeps `\includegraphics` and `tabular` for historical
-  // continuity, but neither contributes an `unsupported` diagnostic here any
-  // more: both are chunk 39.2/39.3 constructs that are genuinely implemented
-  // now (a valid, single-cell `tabular` sets quietly; a bare `\includegraphics{a}`
-  // is only wrong at layout time, over a missing file, which this
-  // document-layer-only `build()` never reaches). The math exemplar had to be
-  // swapped for the same reason at chunk 40.3: a bare `$x$` is implemented
-  // now, so it was replaced by `$\mathfrak{g}$` — still math, still one
-  // `unsupported`, but the one the math work actually declines (a math alphabet
-  // needing a face this engine does not ship). Only that, `\textsc` and
-  // `\hspace` are still unimplemented, so the count is 3, not 5.
   const result = build(
     "\\includegraphics{a}\n\\begin{tabular}{l}x\\end{tabular}\n$\\mathfrak{g}$\n\\textsc{s}\n\\hspace{1cm}",
   );

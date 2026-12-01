@@ -10,14 +10,6 @@ import { RateGate } from "../src/features/lookup/lookup-http.js";
 import { clearLookupCaches } from "../src/features/lookup/service.js";
 import { buildTestApp, type TestApp } from "./harness.js";
 
-/**
- * Look up on request. Every source is mocked: `fetch` is swapped
- * for a dispatcher keyed on hostname that THROWS on any host it was not given,
- * so a missed stub fails the test instead of reaching the network.
- */
-
-// --- The fake network --------------------------------------------------------
-
 type Handler = (url: URL, init: RequestInit | undefined) => Response | Promise<Response>;
 
 interface Sent {
@@ -46,8 +38,6 @@ const image = (bytes: Buffer) =>
   new Response(new Uint8Array(bytes), { status: 200, headers: { "content-type": "image/png" } });
 const timeout = () => Promise.reject(new DOMException("The operation was aborted due to timeout", "TimeoutError"));
 
-// --- MusicBrainz and Open Library fixtures -----------------------------------
-
 const CANONICAL = "833f00e1-0000-4000-8000-000000000001";
 const REMIX = "39b7ae7d-0000-4000-8000-000000000002";
 const VINYL = "aaaaaaaa-0000-4000-8000-000000000003";
@@ -72,11 +62,6 @@ function release(
   };
 }
 
-/**
- * Shaped like MusicBrainz's real answer for "get lucky" by Daft Punk on
- * 2026-10-28: a remix scores 100 on one release, the album recording scores
- * 72 on dozens.
- */
 const MB_RECORDINGS = {
   created: "2026-10-28T00:00:00.000Z",
   count: 3,
@@ -136,8 +121,6 @@ const OL_DOCS = {
   ],
 };
 
-// --- Library rows ------------------------------------------------------------
-
 async function seed(
   id: string,
   format: FileType,
@@ -180,8 +163,6 @@ async function writeCover(id: string): Promise<Buffer> {
 }
 
 const row = (id: string) => knex("books").where({ id }).first();
-
-// --- The suite ---------------------------------------------------------------
 
 describe("the rate gate", () => {
   it("spaces request starts a second apart, concurrent callers included", async () => {
@@ -537,8 +518,6 @@ describe("Look up", () => {
   });
 
   it("never runs on upload", async () => {
-    // Uploads read the file only (extract.service.ts); a stray lookup would
-    // hit the fake network, which has no routes here and would throw.
     const boundary = "----lookupboundary";
     const payload = Buffer.concat([
       Buffer.from(

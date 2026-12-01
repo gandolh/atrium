@@ -103,12 +103,6 @@ export const playerSchema = z.object({
 export type Player = z.infer<typeof playerSchema>;
 export const playerListSchema = z.array(playerSchema);
 
-/**
- * What the bot is told to do, down the long-poll. `id` is the poll cursor.
- * The keys are in the order the server writes them (the stored command, then
- * `id` and `guildId`), because the reply is encoded in the schema's order and
- * just-a-bot reads these bytes.
- */
 const commandBase = { id: z.number().int(), guildId: discordIdSchema };
 export const botCommandSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("join"), channelId: discordIdSchema, ...commandBase }),
@@ -216,7 +210,6 @@ export type BotAdvanceResponse = z.infer<typeof botAdvanceResponseSchema>;
 
 const collator = new Intl.Collator("en", { sensitivity: "base", numeric: true });
 
-/** Empty values sort after every present one. */
 function compareText(a: string | null, b: string | null): number {
   const left = a?.trim() ?? "";
   const right = b?.trim() ?? "";

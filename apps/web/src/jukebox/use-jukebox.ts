@@ -14,25 +14,10 @@ import {
   removeQueueEntry,
 } from "./jukebox-api";
 
-/**
- * Data for the Jukebox (D56, D57). Atrium owns every Player and the
- * page polls it: the bot is steered by commands atrium queues, so what this
- * page shows is atrium's view, not a stream from Discord.
- *
- * Players are not per profile. Every profile on every account sees and steers
- * the same Players, so the key carries no profile id.
- */
 export const jukeboxPlayersKey = ["jukebox", "players"] as const;
 
-/** How often the page asks for the Players while it is open and visible (D57: 1 to 2 s). */
 const POLL_MS = 1_500;
 
-/**
- * The Players. `poll` is the Jukebox page itself. React Query's default
- * `refetchIntervalInBackground: false` stops the polling while the tab is
- * hidden. Without `poll` (the home grid's "Add to Discord queue") one fetch
- * is enough: the list of guilds barely changes.
- */
 export function useJukeboxPlayers({ poll }: { poll: boolean }) {
   return useQuery({
     queryKey: jukeboxPlayersKey,
@@ -43,10 +28,6 @@ export function useJukeboxPlayers({ poll }: { poll: boolean }) {
   });
 }
 
-/**
- * A write that answers with the new `Player`: put it straight into the cache,
- * so the change shows before the next poll.
- */
 function usePlayerWrite<A>(write: (guildId: string, args: A) => Promise<Player>) {
   const qc = useQueryClient();
   return useMutation({
@@ -58,8 +39,6 @@ function usePlayerWrite<A>(write: (guildId: string, args: A) => Promise<Player>)
           : [...(players ?? []), player],
       );
     },
-    // A refused control (the bot just went offline) means the cached Player
-    // is out of date: fetch it again rather than waiting for the poll.
     onError: () => void qc.invalidateQueries({ queryKey: jukeboxPlayersKey }),
   });
 }
@@ -74,7 +53,6 @@ export const useMoveInQueue = () =>
   );
 export const useClearQueue = () => usePlayerWrite((guildId: string, _: undefined) => clearQueue(guildId));
 
-/** What a failed Jukebox write tells the person. */
 export function jukeboxErrorMessage(error: unknown): string {
   if (error instanceof ApiError) {
     const code = (error.body as { error?: unknown } | undefined)?.error;
@@ -87,7 +65,6 @@ export function jukeboxErrorMessage(error: unknown): string {
   return "Couldn't reach atrium. Try again.";
 }
 
-/** The Playlist (D56): every song in the library, in the order a Player walks it. */
 export function usePlaylist(): { tracks: LibraryBook[]; isLoading: boolean; isError: boolean } {
   const { books, isLoading, isError } = useLibraryList("recent");
   const tracks = useMemo(
@@ -110,11 +87,6 @@ function playlistKey(book: LibraryBook) {
   };
 }
 
-/**
- * Where the current Track is, in milliseconds. While playing it moves on from
- * the bot's last measurement (`positionMs` at `positionAt`) between polls, so
- * the bar runs smoothly; paused or idle it holds.
- */
 export function useLivePosition(player: Player | undefined): number {
   const playing = player?.state === "playing";
   const [now, setNow] = useState(() => Date.now());

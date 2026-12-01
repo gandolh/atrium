@@ -65,13 +65,6 @@ function attribute(tag: string, name: string): string | null {
   return match === null ? null : (match[1] ?? null);
 }
 
-/**
- * A length MathJax wrote as `ex`. A bare `0` is accepted because that is what
- * it emits for an empty run's `vertical-align`, and `0ex` and `0` are the same
- * length; any *other* unit is refused rather than reinterpreted, because
- * treating an unknown unit as `ex` is exactly the silent wrong answer this
- * engine promises not to produce.
- */
 function readExLength(raw: string | null): number | null {
   if (raw === null) return null;
   const value = raw.trim();
@@ -114,9 +107,6 @@ export function readMathGeometry(svg: string, at: SourceRef): MathGeometryResult
 
   const style = attribute(attributes, "style") ?? "";
   const verticalAlignRaw = /vertical-align\s*:\s*([^;]+)/.exec(style);
-  // No `vertical-align` at all is not a failure: absent, CSS means the baseline,
-  // which is what `0` says here. MathJax emits `vertical-align: 0;` for an empty
-  // run, so this branch is a contract with CSS rather than a fallback guess.
   const verticalAlignEx = verticalAlignRaw === null ? 0 : readExLength(verticalAlignRaw[1] ?? null);
   const widthEx = readExLength(attribute(attributes, "width"));
   const heightEx = readExLength(attribute(attributes, "height"));

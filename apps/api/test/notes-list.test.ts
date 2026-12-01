@@ -4,11 +4,6 @@ import { writeFileSync } from "node:fs";
 import { knex } from "../src/db/knex.js";
 import { buildTestApp, type TestApp } from "./harness.js";
 
-// `GET /notes` selected every column, ink included, and JSON-parsed
-// each notebook only to count its pages; the profile-delete checks reused the
-// same query to count notes. The list now counts pages in SQL, and the checks
-// call a count.
-
 const page = { strokes: [], texts: [], template: "blank" };
 
 describe("the notes list never loads the ink", () => {
@@ -34,7 +29,6 @@ describe("the notes list never loads the ink", () => {
       payload: { pages: [page, page, page] },
     });
     await post("One page");
-    // Stored data the app would never write, which `parsePages` reads as zero pages.
     const at = "2026-01-01T00:00:00.000Z";
     await knex("notes").insert([
       { id: "malformed", profile_id: profileId, title: "Malformed", data: "{not json", created_at: at, updated_at: at },

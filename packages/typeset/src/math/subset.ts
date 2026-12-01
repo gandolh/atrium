@@ -95,7 +95,6 @@ export const ALLOWED_ELEMENTS: ReadonlySet<string> = new Set([
   "munderover",
 ]);
 
-/** Token elements: the ones whose `data-latex` can name a bare symbol. */
 const TOKEN_ELEMENTS: ReadonlySet<string> = new Set(["mi", "mn", "mo"]);
 
 /**
@@ -109,22 +108,17 @@ const TOKEN_ELEMENTS: ReadonlySet<string> = new Set(["mi", "mn", "mo"]);
  * both inline and display style".
  */
 export const ALLOWED_COMMANDS: ReadonlySet<string> = new Set([
-  // Fractions and binomials.
   "\\frac",
   "\\dfrac",
   "\\tfrac",
   "\\binom",
   "\\dbinom",
   "\\tbinom",
-  // Radicals.
   "\\sqrt",
-  // Limit placement on big operators.
   "\\limits",
   "\\nolimits",
-  // Over- and underbraces.
   "\\overbrace",
   "\\underbrace",
-  // Accents.
   "\\hat",
   "\\widehat",
   "\\tilde",
@@ -144,7 +138,6 @@ export const ALLOWED_COMMANDS: ReadonlySet<string> = new Set([
   "\\check",
   "\\breve",
   "\\mathring",
-  // Delimiters that grow.
   "\\left",
   "\\right",
   "\\middle",
@@ -164,25 +157,14 @@ export const ALLOWED_COMMANDS: ReadonlySet<string> = new Set([
   "\\Bigm",
   "\\biggm",
   "\\Biggm",
-  // Math alphabets — the five the scope names, plus `\boldsymbol`, which the
-  // owner admitted on 2026-08-29 as common enough in ordinary papers to be
-  // worth the widening. `\mathsf`, `\mathtt` and `\mathfrak` are real and
-  // render fine, and stay refused: the In list is an allowlist ("and nothing
-  // beyond it"), and widening it is a decision for whoever owns the brief, not
-  // for the gate.
   "\\mathbb",
   "\\mathcal",
   "\\mathrm",
   "\\mathbf",
   "\\mathit",
   "\\boldsymbol",
-  // Style selection. `\displaystyle` is admitted for the same reason as
-  // `\boldsymbol`: an ordinary paper reaches for it constantly to get a
-  // full-size fraction or sum inline. Its siblings stay refused.
   "\\displaystyle",
-  // Text inside math.
   "\\text",
-  // Explicit spacing — implied by the amsmath subset the In list admits.
   "\\,",
   "\\:",
   "\\;",
@@ -196,7 +178,6 @@ export const ALLOWED_COMMANDS: ReadonlySet<string> = new Set([
   "\\negthinspace",
   "\\negmedspace",
   "\\negthickspace",
-  // Equation numbering, for the display environments.
   "\\notag",
   "\\nonumber",
 ]);
@@ -221,19 +202,6 @@ export const ALLOWED_ENVIRONMENTS: ReadonlySet<string> = new Set([
   "array",
 ]);
 
-/**
- * The text-mode gap, measured rather than guessed. MathJax's `textmacros`
- * package gives `\text{}` the accent commands (`\'`, `` \` ``, `\^`, `\"`,
- * `\~`, `\=`, `\.`, `\u`, `\v`) and stops there — the ligature and
- * special-letter macros, the remaining accents and the symbol macros are all
- * undefined inside it.
- *
- * Every one of them is real LaTeX, so every one of them is `unsupported` and
- * never `undefined-command`. The advice they carry is checked: a literal
- * `\text{Stra\u00dfe}`, `\text{caf\u00e9 na\u00efve}` and `\text{\u0153uvre}`
- * all set correctly, so "write the character" is a real instruction rather than
- * a shrug.
- */
 const TEXT_MODE_LITERAL =
   "MathJax's text mode inside math does not define it — write the character itself (\u201c\\text{Stra\u00dfe}\u201d, not \u201c\\text{Stra\\ss e}\u201d)";
 const TEXT_MODE_ACCENT =
@@ -336,21 +304,13 @@ export const KNOWN_UNSUPPORTED_ENVIRONMENTS: ReadonlyMap<string, string> = new M
   ["proof", "theorem environments are out of brief 40's subset"],
 ]);
 
-/** The head of a node's `data-latex`: what produced that node. */
 type Head =
   { readonly kind: "command"; readonly name: string } | { readonly kind: "environment"; readonly name: string };
 
-/**
- * `<tag attr="value" …>`, non-greedy on nothing. MathJax's serialiser always
- * double-quotes and always XML-escapes, so a `"` or a `>` can never appear
- * inside a value — which is what makes scanning safe without a parser here.
- * `</close>` tags do not match: `<` must be followed by a letter.
- */
 const TAG_PATTERN = /<([A-Za-z][\w.:-]*)((?:\s+[\w:.-]+\s*=\s*"[^"]*")*)\s*\/?>/g;
 
 const DATA_LATEX_PATTERN = /\bdata-latex\s*=\s*"([^"]*)"/;
 
-/** A command token: a backslash then letters, or a backslash then one character. */
 const COMMAND_PATTERN = /\\(?:[A-Za-z]+|[\s\S])/y;
 
 function unescapeXml(value: string): string {
@@ -435,16 +395,9 @@ function scanTags(mathml: string): ScannedTag[] {
 export function checkMathSubset(mathml: string, at: SourceRef): Diagnostic[] {
   const tags = scanTags(mathml);
   if (tags.length === 0 || tags[0]?.name !== "math") {
-    // MathJax always serialises a `<math>` root. Not finding one means its
-    // output shape changed under us, which is an engine problem and not the
-    // document's fault — say so rather than gating whatever this is.
     return [error("internal", at, "MathJax produced MathML with no <math> root; the math bridge cannot gate it")];
   }
 
-  // Pass one: which commands did MathJax render as bare tokens? Collected over
-  // the whole expression, because the node that proves `\alpha` is a symbol is
-  // not always the node that mentions it (a group's `data-latex` names the
-  // first command inside it).
   const symbols = new Set<string>();
   for (let index = 1; index < tags.length; index += 1) {
     const tag = tags[index];

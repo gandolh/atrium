@@ -8,20 +8,14 @@ import { knex } from "../src/db/knex.js";
 import { initDatabase, logMigratedAccounts, type BootLog } from "../src/db/bootstrap.js";
 import { buildTestApp, type TestApp } from "./harness.js";
 
-// The first deploy of D58. The boot says which Ward subjects became
-// passwordless accounts, and `seed:user --set-password` gives such an account a
-// password without making a new, empty one.
-
 const API_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const run = promisify(execFile);
 const ORIGIN = "http://localhost:5173";
 const SUBJECT = "0a1b2c3d-1111-4000-8000-000000000001";
 const MIGRATED = "user-0a1b2c3d";
 
-/** The seed script as `npm run seed:user` runs it, on this process's scratch storage. */
 async function seedUser(args: string[], env: Record<string, string>) {
   const childEnv: NodeJS.ProcessEnv = { ...process.env, ...env };
-  // Not a test process of its own: without this the child would report to the runner.
   delete childEnv.NODE_TEST_CONTEXT;
   try {
     const { stdout, stderr } = await run(process.execPath, ["--import", "tsx", "src/scripts/seed-user.ts", ...args], {
@@ -42,7 +36,6 @@ describe("upgrading to local accounts", () => {
 
   before(async () => {
     t = await buildTestApp();
-    // A pre-D58 library: a profile keyed on a Ward subject no user has yet.
     await knex("profiles").insert({
       id: "p-owner",
       subject: SUBJECT,
@@ -76,13 +69,11 @@ describe("upgrading to local accounts", () => {
       `Ward subject ${SUBJECT} is now ${MIGRATED} with no password: sign in with Ward, then set a password in Settings`,
     );
 
-    // With Ward off the line says the account has no way in, and how to give it one.
     lines.length = 0;
     logMigratedAccounts(log, boot.migratedAccounts, { signInWithWard: false });
     assert.match(lines[0]!.message, /Sign in with Ward is off, so it has no way in/);
     assert.match(lines[0]!.message, new RegExp(`seed:user --set-password and SEED_USERNAME=${MIGRATED}`));
 
-    // The next boot migrated nothing, so it logs nothing.
     assert.deepEqual((await initDatabase()).migratedAccounts, []);
   });
 
@@ -98,7 +89,6 @@ describe("upgrading to local accounts", () => {
     assert.equal(res.statusCode, 200, res.body);
     assert.equal(res.json().user.id, SUBJECT);
 
-    // Still the same account: its role and its profile are where they were.
     const user = await t.accounts.findUserByUsername(MIGRATED);
     assert.equal(user?.role, "member");
     const cookie = String(res.headers["set-cookie"]).split(";")[0]!;

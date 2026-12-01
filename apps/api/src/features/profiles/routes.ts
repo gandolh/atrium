@@ -23,34 +23,14 @@ import { present } from "../../lib/present.js";
 import { errorBody } from "../../plugins/errors.js";
 
 const idParams = z.object({ id: z.string() });
-/** `?reassign=1` (or `true`) moves the profile's notes to the default profile; anything else, or a repeat, is no. */
 const deleteQuery = z.object({ reassign: z.string().optional().catch(undefined) });
 
-/**
- * HTTP for profiles. Validation in, status codes out;
- * every rule about what a profile *is* lives in `profiles.service.ts`.
- *
- * Every route here takes a client-supplied profile id, which makes account
- * ownership the one thing that must never be skipped: an unchecked id is a
- * cross-account read. `ownedProfile` is the single gate — every handler goes
- * through it — and it answers a foreign id with **404, not 403**, because a 403
- * confirms the id exists on somebody else's account.
- */
 export const profileRoutes: FastifyPluginAsyncZod = async (app) => {
-  // The app-wide guard (plugins/auth) attaches the session, or answers
-  // 401/403, so these are safe on every route in this file.
   const accountId = (request: FastifyRequest): string =>
     present(request.auth, "the session the guard resolved").user.id;
-  /** The device this request came from — the session it signed in with. */
   const deviceId = (request: FastifyRequest): string =>
     present(request.auth, "the session the guard resolved").session.idHash;
 
-  /**
-   * Resolve `:id` to a profile **on the caller's own account**, or answer 404
-   * and return null. The 404-not-403 is the security rule of this file; the
-   * ownership comparison is the only thing standing between a guessed id and
-   * another household's reading life.
-   */
   async function ownedProfile(request: FastifyRequest, id: string, reply: FastifyReply): Promise<ProfileRow | null> {
     const row = await getProfile(id);
     if (!row || row.subject !== accountId(request)) {
@@ -136,22 +116,11 @@ export const profileRoutes: FastifyPluginAsyncZod = async (app) => {
     async (request, reply) => {
       const profile = await ownedProfile(request, request.params.id, reply);
       if (!profile) return reply;
-      // The guard sets `auth` on every non-allowlisted request, and this route is
-      // not allowlisted. Activation is recorded against the **device**
-      // (`subject` + `sid`, the account and its session), which keeps D35's
-      // per-device behaviour.
       await activateProfile(accountId(request), deviceId(request), profile);
       return reply.send(toProfile(profile));
     },
   );
 
-  /**
-   * Read a profile's preferences. It earns its place because `profileSchema`
-   * deliberately carries no `preferences` field, so neither the login response
-   * nor the activate response includes the blob — this is the only way to fetch
-   * it. `{}` for a profile that has never written any. The schema is a loose
-   * object, so unknown keys pass through both ways.
-   */
   app.get(
     "/profiles/:id/preferences",
     { schema: { params: idParams, response: { 200: preferencesSchema, 404: errorBody } } },

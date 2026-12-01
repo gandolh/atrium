@@ -23,13 +23,6 @@ import {
   useSettings,
 } from "./use-jukebox";
 
-/**
- * `/jukebox` (D56, D57): a remote for the Discord bot, "like VLC or
- * Winamp". Anyone signed in, on any profile, steers the same Players. Atrium
- * owns each Player and this page polls it every 1.5 s; every button is a
- * request to atrium, which queues a command for the bot. Nothing plays in this
- * browser. The Dock is local playback and stays out of it.
- */
 export function JukeboxPage() {
   useApplyTheme();
   const qc = useQueryClient();
@@ -51,14 +44,12 @@ export function JukeboxPage() {
   const deleteBook = useDeleteBook();
   const uploads = useUploadQueue();
 
-  /** Every write reports the same way: the last failure, cleared by the next success. */
   const report = { onSuccess: () => setError(null), onError: (e: unknown) => setError(jukeboxErrorMessage(e)) };
 
   function remove(book: LibraryBook) {
     deleteBook.mutate(book, {
       onSuccess: () => {
         setError(null);
-        // The delete reached into every Player's Queue and current Track.
         void qc.invalidateQueries({ queryKey: jukeboxPlayersKey });
       },
       onError: () => setError(`Couldn't delete “${book.title}”. Try again.`),

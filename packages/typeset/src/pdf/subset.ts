@@ -5,36 +5,6 @@ import { toGlyphSpace } from "./numbers.ts";
 import { buildToUnicodeCMap } from "./cmap.ts";
 import type { ToUnicodeEntry } from "./cmap.ts";
 
-/**
- * Font embedding: one used face becomes one subset, one CID font dictionary and
- * one `/ToUnicode` CMap.
- *
- * **Why this does not use `PDFDocument.embedFont`.** pdf-lib's embedder is
- * driven by *text*: it re-shapes every string with its own fontkit and derives
- * both the glyph sequence and the advances itself. Layout has already done that
- * work, with kerning, and pdf-lib's numbers disagree — measured on
- * `lmroman10-regular`, "The quick brown fox" at 10 pt is 91.15 pt to pdf-lib
- * and 90.31 pt to the font layer, because pdf-lib sums unkerned `advanceWidth`.
- * Re-deriving positions from text would therefore drift every run away from
- * where layout believes it is. So this module drives the subset by *glyph id*
- * and `content.ts` places every glyph explicitly.
- */
-
-/**
- * Obtaining the `EncodeStream` constructor.
- *
- * `Subset.encode(stream)` is synchronous; only the public `encodeStream()`
- * wrapper is not, because it defers the call to a `nextTick`. The engine is a
- * synchronous function (`compile()` returns a `CompileResult`, not a promise),
- * so it needs `encode` — and `encode` needs a stream object the library does
- * not otherwise expose.
- *
- * The one call to `encodeStream()` below exists to get at that constructor. Its
- * pending `nextTick` is defused by shadowing `encode` on the *throwaway* subset
- * it was taken from, so nothing is encoded twice and the real subsets are never
- * touched. The alternative was reimplementing `restructure`'s encoder, which
- * would be a second copy of a byte format we do not own.
- */
 let encodeStreamCtor: (new () => SubsetEncodeStream) | null = null;
 
 function subsetEncodeStream(font: FontkitFont): SubsetEncodeStream {
@@ -75,7 +45,7 @@ export function subsetTag(index: number): string {
   let n = index;
   let tag = "";
   for (let i = 0; i < 6; i++) {
-    tag = String.fromCharCode(0x41 /* 'A' */ + (n % 26)) + tag;
+    tag = String.fromCharCode(0x41 + (n % 26)) + tag;
     n = Math.floor(n / 26);
   }
   return tag;
@@ -133,24 +103,6 @@ export function toUnicodeCMapFor(font: FontSubset): string {
   return buildToUnicodeCMap(toUnicodeEntries(font));
 }
 
-/**
- * Byte 3 of a CFF header is `offSize`, which the CFF spec confines to 1–4.
- *
- * `@pdf-lib/fontkit@1.1.1` writes `this.cff.length` there instead — an
- * unrelated number, 6 for every Latin Modern face. Real parsers take their
- * offsets from each INDEX's own `offSize`, so the value is vestigial and the
- * font still *works*; but consumers that validate it reject the whole font
- * program. Measured on the faces this package ships: poppler 22.02 gives
- * "Embedded font file may be invalid" followed by "Couldn't create a font",
- * and renders the page in a substitute face; pdf.js 5.4 — which is what
- * `apps/web` renders with — warns "Unable to detect correct font file
- * Type/Subtype" because its CFF sniffer range-checks exactly this byte.
- *
- * pdf-lib's own `embedFont(…, { subset: true })` produces identical output and
- * fails the same way, so this is upstream rather than something this writer
- * introduced. Correcting one out-of-spec byte in a font program we emit is a
- * smaller thing to own than a CFF subsetter, so it is corrected here.
- */
 const CFF_HEADER_OFFSIZE = 3;
 const CFF_MAX_OFFSIZE = 4;
 
@@ -161,9 +113,6 @@ export function serializeSubset(font: FontSubset): Uint8Array {
   stream.end();
   const bytes = stream.read();
   if (bytes === null || bytes.length === 0) {
-    // Only reachable if a fontkit upgrade made `encode` asynchronous again.
-    // Loud, because a silently empty font file produces a PDF that opens and
-    // renders nothing.
     throw new Error(
       `@pdf-lib/fontkit produced no bytes for the subset of ${font.handle.id}; ` +
         `Subset.encode() is no longer synchronous`,
@@ -172,7 +121,6 @@ export function serializeSubset(font: FontSubset): Uint8Array {
 
   if (isCFF(font)) {
     const offSize = bytes[CFF_HEADER_OFFSIZE];
-    // Left alone when in range, so a fixed fontkit is not second-guessed.
     if (offSize === undefined || offSize < 1 || offSize > CFF_MAX_OFFSIZE) {
       bytes[CFF_HEADER_OFFSIZE] = CFF_MAX_OFFSIZE;
     }
@@ -196,8 +144,8 @@ export function fontFlags(font: FontSubset): number {
   let flags = 0;
   if (font.kitFont.post.isFixedPitch) flags |= 1 << 0;
   if (familyClass >= 1 && familyClass <= 7) flags |= 1 << 1;
-  flags |= 1 << 2; // Symbolic
-  if (familyClass === 10) flags |= 1 << 3; // Script
+  flags |= 1 << 2;
+  if (familyClass === 10) flags |= 1 << 3;
   if (font.kitFont.head.macStyle.italic) flags |= 1 << 6;
   return flags;
 }

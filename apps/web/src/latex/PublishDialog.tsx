@@ -7,24 +7,6 @@ import { latexErrorMessage, latexPublishCompileFailure } from "./latex-api";
 import type { LatexJumpTarget } from "./LatexEditor";
 import { usePublishLatexProject } from "./use-latex";
 
-/**
- * The publish dialog — the `CHUNK 10 MOUNT` point in
- * `LatexEditor.tsx`'s header row.
- *
- * Trigger → confirm → publish. **Publishing twice never makes a second
- * card** (decision 8): `LatexProject.publishedBookId` is null only before the
- * first publish, so every dialog after that opens straight into "adds a
- * version to «title»" copy, and the success screen names the exact version
- * number the server minted — that's what makes "this is version N of an
- * existing entry, not a new card" obvious, without a second network call just
- * to predict the number ahead of time.
- *
- * A **failing** compile refuses to publish (the route's own rule, not
- * duplicated here): `latexPublishCompileFailure` pulls the `LatexCompileResult`
- * out of the 422, and the SAME `DiagnosticsPanel` chunk 9 built renders it —
- * "fix these errors before publishing" is the errors-panel a person already
- * knows, not a second one invented for this dialog.
- */
 export function PublishDialog({
   projectId,
   projectTitle,
@@ -34,42 +16,16 @@ export function PublishDialog({
 }: {
   projectId: string;
   projectTitle: string;
-  /** Null until the first publish; stable afterward (decision 8). */
   publishedBookId: string | null;
-  /**
-   * Flush the pending autosave FIRST, mirroring `LatexEditor.onCompile`'s own
-   * ordering exactly: publishing runs a fresh server-side compile, so a stale
-   * buffer would publish the last autosave rather than what's on screen.
-   *
-   * Resolves to whether the buffer actually reached the server — and it MUST be
-   * awaited (see `onConfirm`). It used to return synchronously, which made the
-   * ordering a coincidence rather than a rule: the PUT and the publish POST
-   * went out as two unordered requests, and whenever the publish handler read
-   * the tree before the PUT's disk write completed, the stale bytes became a
-   * PUBLISHED VERSION — a permanent artifact, not a preview you can recompile.
-   */
   flush: () => Promise<boolean>;
-  /** Jump the editor to a diagnostic's location and close this dialog. */
   onJump: (target: LatexJumpTarget) => void;
 }) {
   const [open, setOpen] = useState(false);
-  /**
-   * True while the confirm click is waiting for the editor's pending write to
-   * land, BEFORE the publish request exists. Without it this window looks idle:
-   * `publish.isPending` is still false, so the buttons stay live and a second
-   * click would publish twice.
-   */
   const [saving, setSaving] = useState(false);
-  /**
-   * The flush came back "not saved" — the server still holds older bytes, so
-   * there was nothing safe to publish. Needs its own line in the dialog: the
-   * editor's own error banner is behind this modal and cannot be read from here.
-   */
   const [saveFailed, setSaveFailed] = useState(false);
   const publish = usePublishLatexProject(projectId);
 
   const isRepublish = publishedBookId !== null;
-  /** Either half of confirm is running: the flush, then the publish itself. */
   const busy = saving || publish.isPending;
 
   const openDialog = () => {
@@ -84,14 +40,6 @@ export function PublishDialog({
     publish.reset();
   };
 
-  /**
-   * Save, THEN publish — never both at once. Awaiting `flush()` is what makes
-   * the published version the document that is on screen rather than whichever
-   * autosave happened to have finished writing (see the `flush` prop's doc).
-   * A write that failed publishes nothing at all: publishing older bytes is the
-   * same corruption without the race, and here it would be minted as a version
-   * number that can never be taken back.
-   */
   const onConfirm = () => {
     if (busy) return;
     setSaveFailed(false);
@@ -121,7 +69,6 @@ export function PublishDialog({
         Publish
       </button>
 
-      {/* Esc and an outside tap close it, except while a save or a publish runs (closeDialog holds that guard). */}
       <Dialog
         open={open}
         onOpenChange={(next) => {

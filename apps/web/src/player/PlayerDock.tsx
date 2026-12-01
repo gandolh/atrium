@@ -7,30 +7,6 @@ import { useMotionTransition } from "../lib/motion";
 import { usePlaybackStore, type PlaybackItem } from "../store/playback-store";
 import { IconButton, PlayPauseButton, ScrubTrack, SkipButton, TimeReadout } from "./transport";
 
-/**
- * The persistent player dock (design.md "Components" → "Player
- * dock"): full-width, `paper-raised`, a 1px top `line`; artwork, title, source,
- * transport, scrub track and tabular elapsed/total. It lives in the app SHELL
- * (`routes/root-layout.tsx`), which is what lets it — and the playback it
- * controls — survive every navigation.
- *
- * Hidden entirely when nothing is loaded: this is a dock, not a permanent empty
- * bar. It rises from the foot in 280ms on the system curve when playback starts
- * (design.md "Motion" → "Dock enter"), and `useMotionTransition("dock")`
- * collapses that to an instant appearance under `prefers-reduced-motion`.
- *
- * Phone layout compresses to artwork + title + play (plus a dismiss): the scrub
- * track, the times, the ±15s skips and the mute control are desktop-only, and
- * the played fraction shows instead as a 3px line along the dock's top edge so
- * a phone still reads position at a glance.
- */
-
-/**
- * The dock's height, in px. Exported because the shell — not the dock — is
- * responsible for reserving the space (`root-layout.tsx` pads the shell and
- * publishes `--dock-height` for surfaces that size themselves to the viewport).
- * One height for both breakpoints keeps that reservation a single number.
- */
 export const DOCK_HEIGHT_PX = 64;
 
 export function PlayerDock() {
@@ -45,9 +21,6 @@ export function PlayerDock() {
           key="player-dock"
           role="region"
           aria-label="Now playing"
-          // Rises from the foot; nothing bounces past its mark (design.md
-          // "Motion"). `exit` runs the same move in reverse when the dock is
-          // dismissed, so it leaves the way it arrived.
           initial={{ y: "100%" }}
           animate={{ y: 0 }}
           exit={{ y: "100%" }}
@@ -55,7 +28,6 @@ export function PlayerDock() {
           style={{ height: DOCK_HEIGHT_PX }}
           className="fixed right-0 bottom-(--bar-offset) left-(--rail-offset) z-dock border-t border-line bg-paper-raised"
         >
-          {/* Phone-only position line — the scrub track's read-only stand-in. */}
           <MiniProgressLine />
           <div className="mx-auto flex h-full max-w-6xl items-center gap-3 px-page">
             <DockArtwork item={item} />
@@ -86,7 +58,6 @@ export function PlayerDock() {
   );
 }
 
-/** 40px square of artwork at the cover radius (2px — artwork is structural). */
 function DockArtwork({ item }: { item: PlaybackItem }) {
   const [imgFailed, setImgFailed] = useState(false);
   const showArt = item.hasCover && !imgFailed;
@@ -110,12 +81,6 @@ function DockArtwork({ item }: { item: PlaybackItem }) {
   );
 }
 
-/**
- * Title + source. The title is the way back: clicking it returns to the item's
- * surface, and because the store keeps the position (and re-loading the item
- * already loaded is a no-op for position and play state), that surface picks up
- * exactly where the dock was — the player dock's "resume".
- */
 function DockTitle({ item }: { item: PlaybackItem }) {
   return (
     <div className="min-w-0 flex-1 sm:max-w-56">
@@ -133,7 +98,6 @@ function DockTitle({ item }: { item: PlaybackItem }) {
   );
 }
 
-/** The played fraction as a 3px line across the dock's top edge, phones only. */
 function MiniProgressLine() {
   const currentTime = usePlaybackStore((s) => s.currentTime);
   const storeDuration = usePlaybackStore((s) => s.duration);

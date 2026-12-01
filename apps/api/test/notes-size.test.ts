@@ -3,16 +3,11 @@ import assert from "node:assert/strict";
 import { NOTE_MAX_BYTES } from "../src/config.js";
 import { buildTestApp, type TestApp } from "./harness.js";
 
-// Every autosave carries the whole notebook, and the notes routes ran
-// on Fastify's 1 MiB default, so a well-used notebook would start failing every
-// save. A note past 1 MiB must save; one past the cap must be refused with a
-// code the editor can name.
 describe("note body size", () => {
   let t: TestApp;
   let owner: string;
   let id: string;
 
-  /** A page of `strokes` strokes of `perStroke` full-precision points each. */
   const page = (strokes: number, perStroke: number) => ({
     template: "blank",
     texts: [],
@@ -53,7 +48,7 @@ describe("note body size", () => {
   });
 
   it("a note past Fastify's 1 MiB default saves, and reads back whole", async () => {
-    const body = JSON.stringify({ pages: [page(1000, 30)] }); // 30,000 points
+    const body = JSON.stringify({ pages: [page(1000, 30)] });
     assert.ok(body.length > 1024 * 1024, `fixture is only ${body.length} bytes`);
 
     const res = await patch(body);

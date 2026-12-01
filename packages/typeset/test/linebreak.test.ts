@@ -19,17 +19,6 @@ import {
 } from "../src/layout/index.ts";
 import type { HBox, HList, HNode, LineBreakResult, RuleNode, TextFace } from "../src/layout/index.ts";
 
-/**
- * Knuth-Plass line breaking.
- *
- * Two things are being defended here. The first is that this is **total fit**
- * — the optimum over the whole paragraph — which the brute-force test proves
- * outright rather than by inspection. The second is determinism: the golden
- * dumps the rest of the engine is tested with compare layouts exactly, so a
- * breaker whose answer depends on iteration order or accumulation order takes
- * the whole test strategy down with it.
- */
-
 const fonts = createLatinModernProvider(loadLatinModernBytes());
 const roman = fonts.get({ family: "serif", weight: "regular", slant: "upright" });
 assert.ok(roman, "the committed Latin Modern roman must be available");
@@ -44,7 +33,6 @@ function box(width: number): RuleNode {
   return { kind: "rule", width, height: 0, depth: 0 };
 }
 
-/** The set text of a line, spaces included, for readable assertions. */
 function lineText(line: HBox): string {
   return line.content
     .map((n) => (n.kind === "glyphs" ? n.text : n.kind === "glue" && n.natural > 0 ? " " : ""))
@@ -61,12 +49,7 @@ function dump(result: LineBreakResult): string {
     .join("\n");
 }
 
-// --- the invariants everything downstream depends on ------------------------
-
 test("every line is packed to its measure and its glue adds up to it", () => {
-  // The contract PDF emission relies on: advancing the pen by `setWidth` for
-  // every glue and by `width` for everything else lands exactly on the right
-  // margin. If this drifts, justified text drifts with it.
   const result = breakParagraph(textToHList(GRIMM, style, { shaper }), 200, { shaper });
   assert.ok(result.lines.length > 1);
 
@@ -89,8 +72,6 @@ test("the same input gives byte-identical output, run after run", () => {
   assert.equal(first.demerits, second.demerits);
   assert.equal(first.steps, second.steps);
 
-  // And it must not depend on whether a shaping cache was warm — the cache is
-  // the one piece of shared mutable state in the stage.
   const warm = createShaper();
   warm(style, "beautiful");
   assert.equal(dump(breakParagraph(textToHList(GRIMM, style, { shaper: warm }), 200, { shaper: warm })), dump(first));
@@ -102,12 +83,6 @@ test("the lines reassemble the paragraph, losing only the discarded spaces", () 
   assert.equal(set, GRIMM);
 });
 
-// --- total fit, proved -----------------------------------------------------
-
-/**
- * An independent scorer, written from TeX's definitions rather than from the
- * implementation, so that agreeing with it means something.
- */
 function scoreBreaking(list: HList, breaks: readonly number[], measure: number): number | null {
   const params = DEFAULT_LINE_BREAK_PARAMS;
   let total = 0;
@@ -122,7 +97,7 @@ function scoreBreaking(list: HList, breaks: readonly number[], measure: number):
 
     let badness: number;
     let fitness: number;
-    if (report.overfull > 0) return null; // an overfull line is never tolerable
+    if (report.overfull > 0) return null;
     if (set.sign === 1 && set.order > 0) {
       badness = 0;
       fitness = 2;
@@ -141,8 +116,6 @@ function scoreBreaking(list: HList, breaks: readonly number[], measure: number):
     total += d;
     previousFitness = fitness;
 
-    // Only glue breaks are enumerated below, so the next line starts after the
-    // glue and after anything discardable behind it.
     start = at;
     while (start < list.length) {
       const node = list[start] as HNode;
@@ -154,8 +127,6 @@ function scoreBreaking(list: HList, breaks: readonly number[], measure: number):
 }
 
 test("the breaking chosen is the optimum over the whole paragraph, not per line", () => {
-  // Small enough to enumerate every possible breaking: this is the difference
-  // between total fit and first fit, checked rather than asserted.
   const text = "the quick brown fox jumps over a lazy dog again";
   const list = finishParagraph(textToHList(text, style, { shaper }));
   const measure = 120;
@@ -195,8 +166,6 @@ test("demerits are (linepenalty + badness) squared, plus the adjacency charge", 
   for (const b of result.breaks) {
     const base = params.linePenalty + b.badness;
     let expected = base * base;
-    // §859: two fitness classes apart — a tight line beside a loose one — is
-    // visible as a change of colour, so it costs `\adjdemerits`.
     if (Math.abs(b.fitness - previous) > 1) expected += params.adjDemerits;
     assert.equal(b.demerits, expected, `line ${b.line} (badness ${b.badness}, fitness ${b.fitness})`);
     previous = b.fitness;
@@ -213,8 +182,6 @@ test("a paragraph that breaks cleanly never reaches the hyphenation pass", () =>
   assert.ok(result.breaks.every((b) => !b.hyphen));
 });
 
-// --- penalties -------------------------------------------------------------
-
 test("an eject penalty forces a break wherever it appears", () => {
   const list: HList = [
     ...textToHList("one two", style, { shaper }),
@@ -229,8 +196,6 @@ test("an eject penalty forces a break wherever it appears", () => {
 });
 
 test("an infinite penalty forbids a break, and a tie is not breakable", () => {
-  // This is how `~` works: the glue is still glue, but the penalty in front of
-  // it takes the break opportunity away.
   const spaced = textToHList("Chapter 4 begins", style, { shaper });
   const tied: HList = [spaced[0] as HNode, penalty(INFINITE_PENALTY), ...spaced.slice(1)];
   const result = breakParagraph(tied, 42, { shaper, hyphenate: false });
@@ -243,8 +208,6 @@ test("an infinite penalty forbids a break, and a tie is not breakable", () => {
 });
 
 test("a negative penalty is a bribe and attracts the break", () => {
-  // Two feasible places to end line 1: after the second box (badness 100) and
-  // after the third (badness 30). Left alone the breaker takes the better one.
   const widths = [40, 40, 4, 40, 40, 4];
   const build = (bonusAfter: number | null): HList => {
     const out: HList = [];
@@ -266,17 +229,11 @@ test("a negative penalty is a bribe and attracts the break", () => {
   assert.equal(bribed.breaks[0]?.at, "penalty", "the bonus should have pulled the break earlier");
   assert.equal(bribed.breaks[0]?.position, 3);
 
-  // §859: a penalty below zero *subtracts* its square, which is what lets a
-  // bonus outweigh a line that is otherwise worse. Here badness 100 puts the
-  // line two fitness classes from its neighbour, so `\adjdemerits` is charged
-  // as well and the bonus still wins.
   const b = bribed.breaks[0] as { badness: number; demerits: number };
   const params = DEFAULT_LINE_BREAK_PARAMS;
   const base = params.linePenalty + b.badness;
   assert.equal(b.demerits, base * base + params.adjDemerits - 1000 * 1000);
 });
-
-// --- overfull, underfull, emergencies ---------------------------------------
 
 test("an unbreakable overlong word goes overfull with a diagnostic, not a crash", () => {
   const at = { file: "main.tex", line: 12 };
@@ -295,9 +252,7 @@ test("an unbreakable overlong word goes overfull with a diagnostic, not a crash"
     assert.equal(d.line, 12);
     assert.match(d.message, /overfull \\hbox \(\d+\.\d\dpt too wide\)/);
   }
-  // The overflow is real and measurable, not swallowed.
   assert.ok(result.breaks.some((b) => b.overfull > 0));
-  // Every line still carries a glue set, so emission has something to place by.
   for (const line of result.lines) assert.notEqual(line.glueSet, null);
 });
 
@@ -325,12 +280,8 @@ test("emergency stretch trades overfull boxes for underfull ones", () => {
   const loose = breakParagraph(textToHList(text, style, { shaper }), 100, { shaper, emergencyStretch: 12 });
   assert.equal(loose.pass, 3);
   assert.ok(!loose.diagnostics.some((d) => d.code === "overfull-box"));
-  // TeX's own trade: the third pass pretends the extra stretch is there while
-  // choosing, then packs the lines without it, so they come out underfull.
   assert.ok(loose.diagnostics.some((d) => d.code === "underfull-box"));
 });
-
-// --- skips and varying measures ---------------------------------------------
 
 test("a fil rightskip is what ragged right is, and it leaves the spaces alone", () => {
   const spacing = (textToHList("a b", style, { shaper })[1] as { natural: number }).natural;
@@ -354,8 +305,6 @@ test("a fil rightskip is what ragged right is, and it leaves the spaces alone", 
 });
 
 test("leftskip and rightskip are counted while breaking, not only when packing", () => {
-  // If they were added only at packing time, the lines would be set against a
-  // different width than the one the breaker optimised for.
   const plain = breakParagraph(textToHList(GRIMM, style, { shaper }), 200, { shaper });
   const inset = breakParagraph(textToHList(GRIMM, style, { shaper }), 200, {
     shaper,
@@ -379,8 +328,6 @@ test("an array of measures gives per-line widths, with the last one repeating", 
   for (const line of result.lines.slice(1)) assert.equal(line.width, 200);
 });
 
-// --- edges ------------------------------------------------------------------
-
 test("an empty paragraph is one empty line rather than nothing at all", () => {
   const result = breakParagraph([], 200, { shaper });
   assert.equal(result.lines.length, 1);
@@ -399,8 +346,6 @@ test("a paragraph indent is carried into the first line and only the first", () 
 test("the last line is short and is never reported as underfull", () => {
   const result = breakParagraph(textToHList(GRIMM, style, { shaper }), 200, { shaper });
   const last = result.lines[result.lines.length - 1] as HBox;
-  // `\parfillskip`'s fil absorbs the whole shortfall, so the badness is 0 no
-  // matter how short the line is.
   assert.equal(last.glueSet?.order, 1);
   assert.equal(result.breaks[result.breaks.length - 1]?.badness, 0);
   assert.ok(!result.diagnostics.some((d) => d.code === "underfull-box"));

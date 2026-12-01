@@ -8,20 +8,8 @@ import { filePathFor } from "../src/lib/paths.js";
 import { isCalibreAvailable } from "../src/features/library/calibre.service.js";
 import { buildTestApp, type TestApp } from "./harness.js";
 
-// A conversion's terminal status write that threw left the source row
-// `running` with nothing running, and the install-wide slot (D34) refused every
-// conversion until a restart. The write is now parked and replayed by the next
-// convert or cancel. The failure here is a real SQLITE_BUSY: a second
-// connection holds the write lock across the write.
-
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
-/**
- * Both tests end in a real conversion through Calibre's `ebook-convert`, which
- * getting-started.md calls optional. Probed once, the way the API's own boot
- * probes it, so a machine without Calibre skips them with the reason instead of
- * failing them.
- */
 const needsCalibre = { skip: (await isCalibreAvailable()) ? false : "Calibre not installed" };
 
 async function fixturePdf(title: string): Promise<Buffer> {
@@ -61,7 +49,6 @@ describe("a failed conversion status write cannot wedge conversions", () => {
   const status = async (id: string) =>
     (await t.app.inject({ method: "GET", url: `/library/${id}`, headers: { cookie } })).json().convertStatus as string;
 
-  /** Hold SQLite's write lock from a second connection until `release()`. */
   const holdWriteLock = () => {
     const other = new Database(DB_PATH);
     other.exec("BEGIN IMMEDIATE");
@@ -92,8 +79,6 @@ describe("a failed conversion status write cannot wedge conversions", () => {
     async () => {
       const broken = await upload("Broken");
       const next = await upload("Next");
-      // No source file: Calibre fails fast (or is missing), and either way the job
-      // ends in a terminal `failed` write.
       rmSync(filePathFor(broken, "pdf"));
 
       const started = await convert(broken);
@@ -137,7 +122,6 @@ describe("a failed conversion status write cannot wedge conversions", () => {
       "the parked reset was logged",
     );
 
-    // The child is gone; wait until the in-process job has let go.
     await waitFor(async () => (await convert(other)).statusCode !== 409, 30_000, "the slot");
     assert.equal(await status(book), "none");
     await waitFor(async () => (await status(other)) !== "running", 120_000, "the real conversion");

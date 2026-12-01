@@ -6,8 +6,6 @@ import { initDatabase } from "../src/db/bootstrap.js";
 import { closeDatabase, knex } from "../src/db/knex.js";
 import { SESSION_COOKIE } from "../src/plugins/auth/index.js";
 
-// Fastify's default answered a 500 with the error's message, which
-// for a Knex/SQLite error is the whole SQL statement with its bound values.
 const SQL_MESSAGE =
   "select `lp`.* from `latex_projects` as `lp` where `p`.`user_id` = 'subject-owner' - no such column: p.user_id";
 

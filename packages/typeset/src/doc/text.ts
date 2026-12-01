@@ -8,10 +8,7 @@
  * otherwise (see `mergeAdjacentText` in `macro/expand.ts`).
  */
 
-export type TextSegment =
-  | { kind: "text"; text: string; offset: number }
-  /** `~`: a space that is not a break opportunity. */
-  | { kind: "tie"; offset: number };
+export type TextSegment = { kind: "text"; text: string; offset: number } | { kind: "tie"; offset: number };
 
 /**
  * Apply TeX's text ligatures and quote conventions to one run.

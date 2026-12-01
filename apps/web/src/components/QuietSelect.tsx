@@ -1,12 +1,3 @@
-/**
- * Reading Room–styled native `<select>` (design.md "Inputs": minimalist bottom
- * border that turns `primary` on focus). The UA's default closed control never
- * matches the palette — most visibly a white chrome pill floating in the sepia
- * and dark themes — so the closed control is restyled with `appearance-none`
- * plus a `currentColor` chevron while keeping the native element: keyboard,
- * screen-reader, and mobile picker behavior all come for free. The open list
- * follows the `color-scheme` set per theme in globals.css.
- */
 export function QuietSelect<T extends string>({
   label,
   value,
@@ -18,8 +9,6 @@ export function QuietSelect<T extends string>({
   value: T;
   options: readonly { value: T; label: string }[];
   onChange: (value: T) => void;
-  /** `false` (default): inline "Label: [control]". `true`: caps label above
-   *  the control (the /discover filter-row treatment). */
   stacked?: boolean;
 }) {
   const control = (
@@ -48,8 +37,6 @@ export function QuietSelect<T extends string>({
     );
   }
 
-  // Inline: caps label, matching the segmented controls it shares a row with
-  // (label-caps is the one label voice on that toolbar line).
   return (
     <label className="flex items-center gap-2 font-ui text-ui font-medium text-ink-variant">
       {label}

@@ -88,9 +88,6 @@ export function buildDocument(files: SourceFiles, entrypoint: string, options: B
   const expanded = expandMacros(included, expandCtx);
 
   const { preamble, body, hasDocumentEnvironment } = splitDocument(expanded);
-  // Guarded on `stopped`: once the budget has run out the tree is whatever
-  // survived, and reporting a missing \documentclass because expansion never
-  // reached it would bury the one diagnostic that explains the failure.
   if (!hasDocumentEnvironment && !budget.stopped) {
     diagnostics.push(
       error("syntax", wholeFile(entrypoint), "no \\begin{document} — the whole file was treated as the document body"),
@@ -155,17 +152,6 @@ function emptyResult(diagnostics: Diagnostic[], budget: Budget): BuildResult {
   };
 }
 
-// --- \input ----------------------------------------------------------------
-
-/**
- * Splice `\input`/`\include` files in, before macro expansion, so a definition
- * in an included file is in scope for the file that included it.
- *
- * Resolution is against the in-memory map and nothing else — there is no
- * filesystem to reach, which is the engine's entire security design rather
- * than a limitation (D38). A path that is not a key is a `missing-file`
- * diagnostic, so `\input{/etc/passwd}` is a diagnostic and not a read.
- */
 function resolveInputs(
   nodes: readonly LatexNode[],
   files: SourceFiles,
@@ -175,8 +161,6 @@ function resolveInputs(
 ): LatexNode[] {
   if (depth > 64) {
     st.diagnostics.push(
-      // A fixed structural ceiling, not the step budget — see the note on the
-      // self-include below for why the distinction is load-bearing.
       error("limit-exceeded", wholeFile(stack[stack.length - 1] ?? ""), "\\input files nest more than 64 deep"),
     );
     return nodes.slice();
@@ -247,12 +231,6 @@ function expandInput(
   }
   if (stack.includes(resolved)) {
     st.diagnostics.push(
-      // `syntax`, not `budget-exceeded`: a file that includes itself is a
-      // malformed document, not an exhausted resource. The codes are what the
-      // editor branches on and what the compile stages reason about — a
-      // borrowed one reads as "the run ran out of steps", which is both wrong
-      // for the writer and, until it was caught in review, able to make a
-      // genuine budget exhaustion elsewhere report nothing at all.
       error("syntax", at, `\\${cmd.name}{${requested}} — \`${resolved}\` includes itself`, `\\${cmd.name}`),
     );
     return [];
@@ -261,8 +239,6 @@ function expandInput(
   for (const d of parsed.diagnostics) st.diagnostics.push(d);
   const inner = resolveInputs(parsed.root, files, [...stack, resolved], st, depth + 1);
   if (cmd.name !== "include") return inner;
-  // `\include` starts and ends a page, which is the only thing that separates
-  // it from `\input` in a single-class engine.
   const eject = (): CommandNode => ({ type: "command", name: "clearpage", args: [], loc: cmd.loc });
   return [eject(), ...inner, eject()];
 }
@@ -275,8 +251,6 @@ function resolvePath(requested: string, files: SourceFiles): string | null {
   return null;
 }
 
-// --- preamble / body split --------------------------------------------------
-
 function splitDocument(nodes: readonly LatexNode[]): {
   preamble: LatexNode[];
   body: LatexNode[];
@@ -285,22 +259,12 @@ function splitDocument(nodes: readonly LatexNode[]): {
   for (let i = 0; i < nodes.length; i++) {
     const node = nodes[i];
     if (node.type === "environment" && node.name === "document") {
-      // Anything after `\end{document}` is discarded by LaTeX too, and the
-      // parser has already given it to us as siblings; leaving it out here is
-      // not a silent drop, it is the documented meaning of `\end{document}`.
       return { preamble: nodes.slice(0, i), body: node.body, hasDocumentEnvironment: true };
     }
   }
   return { preamble: [], body: nodes.slice(), hasDocumentEnvironment: false };
 }
 
-// --- pass 2 -----------------------------------------------------------------
-
-/**
- * The first half of the two-pass cycle: `\ref` needs only the label table,
- * which is complete once the whole document has been walked, so it resolves
- * here — forward references included. `\pageref` waits for layout.
- */
 function resolveReferences(st: BuildState): void {
   for (const reference of st.references) {
     const info = st.labels.get(reference.key);
@@ -319,18 +283,6 @@ function resolveReferences(st: BuildState): void {
   }
 }
 
-/**
- * The bibliography half of pass 2. Runs right after
- * `resolveReferences` and for the same reason: every key in the document is
- * known once the whole thing has been walked, and neither answer needs layout.
- *
- * The reference list is formatted *before* the citations are resolved, because
- * a numeric citation prints the entry's position in that list — the order is
- * the answer, so it has to exist first.
- *
- * Both halves are seams `doc/bib.ts` owns; this function is only
- * the order they run in and where their inputs come from.
- */
 function resolveBibliography(files: SourceFiles, st: BuildState, budget: Budget): void {
   const ctx: BibContext = {
     files,
@@ -340,10 +292,6 @@ function resolveBibliography(files: SourceFiles, st: BuildState, budget: Budget)
     file: st.file,
   };
   for (const block of st.bibliographies) {
-    // Re-read here rather than trusting what the block was built with: a
-    // `\bibliographystyle` may be written *after* the `\bibliography` it
-    // applies to, and in a real document usually is (it sits in the preamble
-    // only by convention).
     block.style = st.bibliographyStyle;
     const formatted = formatBibliography(block, ctx);
     block.content.length = 0;
@@ -357,7 +305,7 @@ function applyPageNumbers(st: BuildState, pages: ReadonlyMap<string, number>): D
   for (const reference of st.references) {
     if (reference.refKind !== "pageref") continue;
     const info = st.labels.get(reference.key);
-    if (info === undefined) continue; // already reported by `resolveReferences`
+    if (info === undefined) continue;
     const page = pages.get(info.marker);
     if (page === undefined) {
       diagnostics.push(

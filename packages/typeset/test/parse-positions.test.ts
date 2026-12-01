@@ -3,37 +3,12 @@ import assert from "node:assert/strict";
 import { parseLatex } from "../src/parse/index.ts";
 import type { CommandNode, EnvironmentNode, LatexNode } from "../src/parse/index.ts";
 
-/**
- * Position accuracy (chunk 3's non-negotiable acceptance line):
- * every node's `loc.start` must be a `SourceRef` pointing at where it
- * actually starts. `@unified-latex` already reports line/column directly
- * (not byte offsets), 1-based, matching `SourceRef`'s own contract — so the
- * mapping in `from-unified-latex.ts` is a straight pass-through for most
- * nodes. This file locks down the two places it isn't:
- *
- * - CRLF line endings, which the library's tokenizer miscounts as paragraph
- *   breaks unless normalized first (`normalize.ts`).
- * - Two specific node kinds (`whitespace`/`parbreak` at the edge of content
- *   gathered by a macro's custom argument parser, e.g. `\item`) that the
- *   library returns with no `position` at all, which `from-unified-latex.ts`
- *   reconstructs exactly from neighbouring nodes rather than approximating.
- */
-
 function find<T extends LatexNode>(nodes: LatexNode[], pred: (n: LatexNode) => n is T): T {
   const found = nodes.find(pred);
   assert.ok(found, "expected node not found");
   return found as T;
 }
 
-/**
- * Searches a node and everything under it — including inside command/
- * environment arguments — for the first match. Needed because `\item`'s
- * "gobble everything up to the next \item/\end" argument parser pulls a
- * nested environment into *its own argument content*, not into the outer
- * environment's `body` as a sibling. That is correct LaTeX (a nested list
- * under a bullet really is that item's content), not something this stage
- * should flatten away.
- */
 function findDeep<T extends LatexNode>(nodes: LatexNode[], pred: (n: LatexNode) => n is T): T | undefined {
   for (const n of nodes) {
     if (pred(n)) return n;
@@ -90,7 +65,7 @@ test("a command deep inside nested environments still gets its real line, not th
   assert.ok(inner, "the nested \\begin{itemize} is somewhere under the outer environment");
   const innerItem = findDeep(inner!.body, (n): n is CommandNode => n.type === "command" && n.name === "item");
   assert.ok(innerItem);
-  assert.equal(innerItem!.loc.start.line, 4); // "\\item inner" is line 4
+  assert.equal(innerItem!.loc.start.line, 4);
   assert.equal(innerItem!.loc.start.column, 1);
 });
 
@@ -124,11 +99,6 @@ test("CRLF and a genuine blank line (CRLFCRLF) still produce exactly one ParBrea
 });
 
 test("a position @unified-latex drops (the gap before \\item's trailing text) is reconstructed exactly, not approximately", () => {
-  // `\item one two` — @unified-latex reports no `position` at all for the
-  // leading whitespace inside \item's gathered argument content. Confirmed by
-  // direct inspection of its output (see from-unified-latex.ts's doc
-  // comment). The true gap is exactly one column: right after "\item" (which
-  // ends where "\item" — 5 characters — ends) and right before "one" begins.
   const { root, diagnostics } = parseLatex("\\begin{itemize}\n\\item one\n\\end{itemize}", "x.tex");
   assert.deepEqual(diagnostics, []);
   const env = root[0] as EnvironmentNode;
@@ -136,7 +106,6 @@ test("a position @unified-latex drops (the gap before \\item's trailing text) is
   const bodyArg = item.args.find((a) => a.content.length > 0)!;
   const leadingSpace = bodyArg.content[0]!;
   assert.equal(leadingSpace.type, "whitespace");
-  // "\\item" occupies columns 1-6 on line 2; the space is column 6-7.
   assert.deepEqual(leadingSpace.loc, {
     start: { file: "x.tex", line: 2, column: 6 },
     end: { file: "x.tex", line: 2, column: 7 },
@@ -147,31 +116,19 @@ test("a position @unified-latex drops (the gap before \\item's trailing text) is
 });
 
 test("a position-less ParBreakNode between two \\items is reconstructed from where the first item's *content* ends, not from the \\item token itself", () => {
-  // Regression case: \item's own `position` only covers the token "\item"
-  // (columns 1-6), but its gathered argument content ("one two", columns
-  // 6-14) extends well past that. The gap before the next \item must start
-  // after the *content*, or the reconstructed position silently regresses to
-  // an earlier column.
   const src = "\\begin{itemize}\n\\item one two\n\\item second\n\\end{itemize}";
   const { root, diagnostics } = parseLatex(src, "x.tex");
   assert.deepEqual(diagnostics, []);
   const env = root[0] as EnvironmentNode;
   const gap = find(env.body, (n): n is LatexNode & { type: "parbreak" } => n.type === "parbreak");
   assert.deepEqual(gap.loc, {
-    start: { file: "x.tex", line: 2, column: 14 }, // right after "two" ends
-    end: { file: "x.tex", line: 3, column: 1 }, // right before the next \item
+    start: { file: "x.tex", line: 2, column: 14 },
+    end: { file: "x.tex", line: 3, column: 1 },
   });
 });
 
 test("column counting is UTF-16 code units, matching plain JS string indexing (an astral character counts as 2 columns)", () => {
-  // Not a defect: this is the same convention the Language Server Protocol
-  // uses for `character` offsets, and it falls out for free from `@unified-
-  // latex` tokenizing a JS string. Documented here so a consumer building a
-  // grapheme-aware view (e.g. an editor gutter) knows to convert rather than
-  // being surprised the column skipped a value.
   const { root } = parseLatex("😀 x", "x.tex");
   const word = root.find((n) => n.type === "text" && n.value === "x")!;
-  // "😀" is one code point but a UTF-16 surrogate pair (2 units), then a
-  // space (1 unit) puts "x" at column 4, not column 3.
   assert.equal(word.loc.start.column, 4);
 });

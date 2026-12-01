@@ -4,7 +4,6 @@ import { ProfileSwitcher } from "../profiles/ProfileSwitcher";
 import { CompassIcon, PLACES } from "./places";
 import { ThemeToggle } from "./ThemeSwitch";
 
-/** The 232 px rail (at 1280 and wider): a persistent shell, with the profile and the theme at its foot. */
 export function Rail() {
   return (
     <aside
@@ -44,7 +43,6 @@ export function Rail() {
   );
 }
 
-/** The wordmark: Newsreader, accent, a link home. */
 export function Wordmark({ className }: { className?: string }) {
   return (
     <Link

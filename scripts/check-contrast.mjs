@@ -1,12 +1,3 @@
-// Contrast of every text and icon pair the web app sets, in light, sepia and dark, read from the tokens in
-// apps/web/src/styles/globals.css (the :root, [data-theme="sepia"] and [data-theme="dark"] blocks).
-//
-//   node scripts/check-contrast.mjs          prints the table, exits 1 on any pair below its minimum
-//   node scripts/check-contrast.mjs --json   the same rows as JSON
-//
-// Minimums (WCAG 2.2): 4.5:1 for text, 3:1 for large text and UI parts (an icon, a field edge, a focus ring, a
-// progress rule). A translucent foreground ("reader-fg at 70%") is composited over its ground first. Text on cover
-// artwork can't know the artwork, so the check takes the worst of a white and a black picture under the chip.
 import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -16,7 +7,6 @@ const css = readFileSync(
   "utf8",
 );
 
-/** The custom properties declared in the first block whose selector is exactly `selector`. */
 function block(selector) {
   const props = {};
   const re = new RegExp(`(^|\\n)${selector.replace(/[[\]"]/g, "\\$&")}\\s*\\{([^}]*)\\}`, "g");
@@ -32,7 +22,6 @@ const THEMES = {
   sepia: { ...base, ...block('[data-theme="sepia"]') },
   dark: { ...base, ...block('[data-theme="dark"]') },
 };
-// The reading layer reads the theme constants: --reader-* = --theme-<name>-*.
 for (const [name, tokens] of Object.entries(THEMES)) {
   for (const key of ["bg", "fg", "surface", "border", "accent"])
     tokens[`reader-${key}`] = tokens[`theme-${name}-${key}`];
@@ -52,7 +41,6 @@ const ratio = (a, b) => {
 };
 const mix = (fg, bg, alpha) => fg.map((c, i) => Math.round(c * alpha + bg[i] * (1 - alpha)));
 
-// [label, foreground, ground, minimum, alpha?]   a ground of "art" means the cover-artwork worst case
 const PAIRS = [
   ["ink on paper", "ink", "paper", 4.5],
   ["ink on paper-raised", "ink", "paper-raised", 4.5],
@@ -111,7 +99,6 @@ const rows = PAIRS.map(([label, fg, bg, need, alpha, art]) => {
     let ground = hex(tokens[bg]);
     let ink = hex(tokens[fg]);
     if (art) {
-      // The chip's own colour is the "foreground" token at `alpha` over the artwork; its text is the other token.
       const picture = art === "white" ? [255, 255, 255] : [0, 0, 0];
       ground = mix(hex(tokens[bg]), picture, alpha);
     } else if (alpha !== undefined) {

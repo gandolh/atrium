@@ -4,33 +4,6 @@ import { test } from "node:test";
 import type { CompileFn, CompileOptions, CompileResult } from "../src/index.ts";
 import type { Diagnostic } from "../src/index.ts";
 
-/**
- * The golden-dump harness — the repo's first test suite (M0).
- *
- * A typesetting engine cannot be maintained without one: every change to line
- * breaking silently moves every line on every page, so the only way to know
- * whether a change is an improvement is to read the movement. A golden file is
- * that reading — a stable textual transcript of the positioned layout plus the
- * diagnostics.
- *
- * **Never PDF bytes.** A PDF carries a creation date, an object order and a
- * compressed stream; two identical documents produce different bytes, and a
- * diff of them tells a human nothing. The layout dump is reproducible and
- * legible, which is the entire point.
- *
- * The harness is deliberately dependency-free: `node --test` is the runner and
- * Node 24 executes these TypeScript files directly by stripping their types.
- */
-
-/** Golden dumps round every number to this many decimals.
- *
- * 0.001 pt is about 1/72000 inch — roughly 350 nanometres, three orders of
- * magnitude finer than any device that will ever render this and far below what
- * a reader could see moved. Below it, doubles accumulate roughly 1e-12 pt of
- * error across a page's worth of additions, so the rounding step sits about a
- * billion times above the noise: a golden never fails because a machine added
- * the same numbers in a different order, and never hides a difference that
- * matters. */
 const PRECISION = 3;
 
 const HERE = import.meta.dirname;
@@ -65,8 +38,6 @@ export function loadFixture(name: string, dirs: HarnessDirs = {}): Fixture {
   if (isDirectory(asDir)) {
     const files: Record<string, Uint8Array> = {};
     for (const path of walk(asDir)) {
-      // Project-relative, forward-slashed: the same key on every platform, so
-      // a diagnostic's `file` is stable in the golden.
       files[relative(asDir, path).split(sep).join("/")] = new Uint8Array(readFileSync(path));
     }
     return { files, entrypoint: "main.tex" };
@@ -108,21 +79,10 @@ export function dumpResult(result: CompileResult, entrypoint: string): string {
             `  ${item.font.id}@${num(item.size)}  ${quote(item.text)}`,
         );
       } else if (item.kind === "image") {
-        // Same fixed columns as a rule (`y` is likewise the top edge), plus
-        // the file-map path at the end — the one field a human reads to check
-        // the right image landed. Without this arm a `PlacedImage` falls into
-        // the `rule` branch below and prints as an untitled rectangle, which
-        // would silently mislabel every image once a golden contains one.
         out.push(
           `  image   x=${col(item.x)} y=${col(item.y)} w=${col(item.width)} h=${col(item.height)}  ${quote(item.path)}`,
         );
       } else if (item.kind === "math") {
-        // Same fixed columns again (`y` is the top edge, `h` covers height *and*
-        // depth), plus the TeX at the end — the one field a human reads to check
-        // that the right formula landed in the right place. Without this arm a
-        // `PlacedMath` falls into the `rule` branch below and prints as an
-        // untitled rectangle, which is exactly how a formula would look if it
-        // had silently become one.
         out.push(
           `  math    x=${col(item.x)} y=${col(item.y)} w=${col(item.width)} h=${col(item.height)}  ${quote(item.source)}`,
         );
@@ -140,11 +100,6 @@ export function dumpResult(result: CompileResult, entrypoint: string): string {
   return `${out.join("\n")}\n`;
 }
 
-/**
- * `construct` is intentionally not dumped: by contract its content also appears
- * in `message`, and printing it twice would double the noise in every diff.
- * The unit tests assert on it directly instead.
- */
 function dumpDiagnostic(d: Diagnostic): string {
   const where = d.column === undefined ? `${d.file}:${d.line}` : `${d.file}:${d.line}:${d.column}`;
   return `${d.severity.padEnd(7)} ${where.padEnd(24)} ${(d.code ?? "-").padEnd(20)} ${d.message}`;
@@ -208,37 +163,20 @@ export function goldenTest(name: string, compileFn: CompileFn, opts: GoldenTestO
   });
 }
 
-// --- number formatting -----------------------------------------------------
-
-/**
- * A non-finite dimension is a bug; it is printed literally rather than rounded
- * away so it shows up loudly in the diff instead of hiding as `0.000`.
- */
 function num(value: number): string {
   if (!Number.isFinite(value)) return String(value);
   const rounded = value.toFixed(PRECISION);
-  // `(-0.0004).toFixed(3)` is `-0.000`; without this a sign flip too small to
-  // see would churn goldens forever.
   return rounded === `-${(0).toFixed(PRECISION)}` ? (0).toFixed(PRECISION) : rounded;
 }
 
-/** Right-aligned so the columns line up down a page of set text. */
 function col(value: number): string {
   return num(value).padStart(9);
 }
 
 function quote(text: string): string {
-  // JSON escaping: newlines and quotes become visible instead of breaking the
-  // one-item-per-line format.
   return JSON.stringify(text);
 }
 
-// --- diffing ---------------------------------------------------------------
-
-/**
- * Beyond this many cells the LCS table stops being worth building; a dump that
- * large is a runaway anyway, so fall back to reporting the first difference.
- */
 const MAX_DIFF_CELLS = 4_000_000;
 const CONTEXT = 3;
 
@@ -250,8 +188,6 @@ function diffLines(expected: string[], actual: string[]): string {
   for (let k = 0; k < ops.length; k++) if (ops[k]!.tag !== " ") changed.push(k);
   if (changed.length === 0) return "(dumps differ only in trailing whitespace)";
 
-  // Group changes that are within 2*CONTEXT of each other so neighbouring
-  // edits read as one hunk rather than a stutter of near-identical blocks.
   const hunks: Array<[number, number]> = [];
   let from = changed[0]!;
   let to = changed[0]!;
@@ -281,12 +217,6 @@ interface DiffOp {
   expectedLine: number;
 }
 
-/**
- * Plain longest-common-subsequence diff. Myers would be asymptotically better,
- * but a dump is a few hundred lines and correctness here is worth more than
- * speed: this is the code a reviewer trusts when a line-breaking change moves
- * every line on the page.
- */
 function lcsOps(a: string[], b: string[]): DiffOp[] {
   const n = a.length;
   const m = b.length;
@@ -343,8 +273,6 @@ function firstDifference(expected: string[], actual: string[]): string {
   }
   return "(dumps differ only in trailing whitespace)";
 }
-
-// --- fs helpers ------------------------------------------------------------
 
 function isDirectory(path: string): boolean {
   try {

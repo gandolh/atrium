@@ -5,21 +5,6 @@ import { ApiError } from "../lib/api-client";
 import { CoverFallback } from "../library/CoverFallback";
 import { useImportBook } from "./use-catalog";
 
-/**
- * A single catalog search result. Mirrors `CoverCard`'s 2:3
- * portrait / 2px radius / typographic-fallback treatment so the catalog reads
- * as the same visual family as the library grid, plus the "In library" badge
- * and the import action this surface adds.
- *
- * The typographic fallback tile renders UNDER the cover image, which fades in
- * over it on load — so lazy-loading below the fold shows the title on the
- * spec's tinted tile instead of a dead gray slab, and a failed cover URL
- * simply stays on the fallback.
- *
- * Each card owns its own `useImportBook` mutation so in-flight/success/error
- * state never leaks between cards — importing one book doesn't disturb the
- * "Add to library" affordance on any other.
- */
 export function CatalogResultCard({ book, inLibrary }: { book: CatalogBook; inLibrary: boolean }) {
   const importMutation = useImportBook();
   const author = book.authors[0] ?? "Unknown author";
@@ -79,8 +64,6 @@ function ImportAction({
   }
 
   if (mutation.isError) {
-    // Adding a book is the one step that still reaches Project Gutenberg (search runs on Atrium's own copy),
-    // so a 502 says so; any other refusal stays generic.
     const unreachable = mutation.error instanceof ApiError && mutation.error.status === 502;
     return (
       <div className="flex items-center gap-2">
@@ -100,8 +83,6 @@ function ImportAction({
     return <p className="text-xs text-ink-variant">Added to library.</p>;
   }
 
-  // Reimport stays allowed even when the badge already shows (brief: creates a
-  // second card) — the action only ever reflects THIS mutation's own state.
   return (
     <button
       type="button"

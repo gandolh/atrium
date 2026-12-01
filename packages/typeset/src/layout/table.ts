@@ -101,10 +101,8 @@ export const ARRAY_RULE_WIDTH = 0.4;
 /** `\doublerulesep` — `latex.ltx`: `\doublerulesep=2pt`. Gap between stacked `||` rules. */
 export const DOUBLE_RULE_SEP = 2;
 
-/** A length of zero, for a `DocumentLength` that turned out not to resolve to one. */
 const ZERO_LENGTH: DocumentLength = { kind: "points", value: 0 };
 
-/** `k` rules stacked together — `k=0` is nothing, `k=1` is one line, `k=2` is `\doublerulesep` apart. */
 function ruleGroupWidth(count: number): number {
   return count <= 0 ? 0 : count * ARRAY_RULE_WIDTH + (count - 1) * DOUBLE_RULE_SEP;
 }
@@ -113,7 +111,6 @@ function makeRule(width: number, height: number, depth: number): RuleNode {
   return { kind: "rule", width, height, depth };
 }
 
-/** One column's resolved geometry — the output of the measurement pass, shared by every row. */
 interface ColumnLayout {
   align: TableColumnAlign;
   /** Content width in points, *not* counting `\tabcolsep`'s padding on either side. */
@@ -122,14 +119,6 @@ interface ColumnLayout {
   leftRuleWidth: number;
 }
 
-/**
- * The measurement pass: one `ColumnLayout` per declared column.
- *
- * A `p{}` column's width is resolved once, up front, from its declared length
- * and never touched again. An `l`/`c`/`r` column starts at zero and grows to
- * the widest natural width among the plain cells that land in it — see this
- * file's header for why a `\multicolumn` cell is skipped entirely here.
- */
 function measureColumns(table: TableBlock, ctx: TableContext): ColumnLayout[] {
   const layout: ColumnLayout[] = table.spec.columns.map((col) => ({
     align: col.align,
@@ -140,8 +129,6 @@ function measureColumns(table: TableBlock, ctx: TableContext): ColumnLayout[] {
   outer: for (const row of table.rows) {
     let col = 0;
     for (const cell of row.cells) {
-      // A row with more cells than columns is already a `doc/build.ts`
-      // diagnostic; the extra cells are simply not measured or drawn.
       if (col >= layout.length) continue outer;
       if (!spend(ctx.budget)) break outer;
       const span = Math.max(1, Math.min(cell.span, layout.length - col));
@@ -159,25 +146,12 @@ function measureColumns(table: TableBlock, ctx: TableContext): ColumnLayout[] {
   return layout;
 }
 
-/** The table's own natural width: every column's slot plus every rule, including the trailing one. */
 function tableWidth(table: TableBlock, layout: readonly ColumnLayout[]): number {
   let total = ruleGroupWidth(table.spec.rulesAfter);
   for (const col of layout) total += col.leftRuleWidth + TAB_COL_SEP * 2 + col.contentWidth;
   return total;
 }
 
-/**
- * TeX's `\vpack`: stack vertical material into one `VBox`. `glue.ts` has no
- * equivalent — nothing before this chunk built a `VBox` at all — so this is
- * the one this file's doc comment (and `layout/float.ts`'s, for chunk 39.4)
- * both point at.
- *
- * The reference point follows TeX's own rule: it coincides with the last box
- * or rule in the content, so `depth` is that item's depth and `height` is
- * everything above it. `minWidth` exists only so a `p{}` cell's wrapper (which
- * knows its declared width even when `breakCell` handed back zero lines) never
- * reports a narrower box than the column it sits in.
- */
 function vpack(content: VNode[], minWidth = 0): VBox {
   const extent = measure(content, "v");
   let width = minWidth;
@@ -197,7 +171,6 @@ function vpack(content: VNode[], minWidth = 0): VBox {
   return { kind: "vbox", width, height: extent.natural - depth, depth, shift: 0, glueSet: null, content };
 }
 
-/** A `p{}` column's broken lines, stacked with the same interline glue a paragraph gets. */
 function stackLines(lines: readonly HBox[], baselineSkip: number, design: PageDesign): VBox {
   const content: VNode[] = [];
   let prevDepth: number | null = null;
@@ -212,7 +185,6 @@ function stackLines(lines: readonly HBox[], baselineSkip: number, design: PageDe
   return vpack(content);
 }
 
-/** An `l`/`c`/`r` cell: its content, unbroken, padded to `contentWidth` and aligned within it. */
 function buildPlainCell(
   content: readonly Inline[],
   align: TableColumnAlign,
@@ -222,9 +194,6 @@ function buildPlainCell(
 ): HBox {
   const hlist = ctx.setInlines(content, ctx.bodySize.size, at);
   const inner = hpack(hlist, "natural").box;
-  // Never negative: a cell wider than its column is `buildRow`'s problem (a
-  // `\multicolumn` may legitimately overflow its slot), not this function's —
-  // clamping here just stops the padding kerns from going negative.
   const slack = Math.max(0, contentWidth - inner.width);
   let padLeft = TAB_COL_SEP;
   let padRight = TAB_COL_SEP;
@@ -234,14 +203,11 @@ function buildPlainCell(
     padLeft += slack / 2;
     padRight += slack - slack / 2;
   } else {
-    // "left". `align` is never "paragraph" here — `buildRow` routes those to
-    // `buildParagraphCell` instead.
     padRight += slack;
   }
   return hpack([kern(padLeft), inner, kern(padRight)], "natural").box;
 }
 
-/** A `p{width}` cell: its content, line-broken to `width` via `ctx.breakCell`, then padded. */
 function buildParagraphCell(content: readonly Inline[], width: number, at: SourceRef, ctx: TableContext): HBox {
   const hlist = ctx.setInlines(content, ctx.bodySize.size, at);
   const lines = ctx.breakCell(hlist, width, at);
@@ -249,7 +215,6 @@ function buildParagraphCell(content: readonly Inline[], width: number, at: Sourc
   return hpack([kern(TAB_COL_SEP), stacked, kern(TAB_COL_SEP)], "natural").box;
 }
 
-/** One cell, boxed and ready to sit in its row's `HBox`. */
 interface CellPlacement {
   /** The rule drawn immediately before this cell — the column's, or a `\multicolumn`'s own. */
   leftRuleWidth: number;
@@ -258,25 +223,11 @@ interface CellPlacement {
   rightOverrideWidth: number | null;
 }
 
-/**
- * One row, set: every cell boxed to its slot and every rule between them, in
- * one `HBox`.
- *
- * `TableCell.override` — a `\multicolumn`'s own one-column spec — wins over
- * `spec.columns[i]` for everything about the cell: alignment, width and the
- * rules at both of its edges. A spanning cell's width is the columns it covers
- * *plus* the rules that would otherwise have separated them (the figures, tables and bibliography work's own
- * words for it) — those interior rules are not drawn, but the space they would
- * have taken is still there, which is exactly what real `\halign` does for a
- * `\multispan`.
- */
 function buildRow(table: TableBlock, row: TableRow, layout: readonly ColumnLayout[], ctx: TableContext): HBox {
   const placements: CellPlacement[] = [];
   let col = 0;
 
   for (const cell of row.cells) {
-    // More cells than columns: already a `doc/build.ts` diagnostic. The extra
-    // cells are dropped rather than drawn past the grid's edge.
     if (col >= layout.length) break;
     if (!spend(ctx.budget)) break;
     const span = Math.max(1, Math.min(cell.span, layout.length - col));
@@ -297,10 +248,6 @@ function buildRow(table: TableBlock, row: TableRow, layout: readonly ColumnLayou
       align === "paragraph"
         ? buildParagraphCell(
             cell.content,
-            // A `\multicolumn{n}{p{w}}{...}` breaks to its own declared `w`,
-            // independent of the span — the author is responsible for that
-            // being sensible. A plain `p{}` column uses the width the
-            // measurement pass already resolved.
             override !== null ? resolveDocumentLength(override.width ?? ZERO_LENGTH, ctx) : layout[col].contentWidth,
             cell.loc,
             ctx,
@@ -311,18 +258,6 @@ function buildRow(table: TableBlock, row: TableRow, layout: readonly ColumnLayou
     col += span;
   }
 
-  /*
-   * A row that stops short of the last column: `a & b \\` in a `{|l|l|l|}`.
-   * That is legal LaTeX — `\halign` supplies the omitted entries as empty
-   * templates — and the columns it left out still get their slot and their `|`
-   * rules. Without this, the row's `HBox` ends at its last written cell, which
-   * puts `spec.rulesAfter` (the table's right-hand border) partway across the
-   * grid and drops every vertical rule beyond the short row entirely.
-   *
-   * Padding with empty cells rather than one wide kern is what keeps the rules
-   * in it: each missing column contributes its own `leftRuleWidth` in the same
-   * order a written cell would have.
-   */
   for (; col < layout.length; col++) {
     if (!spend(ctx.budget)) break;
     const c = layout[col];
@@ -354,17 +289,6 @@ function buildRow(table: TableBlock, row: TableRow, layout: readonly ColumnLayou
   return hpack(content, "natural").box;
 }
 
-/**
- * One `\hline` or `\cline{from-to}`, as a full-width `HBox` (a leading `kern`
- * positions a `\cline` that does not start at the table's own left edge).
- *
- * An `\hline` (`from`/`to` both null) spans the whole grid *including* the
- * table's own `|` rules; a `\cline` spans only the content of the columns it
- * names, starting after that first column's own left border and ending before
- * the rule that would follow the last one — it never draws across the table's
- * own rules, which is the one thing that distinguishes it from a full `\hline`
- * restricted to the same range.
- */
 function buildRuleRow(table: TableBlock, rule: TableRule, layout: readonly ColumnLayout[]): HBox {
   if (rule.from === null || rule.to === null) {
     let width = ruleGroupWidth(table.spec.rulesAfter);
@@ -372,9 +296,6 @@ function buildRuleRow(table: TableBlock, rule: TableRule, layout: readonly Colum
     return hpack([makeRule(width, ARRAY_RULE_WIDTH, 0)], "natural").box;
   }
 
-  // `doc/build.ts` only ever hands out an in-range `\cline`, but clamp anyway:
-  // this file never trusts another module's invariant past the point where
-  // trusting it wrong would mean an out-of-bounds array read.
   const from = Math.max(1, Math.min(rule.from, layout.length));
   const to = Math.max(from, Math.min(rule.to, layout.length));
 
@@ -432,10 +353,6 @@ export function setTable(table: TableBlock, ctx: TableContext): VBox | null {
 
   const pushRule = (box: HBox): void => {
     content.push(box);
-    // A rule touches whatever comes next: real `\hline`/`\cline` add no vskip
-    // of their own, which is why a kernel `tabular` looks tight without
-    // `booktabs`. `null` is `pushBox`'s own `ignore_depth` convention (see
-    // `vlist.ts`) — reused here for exactly the same reason.
     prevDepth = null;
   };
   const pushRow = (box: HBox): void => {

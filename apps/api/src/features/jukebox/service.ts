@@ -40,17 +40,6 @@ import {
 import type { CommandRow, PlayerRow } from "./types.js";
 import { present } from "../../lib/present.js";
 
-/**
- * The Jukebox's rules (D56, D57).
- *
- * Atrium owns every Player. People and Discord's slash commands change a
- * Player through these functions, each in one transaction, and every change
- * the bot has to act on is written to `jukebox_commands`. The bot holds a
- * long-poll open on that table and reports back on its own requests. Audio
- * never travels here: the bot fetches each Track from `GET /library/:id/file`.
- */
-
-/** A refusal the controller answers as `{error: code}`. */
 export class JukeboxError extends Error {
   readonly status: number;
   readonly code: string;
@@ -62,25 +51,13 @@ export class JukeboxError extends Error {
   }
 }
 
-/** Shuffle avoids the last this-many Tracks played, or n-1 in a smaller library. */
 const SHUFFLE_LOOKBACK = 50;
 
-/**
- * How long a Player waits for the bot's `advance` after the bot reported the
- * current play idle. The `advance` normally follows within one
- * request; past this, the Player goes idle on its own.
- */
 export const IDLE_REPORT_GRACE_MS = 5_000;
 
-/**
- * Wakes waiting long-polls. The API is one process (one container), so an
- * in-process emitter reaches every waiter. Emitted only after the transaction
- * that wrote the command has committed.
- */
 const commandEvents = new EventEmitter();
 commandEvents.setMaxListeners(0);
 
-/** The Playlist, in order, and every Track by id. */
 interface Playlist {
   tracks: Track[];
   byId: Map<string, Track>;
@@ -91,7 +68,6 @@ async function loadPlaylist(db: Knex): Promise<Playlist> {
   return { tracks, byId: new Map(tracks.map((track) => [track.id, track])) };
 }
 
-/** The Tracks in the Playlist, `q` matched against title, artist and album. */
 export async function searchTracks(q: string | undefined): Promise<Track[]> {
   const { tracks } = await loadPlaylist(knex);
   const needle = q?.trim().toLowerCase();
@@ -101,16 +77,10 @@ export async function searchTracks(q: string | undefined): Promise<Track[]> {
   );
 }
 
-/** A `BotCommand` as stored: its `id` and `guildId` are the row's own. */
 type CommandBody = BotCommand extends infer C ? (C extends BotCommand ? Omit<C, "id" | "guildId"> : never) : never;
 
 type PendingCommand = "join" | "leave" | "play" | "pause" | "resume" | "stop" | "upcoming";
 
-/**
- * One operation on one Player, inside one transaction. `row` is kept current
- * as the operation writes, and `commands` collects what the bot must be told,
- * written once the operation is done so a `play` carries the final `upcoming`.
- */
 interface Op {
   trx: Knex.Transaction;
   row: PlayerRow;
@@ -126,21 +96,11 @@ async function patch(op: Op, changes: Partial<PlayerRow>): Promise<void> {
   op.row = { ...op.row, ...next };
 }
 
-/** The position now, extrapolated from the bot's last measurement while playing. */
 function livePosition(row: PlayerRow, now: Date): number {
   if (row.state !== "playing" || row.position_at === null) return row.position_ms;
   return row.position_ms + Math.max(0, now.getTime() - Date.parse(row.position_at));
 }
 
-// --- Shuffle --------------------------------------------------------------
-
-/**
- * Keep `UPCOMING_LENGTH` shuffle picks stored, so `upcoming` is the same on
- * every poll until something consumes a pick or the settings change. A pick is
- * a random Track not among the last 50 played (or n-1, for a smaller library)
- * and not already picked. Picks of deleted Tracks are dropped here, since the
- * foreign keys cannot reach into a JSON column.
- */
 async function ensurePicks(op: Op): Promise<string[]> {
   if (op.row.shuffle !== 1) return [];
   const stored = storedPicks(op.row.shuffle_picks);
@@ -169,9 +129,6 @@ async function ensurePicks(op: Op): Promise<string[]> {
   return picks;
 }
 
-// --- Next-Track rules -------------------------------------------------------
-
-/** The Playlist Track after the cursor. At the end, `all` wraps and `off` gives none. */
 function playlistAfterCursor(op: Op, wrap: boolean): Track | null {
   const { tracks } = op.playlist;
   if (tracks.length === 0) return null;
@@ -181,7 +138,6 @@ function playlistAfterCursor(op: Op, wrap: boolean): Track | null {
   return wrap ? tracks[0] : null;
 }
 
-/** The next `count` Tracks: the Queue first, then the Playlist. */
 async function computeUpcoming(op: Op, count = UPCOMING_LENGTH): Promise<Track[]> {
   const upcoming: Track[] = [];
   for (const entry of await listQueueRows(op.trx, op.row.guild_id)) {
@@ -215,12 +171,6 @@ interface NextPick {
   fromPlaylist: boolean;
 }
 
-/**
- * Take what plays next: the Queue head, else the Playlist. Shuffle takes its
- * first pick and never runs out. Otherwise the Playlist continues after the
- * cursor, and at its end `repeat: all` wraps and `off` gives nothing.
- * `wrapAnyway` is Play from idle, which starts over rather than stopping.
- */
 async function takeNext(op: Op, wrapAnyway = false): Promise<NextPick | null> {
   for (const entry of await listQueueRows(op.trx, op.row.guild_id)) {
     await deleteQueueRow(op.trx, op.row.guild_id, entry.id);
@@ -237,7 +187,6 @@ async function takeNext(op: Op, wrapAnyway = false): Promise<NextPick | null> {
   return track ? { track, fromPlaylist: true } : null;
 }
 
-/** The current Track stops being current: record it, unless it is being replayed. */
 async function retireCurrent(op: Op): Promise<void> {
   if (op.row.current_book_id === null) return;
   await pushHistoryRow(op.trx, {
@@ -248,10 +197,6 @@ async function retireCurrent(op: Op): Promise<void> {
   });
 }
 
-/**
- * Make `track` current under a new `play_id`. A Playlist Track moves the
- * cursor unless `moveCursor` says otherwise (Previous with shuffle on).
- */
 async function startTrack(op: Op, pick: NextPick, options: { retire: boolean; moveCursor?: boolean }): Promise<void> {
   if (options.retire) await retireCurrent(op);
   const moveCursor = options.moveCursor ?? pick.fromPlaylist;
@@ -266,15 +211,9 @@ async function startTrack(op: Op, pick: NextPick, options: { retire: boolean; mo
     failure: null,
     ...(moveCursor ? { playlist_cursor_book_id: pick.track.id } : {}),
   });
-  // Refill after the change, so the new current Track counts as recently played.
   await ensurePicks(op);
 }
 
-/**
- * Idle, with no current Track. The Queue, the cursor and the voice channel
- * stay, and so does a `failure`: it is cleared by the next play, not by a stop.
- * A run of failed songs ends here, so the count starts again.
- */
 async function goIdle(op: Op, extra: Partial<PlayerRow> = {}): Promise<void> {
   await retireCurrent(op);
   await patch(op, {
@@ -288,19 +227,12 @@ async function goIdle(op: Op, extra: Partial<PlayerRow> = {}): Promise<void> {
   });
 }
 
-/**
- * The bot reported the current play idle and no `advance` came within the
- * grace period: the play is over, so the Player goes idle. Applied
- * lazily, at the start of every operation on the Player and on every listing,
- * so whoever looks next sees it. No `stop` is sent: the bot said it is idle.
- */
 async function expireIdleReport(op: Op): Promise<void> {
   if (op.row.idle_reported_at === null || op.row.state === "idle") return;
   if (op.now.getTime() - Date.parse(op.row.idle_reported_at) < IDLE_REPORT_GRACE_MS) return;
   await goIdle(op);
 }
 
-/** Next: the button, `/jukebox skip`, or the bot's `error`. Always advances. */
 async function next(op: Op): Promise<void> {
   const pick = await takeNext(op);
   if (pick) {
@@ -312,7 +244,6 @@ async function next(op: Op): Promise<void> {
   }
 }
 
-/** The current Track again, under a new `play_id`. */
 async function replayCurrent(op: Op): Promise<boolean> {
   const track = op.row.current_book_id === null ? undefined : op.playlist.byId.get(op.row.current_book_id);
   if (!track) return false;
@@ -324,12 +255,6 @@ async function replayCurrent(op: Op): Promise<boolean> {
   return true;
 }
 
-/**
- * Previous: play the newest history entry and take it off the history. The
- * Track it replaces is not pushed, or two presses would swap back and forth.
- * A Playlist Track moves the cursor while shuffle is off. With no history, the
- * current Track restarts.
- */
 async function previous(op: Op): Promise<void> {
   for (const entry of await listHistoryRows(op.trx, op.row.guild_id, 1)) {
     await deleteHistoryRow(op.trx, entry.id);
@@ -403,8 +328,6 @@ async function applyControl(op: Op, request: ControlRequest): Promise<void> {
   }
 }
 
-// --- Running an operation ---------------------------------------------------
-
 async function writeCommands(op: Op): Promise<boolean> {
   if (op.commands.length === 0) return false;
   const upcoming = await computeUpcoming(op);
@@ -442,10 +365,6 @@ async function buildPlayer(op: Op): Promise<Player> {
   return toPlayer(op.row, { track, queue, upcoming, now: op.now });
 }
 
-/**
- * Run `fn` on one Player in one transaction, write the commands it queued,
- * and wake the long-polls once the transaction has committed.
- */
 async function withPlayer<T>(
   guildId: string,
   fn: (op: Op) => Promise<T>,
@@ -470,8 +389,6 @@ async function withPlayer<T>(
   return result;
 }
 
-// --- People and the bot -----------------------------------------------------
-
 export async function listPlayers(): Promise<Player[]> {
   const now = new Date();
   return knex.transaction(async (trx) => {
@@ -490,17 +407,8 @@ export async function readPlayer(guildId: string): Promise<Player> {
   return withPlayer(guildId, buildPlayer);
 }
 
-/** The controls that start or continue a Track, and so need the bot in a voice channel. */
 const NEEDS_VOICE = new Set<ControlRequest["action"]>(["play", "resume", "next", "previous", "playTrack"]);
 
-/**
- * A control action. Refused with 409 while the bot is offline: nothing would
- * act on it. A control that would start a Track is refused with 409
- * `NOT_IN_VOICE` while the Player has no voice channel: it used to
- * start the Track and queue a `play` the bot could not act on, so the page
- * showed Playing until the bot's idle report flipped it back. `join` sets the
- * channel at once, so Join then Play works without waiting for the bot.
- */
 export async function control(guildId: string, request: ControlRequest): Promise<Player> {
   return withPlayer(guildId, async (op) => {
     if (!isOnline(op.row, op.now)) throw new JukeboxError(409, "PLAYER_OFFLINE");
@@ -517,7 +425,6 @@ export async function changeSettings(guildId: string, request: SettingsRequest):
     const changes: Partial<PlayerRow> = {};
     if (request.repeat !== undefined) changes.repeat = request.repeat;
     if (request.shuffle !== undefined && (request.shuffle ? 1 : 0) !== op.row.shuffle) {
-      // Fresh picks either way: turning shuffle on picks anew, off forgets them.
       changes.shuffle = request.shuffle ? 1 : 0;
       changes.shuffle_picks = "[]";
     }
@@ -527,7 +434,6 @@ export async function changeSettings(guildId: string, request: SettingsRequest):
   });
 }
 
-/** Who added a Queue entry: the active profile, or the Discord name the bot sends. */
 export type QueueAdder = { kind: "profile"; name: string } | { kind: "discord"; name: string };
 
 export async function addToQueue(guildId: string, request: QueueAddRequest, adder: QueueAdder): Promise<Player> {
@@ -563,7 +469,6 @@ export async function removeFromQueue(guildId: string, entryId: number): Promise
   });
 }
 
-/** Move an entry to `toIndex` (clamped to the Queue), and renumber the Queue. */
 export async function moveInQueue(guildId: string, entryId: number, toIndex: number): Promise<Player> {
   return withPlayer(guildId, async (op) => {
     const entries = await listQueueRows(op.trx, op.row.guild_id);
@@ -587,29 +492,6 @@ export async function clearQueue(guildId: string): Promise<Player> {
   });
 }
 
-// --- The library deletes a Track ---------------------------------------------
-
-/**
- * Let go of a Track the library is deleting, then delete its row with
- * `deleteRow`, all in one transaction.
- *
- * The foreign keys clear a deleted Track as a Player's current Track and its
- * Playlist cursor (`SET NULL`), and drop its Queue and history rows. A null
- * cursor reads as "before the first Track", so deleting the song playing 40th
- * of 300 would make the next one the library's first, and the Player would stay
- * `playing` with nothing current. So, for every Player that holds the Track:
- *
- * - **the cursor** moves to the Track before it in Playlist order (none before
- *   the first, which is right: the next is then the new first);
- * - **a playing current Track** advances as if it had ended, with the Track
- *   already gone from the Playlist and the Queue: the bot is told `play`, or
- *   `stop` at the end of the Playlist. `repeat: one` has nothing to replay;
- * - **a paused current Track** stops: there is no paused start to give the bot.
- *
- * The deleted Track is not written to the history, whose rows of it the
- * cascade removes anyway. The row goes in the same transaction, so nothing can
- * make the Track current again between letting go of it and deleting it.
- */
 export async function deleteTrack(bookId: string, deleteRow: (trx: Knex.Transaction) => Promise<void>): Promise<void> {
   const now = new Date();
   let wrote = false;
@@ -644,7 +526,6 @@ export async function deleteTrack(bookId: string, deleteRow: (trx: Knex.Transact
             op.commands.push("stop");
           }
         } else {
-          // The cursor moved, so what follows the current Track did too.
           op.commands.push("upcoming");
         }
         if (await writeCommands(op)) wrote = true;
@@ -655,38 +536,6 @@ export async function deleteTrack(bookId: string, deleteRow: (trx: Knex.Transact
   if (wrote) commandEvents.emit("command");
 }
 
-// --- The bot only -----------------------------------------------------------
-
-/**
- * The bot's report on one guild, and how Players come to exist.
- *
- * Only a report about the current play (`playId` matches) carries the bot's
- * state and position, and only while atrium has not already stopped that play:
- * Stop, Leave and the end of the Playlist set idle without a new `playId`, so a
- * report sent before the bot saw the `stop` must not start it again. Any other
- * report carries just the voice fields and liveness.
- *
- * **Idle for the current play is not taken at its word** The bot
- * ends a Track by going idle and then asking `advance` for the next one, and
- * this report can land in between: idling here would drop the Track, and the
- * `advance` would then find nothing to advance. So the report only stamps
- * `idle_reported_at`, and the Player goes idle if no `advance` arrives within
- * `IDLE_REPORT_GRACE_MS` (`expireIdleReport`). A later report that the play
- * is playing or paused clears the stamp.
- *
- * **Lost voice takes two reports** No voice channel on the current
- * play means the bot lost its voice connection, so the Player goes idle and
- * keeps its Queue, but only if the report before this one had no voice
- * channel either: a Discord voice reconnect drops it for one report while the
- * audio carries on. "The report before" is the stored `voice_channel_id`,
- * which every report rewrites and a `join` sets, so a report about an older
- * play with no voice channel counts as the first of the two.
- *
- * A report for an older play says nothing about the current one: the bot may
- * not have reached the `join` and `play` that atrium just queued. A bot
- * restart is caught earlier and more surely by its cursor poll
- * (`pollCommands`).
- */
 export async function reportStatus(request: BotStatusRequest): Promise<{ upcoming: Track[] }> {
   return withPlayer(
     request.guildId,
@@ -700,10 +549,8 @@ export async function reportStatus(request: BotStatusRequest): Promise<{ upcomin
       };
       const believed = op.row.state;
       const aboutCurrentPlay = request.playId === op.row.play_id && believed !== "idle";
-      // What the previous report said (or a `join` set), before this one replaces it.
       const voiceAlreadyMissing = op.row.voice_channel_id === null;
       if (aboutCurrentPlay && request.state === "idle") {
-        // Ended, waiting for the advance. The first stamp counts.
         changes.idle_reported_at = op.row.idle_reported_at ?? op.now.toISOString();
       } else if (aboutCurrentPlay) {
         changes.state = request.state;
@@ -712,7 +559,6 @@ export async function reportStatus(request: BotStatusRequest): Promise<{ upcomin
         changes.idle_reported_at = null;
       }
       await patch(op, changes);
-      // Lost voice, or a Player idle with a Track: idle never keeps a Track.
       const lostVoice = aboutCurrentPlay && request.voiceChannel === null && voiceAlreadyMissing;
       if (lostVoice || (op.row.state === "idle" && op.row.current_book_id !== null)) await goIdle(op);
       return { upcoming: await computeUpcoming(op) };
@@ -728,25 +574,10 @@ export async function reportStatus(request: BotStatusRequest): Promise<{ upcomin
   );
 }
 
-/**
- * The bot finished a Track (`ended`) or could not play it (`error`). A stale
- * `playId` means something else already moved the Player on, so nothing
- * changes: this is how a skip racing a natural end avoids advancing twice. A
- * Player already idle was stopped meanwhile, so it stays stopped. The play is
- * returned, not written as a command.
- *
- * **The failure budget** The bot asks again at once after an
- * `error`, and shuffle and repeat-all never run out, so with the media missing
- * the two would loop through the library as fast as HTTP allows. The
- * `JUKEBOX_FAILURE_BUDGET`th `error` in a row goes idle instead, with a
- * `failure` the page shows; an `ended` advance resets the count.
- */
 export async function advance(guildId: string, request: BotAdvanceRequest): Promise<BotAdvanceResponse> {
   return withPlayer(guildId, async (op) => {
     if (request.playId !== op.row.play_id) return { play: null, stale: true };
     await patch(op, { last_seen_at: op.now.toISOString() });
-    // Stopped (Stop, Leave, a restart) while the Track was ending: there is
-    // nothing to advance, and starting the next Track would undo the stop.
     if (op.row.state === "idle") return { play: null };
     if (request.reason === "error") {
       const failures = op.row.failed_advances + 1;
@@ -761,7 +592,6 @@ export async function advance(guildId: string, request: BotAdvanceRequest): Prom
     } else if (op.row.failed_advances !== 0) {
       await patch(op, { failed_advances: 0 });
     }
-    // `repeat: one` replays only a Track that ended on its own; an error moves on.
     const replayed = request.reason === "ended" && op.row.repeat === "one" && (await replayCurrent(op));
     if (!replayed) {
       const pick = await takeNext(op);
@@ -783,12 +613,6 @@ function toCommand(row: CommandRow): BotCommand {
   return { ...(JSON.parse(row.body) as object), id: row.id, guildId: row.guild_id } as BotCommand;
 }
 
-/**
- * A bot that takes a fresh cursor has just started (just-a-bot does it
- * once, at ready), and a started bot plays nothing and sits in no voice
- * channel. Every Player it left playing or paused goes idle and keeps its
- * Queue, before any status report arrives.
- */
 async function idleAfterRestart(): Promise<void> {
   const now = new Date();
   await knex.transaction(async (trx) => {
@@ -801,24 +625,10 @@ async function idleAfterRestart(): Promise<void> {
   });
 }
 
-/**
- * Answer every waiting long poll now, empty, as if the bot had hung up. The
- * shutdown calls it (the app's `preClose` hook): Fastify closes only once the
- * requests in flight finish, and a held poll would otherwise keep the process
- * up for its whole wait. The bot polls again and finds the server gone.
- */
 export function releaseLongPolls(): void {
   commandEvents.emit("release");
 }
 
-/**
- * The bot's long-poll. Without `after` it answers at once with the current
- * cursor, so commands written while the bot was away are dropped, and it
- * marks the restart (`idleAfterRestart`). With
- * `after`, it answers as soon as a newer command exists, or with none once
- * `waitSeconds` runs out. No database handle is held while it waits: the pool
- * has one connection.
- */
 export async function pollCommands(
   after: number | undefined,
   waitSeconds: number,
@@ -826,7 +636,6 @@ export async function pollCommands(
 ): Promise<BotCommandsResponse> {
   await touchAllPlayers(knex, new Date().toISOString());
   const sequence = await commandSequence(knex);
-  // A cursor from the future (a fresh database) restarts at the present.
   if (after === undefined) {
     await idleAfterRestart();
     return { cursor: sequence, commands: [] };
@@ -852,8 +661,6 @@ export async function pollCommands(
       commandEvents.on("release", hangUp);
       onClose(hangUp);
     });
-    // A bot that hung up is not seen: stamping now would keep it online for
-    // another 30 seconds after it stopped.
     if (gone) return { cursor: after, commands: [] };
     rows = await listCommandRowsAfter(knex, after);
   }

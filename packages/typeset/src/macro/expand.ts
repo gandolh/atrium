@@ -5,29 +5,6 @@ import type { Budget } from "./budget.ts";
 import { spend } from "./budget.ts";
 import { DEFINITION_COMMANDS, FORMATTING_HOOKS, isKnownCommand } from "./builtins.ts";
 
-/**
- * `\newcommand` expansion.
- *
- * **The central mechanic, and why it is unusual.** The parser is stateless: it
- * only fills in `args` for commands in `@unified-latex`'s CTAN catalog, so a
- * user macro always arrives with `args: []` and the `{...}` written after it
- * arrives as a *sibling* `GroupNode`. Knowing that the group belongs to the
- * macro requires knowing the macro's arity, which requires having seen its
- * `\newcommand` — state the parser deliberately does not keep. So this module
- * walks the tree in document order, collects definitions as it meets them, and
- * consumes following siblings itself. `gatherArguments` is that step.
- *
- * **Expansion is a queue, not a recursion.** A macro's substituted body is
- * spliced back into the work list at the position the macro occupied and the
- * scan resumes there, exactly as TeX pushes tokens back onto its input. Two
- * things fall out of that: a macro whose body ends in another macro can still
- * pick up the arguments that follow it, and — the reason it matters here —
- * runaway recursion consumes *steps* rather than *stack*, so
- * `\newcommand{\x}{\x}` dies against the budget with a `budget-exceeded`
- * diagnostic instead of overflowing (D38).
- */
-
-/** A body element, after `#n` has been recognised. */
 type Substitution = { kind: "node"; node: LatexNode } | { kind: "param"; index: number };
 
 export interface MacroDefinition {
@@ -50,22 +27,10 @@ export function createExpandContext(budget: Budget, diagnostics: Diagnostic[]): 
   return { macros: new Map(), diagnostics, budget };
 }
 
-/**
- * How deep the *source* may nest groups/environments before the walk gives up.
- * This bounds real recursion in this file (macro recursion does not recurse —
- * see the module comment), so a hostile document cannot overflow the stack.
- */
 const MAX_NESTING = 200;
 
-/**
- * Ceiling on how much unread material may be outstanding. The budget stops a
- * runaway macro by *time*; this stops it by *memory*, because
- * `\newcommand{\x}{\x\x}` doubles its output every pass and would otherwise
- * allocate for as long as the budget allows.
- */
 const MAX_PENDING = 200_000;
 
-/** Charged per expansion on top of the body's size, so a nullary loop still pays. */
 const EXPANSION_COST = 8;
 
 /**
@@ -94,9 +59,6 @@ function expandList(input: readonly LatexNode[], ctx: ExpandContext, depth: numb
   for (;;) {
     if (!spend(ctx.budget)) {
       reportStop(ctx, peek(stream)?.loc.start);
-      // Whatever is still unread is carried through unexpanded rather than
-      // dropped: the compile has already failed, and a truncated tree would
-      // turn one honest diagnostic into a cascade of invented ones.
       drain(stream, out);
       return out;
     }
@@ -128,21 +90,10 @@ function expandList(input: readonly LatexNode[], ctx: ExpandContext, depth: numb
       drain(stream, out);
       return out;
     }
-    // Pushed back rather than spliced: the replacement is itself expandable,
-    // and a body ending in another macro must still see the siblings that
-    // follow it. Pushback is also O(1), where splicing into a shared list is
-    // O(n) and turns a doubling macro into quadratic work before the budget
-    // ever notices.
     pushBack(stream, replacement);
   }
 }
 
-/**
- * TeX's input stack, in miniature: `stack` holds material pushed back by an
- * expansion (top at the end), `rest` is the original list still unread. Every
- * operation is O(1), which is what keeps a runaway macro cheap enough that the
- * step budget — not the clock — is what stops it.
- */
 interface Stream {
   stack: LatexNode[];
   rest: readonly LatexNode[];
@@ -179,19 +130,16 @@ function drain(s: Stream, out: LatexNode[]): void {
   }
 }
 
-/** Take one node, logging it so a failed scan can put everything back. */
 function takeLogged(s: Stream, log: LatexNode[]): LatexNode | undefined {
   const node = take(s);
   if (node !== undefined) log.push(node);
   return node;
 }
 
-/** Undo a scan: the log holds the originals, so the stream is restored exactly. */
 function restore(s: Stream, log: readonly LatexNode[]): void {
   for (let i = log.length - 1; i >= 0; i--) s.stack.push(log[i]);
 }
 
-/** Expand inside a node's arguments/body without treating the node itself as a macro. */
 function expandChildren(node: LatexNode, ctx: ExpandContext, depth: number): LatexNode {
   switch (node.type) {
     case "command":
@@ -232,17 +180,6 @@ function reportStop(ctx: ExpandContext, at: SourceRef | undefined, detail?: stri
   );
 }
 
-// --- reading a definition --------------------------------------------------
-
-/**
- * Read `\newcommand{\x}[n][default]{body}`.
- *
- * The parser hands `\newcommand` six argument slots — star, an unused
- * alternate-form slot, the name, `[n]`, `[default]`, the body — but the
- * positions are read by *bracket kind* rather than by index, so a shape that
- * differs (or a source that omitted a slot) degrades into a diagnostic instead
- * of a wrong definition.
- */
 function readDefinition(cmd: CommandNode, ctx: ExpandContext): void {
   const at = cmd.loc.start;
   const braces = cmd.args.filter((a) => a.bracket === "{");
@@ -305,12 +242,10 @@ function readDefinition(cmd: CommandNode, ctx: ExpandContext): void {
       warning("undefined-command", at, `\\renewcommand{\\${name}}: \\${name} was never defined`, `\\${name}`),
     );
   } else if (cmd.name === "providecommand" && (already || isKnownCommand(name))) {
-    return; // \providecommand keeps the existing meaning.
+    return;
   }
 
   if (FORMATTING_HOOKS.has(name)) {
-    // Recorded anyway — but redefining it would otherwise change nothing at all
-    // and produce quietly wrong numbering, which is the failure D38 forbids.
     ctx.diagnostics.push(
       unsupported(at, `\\${name}`, "this engine does not read counter or list-label formatting hooks"),
     );
@@ -334,15 +269,7 @@ function plainText(nodes: readonly LatexNode[]): string {
   return s;
 }
 
-// --- gathering arguments from siblings -------------------------------------
-
 function gatherArguments(cmd: CommandNode, stream: Stream, def: MacroDefinition, ctx: ExpandContext): LatexNode[][] {
-  /*
-   * A macro that shadows a command the parser *does* have a signature for
-   * (`\renewcommand{\emph}[1]{...}`) arrives with its arguments already
-   * attached, and there is nothing to consume from the siblings. Filled slots
-   * on the node therefore win over the sibling scan, in order.
-   */
   const attached = cmd.args.filter((a) => a.bracket !== null);
   let taken = 0;
   const args: LatexNode[][] = [];
@@ -384,13 +311,9 @@ function gatherArguments(cmd: CommandNode, stream: Stream, def: MacroDefinition,
 }
 
 function retext(node: TextNode, value: string): TextNode {
-  // Split pieces keep the whole original span. A character-accurate span would
-  // mean re-deriving columns from a value the parser has already normalised;
-  // the start is what diagnostics quote, and it is correct.
   return { type: "text", value, loc: node.loc };
 }
 
-/** Skip the spaces and comments LaTeX skips before an argument. */
 function skipBlanks(stream: Stream, log: LatexNode[]): LatexNode | undefined {
   let node = takeLogged(stream, log);
   while (node !== undefined && (node.type === "whitespace" || node.type === "comment")) {
@@ -399,15 +322,6 @@ function skipBlanks(stream: Stream, log: LatexNode[]): LatexNode | undefined {
   return node;
 }
 
-/**
- * Consume `[...]`, if one is next.
- *
- * `[` and `]` are ordinary text to the parser (it has no signature telling it
- * otherwise), so this scans *characters* inside text nodes rather than looking
- * for a bracket node, and nesting is counted so `[a[b]c]` survives. Returns
- * `null` with the stream restored when there is no optional argument, so the
- * caller falls back to the default without having eaten a space.
- */
 function scanOptional(stream: Stream): LatexNode[] | null {
   const log: LatexNode[] = [];
   const open = skipBlanks(stream, log);
@@ -429,8 +343,6 @@ function scanOptional(stream: Stream): LatexNode[] | null {
         text = node.value;
         continue;
       }
-      // A blank line cannot appear in an optional argument; treat the bracket
-      // as ordinary text rather than swallowing a paragraph.
       if (node.type === "parbreak") break;
       content.push(node);
       continue;
@@ -462,12 +374,6 @@ function scanOptional(stream: Stream): LatexNode[] | null {
   return null;
 }
 
-/**
- * Take one mandatory argument: a `{...}` group, or a single token. "A single
- * token" is why this splits text nodes — in `\x ab` with a one-argument `\x`,
- * LaTeX's argument is `a` and `b` is left behind, and the parser handed us
- * `"ab"` as one node.
- */
 function takeToken(stream: Stream): LatexNode[] | null {
   const log: LatexNode[] = [];
   const node = skipBlanks(stream, log);
@@ -494,15 +400,6 @@ function takeToken(stream: Stream): LatexNode[] | null {
   }
 }
 
-// --- substituting #n into a body -------------------------------------------
-
-/**
- * Replace `#1`…`#9` in a macro body with the gathered arguments.
- *
- * `#` and its digit arrive as two *adjacent text nodes* (`"#"` then `"1Y"`),
- * never as a placeholder node, so adjacent text is merged before scanning —
- * otherwise `#` and `1` would never be seen together. `##` is a literal `#`.
- */
 function substitute(
   body: readonly LatexNode[],
   args: readonly LatexNode[][],

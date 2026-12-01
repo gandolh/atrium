@@ -1,11 +1,5 @@
 import type { ReactNode } from "react";
 
-/**
- * The Jukebox's line icons: inline SVG at the unified 1.75 stroke (design.md
- * "Icons"). Play and pause are the dock's own (`player/transport.tsx`), so the
- * two remotes look like one instrument.
- */
-
 type IconProps = { className?: string };
 
 function Line({ className, children }: IconProps & { children: ReactNode }) {
@@ -57,7 +51,6 @@ export function ShuffleIcon({ className }: IconProps) {
   );
 }
 
-/** Repeat; `one` adds the small "1" that marks repeating a single song. */
 export function RepeatIcon({ className, one }: IconProps & { one?: boolean }) {
   return (
     <Line className={className}>
@@ -99,7 +92,6 @@ export function TrashIcon({ className }: IconProps) {
   );
 }
 
-/** Add to the end of the Queue. */
 export function QueueAddIcon({ className }: IconProps) {
   return (
     <Line className={className}>
@@ -108,7 +100,6 @@ export function QueueAddIcon({ className }: IconProps) {
   );
 }
 
-/** Play next: to the head of the Queue. */
 export function QueueNextIcon({ className }: IconProps) {
   return (
     <Line className={className}>

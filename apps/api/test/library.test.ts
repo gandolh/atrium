@@ -5,7 +5,6 @@ import { PDFDocument, StandardFonts } from "pdf-lib";
 import { LIBRARY_FILES_DIR, THUMBNAILS_DIR } from "../src/config.js";
 import { buildTestApp, type TestApp } from "./harness.js";
 
-/** A one-page PDF, made here so the suite carries no binary fixture. */
 async function fixturePdf(): Promise<Buffer> {
   const doc = await PDFDocument.create();
   doc.setTitle("Harness Fixture");
@@ -14,7 +13,6 @@ async function fixturePdf(): Promise<Buffer> {
   return Buffer.from(await doc.save());
 }
 
-/** A single-file multipart body, as the web client's upload sends it. */
 function multipart(filename: string, contentType: string, bytes: Buffer) {
   const boundary = "----atriumtestboundary";
   const head = Buffer.from(
@@ -59,7 +57,6 @@ describe("library round trip", () => {
       entries(LIBRARY_FILES_DIR).some((name) => name.startsWith(id)),
       "file written to the scratch library",
     );
-    // Asserted so the delete test's "thumbnail removed" is not vacuous.
     assert.ok(
       entries(THUMBNAILS_DIR).some((name) => name.startsWith(id)),
       "cover extracted to the scratch thumbnails",

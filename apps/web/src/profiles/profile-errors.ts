@@ -1,12 +1,5 @@
 import { ApiError } from "../lib/api-client";
 
-/**
- * The `/profiles` routes' documented 4xx bodies (the profiles work's API contract),
- * parsed defensively — an unrecognised shape (a network error, a proxy's HTML
- * page) just falls through to a generic message rather than throwing a second
- * error while handling the first. Kept in one place so the picker, switcher
- * and manage screen can't drift on what each code means.
- */
 interface ProfileErrorBody {
   error?: string;
   limit?: number;
@@ -20,11 +13,6 @@ function bodyOf(err: unknown): ProfileErrorBody | undefined {
   return undefined;
 }
 
-/**
- * The note count carried on a 409 `PROFILE_HAS_NOTES` delete response, or
- * `null` when `err` isn't that — the manage screen's signal to escalate its
- * delete confirm from "progress only" to "progress + N notes will move".
- */
 export function noteCountFrom(err: unknown): number | null {
   const body = bodyOf(err);
   if (body?.error === "PROFILE_HAS_NOTES" && typeof body.noteCount === "number") {
@@ -33,7 +21,6 @@ export function noteCountFrom(err: unknown): number | null {
   return null;
 }
 
-/** A message honest about which server rule a failed create/rename/recolor/delete hit. */
 export function profileErrorMessage(err: unknown, fallback: string): string {
   const body = bodyOf(err);
   switch (body?.error) {

@@ -77,34 +77,11 @@ export type StrokePoint = z.infer<typeof strokePointSchema>;
 
 export const strokeSchema = z.object({
   tool: noteToolSchema,
-  /** CSS color string (a token-derived hex from the editor palette). */
   color: z.string(),
-  /** Nib width as a fraction of page width. */
   size: z.number().positive(),
   points: z.array(strokePointSchema),
 });
 export type Stroke = z.infer<typeof strokeSchema>;
-
-/* -------------------------------------------------------------------------
- * Nib geometry — ONE parameter table, two renderers
- *
- * A stroke's outline is rebuilt from its points in three places: the editor's
- * live sheet + PNG export (`apps/web/src/notes/NoteEditor.tsx`) and the
- * server-side PDF export (`apps/api/src/note-pdf.ts`). Note export
- * already duplicated the `perfect-freehand` options once, and adding two nibs
- * to only one of the copies would render a fountain pen as a plain pen in the
- * PDF with no error and no diagnostic. So the *parameters* live here, in the
- * package both apps already import, and only the `getStroke` call itself is
- * duplicated. `perfect-freehand` stays a dependency of the two apps — this
- * file describes its options, it does not import it.
- *
- * ## Why a nib is a LIST of passes
- *
- * Every nib is `perfect-freehand` parameters, never a second ink pipeline —
- * but the pencil needs three overlaid passes at different widths, offsets and
- * opacities to read as graphite, so the table's unit is a *pass* and the
- * one-pass nibs are simply lists of length one.
- * ---------------------------------------------------------------------- */
 
 /**
  * The editor's scaled working space. perfect-freehand's smoothing/streamline
@@ -163,16 +140,6 @@ export function nibNoise(seed: number, index: number): number {
   return (x - Math.floor(x)) * 2 - 1;
 }
 
-/**
- * The pencil's three passes, as picked in the ink tools's design pass: a full-width
- * base plus two narrower, progressively more scattered passes. Cumulative
- * alpha ≈ 0.70, so it sits lighter on the page than the pen.
- *
- * Known and accepted: the jitter is a multiple of `size`, so the grain scales
- * with the nib and all but vanishes at the thinnest width. Decoupling it would
- * make the tooth constant in absolute units and therefore wrong at the thick
- * nib; the owner took the trade.
- */
 const PENCIL_PASSES = [
   { scale: 1.0, amp: 0.0, opacity: 0.42, seed: 1 },
   { scale: 0.76, amp: 0.32, opacity: 0.3, seed: 37 },
@@ -190,8 +157,6 @@ const PENCIL_PASSES = [
 export function nibPasses(tool: NoteTool, size: number, realPressure: boolean): NibPass[] {
   const simulatePressure = !realPressure;
   switch (tool) {
-    // A flat chisel: `thinning: 0` is what gives the highlighter a constant
-    // width instead of a pressure-tapered nib.
     case "highlighter":
       return [
         {
@@ -202,9 +167,6 @@ export function nibPasses(tool: NoteTool, size: number, realPressure: boolean): 
         },
       ];
 
-    // A flex nib. The squared `easing` is what makes it a fountain pen: light
-    // pressure now means *very* light, so the line swells and thins far more
-    // than the pen's. The long end taper is the lifted-off hairline.
     case "fountain-pen":
       return [
         {
@@ -224,10 +186,6 @@ export function nibPasses(tool: NoteTool, size: number, realPressure: boolean): 
         },
       ];
 
-    // Graphite. The grain is opacity + seeded jitter across three passes, NOT
-    // a bitmap texture and NOT `smoothing`/`streamline` alone: both renderers
-    // re-smooth the finished outline with quadratic midpoints, so lowering
-    // those changes the stroke's spine and never reaches its edge.
     case "pencil":
       return PENCIL_PASSES.map((p) => ({
         options: {
@@ -242,8 +200,6 @@ export function nibPasses(tool: NoteTool, size: number, realPressure: boolean): 
         jitterSeed: p.seed,
       }));
 
-    // The baseline, unchanged since v1 — every stored `pen` stroke, and every
-    // stroke an unknown tool falls back to, must keep drawing exactly this.
     case "pen":
     default:
       return [
@@ -284,13 +240,10 @@ export function strokeNibPasses(stroke: Stroke): NibPass[] {
 
 export const textBoxSchema = z.object({
   id: z.string(),
-  /** Top-left, normalized. */
   x: z.number(),
   y: z.number(),
-  /** Width as a fraction of page width. */
   w: z.number(),
   text: z.string(),
-  /** Font size as a fraction of page width. */
   size: z.number().positive(),
 });
 export type TextBox = z.infer<typeof textBoxSchema>;
@@ -298,11 +251,6 @@ export type TextBox = z.infer<typeof textBoxSchema>;
 export const notePageSchema = z.object({
   strokes: z.array(strokeSchema),
   texts: z.array(textBoxSchema),
-  /**
-   * Background ruling drawn behind the ink. `.default` (not `.optional`) so the
-   * parsed shape always carries a value — notes stored before this field read
-   * back as "blank", and the editor never has to branch on `undefined`.
-   */
   template: pageTemplateSchema.default("blank"),
 });
 export type NotePage = z.infer<typeof notePageSchema>;
@@ -360,23 +308,12 @@ export const updateNoteSchema = z
   });
 export type UpdateNoteRequest = z.infer<typeof updateNoteSchema>;
 
-/* -------------------------------------------------------------------------
- * Note folders
- *
- * A folder is a ROW with a `parentId`, never a path string: a path cannot be
- * renamed atomically, and it goes wrong the first time a name contains the
- * separator. The root is `parentId === null` — there is no root row, so a
- * fresh profile has an empty folder list and every note sits at the root with
- * nothing to migrate.
- * ---------------------------------------------------------------------- */
-
 /** Longest folder name the server accepts — a label, not a document. */
 export const MAX_FOLDER_NAME = 120;
 
 export const noteFolderSchema = z.object({
   id: z.string(),
   name: z.string(),
-  /** `null` = a top-level folder. Never points outside the owning profile. */
   parentId: z.string().nullable(),
   createdAt: z.string(),
 });

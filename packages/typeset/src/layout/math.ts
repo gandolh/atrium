@@ -3,10 +3,6 @@ import { error, warning } from "../diagnostics.ts";
 import type { DisplayMathBlock, Inline, MathLine } from "../doc/model.ts";
 import { checkDisplayOverrun, setEquationNumber } from "../doc/model.ts";
 import { scaleToPoints } from "../font/handle.ts";
-// Type-only, and it must stay that way: `math/bridge.ts` keeps MathJax behind a
-// dynamic `import()` so `src/index.ts`'s static graph never pulls ~70 MB, and a
-// value import of the renderer here would be the first step towards undoing it.
-// Layout never *builds* a renderer — one is handed in, exactly as fonts are.
 import type { MathRenderer } from "../math/index.ts";
 import { parseSvg } from "../pdf/svg.ts";
 import type { HBox, HList, HNode, MathNode } from "./model.ts";
@@ -65,7 +61,6 @@ import type { TextFace } from "./hlist.ts";
 export const ABOVE_DISPLAY_SKIP = { natural: 10, stretch: 2, shrink: 5 } as const;
 export const BELOW_DISPLAY_SKIP = ABOVE_DISPLAY_SKIP;
 
-/** Minimum gap between a display and the `(1)` set beside it. LaTeX's `\@eqnnum` sits flush right. */
 const EQUATION_NUMBER_GAP = 5;
 
 /** What placing one math run needs. Assembled by `vlist.ts`, which owns every field. */
@@ -113,17 +108,6 @@ export function setMathRun(
 ): MathNode | null {
   const renderer = ctx.renderer;
   if (renderer === null) {
-    /*
-     * Not a silent drop, and not a different contract from any other missing
-     * input. `missing-font` is the code because it is the one this fixed set
-     * (`packages/shared/src/latex.ts`, deliberately closed) has for "something
-     * the engine needed in order to set this material was not handed to it" —
-     * the same code, and the same wording, `compile()` already uses when no
-     * `fonts` provider is supplied. It is not `unsupported`: `$x^2$` *is* in
-     * the subset, and telling an author their LaTeX is unimplemented when the
-     * real problem is the caller's configuration would send them to fix the
-     * wrong thing.
-     */
     if (!ctx.reported.has("renderer")) {
       ctx.reported.add("renderer");
       ctx.diagnostics.push(
@@ -141,9 +125,6 @@ export function setMathRun(
 
   const rendered = renderer.render({ tex: source, display, at: loc });
   for (const d of rendered.diagnostics) ctx.diagnostics.push(d);
-  // `run` is non-null exactly when `diagnostics` is empty (`src/math/index.ts`).
-  // There is no partial result to salvage and deliberately no attempt to make
-  // one: half a formula in a published PDF is the outcome D38 exists to stop.
   if (rendered.run === null) return null;
 
   const parsed = parseSvg(rendered.run.svg, loc);
@@ -156,9 +137,6 @@ export function setMathRun(
   const node: MathNode = {
     kind: "math",
     width: geometry.widthEx * ex,
-    // MathJax's `height` is the whole box, ascent *and* descent; subtracting the
-    // depth is what leaves the part that sits above the baseline. Reading it as
-    // an ascent would raise every formula by its own descender.
     height: geometry.heightEx * ex - depth,
     depth,
     picture: parsed.document,
@@ -211,11 +189,6 @@ export function setDisplayMath(block: DisplayMathBlock, ctx: DisplayMathContext)
   const numberBox = setDisplayNumber(block, ctx);
   const numberWidth = numberBox === null ? 0 : numberBox.width;
 
-  // Centred in the measure, then pushed left only as far as the number forces.
-  // Clamped at zero because an overrunning display starts at the left margin and
-  // runs off the right one, where the diagnostic above has already said so —
-  // starting it at a negative offset would move it into the *left* margin, where
-  // a reader would blame the engine rather than the formula.
   let left = Math.max(0, (ctx.measure - math.width) / 2);
   if (numberBox !== null) {
     left = Math.min(left, Math.max(0, ctx.measure - numberWidth - EQUATION_NUMBER_GAP - math.width));
@@ -231,40 +204,12 @@ export function setDisplayMath(block: DisplayMathBlock, ctx: DisplayMathContext)
   return { box: hpack(content, "natural").box, math };
 }
 
-/**
- * `\@eqnnum` for a display, or `null` when there is nothing to set.
- *
- * `setEquationNumber` (the document layer) decides the *material* — the
- * parentheses live there, beside the counter that produced the digits — and this
- * function only shapes and packs it, so the number is set in exactly the face
- * and at exactly the size the surrounding text is.
- */
 function setDisplayNumber(block: DisplayMathBlock, ctx: DisplayMathContext): HBox | null {
   const numbered = block.lines.filter((line) => line.number !== null);
   if (numbered.length === 0) return null;
 
   if (block.lines.length > 1) {
-    /*
-     * Loud, and specific about what is missing. `align` and `gather` number
-     * every line, and each number belongs on that line's own baseline — which
-     * exists only inside the single SVG MathJax returned, where the container
-     * attributes this engine reads (`width`, `height`, `vertical-align`,
-     * `viewBox`) do not expose it. Reaching into the SVG's internal `<g>`
-     * structure to guess at line positions is exactly the kind of "looks right
-     * until it doesn't" inference D38 rules out.
-     *
-     * The mathematics is still set, and `\ref` to any of these lines still
-     * resolves — the counter and label machinery ran in the document layer and
-     * is untouched. What is absent is the printed `(n)` beside the line, and it
-     * says so.
-     */
     ctx.diagnostics.push(
-      // A *warning*, not an error, and the only place in this file that is not
-      // fatal. The formula itself is set correctly and completely; what is
-      // missing is the `(n)` beside it. Refusing the whole compile over that
-      // would make every `align` document unpublishable, which is a worse
-      // answer than a document that is right apart from a mark the diagnostic
-      // names. `vlist.ts` reports a nested `\tableofcontents` the same way.
       warning(
         "unsupported",
         block.loc,

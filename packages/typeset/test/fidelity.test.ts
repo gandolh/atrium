@@ -14,25 +14,6 @@ import {
 import type { CompileResult, GlyphRun, Page, VNode } from "../src/index.ts";
 import { loadLatinModernBytes } from "../node/fonts.ts";
 
-/**
- * Chunk 8: fidelity fixes and three real bugs, found and honestly reported
- * (rather than papered over) by the previous chunk.
- *
- * `test/compile.test.ts` (chunk 7's, not touched here) already covers the
- * acceptance goldens; this file is specifically the four things chunk 8 was
- * asked to close — a silently-unrendered character, a footnote that silently
- * overflows the page, and two `article.cls` fidelity gaps (`\paragraph`'s
- * run-in, and how far the ToC and `description` pull their own text back).
- * The parser-level control-word-gobbling fix (chunk 8's first bug) has its
- * own pinned tests in `parse.test.ts`, right next to the rest of the parse
- * layer's structural coverage — not duplicated here.
- *
- * The section at the foot of the file is review round 2's: the same kind of
- * bug, found by a review of chunks 6–8 rather than by the chunk that caused
- * it, and kept here for the same reason — these are fidelity questions with a
- * right answer in `article.cls`, not unit tests of a module.
- */
-
 const fonts = createLatinModernProvider(loadLatinModernBytes());
 
 function encode(text: string): Uint8Array {
@@ -54,8 +35,6 @@ function run(body: string): CompileResult {
 function glyphRuns(page: Page): GlyphRun[] {
   return page.items.filter((item): item is GlyphRun => item.kind === "glyphrun");
 }
-
-// --- an unmapped character is a diagnostic, not a silent blank -------------
 
 test("a character with no glyph in the font is a warning naming the character and the font, not a silent blank", () => {
   const result = run("Hello 中 world");
@@ -87,8 +66,6 @@ test("a character the font does have is never reported, even one that looks unus
   );
 });
 
-// --- a footnote taller than the page overflows loudly, not silently --------
-
 test("a footnote taller than the page is placed anyway, but reports an overfull-box warning naming it", () => {
   const sentence =
     "This sentence is repeated many times to build an extremely tall footnote that cannot possibly fit on a single page no matter how the page builder tries to place it. ";
@@ -112,8 +89,6 @@ test("a footnote that comfortably fits the page is never reported", () => {
     [],
   );
 });
-
-// --- ToC weight: only \l@section is \bfseries -------------------------------
 
 test("the ToC bolds section entries but not subsection or subsubsection entries, matching \\@dottedtocline", () => {
   const result = run(
@@ -144,8 +119,6 @@ test("the ToC draws dotted leaders for subsection and below, but none for sectio
   assert.ok(dotsOnSubsectionLine.length > 5, "\\@dottedtocline should draw a run of period leaders");
 });
 
-// --- \paragraph is a run-in heading -----------------------------------------
-
 test("\\paragraph runs its bold title into the very next paragraph's first line, not onto a line of its own", () => {
   const result = run("\\paragraph{Intro} Body text starts right here on the same line.");
   const page = glyphRuns(result.pages[0]!);
@@ -159,8 +132,6 @@ test("\\paragraph runs its bold title into the very next paragraph's first line,
 });
 
 test("\\paragraph with nothing following it to run into falls back to its own line", () => {
-  // No paragraph after it in this (admittedly unusual) document — there is
-  // nothing to merge with, so it still gets a line to itself.
   const result = run("\\paragraph{Alone}\n\\begin{itemize}\\item x\\end{itemize}");
   const errors = result.diagnostics.filter((d) => d.severity === "error");
   assert.deepEqual(errors, []);
@@ -168,12 +139,7 @@ test("\\paragraph with nothing following it to run into falls back to its own li
   assert.ok(page.some((g) => g.text === "Alone"));
 });
 
-// --- description pulls its term back to the enclosing margin ---------------
-
 test("a description term is pulled back to the enclosing margin, past the item's own indent", () => {
-  // `\noindent` so this paragraph is flush at the true left margin, the same
-  // reference point `\itemindent -\leftmargin` pulls the term back to — an
-  // *ordinary* paragraph gets `\parindent`'s own indent and would not match.
   const result = run(
     "\\noindent Flush body text at the ordinary left margin.\n\n" +
       "\\begin{description}\\item[Term] text follows the term.\\end{description}",
@@ -204,14 +170,6 @@ test("a description term long enough to wrap returns wrapped lines to the item's
   assert.ok(secondLineX > firstLineX, "the wrapped line should sit further right, at the item's ordinary indent");
 });
 
-// ---------------------------------------------------------------------------
-// Review round 2: four bugs a review of chunks 6–8 found, every one of them
-// silent — wrong output, or a diagnostic that said something untrue, with
-// nothing in the compile to suggest either. Each test below asserts the
-// *corrected* result, not merely the absence of the old symptom.
-// ---------------------------------------------------------------------------
-
-/** A document long enough to push a section several pages past the ToC. */
 function withTocAndFiller(title: string): string {
   const filler = "Filler sentence carrying this document across several pages. ".repeat(15);
   return [
@@ -224,7 +182,6 @@ function withTocAndFiller(title: string): string {
   ].join("\n\n");
 }
 
-/** The page the *heading* is set on — its title is \Large, the ToC entry is not. */
 function headingPage(result: CompileResult, text: string): number {
   for (const page of result.pages) {
     for (const g of glyphRuns(page)) {
@@ -239,8 +196,6 @@ test("a \\label inside a section title resolves \\pageref to the heading's page,
   const target = headingPage(result, "Target");
   assert.ok(target > 1, "the fixture must push the heading well past the table of contents");
 
-  // `See page N for the target.` — read the number off the same line as the
-  // word before it, so neither the section number nor the folio can stand in.
   const last = result.pages[result.pages.length - 1]!;
   const line = glyphRuns(last);
   const word = line.find((g) => g.text === "page")!;
@@ -257,10 +212,6 @@ test("a \\label inside a section title resolves \\pageref to the heading's page,
 });
 
 test("a ToC entry prints the page its heading is set on, several pages later", () => {
-  // Not a regression test for the `\label` bug — the entry's folio reads the
-  // *heading's* own marker, which was never the duplicated one — but the
-  // companion property to it: `\pageref` and the ToC entry must agree about
-  // where the section is, and both are read from the same page-number map.
   const result = run(withTocAndFiller("Target\\label{tgt}"));
   const target = headingPage(result, "Target");
 
@@ -322,7 +273,6 @@ test("an \\item whose body starts with a nested list keeps its own label, on a l
 test("list spacing carries size10.clo's stretch and shrink, not just the natural widths", () => {
   const design = defaultDesign();
 
-  // `\@listi`: `\parsep 4pt plus2pt minus1pt`, `\itemsep 4pt plus2pt minus1pt`.
   const one = listSpacing(design, 1);
   assert.deepEqual(
     { par: one.parSep, parPlus: one.parStretch, parMinus: one.parShrink },
@@ -333,8 +283,6 @@ test("list spacing carries size10.clo's stretch and shrink, not just the natural
     { item: 4, itemPlus: 2, itemMinus: 1 },
   );
 
-  // `\@listiii`: `\parsep \z@`, but `\itemsep \topsep` = `2pt plus1pt minus1pt`
-  // — the two are *not* the same value, which the `parSep / 2` guess assumed.
   const three = listSpacing(design, 3);
   assert.deepEqual(
     { par: three.parSep, parPlus: three.parStretch, parMinus: three.parShrink },

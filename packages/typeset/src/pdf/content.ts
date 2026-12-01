@@ -58,14 +58,6 @@ function allFinite(values: readonly number[]): boolean {
   return true;
 }
 
-/**
- * The source characters each glyph stands for.
- *
- * A cluster is a UTF-16 index into the run's text; a glyph covers from its own
- * cluster to the next *different* one. Several glyphs sharing a cluster (a
- * decomposed accent) give the characters to the first and nothing to the rest,
- * because duplicating them would paste the letter twice.
- */
 function clusterTexts(run: GlyphRun): string[] {
   const texts: string[] = [];
   for (let i = 0; i < run.glyphs.length; i++) {
@@ -94,27 +86,13 @@ function hexCode(code: number): string {
 }
 
 function emitRule(rule: PlacedRule, page: Page, out: string[]): void {
-  // `rule.y` is the top edge and the rectangle grows downwards, so the PDF
-  // rectangle's origin is its *bottom* edge.
   const x = formatNumber(rule.x);
   const y = formatNumber(pdfY(page, rule.y + rule.height));
   out.push(`${x} ${y} ${formatNumber(rule.width)} ${formatNumber(rule.height)} re f`);
 }
 
-/**
- * An image is painted by scaling the unit square: PDF's image space is always
- * one unit wide and one unit tall with its origin at the *bottom* left, so the
- * `cm` below is the whole of the placement — `width` and `height` on the
- * diagonal, and the bottom-left corner as the translation.
- *
- * `q`/`Q` bracket it because `cm` multiplies the current transformation matrix:
- * without the save and restore, the second image on a page would be placed
- * inside the first one's coordinate system.
- */
 function emitImage(item: PlacedImage, page: Page, resource: string, out: string[]): void {
   const x = formatNumber(item.x);
-  // `item.y` is the top edge and the picture grows downwards, so the PDF origin
-  // is its bottom edge — the same conversion `emitRule` makes.
   const y = formatNumber(pdfY(page, item.y + item.height));
   out.push("q");
   out.push(`${formatNumber(item.width)} 0 0 ${formatNumber(item.height)} ${x} ${y} cm`);
@@ -122,33 +100,15 @@ function emitImage(item: PlacedImage, page: Page, resource: string, out: string[
   out.push("Q");
 }
 
-/**
- * A set formula, painted as fill operators.
- *
- * `pdf/svg.ts` wants its target rectangle in **PDF page space** — points, y up,
- * `x`/`y` the *bottom-left* corner — and deliberately not in layout space,
- * because this file is documented as the one place that converts between the
- * two. So the conversion happens here, on this line, and the emitter stays free
- * of the y-down convention entirely.
- *
- * `q`/`Q` bracket the result for the same reason they bracket an image: the
- * operators fill paths and may set a fill colour, and without the save/restore
- * a coloured formula would tint whatever was drawn after it.
- */
 function emitMath(item: PlacedMath, page: Page, out: string[], diagnostics: Diagnostic[]): void {
   const box = {
     x: item.x,
-    // `item.y` is the top edge and the box grows downwards, so its PDF origin is
-    // the bottom edge — the same conversion `emitRule` and `emitImage` make.
     y: pdfY(page, item.y + item.height),
     width: item.width,
     height: item.height,
   };
   const emitted = emitSvg(item.picture, box, item.loc);
   for (const d of emitted.diagnostics) diagnostics.push(d);
-  // `emitSvg` empties `operators` on any failure rather than returning half a
-  // formula, and it has already said why. Half a formula in a published PDF is
-  // the silent wrong answer; nothing plus a diagnostic is the loud one.
   if (emitted.operators.length === 0) return;
   out.push("q");
   for (const operator of emitted.operators) out.push(operator);
@@ -163,9 +123,6 @@ function emitRun(run: GlyphRun, page: Page, font: FontSubset, out: string[]): vo
   out.push(`/${font.resourceName} ${formatNumber(run.size)} Tf`);
   out.push(`1 0 0 1 ${formatNumber(run.x)} ${formatNumber(pdfY(page, run.y))} Tm`);
 
-  // `penExact` is where layout says the next glyph starts, relative to the run.
-  // `viewerX` is where a renderer's pen actually is after the bytes emitted so
-  // far. Every adjustment is `penExact - viewerX`, so the two never diverge.
   let penExact = 0;
   let viewerX = 0;
   let rise = 0;
@@ -190,8 +147,6 @@ function emitRun(run: GlyphRun, page: Page, font: FontSubset, out: string[]): vo
   for (let i = 0; i < run.glyphs.length; i++) {
     const glyph = run.glyphs[i];
 
-    // A vertical offset is text rise; it does not move the pen horizontally, so
-    // `penExact` and `viewerX` carry across the operator boundary unchanged.
     if (glyph.yOffset !== rise) {
       flushArray();
       rise = glyph.yOffset;
@@ -201,8 +156,6 @@ function emitRun(run: GlyphRun, page: Page, font: FontSubset, out: string[]): vo
     const wanted = penExact + glyph.xOffset;
     const delta = wanted - viewerX;
     if (delta !== 0) {
-      // A `TJ` number is *subtracted* from the pen, in thousandths of the text
-      // space unit, and then scaled by the type size.
       const adjustment = roundToOutput((-delta * 1000) / run.size);
       if (adjustment !== 0) {
         flushGlyphs();
@@ -215,7 +168,6 @@ function emitRun(run: GlyphRun, page: Page, font: FontSubset, out: string[]): vo
     recordUnicode(font, code, texts[i]);
     pending += hexCode(code);
 
-    // What the renderer will advance by: the `/W` entry for this glyph.
     viewerX += (toGlyphSpace(run.font.advanceWidth(glyph.id), upem) / 1000) * run.size;
     penExact += glyph.advance;
   }
@@ -237,11 +189,6 @@ export function buildPageContent(
   // the stream readable on its own.
   const out: string[] = ["0 g"];
 
-  // A backstop, and `internal` on purpose. The one thing a *document* can do
-  // to produce an impossible page — `\usepackage[paperwidth=0pt]{geometry}` —
-  // is refused where the option is read (`applyGeometry` in `layout/design.ts`)
-  // and reported there as the author's error, with the line it is on. Anything
-  // still reaching here is a `PageDesign` no document asked for: an engine bug.
   if (!allFinite([page.width, page.height]) || page.width <= 0 || page.height <= 0) {
     diagnostics.push(error("internal", at, `page ${page.number} has a non-finite or empty media box`));
     return { stream: "", diagnostics };
@@ -263,9 +210,6 @@ export function buildPageContent(
         diagnostics.push(error("internal", at, `page ${page.number} carries an image with a non-finite dimension`));
         continue;
       }
-      // A zero-sized image paints nothing, and `placeImage` refuses to produce
-      // one; skipping rather than emitting keeps a degenerate `cm` out of the
-      // stream either way.
       if (item.width === 0 || item.height === 0) continue;
       const resource = images.use(item.path);
       if (resource === undefined) {
@@ -283,10 +227,6 @@ export function buildPageContent(
         diagnostics.push(error("internal", at, `page ${page.number} carries a math run with a non-finite dimension`));
         continue;
       }
-      // A zero-extent formula paints nothing and would divide the viewBox
-      // mapping by zero; `emitSvg` refuses it too, so skipping here keeps a
-      // degenerate box from producing a diagnostic about arithmetic nobody asked
-      // for.
       if (item.width === 0 || item.height === 0) continue;
       emitMath(item, page, out, diagnostics);
       continue;
@@ -296,8 +236,6 @@ export function buildPageContent(
       diagnostics.push(error("internal", at, `page ${page.number} carries a glyph run with a non-finite position`));
       continue;
     }
-    // A zero or negative size would divide by zero in the `TJ` adjustment and
-    // renders nothing anyway.
     if (item.size <= 0 || item.glyphs.length === 0) continue;
     emitRun(item, page, registry.use(item.font), out);
   }

@@ -2,9 +2,6 @@ import { before, after, describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { buildTestApp, type TestApp } from "./harness.js";
 
-// D58: the guard is Ward's vendored library, and atrium's own password sign-in
-// is its first way in. A wrong password and a missing session are both 401,
-// and the session is a cookie scoped to the API prefix as the browser sees it.
 describe("local accounts and the guard", () => {
   let t: TestApp;
   const ORIGIN = "http://localhost:5173";

@@ -5,21 +5,6 @@ import { CloseIcon } from "../../components/ui/icons";
 import type { SearchMatch, SearchProvider } from "./search-seam";
 import { useChromeHold } from "./use-auto-hide-chrome";
 
-/**
- * ─────────────────────────────────────────────────────────────────────────────
- * SHARED IN-BOOK SEARCH UI  (completes the `search-seam.ts` stub)
- * ─────────────────────────────────────────────────────────────────────────────
- * Format-agnostic search surface reused by BOTH readers (D19). Rendered as a
- * right-anchored Base UI Dialog panel (mirrors `TocDrawer`'s left drawer) so the
- * chrome stays consistent. It knows nothing about PDF/EPUB: it drives a
- * `SearchProvider` (supplied by whichever reader mounts it) and reports the
- * chosen match's opaque `target` back via `onJump`, which the reader resolves
- * (page number for PDF, CFI for EPUB).
- *
- * Reuse contract, same shape as the rest of `chrome/`: no format branching, no
- * renderer imports. PDF (`PdfReader`) and EPUB (`EpubReader`) each build their
- * own provider and pass it in.
- */
 export function SearchPanel({
   open,
   onOpenChange,
@@ -29,41 +14,28 @@ export function SearchPanel({
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  /** Reader-supplied search implementation (PDF text layer / epub.js spine). */
   provider: SearchProvider;
-  /**
-   * Resolve a match's opaque target (jump to page/CFI) in the reader. Receives
-   * the query that produced the match so the reader can highlight it in the
-   * rendered page.
-   */
   onJump: (match: SearchMatch, query: string) => void;
   title?: string;
 }) {
-  // Keep the chrome visible while the panel is open (same as the TOC drawer).
   useChromeHold(open);
 
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<SearchMatch[] | null>(null);
   const [searching, setSearching] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
-  // Guards against out-of-order async results (a slow earlier query resolving
-  // after a newer one) and against setState after close/unmount.
   const runIdRef = useRef(0);
-  // The query that produced the current `results` — what a selected match
-  // should be highlighted as (the input may have changed since).
   const executedQueryRef = useRef("");
 
-  // Focus the input when the panel opens; reset state when it closes.
   useEffect(() => {
     if (open) {
-      // Base UI mounts the popup async; focus on the next frame.
       const id = requestAnimationFrame(() => inputRef.current?.focus());
       return () => cancelAnimationFrame(id);
     }
     setQuery("");
     setResults(null);
     setSearching(false);
-    runIdRef.current += 1; // Invalidate any in-flight search.
+    runIdRef.current += 1;
   }, [open]);
 
   const runSearch = useCallback(async () => {
@@ -77,7 +49,7 @@ export function SearchPanel({
     setSearching(true);
     try {
       const matches = await provider.search(trimmed);
-      if (runId !== runIdRef.current) return; // Superseded / panel closed.
+      if (runId !== runIdRef.current) return;
       setResults(matches);
     } catch {
       if (runId !== runIdRef.current) return;
@@ -104,7 +76,6 @@ export function SearchPanel({
   );
 
   return (
-    // A search form: an outside tap must not throw away the query (base-ui rule 12), so it closes with the X, a swipe or Esc.
     <Drawer open={open} onOpenChange={onOpenChange} swipeDirection="right" disablePointerDismissal>
       <DrawerPopup
         swipeDirection="right"
@@ -130,9 +101,6 @@ export function SearchPanel({
               placeholder="Search in book…"
               className="min-w-0 flex-1 rounded-card border border-reader-border bg-reader-surface px-3 py-1.5 text-sm text-reader-fg outline-none focus-visible:ring-2 focus-visible:ring-reader-accent"
             />
-            {/* design.md "accent means state only, never a button fill":
-                  ink-filled primary, not accent-filled (a Reading Room conformance
-                  gap, fixed here alongside the OpeningErrorState instance). */}
             <button
               type="submit"
               disabled={searching || query.trim().length === 0}
@@ -162,8 +130,6 @@ export function SearchPanel({
               </p>
               <ul>
                 {results.map((match, i) => {
-                  // Group results under a chapter header when the label
-                  // changes (results arrive in book order).
                   const showGroup = match.label && match.label !== results[i - 1]?.label;
                   return (
                     <li key={i}>
@@ -191,8 +157,6 @@ export function SearchPanel({
   );
 }
 
-/** Render an excerpt with the query occurrences set heavier, so the eye lands
- * on the match instead of re-reading the whole snippet. */
 function emphasizeQuery(excerpt: string, query: string) {
   const q = query.trim();
   if (!q) return excerpt;

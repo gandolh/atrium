@@ -7,7 +7,6 @@ import { RemoteButton, TrackArt, trackByline } from "./controls";
 import { NextIcon, PreviousIcon, RepeatIcon, ShuffleIcon, SpeakerIcon, StopIcon } from "./icons";
 import { useLivePosition } from "./use-jukebox";
 
-/** The repeat control cycles off → one → all. */
 const NEXT_REPEAT: Record<RepeatMode, RepeatMode> = { off: "one", one: "all", all: "off" };
 const REPEAT_LABEL: Record<RepeatMode, string> = {
   off: "Repeat is off",
@@ -17,15 +16,6 @@ const REPEAT_LABEL: Record<RepeatMode, string> = {
 
 const STATE_LABEL = { idle: "Stopped", playing: "Playing", paused: "Paused" } as const;
 
-/**
- * Now playing, the transport and the voice channel for one Player.
- * Every control is a request to atrium, which queues a command for the bot
- * (D57), so nothing here plays a sound in this browser. That is the Dock's job.
- * While the bot is offline every control is disabled: nothing would act on it.
- * Out of a voice channel, the controls that would start a song are disabled
- * too, and a line above the voice row says to join one: atrium
- * refuses them.
- */
 export function NowPlaying({
   player,
   book,
@@ -33,7 +23,6 @@ export function NowPlaying({
   onSettings,
 }: {
   player: Player;
-  /** The current song's library row, for its artwork. */
   book: LibraryBook | undefined;
   onControl: (request: ControlRequest) => void;
   onSettings: (request: SettingsRequest) => void;
@@ -42,7 +31,6 @@ export function NowPlaying({
   const disabled = offline;
   const track = player.track;
   const playing = player.state === "playing";
-  // Atrium answers NOT_IN_VOICE to these until the bot is in a channel. Pause and Stop still work.
   const needsVoice = !player.voiceChannel;
 
   return (
@@ -62,7 +50,6 @@ export function NowPlaying({
           {track && (
             <p className="font-ui text-sm wrap-anywhere text-ink-variant">{trackByline(track.artist, track.album)}</p>
           )}
-          {/* Atrium stopped after songs kept failing; the next play clears it. */}
           {player.failure && (
             <p role="status" className="font-ui text-sm text-danger">
               Playback failed: {player.failure} Check that the songs’ files are still there, then press Play.
@@ -132,11 +119,6 @@ export function NowPlaying({
   );
 }
 
-/**
- * Elapsed and total under a 3px rail (design.md "Progress"). It moves on its
- * own between polls while playing and holds while paused. There is no seek in
- * v1, so it is a progress bar, not a slider.
- */
 function Progress({ player }: { player: Player }) {
   const positionMs = useLivePosition(player);
   const total = player.track?.durationSeconds ?? null;
@@ -163,10 +145,8 @@ function Progress({ player }: { player: Player }) {
   );
 }
 
-/** The "join a voice channel" line, which the disabled Play button points at. */
 const VOICE_HINT_ID = "jukebox-voice-hint";
 
-/** The voice channel the bot sits in, a picker of the guild's others, and Leave. */
 function Voice({
   player,
   disabled,
@@ -181,8 +161,6 @@ function Voice({
   const currentId = current?.id ?? null;
   const [choice, setChoice] = useState(currentId ?? channels[0]?.id ?? "");
 
-  // Every poll parses fresh objects, so these key on ids: a poll must not undo
-  // a channel somebody is about to join. Follow the bot only when it moves.
   useEffect(() => {
     if (currentId) setChoice(currentId);
   }, [currentId]);

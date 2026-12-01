@@ -118,17 +118,6 @@ export const FLOAT_NAME: Readonly<Record<FloatClass, string>> = {
   table: "Table",
 };
 
-// --- the separations a placed float carries (`article` / `size10.clo`) ------
-
-/*
- * LaTeX's float separations, natural sizes only. Every one of them is rubber
- * in the class file (`\floatsep 12\p@ \@plus 2\p@ \@minus 2\p@`, and so on),
- * but this engine sets `\raggedbottom` and `page.ts` places vertical glue at
- * its natural size, so the stretch and shrink components would never be read.
- * They are recorded in the comments rather than in the numbers so that a
- * future `\flushbottom` knows what to reach for.
- */
-
 /** `\floatsep`: between two floats stacked at the same end of a page. `12pt plus 2pt minus 2pt`. */
 export const FLOAT_SEP = 12;
 /** `\textfloatsep`: between a top/bottom float block and the body text. `20pt plus 2pt minus 4pt`. */
@@ -148,22 +137,9 @@ export const TOP_FRACTION = 0.7;
 export const BOTTOM_FRACTION = 0.3;
 export const TEXT_FRACTION = 0.2;
 
-/** `\abovecaptionskip` / `\belowcaptionskip`: `10pt` and `0pt` in `article.cls`. */
 const ABOVE_CAPTION_SKIP = 10;
 const BELOW_CAPTION_SKIP = 0;
 
-// --- placement preference ---------------------------------------------------
-
-/**
- * The order LaTeX *tries* positions in — here, top, bottom, page — which is
- * not the order the letters were written in.
- *
- * `\@xfloat` reads `[htbp]` into a set of flags and `\@addtocurcol` then tests
- * them in this fixed sequence, so `[bt]` and `[tb]` are the same document.
- * `FloatBlock.placement.letters` keeps the source order because a diagnostic
- * wants to quote what the author actually asked for (see its doc comment in
- * `doc/model.ts`); this is the other half of that decision.
- */
 const PLACEMENT_ORDER: readonly FloatPlacementLetter[] = ["h", "t", "b", "p"];
 
 /**
@@ -214,8 +190,6 @@ export function floatBox(float: PreparedFloat): VBox {
   };
 }
 
-// --- setting one float ------------------------------------------------------
-
 /**
  * **THE SEAM.** One float, boxed and handed to the queue: `PreparedFloat` for
  * `layout/page.ts` to place, or `null` when there is nothing to place.
@@ -232,17 +206,6 @@ export function floatBox(float: PreparedFloat): VBox {
  */
 export function prepareFloat(block: FloatBlock, ctx: FloatContext): PreparedFloat | null {
   const list: VNode[] = [];
-  /*
-   * The float's content in source order, with the caption set where the author
-   * wrote it — a caption above the figure and a caption below it are different
-   * documents, and `doc/model.ts` says so ("a caption's position is content").
-   *
-   * Runs of non-caption blocks go through `setBlocks` in one call so that the
-   * ordinary inter-paragraph spacing between them is the vertical list's own;
-   * each caption interrupts the run and is set here. The seam between a run and
-   * a caption is `\abovecaptionskip`/`\belowcaptionskip`, which is exactly what
-   * `\@makecaption` puts there, so nothing is lost by the split.
-   */
   let run: Block[] = [];
   const flushRun = (): void => {
     if (run.length === 0) return;
@@ -267,9 +230,6 @@ export function prepareFloat(block: FloatBlock, ctx: FloatContext): PreparedFloa
   return {
     floatClass: block.floatClass,
     construct: block.construct,
-    // `article` is one-column, so `figure*` and `figure` place identically.
-    // The flag is carried anyway: it is the source's meaning, and a two-column
-    // class would place a spanning float only at `t`/`p` of a full page.
     spanning: block.spanning,
     placement: block.placement,
     list,
@@ -279,43 +239,10 @@ export function prepareFloat(block: FloatBlock, ctx: FloatContext): PreparedFloa
   };
 }
 
-/**
- * `\@makecaption`, as `article.cls` writes it:
- *
- * ```
- * \long\def\@makecaption#1#2{%
- *   \vskip\abovecaptionskip
- *   \sbox\@tempboxa{#1: #2}%
- *   \ifdim \wd\@tempboxa >\hsize
- *     #1: #2\par
- *   \else
- *     \hb@xt@\hsize{\hfil\box\@tempboxa\hfil}%
- *   \fi
- *   \vskip\belowcaptionskip}
- * ```
- *
- * The `\ifdim` is the whole of it: a caption that fits on one line is
- * **centred**, and one that does not is set as an ordinary justified paragraph.
- * Both branches are here because both are visible — a two-line caption set
- * centred, or a one-line caption set flush left, is wrong in a way a reader
- * notices immediately.
- *
- * `#1` is `\fnum@figure`, i.e. `\figurename\nobreakspace\thefigure` — the tie
- * is why "Figure" and its number never end up on different lines.
- *
- * **The caption's own marker is emitted here, inside the float's material.**
- * That is what makes `\pageref` and `\listoffigures` name the page the float
- * actually landed on rather than the page its source happened to sit on: the
- * marker travels with the box, and `page.ts` records it wherever the box is
- * placed.
- */
 function setCaption(caption: CaptionBlock, ctx: FloatContext): VList {
   const size = ctx.design.sizes.normalsize;
   const inlines = captionInlines(caption);
 
-  // The `\sbox` measurement. Setting the inlines twice in the paragraph branch
-  // is the price of asking the question `\@makecaption` asks; a caption is a
-  // sentence, and the second setting is far cheaper than a wrong branch.
   const oneLine = ctx.setInlines(inlines, size.size, caption.loc);
   if (measureNodes(oneLine, "h").natural <= ctx.measure) {
     const fil = (): ReturnType<typeof glue> => glue(0, 1, 0, 1, 0);
@@ -325,34 +252,18 @@ function setCaption(caption: CaptionBlock, ctx: FloatContext): VList {
   const paragraph: ParagraphBlock = {
     kind: "paragraph",
     content: inlines,
-    // `\@makecaption`'s long branch is `#1: #2\par` in vertical mode with
-    // `\parindent` still in force — but a caption is a label, and LaTeX's own
-    // `\caption` starts it flush because `\@makecaption` is entered from
-    // `\par`-ended vertical material inside the float box. Flush left reads
-    // correctly and is what every caption package assumes.
     indent: false,
     loc: caption.loc,
   };
   return ctx.setBlocks([paragraph], ctx.measure);
 }
 
-/**
- * `#1: #2` — the caption's marker, `Figure~3`, a colon, and the author's text.
- *
- * A **new array**: `CaptionBlock.content` is the very same `Inline[]` that
- * `document.floatList` carries as an entry title (`doc/model.ts` says so, and
- * a `\ref` inside a caption resolving in both places at once depends on it).
- * Layout never mutates the document model — this file included.
- */
 function captionInlines(caption: CaptionBlock): Inline[] {
   const at = caption.loc;
   const name = FLOAT_NAME[caption.floatClass];
   const style = DEFAULT_TEXT_STYLE;
   const out: Inline[] = [{ kind: "marker", name: caption.marker, loc: at }];
   if (caption.number === null) {
-    // No number to print: the float class could not be established, which
-    // `doc/build.ts` has already reported. The name and the text still set, so
-    // the caption is not lost along with its number.
     out.push({ kind: "text", text: `${name}:`, style, loc: at });
   } else {
     out.push({ kind: "text", text: name, style, loc: at });

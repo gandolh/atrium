@@ -5,11 +5,6 @@ import { BottomBar } from "./BottomBar";
 import { Rail } from "./Rail";
 import { ShellSlotContext, useShellChrome } from "./shell-context";
 
-/**
- * The persistent shell (D63): the rail at 1280, the bottom bar on a phone, and above each page a slot that the page's
- * `AppHeader` fills (the raised band at 1280, the top bar on a phone). The reader gets none of it. The theme is
- * applied here, once, so the rail and the bar are themed on every route.
- */
 export function AppShell({ children }: { children: ReactNode }) {
   useApplyTheme();
   const chrome = useShellChrome();

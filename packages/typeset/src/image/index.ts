@@ -113,38 +113,14 @@ export interface ImageContext extends LengthContext {
   reported: Set<string>;
 }
 
-/**
- * One pixel to one point, which is `graphicx`'s reading of an image that
- * declares no resolution of its own. PDF's unit is 1/72 inch, so this is the
- * same thing as "assume 72 dpi".
- */
 const DEFAULT_DPI = 72;
 
-/** Metres to inches, for a `pHYs` chunk's pixels-per-metre. */
 const METRE_IN_INCHES = 39.37007874015748;
 
-/**
- * A ceiling on the pixel grid an image may declare, checked **before** any
- * buffer is sized from it. A PNG header is 25 bytes and can claim a 4-billion-
- * pixel side; without this, a 100-byte file could ask for a terabyte of
- * scanline buffer. 40 megapixels is about six times a full-page 300-dpi
- * photograph, so nothing a person would put in a document comes near it.
- */
 const MAX_IMAGE_PIXELS = 40_000_000;
 
-/**
- * Extensions `\includegraphics{plot}` may mean, in the order `graphicx`'s
- * pdftex driver tries them, restricted to the two formats this engine reads.
- * The bare name is tried first, so `\includegraphics{plot.png}` never looks for
- * `plot.png.png`.
- */
 const IMAGE_EXTENSIONS = [".png", ".jpg", ".jpeg", ".PNG", ".JPG", ".JPEG"];
 
-/**
- * Extensions worth recognising only to give a better diagnostic: if
- * `\includegraphics{plot}` finds `plot.eps` and nothing else, "this engine does
- * not implement EPS" is the true answer and "no such file" is a misleading one.
- */
 const KNOWN_UNSUPPORTED_EXTENSIONS: readonly { ext: string; format: string }[] = [
   { ext: ".pdf", format: "PDF" },
   { ext: ".eps", format: "EPS" },
@@ -156,10 +132,6 @@ const KNOWN_UNSUPPORTED_EXTENSIONS: readonly { ext: string; format: string }[] =
   { ext: ".bmp", format: "BMP" },
   { ext: ".webp", format: "WebP" },
 ];
-
-// ---------------------------------------------------------------------------
-// Placement — the seam `layout/vlist.ts` calls
-// ---------------------------------------------------------------------------
 
 /**
  * **THE SEAM.** One image, placed: an `HBox` of the requested size holding
@@ -186,9 +158,6 @@ const KNOWN_UNSUPPORTED_EXTENSIONS: readonly { ext: string; format: string }[] =
  */
 export function placeImage(image: ImageInline, ctx: ImageContext): HBox | null {
   const report = (d: Diagnostic, key: string): null => {
-    // One diagnostic per bad file, not one per placement. Two `\includegraphics`
-    // of the same broken figure is one problem, and a reader fixing it fixes it
-    // once.
     if (ctx.reported.has(key)) return null;
     ctx.reported.add(key);
     ctx.diagnostics.push(d);
@@ -215,21 +184,10 @@ export function placeImage(image: ImageInline, ctx: ImageContext): HBox | null {
     );
   }
 
-  // Decode reports against the *image* file, which has no line to point at.
-  // Re-homing every diagnostic onto the `\includegraphics` that asked for it is
-  // what makes the editor able to jump to it: the message already names the
-  // image (that is decode's contract), so nothing is lost by moving the
-  // position, and a position a reader can click on is gained.
   const decodeDiagnostics: Diagnostic[] = [];
   const decoded = decodeImage(found.bytes, found.path, decodeDiagnostics);
   for (const d of decodeDiagnostics) {
-    // `code` is always set by every path in `decodeImage`; `syntax` is the
-    // fallback rather than `internal` because a malformed image is the
-    // document's problem and mislabelling it as an engine bug would send a
-    // reader looking in the wrong place.
     const rehomed = diagnostic(d.severity, d.code ?? "syntax", image.loc, d.message, "\\includegraphics");
-    // The message is part of the key so that a file with two distinct problems
-    // (a resolution disagreement *and* a corrupt chunk) reports both.
     report(rehomed, `${found.path}#${d.code ?? ""}#${d.message}`);
   }
   if (decoded === null) return null;
@@ -255,8 +213,6 @@ export function placeImage(image: ImageInline, ctx: ImageContext): HBox | null {
     path: found.path,
     image: decoded,
   };
-  // Packed by hand rather than through `hpack`: the box holds exactly one rigid
-  // node, so there is no glue to set and its size is the node's by definition.
   return {
     kind: "hbox",
     width: placed.width,
@@ -271,7 +227,6 @@ export function placeImage(image: ImageInline, ctx: ImageContext): HBox | null {
 /** What `resolveImageFile` found, if anything. */
 export type ResolvedImageFile =
   | { kind: "found"; path: string; bytes: Uint8Array }
-  /** A format this engine does not read, recognised so the diagnostic can say so. */
   | { kind: "unsupported"; path: string; format: string }
   | { kind: "missing" };
 
@@ -321,9 +276,6 @@ export function placedImageSize(
   let height: number | null;
 
   if (sizing.width !== null || sizing.height !== null) {
-    // `scale=` beside either of these is ignored, as `graphicx` ignores it. The
-    // clash is already a warning where the keys are read (`doc/build.ts`), so
-    // it is not reported a second time here.
     width = sizing.width === null ? null : resolveDocumentLength(sizing.width, ctx);
     height = sizing.height === null ? null : resolveDocumentLength(sizing.height, ctx);
     if (width !== null && height === null) height = (width * intrinsicH) / intrinsicW;
@@ -340,10 +292,6 @@ export function placedImageSize(
   if (!Number.isFinite(width) || !Number.isFinite(height) || width <= 0 || height <= 0) return null;
   return { width, height };
 }
-
-// ---------------------------------------------------------------------------
-// Decode — bytes to an intrinsic size
-// ---------------------------------------------------------------------------
 
 /**
  * **THE OTHER HALF OF THE SEAM**, split out because `pdf/render.ts` needs it
@@ -383,27 +331,14 @@ export function decodeImage(bytes: Uint8Array, path: string, diagnostics: Diagno
   }
 }
 
-/** What a file's leading bytes say it is. */
-type Sniffed =
-  | { kind: ImageFormat }
-  | { kind: "empty" }
-  | { kind: "unknown" }
-  /** A format this engine recognises only in order to refuse it by name. */
-  | { kind: "other"; format: string };
+type Sniffed = { kind: ImageFormat } | { kind: "empty" } | { kind: "unknown" } | { kind: "other"; format: string };
 
-/**
- * **The signature decides the format, not the extension** — a JPEG saved as `plot.png` is embedded correctly, and a
- * `.png` holding an HTML error page is reported as not-an-image rather than as
- * a corrupt PNG.
- */
 function sniff(bytes: Uint8Array): Sniffed {
   const other = (format: string): Sniffed => ({ kind: "other", format });
   if (bytes.length === 0) return { kind: "empty" };
   if (startsWith(bytes, [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])) return { kind: "png" };
-  // Any JPEG interchange stream starts SOI; the third byte is the first marker.
   if (bytes.length >= 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) return { kind: "jpeg" };
   if (startsWith(bytes, [0x25, 0x50, 0x44, 0x46])) return other("PDF");
-  // `%!PS`, and the binary DOS EPS wrapper that carries a PostScript section.
   if (startsWith(bytes, [0x25, 0x21, 0x50, 0x53])) return other("PostScript or EPS");
   if (startsWith(bytes, [0xc5, 0xd0, 0xd3, 0xc6])) return other("EPS");
   if (startsWith(bytes, [0x47, 0x49, 0x46, 0x38])) return other("GIF");
@@ -414,9 +349,6 @@ function sniff(bytes: Uint8Array): Sniffed {
   if (startsWith(bytes, [0x52, 0x49, 0x46, 0x46]) && startsWith(bytes.subarray(8), [0x57, 0x45, 0x42, 0x50])) {
     return other("WebP");
   }
-  // SVG is XML, so it has no fixed signature: an `<?xml` prologue, an optional
-  // doctype and any amount of whitespace or comments can precede `<svg`. The
-  // leading text is enough to tell it from a raster file.
   const head = asciiHead(bytes, 512);
   if (/^\s*(?:<\?xml|<!DOCTYPE\s+svg|<svg)/i.test(head)) return other("SVG");
   return { kind: "unknown" };
@@ -428,14 +360,12 @@ function startsWith(bytes: Uint8Array, prefix: readonly number[]): boolean {
   return true;
 }
 
-/** The first bytes as Latin-1 text, for the one format that has no signature. */
 function asciiHead(bytes: Uint8Array, limit: number): string {
   let out = "";
   for (let i = 0; i < Math.min(limit, bytes.length); i++) out += String.fromCharCode(bytes[i] as number);
   return out;
 }
 
-/** Big-endian, by multiplication: `a << 24` is negative once `a >= 128`. */
 function readU32(bytes: Uint8Array, at: number): number {
   return (
     (bytes[at] as number) * 0x1000000 +
@@ -449,16 +379,12 @@ function readU16(bytes: Uint8Array, at: number): number {
   return (bytes[at] as number) * 0x100 + (bytes[at + 1] as number);
 }
 
-// --- PNG --------------------------------------------------------------------
-
-/** PNG colour types, from the format's own numbering (IHDR byte 9). */
 const PNG_GREY = 0;
 const PNG_RGB = 2;
 const PNG_PALETTE = 3;
 const PNG_GREY_ALPHA = 4;
 const PNG_RGBA = 6;
 
-/** Samples per pixel for each colour type. Palette indices count as one. */
 function pngChannels(colorType: number): number {
   switch (colorType) {
     case PNG_GREY:
@@ -475,7 +401,6 @@ function pngChannels(colorType: number): number {
   }
 }
 
-/** A PNG's header and the chunks that matter, gathered in one pass. */
 interface PngFile {
   pixelWidth: number;
   pixelHeight: number;
@@ -505,12 +430,6 @@ function decodePng(bytes: Uint8Array, path: string, diagnostics: Diagnostic[]): 
   };
 }
 
-/**
- * The chunk walk. Every chunk's **CRC is verified**, which is what makes
- * "corrupt" a real answer rather than a hope: colour types 0/2/3 are embedded
- * without ever being decoded, so a bit-flip inside `IDAT` would otherwise reach
- * a reader as a broken picture with nothing anywhere saying why.
- */
 function readPng(bytes: Uint8Array, path: string, diagnostics: Diagnostic[]): PngFile | null {
   const at = wholeFile(path);
   const corrupt = (detail: string): null => {
@@ -592,8 +511,6 @@ function readPng(bytes: Uint8Array, path: string, diagnostics: Diagnostic[]): Pn
       sawTransparency = true;
     } else if (type === "pHYs") {
       if (length !== 9) return corrupt(`its pHYs chunk is ${length} bytes rather than 9`);
-      // Unit 1 is metres; unit 0 declares a pixel *aspect ratio* only and says
-      // nothing about physical size, so it leaves the default 72 dpi standing.
       if (data[8] === 1) {
         const ppmX = readU32(data, 0);
         const ppmY = readU32(data, 4);
@@ -613,19 +530,12 @@ function readPng(bytes: Uint8Array, path: string, diagnostics: Diagnostic[]): Pn
 
   if (header === null) return corrupt("it has no IHDR chunk");
   if (idatParts.length === 0) return corrupt("it has no IDAT chunk, so it carries no image data");
-  // An `IEND` is how a PNG says it is complete. A file cut off at a chunk
-  // boundary passes every check above, so this is the one that catches it.
   if (!sawEnd) return corrupt("it has no IEND chunk (the file is truncated)");
   if (header.colorType === PNG_PALETTE && palette === null) {
     return corrupt("it is a palette image with no PLTE chunk");
   }
 
   if (sawTransparency) {
-    // PDF's `/SMask` is a full alpha *image*; `tRNS` is either one transparent
-    // colour (types 0 and 2) or a per-palette-entry alpha table (type 3).
-    // Neither maps onto a `/Decode` array, and honouring them means synthesising
-    // a mask from decoded pixels — which is real work with a real chance of
-    // being quietly wrong, so it is refused rather than dropped.
     diagnostics.push(
       unsupported(
         at,
@@ -662,7 +572,6 @@ function readPng(bytes: Uint8Array, path: string, diagnostics: Diagnostic[]): Pn
   };
 }
 
-/** Table 11.1 of the PNG specification: which depths each colour type allows. */
 function isValidPngBitDepth(colorType: number, bitDepth: number): boolean {
   switch (colorType) {
     case PNG_GREY:
@@ -685,12 +594,6 @@ function concat(parts: readonly Uint8Array[], total: number): Uint8Array {
   return out;
 }
 
-/**
- * PNG's CRC-32 (the IEEE polynomial, reflected), built once on first use.
- *
- * Written out rather than taken from a library because the engine has no
- * runtime dependency to take it from, and because it is nine lines.
- */
 let crcTable: Uint32Array | null = null;
 
 function crc32(bytes: Uint8Array): number {
@@ -710,13 +613,6 @@ function crc32(bytes: Uint8Array): number {
   return (crc ^ 0xffffffff) >>> 0;
 }
 
-// --- JPEG -------------------------------------------------------------------
-
-/**
- * The `SOF` markers, by what PDF can do with them. `DCTDecode` is specified for
- * the sequential Huffman modes; everything else is a datastream a reader is
- * entitled to reject, so it is named rather than embedded and hoped for.
- */
 const JPEG_SUPPORTED_SOF: Readonly<Record<number, string>> = { 0xc0: "baseline", 0xc1: "extended sequential" };
 const JPEG_OTHER_SOF: Readonly<Record<number, string>> = {
   0xc2: "progressive",
@@ -732,7 +628,6 @@ const JPEG_OTHER_SOF: Readonly<Record<number, string>> = {
   0xcf: "arithmetic-coded differential lossless",
 };
 
-/** What the marker walk found. */
 interface JpegFile {
   pixelWidth: number;
   pixelHeight: number;
@@ -768,7 +663,6 @@ function readJpeg(bytes: Uint8Array, path: string, diagnostics: Diagnostic[]): J
 
   let offset = 2;
   while (offset + 1 < bytes.length) {
-    // Any number of `0xFF` fill bytes may precede a marker.
     if (bytes[offset] !== 0xff) return corrupt(`the byte at ${offset} is not the 0xFF a marker must start with`);
     let marker = bytes[offset + 1] as number;
     offset += 2;
@@ -776,8 +670,6 @@ function readJpeg(bytes: Uint8Array, path: string, diagnostics: Diagnostic[]): J
       marker = bytes[offset] as number;
       offset += 1;
     }
-    // Standalone markers: `TEM`, the restart markers, `SOI` and `EOI` carry no
-    // segment, so there is no length to skip.
     if (marker === 0x01 || (marker >= 0xd0 && marker <= 0xd7) || marker === 0xd8) continue;
     if (marker === 0xd9) break;
     if (offset + 2 > bytes.length)
@@ -802,12 +694,8 @@ function readJpeg(bytes: Uint8Array, path: string, diagnostics: Diagnostic[]): J
         width: readU16(data, 3),
         components: data[5] as number,
       };
-      // Metadata can follow the frame header (`APP` segments after `SOF` are
-      // legal), so the walk continues — but the frame is what it was after.
       if (JPEG_OTHER_SOF[marker] !== undefined) break;
     } else if (marker === 0xda) {
-      // Entropy-coded data follows, which is not marker-structured; nothing
-      // after this point is worth walking.
       break;
     }
 
@@ -867,10 +755,6 @@ function readJpeg(bytes: Uint8Array, path: string, diagnostics: Diagnostic[]): J
     );
     return null;
   }
-  // A JPEG has no per-segment checksum, so a truncated one is only detectable
-  // structurally. `EOI` is how the datastream says it is complete; searching for
-  // it rather than requiring it at the very end tolerates the trailing bytes
-  // some cameras and editors append.
   if (!hasJpegEnd(bytes)) {
     return corrupt("it has no EOI marker, so the compressed data is incomplete (the file is truncated)");
   }
@@ -893,13 +777,6 @@ function hasJpegEnd(bytes: Uint8Array): boolean {
   return false;
 }
 
-/**
- * JFIF wins where both are present, because it is the density field of the JPEG
- * interchange format itself and it is what `pdftex` — the reference for what
- * `\includegraphics{plot.jpg}` comes out sized as — reads. A disagreement is an
- * `info` rather than a silent choice: a figure that comes out half the expected
- * size then has a trail leading to the file's own contradictory metadata.
- */
 function chooseJpegDensity(
   jfif: { dpiX: number; dpiY: number } | null,
   exif: { dpiX: number; dpiY: number } | null,
@@ -920,8 +797,6 @@ function chooseJpegDensity(
 }
 
 function sameDensity(a: { dpiX: number; dpiY: number }, b: { dpiX: number; dpiY: number }): boolean {
-  // A tolerance, because both sides are often the same intent rounded twice:
-  // 11811 pixels per metre and 300 dpi are the same 300 dpi.
   return Math.abs(a.dpiX - b.dpiX) < 0.5 && Math.abs(a.dpiY - b.dpiY) < 0.5;
 }
 
@@ -930,11 +805,6 @@ function density(d: { dpiX: number; dpiY: number }): string {
   return d.dpiX === d.dpiY ? `${round(d.dpiX)} dpi` : `${round(d.dpiX)}x${round(d.dpiY)} dpi`;
 }
 
-/**
- * `APP0`: `"JFIF\0"`, version (2), density units (1), X and Y density (2 each).
- * Units 1 is dots per inch and 2 is dots per centimetre; units 0 declares a
- * pixel aspect ratio and no physical size at all.
- */
 function readJfifDensity(data: Uint8Array): { dpiX: number; dpiY: number } | null {
   if (data.length < 12) return null;
   if (!startsWith(data, [0x4a, 0x46, 0x49, 0x46, 0x00])) return null;
@@ -947,15 +817,6 @@ function readJfifDensity(data: Uint8Array): { dpiX: number; dpiY: number } | nul
   return null;
 }
 
-/**
- * `APP1`: `"Exif\0\0"` then a TIFF header — byte order, magic, the offset of
- * IFD0 — and IFD0's entries, of which three matter: `XResolution` (0x011A) and
- * `YResolution` (0x011B), both RATIONAL, and `ResolutionUnit` (0x0128), where 2
- * is inches and 3 centimetres.
- *
- * Only IFD0 is read. A `ResolutionUnit` of 1 ("none") is a ratio rather than a
- * density, exactly like JFIF's units 0, and yields nothing.
- */
 function readExifDensity(data: Uint8Array): { dpiX: number; dpiY: number } | null {
   if (data.length < 14) return null;
   if (!startsWith(data, [0x45, 0x78, 0x69, 0x66, 0x00, 0x00])) return null;
@@ -993,7 +854,6 @@ function readExifDensity(data: Uint8Array): { dpiX: number; dpiY: number } | nul
       continue;
     }
     if (tag !== 0x011a && tag !== 0x011b) continue;
-    // RATIONAL: two 32-bit values, always out of line because they need 8 bytes.
     if (type !== 5) continue;
     const value = u32(entry + 8);
     if (value + 8 > tiff.length) return null;
@@ -1016,15 +876,9 @@ function readExifDensity(data: Uint8Array): { dpiX: number; dpiY: number } | nul
   return null;
 }
 
-// ---------------------------------------------------------------------------
-// Embedding — the description `pdf/render.ts` turns into an XObject
-// ---------------------------------------------------------------------------
-
 /** A PDF image colour space, as far as this engine emits them. */
 export type ImageColorSpace =
-  | { kind: "device"; name: "DeviceGray" | "DeviceRGB" }
-  /** `[/Indexed /DeviceRGB hival <lookup>]` — a PNG's `PLTE` table. */
-  | { kind: "indexed"; hival: number; lookup: Uint8Array };
+  { kind: "device"; name: "DeviceGray" | "DeviceRGB" } | { kind: "indexed"; hival: number; lookup: Uint8Array };
 
 /** `/DecodeParms` for data that is still carrying PNG's scanline predictors. */
 export interface PngPredictor {
@@ -1083,11 +937,7 @@ function jpegStream(image: DecodedImage): ImageStream {
     width: jpeg.pixelWidth,
     height: jpeg.pixelHeight,
     bitsPerComponent: 8,
-    // YCbCr is what a 3-component JFIF stream holds, and `DCTDecode` converts
-    // it to RGB itself; the colour space names what comes *out* of the filter.
     colorSpace: { kind: "device", name: jpeg.components === 1 ? "DeviceGray" : "DeviceRGB" },
-    // A PDF image stream with `/DCTDecode` *is* a JPEG datastream, so the file's
-    // own bytes go in untouched: no decode, no recompression, no quality lost.
     data: image.bytes,
     filter: "DCTDecode",
     decodeParms: null,
@@ -1104,10 +954,6 @@ function pngStream(image: DecodedImage, inflate: Inflate): ImageStream {
     return splitPngAlpha(png, channels, inflate);
   }
 
-  // The verbatim path. PDF's `/Predictor 15` is PNG's per-scanline filtering,
-  // by construction — the PDF specification took it from PNG — so the zlib
-  // stream in `IDAT` is exactly what a `/FlateDecode` image stream wants, filter
-  // bytes and all. Nothing is decoded, nothing is recompressed.
   return {
     width: png.pixelWidth,
     height: png.pixelHeight,
@@ -1116,7 +962,6 @@ function pngStream(image: DecodedImage, inflate: Inflate): ImageStream {
       png.colorType === PNG_PALETTE
         ? {
             kind: "indexed",
-            // `hival` is the largest index, so a 4-entry palette gives 3.
             hival: Math.max(0, Math.floor((png.palette as Uint8Array).length / 3) - 1),
             lookup: png.palette as Uint8Array,
           }
@@ -1128,14 +973,6 @@ function pngStream(image: DecodedImage, inflate: Inflate): ImageStream {
   };
 }
 
-/**
- * Colour types 4 and 6: inflate, undo the scanline filters, and deinterleave.
- *
- * PDF has no interleaved alpha channel — transparency is a separate
- * single-channel `/SMask` image — so this is the one PNG that cannot be handed
- * over as it arrived. The samples come out unfiltered and uncompressed; the
- * writer flates them again.
- */
 function splitPngAlpha(png: PngFile, channels: number, inflate: Inflate): ImageStream {
   const sampleBytes = png.bitDepth / 8;
   const bytesPerPixel = channels * sampleBytes;
@@ -1223,8 +1060,6 @@ export function unfilterScanlines(raw: Uint8Array, width: number, height: number
           restored = value + paeth(a, b, c);
           break;
         default:
-          // Unreachable for a CRC-verified PNG: the filter byte is part of the
-          // checksummed `IDAT` data and the format defines only 0 to 4.
           throw new Error(`PNG scanline filter ${filter} is not one the format defines`);
       }
       out[row + x] = restored & 0xff;
@@ -1234,7 +1069,6 @@ export function unfilterScanlines(raw: Uint8Array, width: number, height: number
   return out;
 }
 
-/** PNG's Paeth predictor: whichever of `a`, `b`, `c` is nearest `a + b - c`. */
 function paeth(a: number, b: number, c: number): number {
   const p = a + b - c;
   const pa = Math.abs(p - a);

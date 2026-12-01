@@ -2,7 +2,6 @@ import { apiJson, expect, test } from "./fixtures";
 
 test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
 
-/** A touch swipe through the browser's own input path, so the page sees real touch events. */
 async function swipe(page: import("@playwright/test").Page, from: [number, number], to: [number, number]) {
   const client = await page.context().newCDPSession(page);
   const point = (x: number, y: number) => [{ x, y, id: 1 }];

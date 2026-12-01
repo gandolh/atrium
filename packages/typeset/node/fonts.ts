@@ -1,39 +1,6 @@
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { dirname, join } from "node:path";
 
-/**
- * The Node half of the font story: the one place in this package that opens a
- * file.
- *
- * `compile()` performs no I/O (D38) — that is the whole security design, and
- * `src/` is compiled with `"types": []` so a stray `node:fs` import there is a
- * type error rather than a code-review question. But fonts live in files, and
- * `CompileOptions.fonts` exists precisely because *somebody* has to read them.
- * That somebody is this module: it lives outside `src/`, compiles as its own
- * program with the Node types, and hands back plain bytes.
- *
- * It deliberately imports nothing from `src/`. Bytes in, bytes out — so the
- * only thing a browser build has to replace is a `fetch()`, and the pure half
- * (`createLatinModernProvider`) is identical in both worlds:
- *
- * ```ts
- * import { createLatinModernProvider } from "@ebook-reader/typeset";
- * import { loadLatinModernBytes } from "@ebook-reader/typeset/fonts/node";
- *
- * const fonts = createLatinModernProvider(loadLatinModernBytes());
- * compile(files, "main.tex", { fonts });
- * ```
- */
-
-/**
- * How far up from this module to look for `assets/fonts`.
- *
- * The module runs from two depths — `node/fonts.ts` when `node --test` executes
- * the TypeScript directly, `dist/fonts.js` once built — and both happen to sit
- * one level below the package root. The search is still a search rather than a
- * fixed `".."` so that a future change of output layout fails loudly at the
- * throw below instead of quietly returning an empty font set.
- */
 const MAX_SEARCH_DEPTH = 4;
 
 /** Absolute path of the committed font directory. */

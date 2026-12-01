@@ -14,11 +14,6 @@ export const PDF_EXTENSIONS = [".pdf"] as const;
 export const EPUB_MIME_TYPES = ["application/epub+zip"] as const;
 export const EPUB_EXTENSIONS = [".epub"] as const;
 
-// Media formats — what the native <audio>/<video> playback path
-// supports (extends D12's "formats = what the playback/read path supports").
-// Real browsers vary the MIME they attach: mp3 files often arrive as
-// `audio/mp3`, MediaRecorder emits `audio/webm` for webm audio, and m4a-ish
-// mp4 audio comes through as `audio/mp4` — so each table carries those variants.
 export const MP3_MIME_TYPES = ["audio/mpeg", "audio/mp3"] as const;
 export const MP3_EXTENSIONS = [".mp3"] as const;
 
@@ -86,10 +81,6 @@ function getExtension(name: string): string {
   return name.slice(dotIndex).toLowerCase();
 }
 
-/**
- * The extension + MIME signals for each format, in match-priority order. The
- * table keeps `detectFileType` uniform as formats widen.
- */
 const FORMAT_SIGNALS: {
   format: FileType;
   extensions: readonly string[];
@@ -117,12 +108,10 @@ export function detectFileType(name: string, mime?: string): FileType | null {
   const ext = getExtension(name);
   const normalizedMime = mime?.toLowerCase();
 
-  // A known supported extension wins outright — MIME can't override or reroute it.
   for (const { format, extensions } of FORMAT_SIGNALS) {
     if ((extensions as readonly string[]).includes(ext)) return format;
   }
 
-  // Unknown/absent extension: fall back to MIME alone when it's conclusive.
   if (normalizedMime) {
     for (const { format, mimeTypes } of FORMAT_SIGNALS) {
       if ((mimeTypes as readonly string[]).includes(normalizedMime)) return format;

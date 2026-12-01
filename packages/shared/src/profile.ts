@@ -34,22 +34,9 @@ export const MAX_PROFILES_PER_ACCOUNT = 5;
 
 export const profileSchema = z.object({
   id: z.string(),
-  /**
-   * Display name, 1–24 chars after trimming. **Uniqueness is per-account and
-   * enforced by the DB** (`profiles_user_name`, a unique index on
-   * `(user_id, name)`), not here — a schema cannot see the other profiles on
-   * the account, so `POST /profiles` answers a collision with a 409.
-   */
   name: z.string().trim().min(1).max(24),
   color: profileColorSchema,
-  /** ISO timestamp the profile was created. */
   createdAt: z.string(),
-  /**
-   * The account's fallback profile: the one the migration created for an
-   * existing user, the one a session with a null/dangling `active_profile_id`
-   * resolves to, and the one orphaned notes are reassigned to on delete
-   * (decision 3). Exactly one per account.
-   */
   isDefault: z.boolean(),
 });
 export type Profile = z.infer<typeof profileSchema>;
@@ -80,13 +67,9 @@ export type UpdateProfileRequest = z.infer<typeof updateProfileSchema>;
  * apps/web reader-store). Every field optional — see `preferencesSchema`.
  */
 export const fontSettingsSchema = z.looseObject({
-  /** Font size in px. */
   size: z.number().positive().optional(),
-  /** `"reading"` is Newsreader, `"ui"` is Archivo. */
   family: z.enum(["reading", "ui"]).optional(),
-  /** Line spacing multiplier, e.g. 1.78. */
   lineSpacing: z.number().positive().optional(),
-  /** Horizontal margin in px. */
   margins: z.number().nonnegative().optional(),
 });
 export type FontSettingsPreference = z.infer<typeof fontSettingsSchema>;

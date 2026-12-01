@@ -1,5 +1,3 @@
-// The second half of `npm run check:fast`: ESLint on the files changed against HEAD and the untracked
-// ones, after the typecheck. Nothing else, so it stays quick enough for the Stop hook.
 import { execFileSync, spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
 

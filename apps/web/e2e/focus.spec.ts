@@ -1,6 +1,5 @@
 import { AREAS, expect, test } from "./fixtures";
 
-/** A tab stop is any focusable element; the walk ends when focus returns to the page body. */
 const MAX_STOPS = 80;
 
 for (const area of AREAS) {

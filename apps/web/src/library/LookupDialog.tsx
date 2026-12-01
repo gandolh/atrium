@@ -14,24 +14,6 @@ import { coverUrl } from "../lib/library-api";
 import { Dialog, DialogClose, DialogDescription, DialogPopup, DialogTitle } from "../components/ui/Dialog";
 import { applyLookup, lookupCoverUrl, lookupErrorMessage, searchLookup } from "../lib/lookup-api";
 
-/**
- * The Look up dialog (D59): one item's metadata, looked up on
- * request. Opened from the tile menu (`CoverCard`) for music and books only.
- *
- * Two steps. **Search**: the title and the artist or author, filled from the
- * item, and the candidates the item's source found, each with its cover. The
- * first search runs as the dialog opens — the person asked for it by choosing
- * Look up. Further searches run on Enter or the Search button, never as you
- * type: the API holds MusicBrainz to a request a second, so keystrokes would
- * queue up and answer late. **Compare**: on picking a candidate, every field it
- * has a value for, with the item's current value beside the new one and a
- * tick (all ticked), then Apply. A field the candidate has nothing for is not
- * offered, so Apply never clears what the file gave.
- *
- * A failure says which source it could not reach, and nothing changes.
- */
-
-/** Field names in the words of each kind: an mp3's author is its artist. */
 const FIELD_LABELS: Record<"audio" | "book", Record<LookupField, string>> = {
   audio: { title: "Title", author: "Artist", series: "Album", seriesIndex: "Track", cover: "Cover" },
   book: { title: "Title", author: "Author", series: "Series", seriesIndex: "Number in series", cover: "Cover" },
@@ -57,9 +39,7 @@ export function LookupDialog({
   source: LookupSource;
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  /** After the close transition: the caller unmounts the dialog. */
   onClosed: () => void;
-  /** Where focus lands on close: the tile's menu button. */
   returnFocus: RefObject<HTMLElement | null>;
 }) {
   const qc = useQueryClient();
@@ -71,12 +51,8 @@ export function LookupDialog({
   const [author, setAuthor] = useState(book.author ?? "");
   const [picked, setPicked] = useState<LookupCandidate | null>(null);
   const [ticked, setTicked] = useState<Record<LookupField, boolean>>(noneTicked());
-  /** Cover refs whose thumbnail would not load: no cover to show, or to offer. */
   const [noCover, setNoCover] = useState<ReadonlySet<string>>(new Set());
 
-  // The search is a query keyed on what was last submitted: the first one,
-  // from the item, runs as the dialog mounts. (A mutation fired from a mount
-  // effect loses its observer under StrictMode's remount and never settles.)
   const [submitted, setSubmitted] = useState({ title: book.title, author: book.author ?? "" });
   const search = useQuery({
     queryKey: ["lookup-search", book.id, submitted.title, submitted.author],
@@ -127,14 +103,12 @@ export function LookupDialog({
     <Dialog
       open={open}
       onOpenChange={(next) => {
-        // A write in flight finishes before the dialog can go.
         if (!next && apply.isPending) return;
         onOpenChange(next);
       }}
       onOpenChangeComplete={(isOpen) => {
         if (!isOpen) onClosed();
       }}
-      // The dialog holds a search form and a field picker: an outside tap must not throw them away.
       disablePointerDismissal
     >
       <DialogPopup
@@ -299,14 +273,12 @@ function noneTicked(): Record<LookupField, boolean> {
   return { title: false, author: false, series: false, seriesIndex: false, cover: false };
 }
 
-/** Whether the compare step offers `field`: the candidate has a value (and, for a cover, one that loads). */
 function offered(candidate: LookupCandidate, field: LookupField, noCover: ReadonlySet<string>): boolean {
   const value = lookupFieldValue(candidate, field);
   if (value === null) return false;
   return field !== "cover" || !noCover.has(String(value));
 }
 
-/** The candidate's second line: who, which album or series, which track, which year. */
 function describe(candidate: LookupCandidate, kind: "audio" | "book"): string {
   const parts: string[] = [];
   if (candidate.author) parts.push(candidate.author);
@@ -366,11 +338,6 @@ function FieldValue({
   );
 }
 
-/**
- * A cover thumbnail in the kind's own shape (music 1:1, books 2:3) at the
- * artwork radius, on the kind's tint when there is no image, so the dialog's
- * list reads by kind the way the grid does.
- */
 function Thumb({
   kind,
   src,
@@ -391,7 +358,6 @@ function Thumb({
   );
 }
 
-/** What the result area says while searching, on failure, and on no results. */
 function SearchState({
   searching,
   error,

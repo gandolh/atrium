@@ -14,24 +14,6 @@ import { errorBody, invalidRequestAs } from "../../plugins/errors.js";
 const idParams = z.object({ id: z.string() });
 const coverParams = z.object({ source: lookupSourceSchema, ref: z.string() });
 
-/**
- * Metadata lookup HTTP (D59).
- *
- * - `GET /library/:id/lookup?title=&author=` searches the item's source and
- *   answers up to ten candidates. An empty list is "no results", a 200.
- * - `POST /library/:id/lookup` writes the chosen candidate's ticked fields and
- *   answers the updated item.
- * - `GET /lookup/covers/:source/:ref` is a candidate's thumbnail, fetched by
- *   the API so the browser never contacts a source. A binary reply, so no
- *   response schema (scripts/conventions.json).
- *
- * All three sit behind the app-wide guard, and none is on the Discord bot's
- * allowlist (D55). A source that cannot be reached is a 502 naming it,
- * `{ error: "UPSTREAM", source }`, so the dialog can say which one. Like the
- * cover setter (D40), nothing is profile-scoped: the library is install-wide.
- * A request that fails a schema answers with the code each route always sent:
- * `INVALID_QUERY`, `INVALID_BODY`, `BAD_REF`.
- */
 export const lookupRoutes: FastifyPluginAsyncZod = async (app) => {
   app.get(
     "/library/:id/lookup",
@@ -119,8 +101,6 @@ export const lookupRoutes: FastifyPluginAsyncZod = async (app) => {
             return reply.status(502).send({ error: "UPSTREAM", source: result.source });
         }
       }
-      // A source's cover under one id does not change, and the response is
-      // cookie-gated: private, a day.
       return reply
         .header("Content-Type", "image/jpeg")
         .header("Cache-Control", "private, max-age=86400")

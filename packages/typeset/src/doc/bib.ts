@@ -57,8 +57,6 @@ import { DEFAULT_TEXT_STYLE, UNRESOLVED_CITATION, cloneStyle } from "./model.ts"
  * documented above stay exactly the shape 39.1 published.
  */
 
-// --- the seam (unchanged shape) ---------------------------------------------
-
 /** The project's text files, decoded — `SourceFiles` in `doc/index.ts`. `.bib` is text. */
 export type BibFiles = Readonly<Record<string, string>>;
 
@@ -89,9 +87,6 @@ export interface BibContext {
 /** The one style the figures, tables and bibliography work implements. Everything else is a diagnostic naming it. */
 export const IMPLEMENTED_BIB_STYLE = "plain";
 
-// --- a resolved citation: what a key is worth once its list is built -------
-
-/** What `resolveCitations` needs to know about a key once its list has been formatted. */
 interface ResolvedEntry {
   /** 1-based position in the reference list this key belongs to — the numeric label. */
   number: number;
@@ -106,12 +101,6 @@ interface ResolvedEntry {
   authorShort: string | null;
 }
 
-/**
- * The handoff between the two seam functions (see the file's doc comment).
- * Keyed on the `BibContext` object itself so a table never outlives the
- * compile that built it and the public seam shape does not grow a field only
- * this file's two halves need to see.
- */
 const RESOLVED_ENTRIES = new WeakMap<BibContext, Map<string, ResolvedEntry>>();
 
 function tableFor(ctx: BibContext): Map<string, ResolvedEntry> {
@@ -122,8 +111,6 @@ function tableFor(ctx: BibContext): Map<string, ResolvedEntry> {
   }
   return table;
 }
-
-// --- THE SEAM (2 of 2, read first): the reference list as ordinary blocks --
 
 /**
  * Turn one `BibliographyBlock` into the paragraphs `layout/vlist.ts` already
@@ -143,14 +130,8 @@ export function formatBibliography(request: BibliographyBlock, ctx: BibContext):
     : formatBibfile(request, ctx, table);
 }
 
-/** `\bibliography{a,b}`: parse every named `.bib`, then print what was cited. */
 function formatBibfile(request: BibliographyBlock, ctx: BibContext, table: Map<string, ResolvedEntry>): Block[] {
   if (request.bibFiles.length === 0) {
-    // Already a `syntax` error from `applyBibliographyCommand` (no argument at
-    // all) — this is not a *second* report of the same fact, it is the fact
-    // that there is now nothing this seam can do about it either, phrased the
-    // way the engine foundation's `unsupported.test.ts` inventory expects a bare
-    // `\bibliography` to read (verified against that suite directly).
     ctx.diagnostics.push(
       error(
         "unsupported",
@@ -205,25 +186,12 @@ function formatBibfile(request: BibliographyBlock, ctx: BibContext, table: Map<s
   return [referenceHeading(request.loc), referenceList(items, request.loc)];
 }
 
-/**
- * `thebibliography`: unlike a `.bib` list, every `\bibitem` the author wrote
- * is printed — there is no BibTeX-style "only what was cited" filter, because
- * there is no separate database to filter from. The author already decided
- * what belongs in the list by writing it.
- */
 function formatThebibliography(
   request: BibliographyBlock,
   ctx: BibContext,
   table: Map<string, ResolvedEntry>,
 ): Block[] {
   if (request.entries.length === 0) {
-    // `applyThebibliography` already warned "has no \bibitem"; this is the
-    // separate fact that nothing is set as a result, at error severity so no
-    // PDF is produced silently missing the list the author asked for. Also
-    // what keeps this environment inside `unsupported.test.ts`'s inventory
-    // for the one shape that inventory actually exercises (an empty list) —
-    // a non-empty `thebibliography` is genuinely implemented now and no
-    // longer reports anything here.
     ctx.diagnostics.push(
       error(
         "unsupported",
@@ -237,9 +205,6 @@ function formatThebibliography(
 
   const items: ReferenceItem[] = request.entries.map((item: BibItem, index: number) => {
     const number = index + 1;
-    // A `thebibliography` entry's "content" is arbitrary `Block[]` the author
-    // wrote by hand — there is no `author` field to derive a short name from,
-    // so `\citet` against one of these falls back to the bare bracket.
     table.set(item.key, { number, authorShort: null });
     const label: Inline[] =
       item.label !== null && item.label.length > 0
@@ -257,7 +222,6 @@ interface ReferenceItem {
   loc: SourceRef;
 }
 
-/** `article.cls`'s `\refname` — hardcoded rather than read from a macro table this seam has no access to. */
 function referenceHeading(at: SourceRef): HeadingBlock {
   return {
     kind: "heading",
@@ -271,20 +235,11 @@ function referenceHeading(at: SourceRef): HeadingBlock {
         loc: at,
       },
     ],
-    // Unique per block (by source position) so two bibliographies in one
-    // document — unusual, but not rejected — do not collide in `ctx.pageOf`.
     marker: `bib:${at.file}:${at.line}`,
     loc: at,
   };
 }
 
-/**
- * The list itself: `layout/vlist.ts`'s non-`description` item path prints
- * `item.label` as a hanging label in the margin and `item.content` flush at
- * the left margin — exactly a numbered reference list. `variant: "enumerate"`
- * is cosmetic (every label here is explicit, so the auto-numbering that
- * variant would otherwise supply never runs).
- */
 function referenceList(items: readonly ReferenceItem[], at: SourceRef): ListBlock {
   return {
     kind: "list",
@@ -296,23 +251,6 @@ function referenceList(items: readonly ReferenceItem[], at: SourceRef): ListBloc
   };
 }
 
-/**
- * The keys actually printed, and in what order — real BibTeX's "only what
- * was cited" rule (see `formatBibfile`'s doc comment).
- *
- * Every `\cite`/`\citep`/`\citet`/`\nocite` is walked in document order
- * (`ctx.citations`, the engine foundation's second-pass order); the first time a key
- * belonging to *this* block's entries is named, it takes the next number.
- * `\nocite{*}` expands to every entry this block defines, in the order the
- * `.bib` (or `thebibliography`) itself gave them — `order`.
- *
- * A key belonging to a *different* bibliography block (unusual — a document
- * with two `\bibliography` commands — but not rejected) is silently not
- * this block's problem: it is either printed by whichever block does own it,
- * or, if no block owns it anywhere, `resolveCitations` reports it once the
- * whole picture is known. Diagnosing "not mine" here would risk a false
- * "undefined" report for a key the *next* block is about to define.
- */
 function citationOrder(ctx: BibContext, entries: ReadonlyMap<string, BibEntry>, order: readonly string[]): string[] {
   const printOrder: string[] = [];
   const seen = new Set<string>();
@@ -333,8 +271,6 @@ function citationOrder(ctx: BibContext, entries: ReadonlyMap<string, BibEntry>, 
   return printOrder;
 }
 
-// --- THE SEAM (1 of 2): what every citation prints --------------------------
-
 /**
  * Read the numbers `formatBibliography` assigned (it always runs first — see
  * the file's doc comment) and stamp every `\cite` site's `text` with them.
@@ -346,11 +282,6 @@ export function resolveCitations(ctx: BibContext): void {
   const table = tableFor(ctx);
   for (const citation of ctx.citations) {
     if (citation.keys.length === 0) {
-      // Already a `syntax` error from `applyCitation` ("needs at least one
-      // citation key"); this is the separate, still-error-severity fact that
-      // a citation naming nothing cannot be resolved either, which is what
-      // keeps `\cite` (bare) inside `unsupported.test.ts`'s inventory — that
-      // suite predates this chunk and still exercises exactly this shape.
       ctx.diagnostics.push(
         unsupported(citation.loc, citation.construct, "this citation names no key, so nothing can be resolved"),
       );
@@ -358,9 +289,6 @@ export function resolveCitations(ctx: BibContext): void {
     }
 
     if (citation.style === "silent") {
-      // `\nocite{k}` still owes the reader a diagnostic if `k` names nothing
-      // anywhere — the author asked for a specific entry to be force-included
-      // and it does not exist — but `\nocite{*}` is not itself a key.
       for (const key of citation.keys) {
         if (key === "*") continue;
         if (!table.has(key)) {
@@ -374,7 +302,7 @@ export function resolveCitations(ctx: BibContext): void {
           );
         }
       }
-      continue; // `\nocite` prints nothing; `text` stays "" (set by build.ts).
+      continue;
     }
 
     const resolved: ResolvedEntry[] = [];
@@ -395,31 +323,17 @@ export function resolveCitations(ctx: BibContext): void {
       }
       resolved.push(hit);
     }
-    // A `\cite{a,zzz}` where `zzz` does not exist prints one unresolved mark
-    // for the whole site rather than a partial `[3, ?]` — half a correct
-    // citation is not a citation anyone should trust, and `UNRESOLVED_CITATION`
-    // is a single fixed string by design (`doc/model.ts`), not a composable one.
     citation.text = allFound ? citationText(citation, resolved) : UNRESOLVED_CITATION;
   }
 }
 
-/** `\cite{a,b}` prints one label with both numbers — `[1, 2]`, never `[1][2]`. */
 function citationText(citation: CitationInline, resolved: readonly ResolvedEntry[]): string {
   const bracket = `[${resolved.map((r) => r.number).join(", ")}]`;
-  if (citation.style !== "textual") return bracket; // `plain` and `parenthetical` both print the bare bracket in numeric mode.
+  if (citation.style !== "textual") return bracket;
   const names = resolved.map((r) => r.authorShort).filter((n): n is string => n !== null);
   return names.length === 0 ? bracket : `${names.join("; ")} ${bracket}`;
 }
 
-/**
- * `\citet`'s "Author" half. BibTeX names split on the literal `" and "`
- * separator; this does not attempt BibTeX's full name-part algorithm (von/Jr
- * particles, `{Protected}` name pieces) — it takes the text after the last
- * comma-free space, or before the first comma in a `Last, First` name, which
- * is right for the ordinary case and wrong only for the kind of name BibTeX
- * itself needs a dedicated name-parser for. A documented simplification, not
- * a silent one.
- */
 function shortAuthor(author: string | undefined): string | null {
   if (author === undefined) return null;
   const people = author
@@ -438,27 +352,17 @@ function shortAuthor(author: string | undefined): string | null {
   return `${last(people[0])} et al.`;
 }
 
-// --- turning one entry into a paragraph -------------------------------------
-
 const ITALIC: TextStyle = { font: { family: "serif", weight: "regular", slant: "italic" }, underline: false };
 
 function textInline(text: string, loc: SourceRef, style: TextStyle = DEFAULT_TEXT_STYLE): TextInline {
   return { kind: "text", text, style: cloneStyle(style), loc };
 }
 
-/** One printed piece of an entry — a name, a title, a venue — with whether it italicises. */
 interface Piece {
   text: string;
   italic?: boolean;
 }
 
-/**
- * What to print for an entry, by type. Not `plain.bst`'s exact punctuation —
- * nothing in the figures, tables and bibliography work's acceptance pins byte-for-byte reference formatting,
- * only that the four entry types are covered — but a reasonable, deterministic
- * reading of each type's own fields, degrading gracefully as fields go
- * missing rather than producing ragged punctuation or crashing.
- */
 function entryPieces(entry: BibEntry): Piece[] {
   const f = (name: string): string | undefined => entry.fields.get(name);
   const pieces: Piece[] = [];
@@ -498,9 +402,6 @@ function entryPieces(entry: BibEntry): Piece[] {
       if (year !== undefined) pieces.push({ text: year });
       break;
     }
-    // `misc`, and every entry type this parser does not specifically know —
-    // logged once at parse time (see `KNOWN_TYPES`) and still given the most
-    // generic reasonable treatment here rather than being dropped.
     default: {
       const howpublished = f("howpublished");
       const note = f("note");
@@ -511,7 +412,7 @@ function entryPieces(entry: BibEntry): Piece[] {
       break;
     }
   }
-  if (pieces.length === 0) pieces.push({ text: entry.key }); // never a blank reference line
+  if (pieces.length === 0) pieces.push({ text: entry.key });
   return pieces;
 }
 
@@ -528,9 +429,6 @@ function entryParagraph(entry: BibEntry): Block[] {
   return [paragraph];
 }
 
-// --- the .bib parser ---------------------------------------------------------
-
-/** Entry types the figures, tables and bibliography work actually formats. Anything else still parses — see `entryPieces`'s default case. */
 const KNOWN_TYPES: ReadonlySet<string> = new Set(["article", "book", "inproceedings", "misc"]);
 
 interface BibEntry {
@@ -550,7 +448,6 @@ function resolveBibFileName(name: string, files: BibFiles): string | null {
   return null;
 }
 
-/** BibTeX predefines the twelve month abbreviations as `@string`s; nothing else is builtin. */
 function builtinStrings(): Map<string, string> {
   const months = [
     "January",
@@ -573,15 +470,6 @@ function builtinStrings(): Map<string, string> {
   return table;
 }
 
-/**
- * One level of `crossref`: a field a child entry does not define is inherited
- * from the entry its `crossref` names, if that entry exists in the same
- * `.bib` (files named together in one `\bibliography{a,b}` are one pool).
- * Real BibTeX resolves this transitively when style files ask for it
- * (`min-crossrefs`); one level is what a hand-formatted numeric list needs
- * and is what the figures, tables and bibliography work asks for ("cross-references", not "transitive
- * cross-reference chains").
- */
 function resolveCrossrefs(entries: ReadonlyMap<string, BibEntry>, diagnostics: Diagnostic[]): void {
   for (const entry of entries.values()) {
     const crossref = entry.fields.get("crossref");
@@ -604,15 +492,6 @@ function resolveCrossrefs(entries: ReadonlyMap<string, BibEntry>, diagnostics: D
   }
 }
 
-// --- the scanner --------------------------------------------------------------
-
-/**
- * A hand-rolled recursive-descent-ish scanner rather than a regular
- * expression grammar: `.bib` values nest braces to arbitrary depth
- * (`{Effects of {Capitalization}}`) and a regex cannot count, so this walks
- * one character at a time, which is also what makes budget-charging by
- * consumed length straightforward (see `spendText`).
- */
 interface Scanner {
   text: string;
   i: number;
@@ -657,14 +536,12 @@ function skipToAny(s: Scanner, delims: readonly string[]): void {
   while (!eof(s) && !delims.includes(peek(s))) advance(s);
 }
 
-/** A step per roughly 16 characters consumed — see the file's doc comment on why length, not count, is charged for values. */
 function spendText(ctx: BibContext, length: number): boolean {
   return spend(ctx.budget, Math.max(1, Math.ceil(length / 16)));
 }
 
-/** `{` already at `peek(s)`. Consumes the matching `}`, balancing nested braces (BibTeX's protection groups). */
 function readBraced(s: Scanner, ctx: BibContext): string {
-  advance(s); // '{'
+  advance(s);
   let depth = 1;
   let out = "";
   while (!eof(s) && depth > 0) {
@@ -683,9 +560,8 @@ function readBraced(s: Scanner, ctx: BibContext): string {
   return out;
 }
 
-/** `"` already at `peek(s)`. Braces inside a quoted value are balanced and do not end it — `"a {quoted "word"} here"` is one value. */
 function readQuoted(s: Scanner, ctx: BibContext): string {
-  advance(s); // opening '"'
+  advance(s);
   let depth = 0;
   let out = "";
   while (!eof(s)) {
@@ -703,13 +579,6 @@ function readQuoted(s: Scanner, ctx: BibContext): string {
   return out;
 }
 
-/**
- * A field's whole value: one or more braced/quoted/bare tokens joined by `#`
- * (BibTeX string concatenation), e.g. `"The " # month # " Report"`. Returns
- * the concatenated, brace-stripped text — braces are BibTeX's *protection*
- * syntax (case-guarding), not printable characters, so `{Capitalization}`
- * prints as `Capitalization` (real BibTeX style files do the same).
- */
 function readValue(s: Scanner, ctx: BibContext, strings: ReadonlyMap<string, string>): string {
   let result = "";
   let sawAny = false;
@@ -766,7 +635,6 @@ function readValue(s: Scanner, ctx: BibContext, strings: ReadonlyMap<string, str
   return result.replace(/[{}]/g, "");
 }
 
-/** The closing delimiter for whichever of `{`/`(` an entry or `@string` opened with — real `.bib` files use either. */
 function closingFor(open: string): string {
   return open === "(" ? ")" : "}";
 }
@@ -777,7 +645,6 @@ function readIdentifier(s: Scanner, extra = ""): string {
   return out;
 }
 
-/** `@string{name = value}` or `@string(name = value)`. Case-insensitive name, available to every later value in this and later files. */
 function parseStringDef(s: Scanner, ctx: BibContext, at: SourceRef, strings: Map<string, string>): void {
   skipWs(s);
   const open = peek(s);
@@ -802,11 +669,11 @@ function parseStringDef(s: Scanner, ctx: BibContext, at: SourceRef, strings: Map
     if (!eof(s)) advance(s);
     return;
   }
-  advance(s); // '='
+  advance(s);
   const value = readValue(s, ctx, strings);
   strings.set(name.toLowerCase(), value);
   skipWs(s);
-  if (peek(s) === ",") advance(s); // a trailing comma before the close is tolerated
+  if (peek(s) === ",") advance(s);
   skipWs(s);
   if (peek(s) === close) {
     advance(s);
@@ -817,7 +684,6 @@ function parseStringDef(s: Scanner, ctx: BibContext, at: SourceRef, strings: Map
   }
 }
 
-/** Anything balanced-bracket-shaped that this parser reads but discards — `@comment{...}`. */
 function consumeBalanced(s: Scanner, ctx: BibContext): void {
   const open = advance(s);
   const close = closingFor(open);
@@ -851,7 +717,6 @@ function registerEntry(
   order.push(entry.key);
 }
 
-/** `@article{key, field = value, ...}` (or `book`/`inproceedings`/`misc`/anything else). */
 function parseEntry(
   s: Scanner,
   ctx: BibContext,
@@ -901,7 +766,7 @@ function parseEntry(
       break;
     }
     if (peek(s) === ",") {
-      advance(s); // a stray/trailing comma between fields
+      advance(s);
       continue;
     }
     const fieldAt = here(s);
@@ -910,7 +775,7 @@ function parseEntry(
       ctx.diagnostics.push(
         error("syntax", fieldAt, `@${type}{${key}} — unexpected character in its field list`, `@${type}`),
       );
-      advance(s); // guaranteed progress even on a character no rule recognises
+      advance(s);
       continue;
     }
     skipWs(s);
@@ -921,7 +786,7 @@ function parseEntry(
       skipToAny(s, [",", close]);
       continue;
     }
-    advance(s); // '='
+    advance(s);
     const value = readValue(s, ctx, strings);
     fields.set(fieldName.toLowerCase(), value);
     skipWs(s);
@@ -939,15 +804,9 @@ function parseEntry(
     skipToAny(s, [",", close]);
   }
 
-  if (key.length === 0) return; // nothing citeable was defined; already reported above
+  if (key.length === 0) return;
 
   if (!KNOWN_TYPES.has(type)) {
-    // Still parsed and still printed (via `entryPieces`'s generic fallback) —
-    // the figures, tables and bibliography work lists this as an "Out" shape that must produce a diagnostic,
-    // not one that must vanish from the reference list. A reader who cited it
-    // still gets a number and a reasonable line; the diagnostic says why it
-    // is not formatted the way an `article`/`book`/`inproceedings`/`misc`
-    // entry would be.
     ctx.diagnostics.push(
       unsupported(
         at,
@@ -959,12 +818,6 @@ function parseEntry(
   registerEntry(entries, order, { type, key, fields, loc: at }, ctx.diagnostics);
 }
 
-/**
- * The whole `.bib` file: everything outside an `@...{...}` block is a comment
- * by convention (a `.bib` has no other syntax), so the top-level loop simply
- * looks for the next `@` and otherwise advances — no special-casing for `%`
- * or blank lines is needed because nothing outside an entry is ever read.
- */
 function parseBibText(
   text: string,
   file: string,
@@ -984,14 +837,13 @@ function parseBibText(
       continue;
     }
     const at = here(s);
-    advance(s); // '@'
+    advance(s);
     const type = readIdentifier(s).toLowerCase();
     if (type.length === 0) {
       ctx.diagnostics.push(error("syntax", at, "`@` with no entry type name after it", "@"));
     } else if (type === "comment") {
       skipWs(s);
       if (peek(s) === "{" || peek(s) === "(") consumeBalanced(s, ctx);
-      // A genuine comment, by BibTeX convention — nothing is lost, so nothing is diagnosed.
     } else if (type === "preamble") {
       skipWs(s);
       if (peek(s) === "{" || peek(s) === "(") consumeBalanced(s, ctx);
@@ -1003,6 +855,6 @@ function parseBibText(
     } else {
       parseEntry(s, ctx, type, at, strings, entries, order);
     }
-    if (s.i === before) advance(s); // guaranteed forward progress
+    if (s.i === before) advance(s);
   }
 }

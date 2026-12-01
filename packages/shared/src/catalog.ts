@@ -25,15 +25,10 @@ export type CatalogSort = z.infer<typeof catalogSortSchema>;
  * from its string query form.
  */
 export const catalogSearchParamsSchema = z.object({
-  /** Free-text search over title + author. */
   q: z.string().trim().min(1).optional(),
-  /** Subject/bookshelf topic filter. */
   topic: z.string().trim().min(1).optional(),
-  /** Comma-separated ISO 639-1 language codes, e.g. "en" or "en,fr". */
   languages: z.string().trim().min(1).optional(),
-  /** 1-based page number. */
   page: z.coerce.number().int().positive().optional(),
-  /** Result ordering; defaults to `popular` server-side. */
   sort: catalogSortSchema.optional(),
 });
 export type CatalogSearchParams = z.infer<typeof catalogSearchParamsSchema>;

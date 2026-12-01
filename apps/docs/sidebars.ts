@@ -1,10 +1,5 @@
 import type { SidebarsConfig } from "@docusaurus/plugin-content-docs";
 
-// Ported group by group from the Starlight sidebar, labels as they
-// were, plus the four corpus pages its hand-kept list had left out. Doc items
-// are checked at build time: an entry for a page that does not exist fails the
-// build. Doc ids are paths under docs/ without the extension
-// (docs/wiki/status.md → 'wiki/status').
 const sidebars: SidebarsConfig = {
   docs: [
     {
@@ -25,9 +20,6 @@ const sidebars: SidebarsConfig = {
         { type: "doc", id: "api", label: "HTTP API" },
         { type: "doc", id: "data", label: "Data model" },
         { type: "doc", id: "wiki/api-layering", label: "API layering" },
-        // TypeDoc's HTML in static/, not a Docusaurus route: `pathname://` makes
-        // it a plain link (new tab, baseUrl still applied) instead of a router
-        // navigation that would 404.
         { type: "link", label: "Packages (TypeDoc) ↗", href: "pathname:///reference/" },
       ],
     },

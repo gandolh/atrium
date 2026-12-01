@@ -9,12 +9,10 @@ export interface SliderProps {
   max: number;
   step?: number;
   onValueChange: (value: number) => void;
-  /** The readout beside the label. */
   format?: (value: number) => string;
   className?: string;
 }
 
-/** A labelled value slider with a readout. A scrubbing surface with a hover tooltip is not this: see conventions.json. */
 export function Slider({ label, value, min, max, step = 1, onValueChange, format, className }: SliderProps) {
   return (
     <BaseSlider.Root

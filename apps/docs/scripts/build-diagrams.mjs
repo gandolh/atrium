@@ -1,24 +1,3 @@
-// Compile the typed JSON IR in diagrams/ into self-contained interactive HTML
-// under static/diagrams/, using archify.
-//
-//   docs/diagrams/<name>.json  ──►  docs/static/diagrams/<name>.html
-//
-// ── Why the output is committed ────────────────────────────────────────────
-//
-// archify is an AGENT SKILL, installed per-machine under ~/.claude/skills (or
-// ~/.agents/skills) — it is not an npm dependency and `npm ci` will not bring
-// it. The docs build, though, runs wherever vps-deploy runs. So the rendered
-// artifacts are committed, and this script REGENERATES them when archify is
-// present and otherwise verifies that what is committed is still complete.
-//
-// That means a machine without the skill can build and deploy the docs, and a
-// machine with it can change a diagram by editing the JSON — which is the part
-// worth version-controlling, since the HTML is a build product either way.
-//
-// Set ARCHIFY_HOME to point at a checkout somewhere else.
-// Set DIAGRAMS_STRICT=1 to make a missing archify a hard failure instead of a
-// warning (worth doing in CI, if this ever gets one).
-
 import { readdir, readFile, mkdir, access } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import { execFile } from "node:child_process";
@@ -32,7 +11,6 @@ const here = dirname(fileURLToPath(import.meta.url));
 const srcDir = resolve(here, "../diagrams");
 const outDir = resolve(here, "../static/diagrams");
 
-/** The first location that actually holds an archify CLI, or undefined. */
 function findArchify() {
   const candidates = [
     process.env.ARCHIFY_HOME,
@@ -57,9 +35,6 @@ async function main() {
   const archify = findArchify();
 
   if (!archify) {
-    // Verify rather than regenerate. A diagram whose source exists but whose
-    // artifact does not is a real problem — the page embedding it would render
-    // an empty frame — so say exactly which one, and fail if asked to be strict.
     const missing = [];
     for (const file of sources) {
       const name = file.replace(/\.json$/, "");
@@ -88,15 +63,9 @@ async function main() {
   for (const file of sources) {
     const name = file.replace(/\.json$/, "");
     const srcPath = join(srcDir, file);
-    // The IR names its own renderer, so the type is never restated here — a
-    // mismatch between filename and diagram_type cannot happen.
     const { diagram_type: type } = JSON.parse(await readFile(srcPath, "utf8"));
     if (!type) throw new Error(`${file}: no diagram_type`);
 
-    // `deliver` is archify's acceptance command: it freezes the spec, renders,
-    // runs the artifact checks, and only then commits the HTML. A non-zero exit
-    // leaves the previous artifact untouched, so a broken edit cannot silently
-    // ship a blank frame.
     await run(
       "node",
       [

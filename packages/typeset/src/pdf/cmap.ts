@@ -19,7 +19,6 @@ export interface ToUnicodeEntry {
   text: string;
 }
 
-/** PDF caps a single `beginbfchar` block at 100 entries. */
 const MAX_ENTRIES_PER_BLOCK = 100;
 
 function utf16beHex(text: string): string {

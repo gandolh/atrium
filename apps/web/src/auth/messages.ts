@@ -1,10 +1,5 @@
 import type { AuthError } from "../../vendor/ward/ward-auth-react.js";
 
-/**
- * Atrium's words for the library's error codes. The library sends codes only,
- * so every sentence a person reads about signing in is written here, once.
- * An unknown code reads like `unknown`.
- */
 const MESSAGES: Record<string, string> = {
   invalid_credentials: "That username and password don't match.",
   invalid_request: "Something in that form was missing. Try again.",
@@ -29,15 +24,10 @@ const MESSAGES: Record<string, string> = {
   unknown: "Something went wrong. Try again.",
 };
 
-/**
- * The sentence for `error` on a form that asks only for the current password
- * (changing it, linking or unlinking Ward): there is no username to blame.
- */
 export function currentPasswordMessage(error: AuthError): string {
   return error.code === "invalid_credentials" ? "That isn't your current password." : authMessage(error);
 }
 
-/** The sentence for `error`, with the lockout's wait spelled out. */
 export function authMessage(error: AuthError): string {
   if (error.code === "too_many_attempts") {
     const wait = error.retryAfterSeconds;
@@ -50,7 +40,6 @@ export function authMessage(error: AuthError): string {
   return MESSAGES[error.code] ?? MESSAGES.unknown;
 }
 
-/** The sentence for a session `reason` (why a session was refused), if it needs one. */
 export function sessionReasonMessage(reason: string | undefined): string | null {
   if (reason === undefined) return null;
   return MESSAGES[reason] ?? null;

@@ -94,11 +94,6 @@ export function fontSpacing(style: TextFace, shaper: Shaper): FontSpacing {
   return { space, stretch: space / 2, shrink: space / 3, extraSpace: space / 3 };
 }
 
-/**
- * TeX's `\sfcode` (tex.web §1034, plain.tex): the space factor a character
- * leaves behind. `0` means "leave the factor alone", which is what makes
- * `(word.)` still end a sentence.
- */
 function spaceFactorCode(ch: string): number {
   switch (ch) {
     case ".":
@@ -123,13 +118,6 @@ function spaceFactorCode(ch: string): number {
   }
 }
 
-/**
- * The space factor at the end of `word`, TeX §1034.
- *
- * The `< 1000` clause is the rule that stops `U.S.A. and` from getting sentence
- * spacing: an uppercase letter leaves the factor at 999, and a following period
- * then raises it only back to 1000 rather than to 3000.
- */
 function spaceFactorAfter(word: string): number {
   let sf = 1000;
   for (const ch of word) {
@@ -181,8 +169,6 @@ export function textToHList(text: string, style: TextFace, opts: TextRunOptions 
   const exHyphenPenalty = opts.exHyphenPenalty ?? 50;
   const out: HList = [];
 
-  // Split on whitespace, keeping the empty leading/trailing pieces so that the
-  // caller's spacing survives concatenation of two runs.
   const pieces = text.split(/[\t\n\r ]+/);
   for (let i = 0; i < pieces.length; i++) {
     const word = pieces[i] as string;
@@ -197,13 +183,10 @@ export function textToHList(text: string, style: TextFace, opts: TextRunOptions 
   return out;
 }
 
-/** One word, split at any hyphens the author typed so a break may follow them. */
 function appendWord(out: HList, word: string, style: TextFace, shaper: Shaper, exHyphenPenalty: number): void {
   let start = 0;
   for (let i = 0; i < word.length; i++) {
     if (word[i] !== "-") continue;
-    // The hyphen stays with the text before it; the discretionary that follows
-    // has an empty `pre`, so taking the break adds no second hyphen.
     out.push(shapeRun(style, word.slice(start, i + 1), shaper));
     out.push(emptyDiscretionary(exHyphenPenalty));
     start = i + 1;
@@ -241,8 +224,6 @@ export function parFillSkip(): Glue {
 export function finishParagraph(hlist: HList, fill: Glue = parFillSkip()): HList {
   if (isFinished(hlist)) return hlist;
   const out = hlist.slice();
-  // TeX removes the glue that would otherwise sit at the end of the last line;
-  // without this a trailing space would be stretched across the whole measure.
   while (out.length > 0 && (out[out.length - 1] as HNode).kind === "glue") out.pop();
   out.push(penalty(INFINITE_PENALTY), fill);
   return out;

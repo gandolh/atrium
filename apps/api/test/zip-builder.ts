@@ -1,12 +1,5 @@
 import { crc32, createDeflateRaw, deflateRawSync } from "node:zlib";
 
-/**
- * A minimal zip writer for crafted EPUBs. An entry is either real
- * bytes or `zeros(n)`: n zero bytes compressed as a stream, so an entry that
- * truly inflates to gigabytes (and says so in its headers) costs a few MB of
- * archive and never a gigabyte of memory to build.
- */
-
 export interface Zeros {
   zeros: number;
 }
@@ -52,7 +45,6 @@ async function build(name: string, content: EntryContent, stored: boolean): Prom
     : { name: Buffer.from(name), method: 8, crc: crc32(bytes), compressed: deflateRawSync(bytes), size: bytes.length };
 }
 
-/** Build a zip from `[name, content]` pairs, in order. The first entry named `mimetype` is stored. */
 export async function buildZip(entries: [string, EntryContent][]): Promise<Buffer> {
   const local: Buffer[] = [];
   const central: Buffer[] = [];
@@ -106,10 +98,6 @@ export const opf = (title: string, author: string) => `<?xml version="1.0"?>
   <manifest><item id="cover-img" href="cover.png" media-type="image/png" properties="cover-image"/></manifest>
 </package>`;
 
-/**
- * A PNG whose header declares `width × height` but carries almost no pixel
- * data: what a decoder sees first, and all a pixel limit needs to refuse it.
- */
 export function pngHeaderOnly(width: number, height: number): Buffer {
   const chunk = (type: string, data: Buffer) => {
     const len = Buffer.alloc(4);
@@ -122,8 +110,8 @@ export function pngHeaderOnly(width: number, height: number): Buffer {
   const ihdr = Buffer.alloc(13);
   ihdr.writeUInt32BE(width, 0);
   ihdr.writeUInt32BE(height, 4);
-  ihdr[8] = 8; // bit depth
-  ihdr[9] = 2; // RGB
+  ihdr[8] = 8;
+  ihdr[9] = 2;
   return Buffer.concat([
     Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
     chunk("IHDR", ihdr),

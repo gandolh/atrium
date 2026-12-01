@@ -79,8 +79,6 @@ import { formatNumber } from "./numbers.ts";
  * out of the operator list.
  */
 
-/* ------------------------------------------------------------------ types */
-
 /** A length as written in the SVG, unit unresolved — `"2.282ex"` → `2.282`, `"ex"`. */
 export interface SvgLength {
   value: number;
@@ -159,8 +157,6 @@ export interface SvgEmission {
 
 export const SVG_IDENTITY: SvgMatrix = [1, 0, 0, 1, 0, 0];
 
-/* --------------------------------------------------------------- matrices */
-
 /** `apply(multiply(m, n), p) === apply(m, apply(n, p))` — `n` runs first. */
 export function multiplyMatrix(m: SvgMatrix, n: SvgMatrix): SvgMatrix {
   return [
@@ -177,15 +173,12 @@ export function applyMatrix(m: SvgMatrix, x: number, y: number): { x: number; y:
   return { x: m[0] * x + m[2] * y + m[4], y: m[1] * x + m[3] * y + m[5] };
 }
 
-/* ---------------------------------------------------------------- numbers */
-
 interface Scanner {
   text: string;
   i: number;
 }
 
 function isWsp(code: number): boolean {
-  // Space, tab, LF, CR, FF — SVG's wsp production.
   return code === 0x20 || code === 0x09 || code === 0x0a || code === 0x0d || code === 0x0c;
 }
 
@@ -197,28 +190,20 @@ function skipWsp(s: Scanner): void {
   while (s.i < s.text.length && isWsp(s.text.charCodeAt(s.i))) s.i++;
 }
 
-/** Whitespace, then at most one comma, then whitespace — SVG's comma-wsp. */
 function skipSeparator(s: Scanner): void {
   skipWsp(s);
-  if (s.i < s.text.length && s.text.charCodeAt(s.i) === 0x2c /* , */) {
+  if (s.i < s.text.length && s.text.charCodeAt(s.i) === 0x2c) {
     s.i++;
     skipWsp(s);
   }
 }
 
-/**
- * One SVG number, or `null`. Hand-rolled rather than delegated to `Number()`
- * because path data runs numbers together: `126 18C112 18 99 21 88 26` and
- * `329-11` are both two numbers, and `1.5.5` is `1.5` followed by `.5`. A
- * regex-and-split would get the last one wrong, and getting it wrong moves a
- * glyph rather than failing.
- */
 function readNumber(s: Scanner): number | null {
   const start = s.i;
   const text = s.text;
   if (s.i < text.length) {
     const sign = text.charCodeAt(s.i);
-    if (sign === 0x2b /* + */ || sign === 0x2d /* - */) s.i++;
+    if (sign === 0x2b || sign === 0x2d) s.i++;
   }
 
   let digits = 0;
@@ -226,7 +211,7 @@ function readNumber(s: Scanner): number | null {
     s.i++;
     digits++;
   }
-  if (s.i < text.length && text.charCodeAt(s.i) === 0x2e /* . */) {
+  if (s.i < text.length && text.charCodeAt(s.i) === 0x2e) {
     s.i++;
     while (s.i < text.length && isDigit(text.charCodeAt(s.i))) {
       s.i++;
@@ -238,12 +223,10 @@ function readNumber(s: Scanner): number | null {
     return null;
   }
 
-  // The exponent is only consumed when it is complete: `1e` is the number `1`
-  // followed by something this parser will reject, not a broken number.
   const afterMantissa = s.i;
   if (s.i < text.length) {
     const e = text.charCodeAt(s.i);
-    if (e === 0x65 /* e */ || e === 0x45 /* E */) {
+    if (e === 0x65 || e === 0x45) {
       s.i++;
       if (s.i < text.length) {
         const expSign = text.charCodeAt(s.i);
@@ -268,13 +251,10 @@ export function parseSvgLength(raw: string): SvgLength | null {
   const value = readNumber(s);
   if (value === null) return null;
   const unit = s.text.slice(s.i).trim();
-  // A trailing `;` is legal inside a `style` declaration list.
   const cleaned = unit.endsWith(";") ? unit.slice(0, -1).trim() : unit;
   if (cleaned !== "" && !/^[A-Za-z%]+$/.test(cleaned)) return null;
   return { value, unit: cleaned };
 }
-
-/* ------------------------------------------------------------- XML parsing */
 
 const ENTITIES: Readonly<Record<string, string>> = {
   amp: "&",
@@ -287,13 +267,11 @@ const ENTITIES: Readonly<Record<string, string>> = {
 function decodeEntities(raw: string): string {
   if (!raw.includes("&")) return raw;
   return raw.replace(/&(#x[0-9A-Fa-f]+|#[0-9]+|[A-Za-z]+);/g, (whole, body: string) => {
-    if (body.charCodeAt(0) === 0x23 /* # */) {
+    if (body.charCodeAt(0) === 0x23) {
       const code =
-        body.charCodeAt(1) === 0x78 /* x */ || body.charCodeAt(1) === 0x58
+        body.charCodeAt(1) === 0x78 || body.charCodeAt(1) === 0x58
           ? Number.parseInt(body.slice(2), 16)
           : Number.parseInt(body.slice(1), 10);
-      // A code point outside Unicode is corruption; leaving the reference
-      // untouched keeps it visible instead of throwing from `fromCodePoint`.
       if (!Number.isFinite(code) || code < 0 || code > 0x10ffff) return whole;
       return String.fromCodePoint(code);
     }
@@ -310,17 +288,6 @@ function isNameChar(ch: string): boolean {
   return /[A-Za-z0-9_:.-]/.test(ch);
 }
 
-/**
- * A markup parser for exactly the shape MathJax's `LiteAdaptor` writes:
- * elements, attributes, and nothing else that renders. Text nodes are
- * **discarded**, which is safe only because `<text>` is refused as an element
- * — with no text-rendering element in the subset, character data inside the
- * tree cannot carry anything a reader would see.
- *
- * There is no DOM here to borrow: `src/` compiles with `"types": []` and must
- * run unchanged in the browser bundle, so `DOMParser` is not available and
- * neither is anything from Node (D38).
- */
 function parseMarkup(source: string, at: SourceRef): { roots: SvgElement[]; diagnostics: Diagnostic[] } {
   const diagnostics: Diagnostic[] = [];
   const roots: SvgElement[] = [];
@@ -354,16 +321,14 @@ function parseMarkup(source: string, at: SourceRef): { roots: SvgElement[]; diag
       i = end + 3;
       continue;
     }
-    if (source.charCodeAt(i) === 0x21 /* ! */ || source.charCodeAt(i) === 0x3f /* ? */) {
-      // `<!DOCTYPE …>` and `<?xml …?>`. Neither can appear inside the `<svg>`
-      // subtree, so skipping to the next `>` cannot swallow drawable content.
+    if (source.charCodeAt(i) === 0x21 || source.charCodeAt(i) === 0x3f) {
       const end = source.indexOf(">", i);
       if (end < 0) return fail("an unterminated declaration");
       i = end + 1;
       continue;
     }
 
-    if (source.charCodeAt(i) === 0x2f /* / */) {
+    if (source.charCodeAt(i) === 0x2f) {
       i++;
       const start = i;
       while (i < source.length && isNameChar(source[i])) i++;
@@ -391,11 +356,11 @@ function parseMarkup(source: string, at: SourceRef): { roots: SvgElement[]; diag
       while (i < source.length && isWsp(source.charCodeAt(i))) i++;
       if (i >= source.length) return fail(`an unterminated \`<${name}>\` tag`);
       const ch = source.charCodeAt(i);
-      if (ch === 0x3e /* > */) {
+      if (ch === 0x3e) {
         i++;
         break;
       }
-      if (ch === 0x2f /* / */) {
+      if (ch === 0x2f) {
         if (source.charCodeAt(i + 1) !== 0x3e) return fail(`a stray \`/\` in \`<${name}>\``);
         selfClosing = true;
         i += 2;
@@ -406,15 +371,13 @@ function parseMarkup(source: string, at: SourceRef): { roots: SvgElement[]; diag
       while (i < source.length && isNameChar(source[i])) i++;
       const attrName = source.slice(attrStart, i);
       while (i < source.length && isWsp(source.charCodeAt(i))) i++;
-      if (source.charCodeAt(i) !== 0x3d /* = */) {
-        // A bare attribute is HTML, not XML. MathJax never writes one, and
-        // guessing a value for it is exactly what this file does not do.
+      if (source.charCodeAt(i) !== 0x3d) {
         return fail(`the valueless attribute \`${attrName}\` in \`<${name}>\``);
       }
       i++;
       while (i < source.length && isWsp(source.charCodeAt(i))) i++;
       const quote = source.charCodeAt(i);
-      if (quote !== 0x22 /* " */ && quote !== 0x27 /* ' */) {
+      if (quote !== 0x22 && quote !== 0x27) {
         return fail(`an unquoted value for \`${attrName}\` in \`<${name}>\``);
       }
       i++;
@@ -456,13 +419,10 @@ function parseViewBox(raw: string): SvgViewBox | null {
   skipWsp(s);
   if (s.i !== s.text.length) return null;
   const [minX, minY, width, height] = values as [number, number, number, number];
-  // A zero or negative extent disables rendering per the SVG spec, and a
-  // negative one is invalid outright; either way there is no mapping to make.
   if (!(width > 0) || !(height > 0)) return null;
   return { minX, minY, width, height };
 }
 
-/** Pulls `vertical-align` out of a `style` attribute. Nothing else is read. */
 function readVerticalAlign(style: string): SvgLength | null {
   for (const declaration of style.split(";")) {
     const colon = declaration.indexOf(":");
@@ -522,8 +482,6 @@ export function parseSvg(source: string, at: SourceRef): SvgParseResult {
   return { document, diagnostics };
 }
 
-/* ------------------------------------------------------ the viewBox mapping */
-
 const ALIGN_VALUES: readonly string[] = [
   "none",
   "xMinYMin",
@@ -548,9 +506,6 @@ function parsePreserveAspectRatio(raw: string | undefined): AspectRatio | null {
     .trim()
     .split(/\s+/)
     .filter((p) => p !== "");
-  // The `defer` keyword only means anything on `<image>`, which is not in the
-  // subset; accepting and dropping it here would be the one place this file
-  // ignores something, so it is simply not accepted.
   if (parts.length === 0 || parts.length > 2) return null;
   const align = parts[0];
   if (!ALIGN_VALUES.includes(align)) return null;
@@ -608,8 +563,6 @@ export function viewBoxMatrix(viewBox: SvgViewBox, box: SvgTargetBox, ratio: Asp
   return [sx, 0, 0, -sy, box.x + alignX - viewBox.minX * sx, box.y + box.height - alignY + viewBox.minY * sy];
 }
 
-/* ------------------------------------------------------------- transforms */
-
 /**
  * A `transform` attribute's list. `translate(220,676)`, `translate(0 -686)`,
  * `translate(605,363) scale(0.707)` and `matrix(…)` are all forms MathJax
@@ -639,13 +592,13 @@ export function parseTransform(raw: string, at: SourceRef): { matrix: SvgMatrix 
     const name = s.text.slice(nameStart, s.i);
     if (name === "") return bad("a transform function name was expected");
     skipWsp(s);
-    if (s.text.charCodeAt(s.i) !== 0x28 /* ( */) return bad(`\`${name}\` is not followed by \`(\``);
+    if (s.text.charCodeAt(s.i) !== 0x28) return bad(`\`${name}\` is not followed by \`(\``);
     s.i++;
 
     const args: number[] = [];
     for (;;) {
       skipSeparator(s);
-      if (s.i < s.text.length && s.text.charCodeAt(s.i) === 0x29 /* ) */) break;
+      if (s.i < s.text.length && s.text.charCodeAt(s.i) === 0x29) break;
       const value = readNumber(s);
       if (value === null) return bad(`\`${name}\` has an unreadable argument`);
       args.push(value);
@@ -660,8 +613,6 @@ export function parseTransform(raw: string, at: SourceRef): { matrix: SvgMatrix 
       else if (args.length === 2) step = [1, 0, 0, 1, args[0], args[1]];
       else return bad("`translate` takes one or two arguments");
     } else if (name === "scale") {
-      // `scale(s)` is `scale(s, s)`, and MathJax writes the one-argument form
-      // for script-size runs: `translate(605,363) scale(0.707)`.
       if (args.length === 1) step = [args[0], 0, 0, args[0], 0, 0];
       else if (args.length === 2) step = [args[0], 0, 0, args[1], 0, 0];
       else return bad("`scale` takes one or two arguments");
@@ -688,9 +639,6 @@ export function parseTransform(raw: string, at: SourceRef): { matrix: SvgMatrix 
   return { matrix, diagnostics };
 }
 
-/* ------------------------------------------------------------- path data */
-
-/** Collects operators while transforming every point through one matrix. */
 interface PathSink {
   ctm: SvgMatrix;
   out: string[];
@@ -703,13 +651,6 @@ function emitPoint(sink: PathSink, x: number, y: number): string {
   return `${formatNumber(p.x)} ${formatNumber(p.y)}`;
 }
 
-/**
- * `d` to `m`/`l`/`c`/`h`, with every coordinate already in PDF page space.
- *
- * Quadratics become cubics because PDF has no quadratic operator; the
- * conversion is exact, not an approximation — a degree-2 Bézier is a degree-3
- * Bézier whose controls are `p0 + ⅔(q − p0)` and `p2 + ⅔(q − p2)`.
- */
 function emitPathData(d: string, sink: PathSink, at: SourceRef): Diagnostic[] {
   const diagnostics: Diagnostic[] = [];
   const s: Scanner = { text: d, i: 0 };
@@ -759,8 +700,6 @@ function emitPathData(d: string, sink: PathSink, at: SourceRef): Diagnostic[] {
       s.i++;
     } else {
       if (command === undefined) return bad("it does not begin with a command");
-      // An implicit repeat. After a moveto the repeat is a lineto — the one
-      // place in the grammar where the repeated command is not the written one.
       if (command === "M") command = "L";
       else if (command === "m") command = "l";
       else if (command === "Z" || command === "z") return bad("`Z` takes no arguments");
@@ -790,8 +729,6 @@ function emitPathData(d: string, sink: PathSink, at: SourceRef): Diagnostic[] {
     if (upper === "Z") {
       sink.out.push("h");
       sink.drew = true;
-      // After a closepath the current point is the subpath's start, not the
-      // point the pen was at.
       cx = startX;
       cy = startY;
       lastCubicX = null;
@@ -866,8 +803,6 @@ function emitPathData(d: string, sink: PathSink, at: SourceRef): Diagnostic[] {
       } else {
         const a = need(4, command);
         if (a === null) return diagnostics;
-        // Reflect the previous second control about the current point; with no
-        // previous cubic the first control coincides with the current point.
         x1 = lastCubicX === null ? cx : 2 * cx - lastCubicX;
         y1 = lastCubicY === null ? cy : 2 * cy - lastCubicY;
         x2 = ox + a[0];
@@ -927,9 +862,6 @@ function emitPathData(d: string, sink: PathSink, at: SourceRef): Diagnostic[] {
   return diagnostics;
 }
 
-/* ------------------------------------------------------------- the walker */
-
-/** The inherited paint properties. Everything else is refused, not inherited. */
 interface Paint {
   /** `"currentColor"`, `"none"`, or `#rrggbb` normalised to three 0–1 numbers. */
   fill: string;
@@ -939,21 +871,12 @@ interface Paint {
 }
 
 const INITIAL_PAINT: Paint = {
-  // SVG's initial `fill` is black, and `content.ts` opens every page content
-  // stream with `0 g`. The two agree, so "inherit the ambient colour" and
-  // "black" are the same thing here and no colour operator need be emitted.
   fill: "currentColor",
   fillRule: "nonzero",
   stroke: "none",
   strokeWidth: 1,
 };
 
-/**
- * Attributes that change what a reader sees and that this file does not
- * implement. Listed rather than ignored: silently dropping `opacity="0.3"`
- * produces a picture that is wrong with nothing saying so, which is the one
- * outcome D38 exists to prevent.
- */
 const REFUSED_ATTRIBUTES: readonly string[] = [
   "clip-path",
   "clip-rule",
@@ -993,7 +916,6 @@ function refuse(state: WalkState, diagnostic: Diagnostic): void {
   state.failed = true;
 }
 
-/** The paint that a fill needs, or `null` when the element paints nothing. */
 function resolvePaint(element: SvgElement, inherited: Paint, state: WalkState): Paint | null {
   const paint: Paint = { ...inherited };
   const fill = element.attributes["fill"];
@@ -1019,15 +941,6 @@ function resolvePaint(element: SvgElement, inherited: Paint, state: WalkState): 
   return paint;
 }
 
-/**
- * `<path>` and `<rect>` both end here: the geometry is already in the operator
- * list, and this adds the fill.
- *
- * A stroke is **refused**, not approximated. Under a non-uniform `matrix()` a
- * PDF `w` line width cannot express an SVG stroke at all — the pen would be an
- * ellipse — so "stroke it anyway" would draw a different shape. MathJax writes
- * `stroke-width="0"`, so nothing real reaches this branch.
- */
 function paintShape(paint: Paint, geometry: string[], state: WalkState): void {
   if (paint.stroke !== "none" && paint.stroke !== "" && paint.strokeWidth > 0) {
     refuse(
@@ -1041,9 +954,6 @@ function paintShape(paint: Paint, geometry: string[], state: WalkState): void {
     return;
   }
 
-  // `fill="none"` is the SVG-specified way to say "draw no interior". With no
-  // stroke either, the element is invisible by instruction rather than by
-  // omission, so there is nothing to report.
   if (paint.fill === "none") return;
   if (geometry.length === 0) return;
 
@@ -1065,9 +975,6 @@ function paintShape(paint: Paint, geometry: string[], state: WalkState): void {
     );
     return;
   }
-  // `q`/`Q` rather than restoring to black afterwards: the ambient fill colour
-  // belongs to whoever built the surrounding content stream, and guessing it
-  // back would be a silent change to everything drawn after this SVG.
   state.out.push("q", `${formatNumber(colour[0])} ${formatNumber(colour[1])} ${formatNumber(colour[2])} rg`);
   state.out.push(...geometry, operator);
   state.out.push("Q");
@@ -1079,10 +986,6 @@ function walk(element: SvgElement, ctm: SvgMatrix, inherited: Paint, state: Walk
   const name = element.name;
 
   if (name === "use") {
-    // The guard the math work's settled calls (§2) asked for by name. `fontCache:
-    // "none"` inlines every glyph outline, which is what makes this file's job
-    // small; a `<use>` means that stopped being true and that every glyph in
-    // the document is one silent skip away from disappearing.
     refuse(
       state,
       unsupported(
@@ -1094,8 +997,6 @@ function walk(element: SvgElement, ctm: SvgMatrix, inherited: Paint, state: Walk
     return;
   }
 
-  // Non-rendering metadata. Skipping these loses nothing a reader could see,
-  // and MathJax emits `<title>` when its accessibility options are on.
   if (name === "title" || name === "desc" || name === "metadata") return;
 
   if (name !== "svg" && name !== "g" && name !== "path" && name !== "rect") {
@@ -1116,9 +1017,6 @@ function walk(element: SvgElement, ctm: SvgMatrix, inherited: Paint, state: Walk
       return;
     }
   }
-  // The root's `style` carries `vertical-align`, which is placement rather than
-  // paint and is read by `parseSvg`. Anywhere else a `style` can override
-  // `fill` or `opacity` behind this walker's back.
   if (name !== "svg" && element.attributes["style"] !== undefined) {
     refuse(
       state,
@@ -1134,8 +1032,6 @@ function walk(element: SvgElement, ctm: SvgMatrix, inherited: Paint, state: Walk
   let local = ctm;
   const transform = element.attributes["transform"];
   if (transform !== undefined) {
-    // The root's own `transform` is applied after the viewBox mapping, which is
-    // the order the SVG spec gives them.
     const parsed = parseTransform(transform, state.at);
     state.diagnostics.push(...parsed.diagnostics);
     if (parsed.matrix === null) {
@@ -1150,8 +1046,6 @@ function walk(element: SvgElement, ctm: SvgMatrix, inherited: Paint, state: Walk
 
   if (name === "path") {
     const d = element.attributes["d"];
-    // An absent or empty `d` renders nothing by specification. It is not a
-    // dropped shape, so there is nothing to report.
     if (d !== undefined && d.trim() !== "") {
       const sink: PathSink = { ctm: local, out: [], drew: false };
       const pathDiagnostics = emitPathData(d, sink, state.at);
@@ -1200,10 +1094,6 @@ function walk(element: SvgElement, ctm: SvgMatrix, inherited: Paint, state: Walk
     // Zero on either axis disables rendering per the spec — the same "draw
     // nothing on purpose" case as `fill="none"`.
     if (w > 0 && h > 0) {
-      // Four transformed corners rather than PDF's `re`, because `re` is
-      // axis-aligned in *page* space and the CTM here need not be: under a
-      // `matrix()` the rectangle is a parallelogram, and `re` would draw a
-      // different shape.
       const sink: PathSink = { ctm: local, out: [], drew: true };
       const x0 = numbers["x"];
       const y0 = numbers["y"];
@@ -1222,8 +1112,6 @@ function walk(element: SvgElement, ctm: SvgMatrix, inherited: Paint, state: Walk
     if (state.failed) return;
   }
 }
-
-/* ------------------------------------------------------------- the surface */
 
 /**
  * The parsed document, painted into `box`.
@@ -1248,8 +1136,6 @@ export function emitSvg(document: SvgDocument, box: SvgTargetBox, at: SourceRef)
     diagnostics.push(error("internal", at, "the SVG target box has a non-finite dimension"));
     return { operators: [], diagnostics };
   }
-  // A zero-extent box paints nothing; that is a caller's arithmetic, not a
-  // failure, and emitting a degenerate scale would divide the picture by zero.
   if (box.width <= 0 || box.height <= 0) return { operators: [], diagnostics };
 
   const rawRatio = document.root.attributes["preserveAspectRatio"];
@@ -1261,9 +1147,6 @@ export function emitSvg(document: SvgDocument, box: SvgTargetBox, at: SourceRef)
     return { operators: [], diagnostics };
   }
   if (ratio.slice) {
-    // `slice` fills the box and lets the picture overflow, which is only
-    // correct with a clip. This file emits no clipping path, so honouring
-    // `slice` would paint outside the box a caller reserved.
     diagnostics.push(
       unsupported(at, "`preserveAspectRatio` with `slice`", "it requires a clipping path this engine does not emit"),
     );

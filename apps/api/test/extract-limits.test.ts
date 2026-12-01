@@ -5,11 +5,6 @@ import { extractMeta } from "../src/features/library/extract.service.js";
 import { buildTestApp, type TestApp } from "./harness.js";
 import { CONTAINER, buildZip, opf, pngHeaderOnly, type EntryContent } from "./zip-builder.js";
 
-// EPUB extraction inflated three entries with no ceiling but the one
-// each entry declares. A truthful zip bomb declares its size honestly, and
-// `inflateRawSync` blocks the event loop while it inflates. Each entry is now
-// refused on its declared size before anything is inflated.
-
 const MB = 1024 * 1024;
 
 const epub = (parts: { container?: EntryContent; opf?: EntryContent; cover?: EntryContent }) =>
@@ -20,11 +15,6 @@ const epub = (parts: { container?: EntryContent; opf?: EntryContent; cover?: Ent
     ["OEBPS/cover.png", parts.cover ?? Buffer.alloc(0)],
   ]);
 
-/**
- * Run `fn`, returning its value and the refusals it logged. The log line is the
- * proof the entry was refused on its declared size: inflating 64 MB of zeros
- * is quick, so timing alone could not tell a refusal from an inflation.
- */
 async function refusals<T>(fn: () => Promise<T>): Promise<[T, string[]]> {
   const logged: string[] = [];
   const realWarn = console.warn;

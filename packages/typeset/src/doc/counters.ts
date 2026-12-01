@@ -26,26 +26,12 @@ export type CounterName =
   | "enumiii"
   | "enumiv";
 
-/** Stepping a counter resets everything subordinate to it, as `\newcounter[...]` does. */
 const SUBORDINATES: Readonly<Record<CounterName, readonly CounterName[]>> = {
   section: ["subsection", "subsubsection", "paragraph"],
   subsection: ["subsubsection", "paragraph"],
   subsubsection: ["paragraph"],
   paragraph: [],
   footnote: [],
-  // `article.cls` numbers figures, tables and equations straight through the
-  // document: none of the three is reset by a `\section` and none resets
-  // anything. Copying `report.cls`'s chapter-relative behaviour here would
-  // renumber every caption in a paper.
-  //
-  // For `equation` this is not a preference, it is forced by the format:
-  // `article` sets `\theequation` to a bare `\@arabic\c@equation`, with no
-  // section prefix, so resetting it per section would print two different
-  // equations as `(1)` in one document and make every `\ref` to them
-  // ambiguous. (`\numberwithin{equation}{section}` is the amsmath command
-  // that changes *both* halves together; it is not implemented, and
-  // `\theequation` is a `FORMATTING_HOOKS` name, so redefining it is already
-  // a diagnostic rather than silently-wrong numbering.)
   figure: [],
   table: [],
   equation: [],
@@ -129,8 +115,6 @@ const ROMAN: readonly (readonly [number, string])[] = [
 ];
 
 export function alph(n: number): string {
-  // LaTeX's `\@alph` is only defined for 1–26 and errors past it; printing the
-  // bare number is a visible, honest fallback rather than a wrong letter.
   return n >= 1 && n <= 26 ? LOWER_ALPHA[n - 1] : String(n);
 }
 
@@ -202,22 +186,10 @@ export function enumReferenceText(counters: Counters, depth: number): string {
   for (let level = 1; level <= d; level++) {
     const value = counters[enumCounter(level)];
     const text = formatEnumValue(level, value);
-    // `(`…`)` only when level 2 is being written as part of a *prefix*
-    // (`\p@enumiii` and, through it, `\p@enumiv`) — never when it is the
-    // level actually being referred to, where `\p@enumii\theenumii` is a
-    // bare `\theenumi\theenumii`.
     out += level === 2 && level < d ? `(${text})` : text;
   }
   return out;
 }
-
-// --- floats -----------------------------------------------------------------
-
-/**
- * `FloatClass` itself lives in `model.ts` with the blocks that carry it: it is
- * document vocabulary, and a float's class decides three things at once (which
- * counter steps, which `\listof...` collects it, which name its caption gets).
- */
 
 const FLOAT_COUNTER: Readonly<Record<FloatClass, CounterName>> = {
   figure: "figure",
@@ -237,8 +209,6 @@ export function floatCounter(floatClass: FloatClass): CounterName {
 export function formatFloatNumber(counters: Counters, floatClass: FloatClass): string {
   return String(counters[floatCounter(floatClass)]);
 }
-
-// --- equations ---------------------------------------------------
 
 /**
  * `\theequation` — `\@arabic\c@equation` in `article`, so a plain number with

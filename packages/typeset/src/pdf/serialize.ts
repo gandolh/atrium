@@ -54,9 +54,6 @@ export function planSerialization(context: PDFContext): SerializationPlan {
   for (const entry of indirectObjects) {
     const [ref, object] = entry;
     xref.addEntry(ref, size);
-    // `N G R` becomes `N G obj\n` (+3); the object is followed by
-    // `\nendobj\n\n` (+9). Identical arithmetic to pdf-lib's writer, and it
-    // must stay identical or the buffer is the wrong length.
     size += ref.sizeInBytes() + 3 + object.sizeInBytes() + 9;
   }
 
@@ -117,7 +114,6 @@ export function documentId(parts: readonly string[]): string {
         hash = Math.imul(hash ^ (unit & 0xff), PRIME) >>> 0;
         hash = Math.imul(hash ^ (unit >>> 8), PRIME) >>> 0;
       }
-      // A separator, so that ["ab", "c"] and ["a", "bc"] do not collide.
       hash = Math.imul(hash ^ 0xff, PRIME) >>> 0;
     }
     hex += hash.toString(16).toUpperCase().padStart(8, "0");

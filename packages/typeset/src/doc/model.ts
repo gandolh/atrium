@@ -1,7 +1,4 @@
 import type { Diagnostic, SourceRef } from "../diagnostics.ts";
-// The two math seams at the foot of this file are the only things in the
-// document model that produce a diagnostic, which is why this is its only
-// value import.
 import { diagnostic } from "../diagnostics.ts";
 import type { FontFamily, FontSlant, FontWeight } from "../font/handle.ts";
 
@@ -60,8 +57,6 @@ export const DEFAULT_TEXT_STYLE: TextStyle = {
 export function cloneStyle(style: TextStyle): TextStyle {
   return { font: { ...style.font }, underline: style.underline };
 }
-
-// --- inlines ---------------------------------------------------------------
 
 interface InlineBase {
   /** Where this material starts in the source. Only `start` — see `SourceSpan`. */
@@ -139,11 +134,8 @@ export interface FootnoteInline extends InlineBase {
  * the model is built once and laid out up to three times.
  */
 export type DocumentLength =
-  /** An absolute unit — `pt`, `bp`, `in`, `cm`, `mm`, `pc`, `sp` — already in points. */
   | { kind: "points"; value: number }
-  /** `em`/`ex`: a multiple of the type size in force where the construct sits. */
   | { kind: "font"; value: number; unit: "em" | "ex" }
-  /** `0.8\textwidth`: a multiple of one of LaTeX's page-dimension registers. */
   | { kind: "relative"; factor: number; of: LengthRegister };
 
 /** The `\...width`/`\...height` registers the engine reads in a length. */
@@ -182,15 +174,7 @@ export interface ImageInline extends InlineBase {
 }
 
 /** Which of the `\cite` family produced a citation — they print differently. */
-export type CitationStyle =
-  /** `\cite` — the bare label, `[1]`. */
-  | "plain"
-  /** `\citep` — parenthesised, natbib's numeric form of which is also `[1]`. */
-  | "parenthetical"
-  /** `\citet` — textual: `Author [1]`, which needs the entry's author. */
-  | "textual"
-  /** `\nocite` — sets nothing; the keys still enter the bibliography. */
-  | "silent";
+export type CitationStyle = "plain" | "parenthetical" | "textual" | "silent";
 
 /**
  * `\cite{a,b}` and friends. `text` is **mutable on purpose**, exactly as
@@ -209,8 +193,6 @@ export interface CitationInline extends InlineBase {
   text: string;
   textStyle: TextStyle;
 }
-
-// --- mathematics -------------------------------------------------
 
 /**
  * `$…$` or `\(…\)` — a math run inside a paragraph.
@@ -272,8 +254,6 @@ export const UNRESOLVED_REFERENCE = "??";
  * than the log.
  */
 export const UNRESOLVED_CITATION = "[?]";
-
-// --- blocks ----------------------------------------------------------------
 
 /** Sectioning depth. `paragraph` is a run-in heading, not a paragraph of text. */
 export type HeadingLevel = "section" | "subsection" | "subsubsection" | "paragraph";
@@ -383,8 +363,6 @@ export interface MarkerBlock extends BlockBase {
   name: string;
 }
 
-// --- floats, captions and the lists of them ---------------------
-
 /**
  * Which counter a float steps, which `\listof...` collects it, and which name
  * its caption is given. `figure` and `table` are the two `article` defines;
@@ -479,8 +457,6 @@ export interface FloatListEntry {
   marker: string;
 }
 
-// --- tables ------------------------------------------------------
-
 /** A `tabular` column's horizontal alignment. `paragraph` is `p{width}`. */
 export type TableColumnAlign = "left" | "center" | "right" | "paragraph";
 
@@ -555,8 +531,6 @@ export interface TableBlock extends BlockBase {
   rulesBelow: TableRule[];
 }
 
-// --- bibliography ------------------------------------------------
-
 /** One `\bibitem{key} text` of a `thebibliography` environment. */
 export interface BibItem {
   key: string;
@@ -591,8 +565,6 @@ export interface BibliographyBlock extends BlockBase {
   content: Block[];
 }
 
-// --- display mathematics -----------------------------------------
-
 /**
  * Which construct wrote a display. Not cosmetic: the variant decides whether
  * the display is numbered, whether it has alignment points, and whether it may
@@ -608,10 +580,8 @@ export interface BibliographyBlock extends BlockBase {
  * D38's promise that an unimplemented construct says so.
  */
 export type DisplayMathVariant =
-  /** `\[…\]` (and `$$…$$`, which the parser cannot tell apart from it). Never numbered. */
   "bracket" | "equation" | "equation*" | "displaymath" | "align" | "align*" | "gather" | "gather*" | "split";
 
-/** The variants LaTeX numbers. The starred forms and `\[…\]` are the unnumbered ones. */
 const NUMBERED_DISPLAY_VARIANTS: ReadonlySet<DisplayMathVariant> = new Set<DisplayMathVariant>([
   "equation",
   "align",
@@ -712,8 +682,6 @@ export type Block =
   | BibliographyBlock
   | DisplayMathBlock;
 
-// --- the document ----------------------------------------------------------
-
 export interface TocEntry {
   level: HeadingLevel;
   number: string | null;
@@ -786,28 +754,6 @@ export function captionMarker(index: number): string {
 export function equationMarker(index: number): string {
   return `equation:${index}`;
 }
-
-// --- the math seams ----------------------------------------------
-
-/*
- * The math work is split across four chunks and only one of them — this one — may
- * touch the document model. What follows is the two shapes the *other* chunks
- * agreed to meet on this side of the seam, declared here rather than imported
- * from `src/layout/` because the document layer must not depend on layout in
- * the finished engine either: it has no shaper and no measure, by design.
- *
- * Rendering is **not** among them. `src/math/` owns TeX → SVG and
- * the MathML subset gate, and publishes its own `MathRenderer`, `MathRequest`
- * and `MathGeometry`; a duplicate declaration here would be a second definition
- * of the same contract, which is the drift D38 spends the rest of this file
- * avoiding. What this layer hands it is `MathInline.source` /
- * `DisplayMathBlock.source` and nothing else.
- *
- * They were **declarations before implementations**: chunk 40.3 shipped the two
- * types with stubs that threw, so a caller wired up before the work landed
- * failed at once and loudly rather than setting an empty box. Chunk 40.4 landed
- * both, at the foot of this file.
- */
 
 /**
  * The math work's spec, "measure the rendered display width

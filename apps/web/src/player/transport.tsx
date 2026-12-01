@@ -3,20 +3,6 @@ import type { ReactNode } from "react";
 import { usePlaybackStore } from "../store/playback-store";
 import { formatTime } from "./format-time";
 
-/**
- * The transport vocabulary shared by the persistent dock (`PlayerDock`) and the
- * full-surface audio view (`AudioPlayer`), the player dock. Both drive the same store,
- * so they must also *look* like the same instrument — one definition of the
- * play button, the ±15s skips, the scrub track and the time readout rather than
- * two that drift.
- *
- * design.md conformance: the play control is the system's one solid button (ink
- * fill, `on-ink-fill` glyph, 4px radius) — accent never fills a button, it only
- * ever marks state, which here is the played portion of the track, the scrub
- * handle and focus. Icons are inline line SVG at the unified 1.75 stroke.
- */
-
-/** Seconds a skip button moves. 15s is the podcast/audiobook convention. */
 const SKIP_SECONDS = 15;
 
 export function PlayPauseButton({ size = "sm" }: { size?: "sm" | "lg" }) {
@@ -54,7 +40,6 @@ export function SkipButton({ direction }: { direction: "back" | "forward" }) {
   );
 }
 
-/** A quiet, transparent icon control — the secondary button of the transport. */
 export function IconButton({ label, onClick, children }: { label: string; onClick: () => void; children: ReactNode }) {
   return (
     <button
@@ -68,14 +53,6 @@ export function IconButton({ label, onClick, children }: { label: string; onClic
   );
 }
 
-/**
- * The scrub track: a 3px `paper-container` rail with the played portion in
- * accent (design.md "Progress: 3px"), a handle at the head, and a transparent
- * `<input type="range">` laid over it so dragging, tapping and **arrow keys**
- * all work without reimplementing a slider. The native control carries the
- * a11y semantics (`aria-valuenow` etc.) — the painted rail is decoration over
- * it, which is why the focus ring is driven by `has-[input:focus-visible]`.
- */
 export function ScrubTrack({ className = "" }: { className?: string }) {
   const currentTime = usePlaybackStore((s) => s.currentTime);
   const storeDuration = usePlaybackStore((s) => s.duration);
@@ -113,11 +90,6 @@ export function ScrubTrack({ className = "" }: { className?: string }) {
   );
 }
 
-/**
- * `elapsed / total`, tabular by inheritance from `body` (design.md). `split`
- * pushes the two figures to the ends of their row — the full-surface layout,
- * where the readout sits under a full-width scrub track.
- */
 export function TimeReadout({ className = "", split }: { className?: string; split?: boolean }) {
   const currentTime = usePlaybackStore((s) => s.currentTime);
   const storeDuration = usePlaybackStore((s) => s.duration);
@@ -158,7 +130,6 @@ export function PauseIcon({ className }: { className?: string }) {
   );
 }
 
-/** Circular arrow with the skip amount inside — mirrored for "back". */
 function SkipIcon({ className, flip }: { className?: string; flip?: boolean }) {
   return (
     <svg

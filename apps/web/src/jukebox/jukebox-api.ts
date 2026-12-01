@@ -8,12 +8,6 @@ import {
 } from "@ebook-reader/shared";
 import { apiFetch } from "../lib/api-client";
 
-/**
- * The Jukebox routes a person calls. Every write answers with the
- * whole `Player`, so the page replaces its copy rather than refetching. The
- * `/jukebox/bot/*` routes are the bot's alone and never called from here.
- */
-
 const json = (body: unknown): RequestInit => ({
   headers: { "Content-Type": "application/json" },
   body: JSON.stringify(body),
@@ -36,7 +30,6 @@ export async function changePlayerSettings(guildId: string, body: SettingsReques
   return player(await apiFetch(`/jukebox/players/${guildId}/settings`, { method: "PATCH", ...json(body) }));
 }
 
-/** A person's entry is attributed to the active profile by the server, so no `addedBy`. */
 export async function addToQueue(guildId: string, body: Omit<QueueAddRequest, "addedBy">): Promise<Player> {
   return player(await apiFetch(`/jukebox/players/${guildId}/queue`, { method: "POST", ...json(body) }));
 }

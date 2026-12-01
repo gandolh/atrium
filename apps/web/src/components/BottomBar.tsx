@@ -2,11 +2,6 @@ import { Link } from "@tanstack/react-router";
 
 import { PLACES } from "./places";
 
-/**
- * The phone's bottom bar: 64 px plus the safe-area inset, four places with an icon and a label, the current one on a
- * pill. It is fixed to the screen's foot and the shell reserves its height (`--bar-offset`), so nothing hides under
- * it. Shown below 821 px.
- */
 export function BottomBar() {
   return (
     <nav

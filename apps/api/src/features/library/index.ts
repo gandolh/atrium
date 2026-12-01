@@ -1,5 +1,3 @@
-// The library's public surface: its routes; the book calls the catalog, lookup and LaTeX features make; and the
-// start-up checks and sweeps server.ts runs.
 export { libraryRoutes } from "./routes.js";
 export { toLibraryBook } from "./mapper.js";
 export { deleteBookWithArtifacts, getBookForProfile, setBookCover, updateBookMetadataFields } from "./service.js";

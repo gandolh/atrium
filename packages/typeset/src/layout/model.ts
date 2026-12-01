@@ -1,12 +1,5 @@
 import type { FontHandle, PositionedGlyph } from "../font/handle.ts";
-// Type-only, and it has to be: `image/index.ts` imports `HBox` back from here,
-// so a value import either way would be a real runtime cycle. `import type`
-// erases entirely under `verbatimModuleSyntax`, which is what makes the two
-// files able to name each other's shapes without depending on each other.
 import type { DecodedImage } from "../image/index.ts";
-// Type-only for the same reason: `MathNode` carries the *parsed* picture so a
-// malformed SVG is reported against the math run's own line rather than at
-// emission time, where there is no line left to name.
 import type { SvgDocument } from "../pdf/svg.ts";
 import type { SourceRef } from "../diagnostics.ts";
 
@@ -259,9 +252,6 @@ export function naturalSize(node: HNode | VNode, direction: "h" | "v"): number {
     case "marker":
       return 0;
     case "disc":
-      // The *unbroken* size, which is what measuring a list means. A breaker
-      // that takes this break must measure `pre` and `post` itself — returning
-      // 0 here would quietly under-measure every hyphenated word.
       return node.no.reduce((sum, child) => sum + naturalSize(child, direction), 0);
     default:
       return direction === "h" ? node.width : node.height + node.depth;

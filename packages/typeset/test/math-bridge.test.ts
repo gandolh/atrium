@@ -6,61 +6,21 @@ import { createMathRenderer, checkMathSubset, classifyTexError, readMathGeometry
 import type { MathRenderer, MathResult } from "../src/math/index.ts";
 import type { Diagnostic, SourceRef } from "../src/index.ts";
 
-/**
- * The math work's spec: the MathJax bridge and the subset gate (D41).
- *
- * Three things are under test, and they fail in very different ways:
- *
- * 1. **The bridge draws.** TeX in, SVG plus placement geometry out. A wrong
- *    number here is a formula sitting off the baseline, which is *subtly* wrong
- *    across a whole page — so the geometry is asserted as numbers, not merely
- *    as "something came back".
- * 2. **Every failure is loud** (D38). Undefined macros, syntax errors and
- *    out-of-subset constructs each produce a `Diagnostic`, with the *right*
- *    code: `unsupported` for real LaTeX we declined, `undefined-command` for a
- *    thing that does not exist. `wiki/typeset.md` records that the engine has
- *    conflated those twice already.
- * 3. **The gate reads the MathML, not the source.** The proof is a macro: a
- *    `\newcommand` whose body hides `\begin{cases}` has no `cases` anywhere in
- *    its TeX, and a source-level regex would wave it through.
- *
- * ## Why one renderer, and why one test spawns a child process
- *
- * `MathJax.init()` is a **per-process singleton**: measured against
- * `mathjax@4.1.3`, a second call with a *different* config returns the first
- * instance and silently ignores the new one. So the whole file shares one
- * renderer, and the single test that needs MathJax configured the other way —
- * the `noundefined` counter-proof, which is the reason settled call §4 exists —
- * runs in its own Node process. Asserting only the configured-correctly half
- * would leave the claim "left alone, MathJax renders undefined macros as red
- * text with no error" untested, and that claim is the entire justification for
- * dropping the package.
- */
-
 const AT: SourceRef = { file: "main.tex", line: 12 };
 const PACKAGE_ROOT = join(import.meta.dirname, "..");
 
-/**
- * Built once. `init()` reads MathJax's components off disk and is the slow part
- * of this file by an order of magnitude; it is also a singleton, so building
- * per test would buy nothing but wall time.
- */
 const renderer: MathRenderer = await createMathRenderer();
 
 function codesOf(diagnostics: readonly Diagnostic[]): string[] {
   return diagnostics.map((d) => d.code ?? "(none)");
 }
 
-/** Every diagnostic this subsystem emits must be placeable in the editor. */
 function assertWellFormed(result: MathResult): void {
   for (const diagnostic of result.diagnostics) {
     assert.equal(diagnostic.file, AT.file);
     assert.equal(diagnostic.line, AT.line);
     assert.notEqual(diagnostic.message, "");
   }
-  // `run` and `diagnostics` are exclusive by contract: there is no "rendered,
-  // but with a warning" state, because a run this engine is unsure about must
-  // not reach a published PDF looking confident.
   assert.equal(result.run === null, result.diagnostics.length > 0);
 }
 
@@ -76,16 +36,10 @@ test("inline math renders to a self-contained SVG with placement geometry", () =
   assert.match(run.svg, /<\/svg>$/);
   assert.equal(run.display, false);
 
-  // `fontCache: "none"` inlines glyph outlines. Chunk 40.1's emitter resolves
-  // neither `<use>` nor `<defs>`, and its failure mode is drawing nothing where
-  // a glyph should be, so this is asserted rather than assumed (settled call §2).
   assert.ok(run.svg.includes("<path"), "glyphs must be inlined as <path> data");
   assert.ok(!run.svg.includes("<use"), 'fontCache:"none" must leave no <use> to resolve');
   assert.ok(!run.svg.includes("<defs"), 'fontCache:"none" must leave no <defs> to resolve');
 
-  // Geometry is in `ex` — a property of the surrounding text font, which this
-  // subsystem does not know. `x^2` is a superscript on the baseline: a little
-  // wider than it is tall, and hanging only a hair below the baseline.
   const { geometry } = run;
   assert.ok(geometry.widthEx > 1 && geometry.widthEx < 5, `widthEx out of range: ${geometry.widthEx}`);
   assert.ok(geometry.heightEx > 1 && geometry.heightEx < 5, `heightEx out of range: ${geometry.heightEx}`);
@@ -95,9 +49,6 @@ test("inline math renders to a self-contained SVG with placement geometry", () =
 });
 
 test("display style is a different typesetting, not just different spacing", () => {
-  // `\sum_{i=1}^{n}` sets its limits above and below in display style and beside
-  // the sign inline. If `display` were ignored the two would come out the same
-  // size, so the assertion is on the box rather than on the flag being echoed.
   const inline = renderer.render({ tex: "\\sum_{i=1}^{n} i", display: false, at: AT });
   const display = renderer.render({ tex: "\\sum_{i=1}^{n} i", display: true, at: AT });
   assert.deepEqual(inline.diagnostics, []);
@@ -125,13 +76,6 @@ test("an undefined macro is a diagnostic, not red text", () => {
 });
 
 test("MathJax with `noundefined` left in renders an undefined macro silently", () => {
-  // The counter-proof for settled call §4, and the reason `bridge.ts` drops the
-  // package. It runs in a child process because `init()` is a per-process
-  // singleton and the rest of this file has already configured it correctly.
-  //
-  // If this test ever fails because MathJax started reporting undefined macros
-  // on its own, the *fix* is to delete this test — never to stop dropping the
-  // package, which the test above is what actually guards.
   const script = `
     const { init } = await import("mathjax");
     const captured = [];
@@ -170,8 +114,6 @@ test("a syntax error is a diagnostic naming what went wrong", () => {
   assertWellFormed(result);
   assert.equal(result.run, null);
   assert.deepEqual(codesOf(result.diagnostics), ["syntax"]);
-  // Malformed source, not an unimplemented construct: `\frac` is very much
-  // implemented, this use of it is simply missing its second argument.
   assert.match(result.diagnostics[0]?.message ?? "", /Missing argument for \\frac/);
 });
 
@@ -182,8 +124,6 @@ test("out-of-subset but valid: `cases` is refused even though MathJax draws it",
   assert.equal(result.run, null, "a gated construct must not be drawn");
   assert.deepEqual(codesOf(result.diagnostics), ["unsupported"]);
   assert.equal(result.diagnostics[0]?.construct, "cases");
-  // `unsupported`, never `undefined-environment`: `cases` is real amsmath and
-  // telling an author it does not exist would be a lie (D38).
   assert.match(result.diagnostics[0]?.message ?? "", /does not implement cases/);
 });
 
@@ -196,16 +136,10 @@ test("out-of-subset but valid: `\\DeclareMathOperator` is refused at its point o
   assertWellFormed(result);
   assert.equal(result.run, null);
   assert.deepEqual(codesOf(result.diagnostics), ["unsupported"]);
-  // The declaration leaves no MathML of its own — what the gate sees is the
-  // `\operatorname{span}` it expanded into, which is the construct that was
-  // actually typeset. Naming that is honest; naming a command whose only trace
-  // is the raw source would be the source-regex this design rejects.
   assert.equal(result.diagnostics[0]?.construct, "\\operatorname");
 });
 
 test("the gate reads the MathML, so a macro cannot hide an out-of-subset construct", () => {
-  // The load-bearing test for settled call §5. There is no `cases` in this
-  // source — only `\mycases` — so a regex over the TeX would find nothing.
   const hidden = renderer.render({
     tex: "\\newcommand{\\mycases}{\\begin{cases}1&a\\\\2&b\\end{cases}}\\mycases",
     display: true,
@@ -216,9 +150,6 @@ test("the gate reads the MathML, so a macro cannot hide an out-of-subset constru
   assert.deepEqual(codesOf(hidden.diagnostics), ["unsupported"]);
   assert.equal(hidden.diagnostics[0]?.construct, "cases");
 
-  // And the control: the same `\newcommand` mechanism wrapping something that
-  // *is* in the subset must still compile, or the gate would just be refusing
-  // macros.
   const allowed = renderer.render({
     tex: "\\newcommand{\\myfrac}[2]{\\frac{#1}{#2}}\\myfrac{a}{b}",
     display: true,
@@ -229,8 +160,6 @@ test("the gate reads the MathML, so a macro cannot hide an out-of-subset constru
 });
 
 test("in-subset constructs render with no diagnostic at all", () => {
-  // One case per bullet of the math work's "In" list. This is the other half of the
-  // gate's job: an allowlist that refuses correct input is a bug, not caution.
   const inSubset = [
     "x^2 + y_1 - z_{a}^{b}",
     "\\frac{a}{b} + \\dfrac{c}{d} + \\tfrac{e}{f}",
@@ -266,10 +195,7 @@ test("in-subset constructs render with no diagnostic at all", () => {
 });
 
 test("every out-of-subset construct is refused, and with the right code", () => {
-  // The `construct` field is what the editor groups on, so it is asserted
-  // alongside the code. `expected` is the code, `construct` what it names.
   const cases: readonly { tex: string; code: string; construct: string }[] = [
-    // MathJax renders all of these cleanly; the gate refuses them anyway (D41).
     { tex: "\\begin{smallmatrix}1&2\\end{smallmatrix}", code: "unsupported", construct: "smallmatrix" },
     { tex: "\\substack{a\\\\b}", code: "unsupported", construct: "subarray" },
     { tex: "\\begin{multline} a \\\\ b \\end{multline}", code: "unsupported", construct: "multline" },
@@ -277,15 +203,7 @@ test("every out-of-subset construct is refused, and with the right code", () => 
     { tex: "\\xrightarrow{f}", code: "unsupported", construct: "\\xrightarrow" },
     { tex: "\\genfrac{(}{)}{0pt}{}{a}{b}", code: "unsupported", construct: "\\genfrac" },
     { tex: "\\mathsf{s}", code: "unsupported", construct: "\\mathsf" },
-    // `\displaystyle` and `\boldsymbol` were on this list until 2026-08-29,
-    // when the owner admitted both as common enough in ordinary papers to be
-    // worth widening D41's gate. They are asserted as *rendering* in
-    // `math-layout.test.ts` now. Do not restore them here.
     { tex: "\\phantom{x}", code: "unsupported", construct: "\\phantom" },
-    // These MathJax cannot render either, because `bridge.ts` dropped the
-    // packages — but they are real LaTeX, so `unsupported` and never
-    // `undefined-command`. This fork is the one `wiki/typeset.md` records the
-    // engine getting wrong twice.
     { tex: "\\color{red}{x}", code: "unsupported", construct: "\\color" },
     { tex: "\\href{https://example.com}{y}", code: "unsupported", construct: "\\href" },
     { tex: "\\cancel{x}", code: "unsupported", construct: "\\cancel" },
@@ -293,15 +211,10 @@ test("every out-of-subset construct is refused, and with the right code", () => 
     { tex: "\\newtheorem{thm}{Theorem}", code: "unsupported", construct: "\\newtheorem" },
     { tex: "\\begin{CD} A @>>> B \\end{CD}", code: "unsupported", construct: "CD" },
     { tex: "\\begin{tikzpicture}\\end{tikzpicture}", code: "unsupported", construct: "tikzpicture" },
-    // MathJax's `\text{}` implements the accent commands and none of the
-    // ligature, special-letter or symbol macros. Real LaTeX every one, so
-    // `unsupported` with advice — "write the character" — rather than a claim
-    // that `\ss` does not exist.
     { tex: "\\text{Stra\\ss e}", code: "unsupported", construct: "\\ss" },
     { tex: "\\text{\\oe uvre}", code: "unsupported", construct: "\\oe" },
     { tex: "\\text{gar\\c{c}on}", code: "unsupported", construct: "\\c" },
     { tex: "\\text{\\pounds 100}", code: "unsupported", construct: "\\pounds" },
-    // And the genuine typo, which must NOT be dressed up as `unsupported`.
     { tex: "\\notacommand{x}", code: "undefined-command", construct: "\\notacommand" },
     {
       tex: "\\begin{notanenvironment}x\\end{notanenvironment}",
@@ -319,11 +232,6 @@ test("every out-of-subset construct is refused, and with the right code", () => 
 });
 
 test("a document cannot make MathJax load anything", () => {
-  // `\require` is MathJax's "go and load a component" hook, and with `require`
-  // and `autoload` present it makes `tex2svg` *throw* rather than diagnose —
-  // and, worse, lets the document choose what the engine reads off disk. That
-  // is the exact property the fontkit precedent in `wiki/typeset.md` depends on
-  // not being true, so it is asserted here rather than left to review.
   for (const tex of ["\\require{physics}", "\\require{mhchem}", "\\color{red}{x}"]) {
     const result = renderer.render({ tex, display: false, at: AT });
     assertWellFormed(result);
@@ -337,9 +245,6 @@ test("a document cannot make MathJax load anything", () => {
 });
 
 test("one refused construct is one diagnostic, however many times it appears", () => {
-  // A matrix of `\mathsf` cells is one decision the author has to make, not
-  // thirty. The editor groups on `construct`, and thirty identical rows would
-  // bury whatever else went wrong in the same document.
   const result = renderer.render({
     tex: "\\begin{matrix}\\mathsf{a}&\\mathsf{b}\\\\\\mathsf{c}&\\mathsf{d}\\end{matrix}",
     display: true,
@@ -350,10 +255,6 @@ test("one refused construct is one diagnostic, however many times it appears", (
 });
 
 test("the gate never reads the root <math> element's data-latex", () => {
-  // MathJax echoes the whole run onto the root as `data-latex`. Reading it would
-  // be the source-level regex settled call §5 rejects — and it would also make
-  // the gate fire on text that was never typeset. `checkMathSubset` is exercised
-  // directly here because no TeX input can produce this shape on purpose.
   const mathml =
     '<math xmlns="http://www.w3.org/1998/Math/MathML" data-latex="\\begin{cases}1\\end{cases}">' +
     '<mi data-latex="x">x</mi></math>';
@@ -361,8 +262,6 @@ test("the gate never reads the root <math> element's data-latex", () => {
 });
 
 test("classifyTexError keeps `unsupported` and `undefined-command` apart", () => {
-  // Straight at the fork, without a render, so a change to either table shows up
-  // as this test rather than as a subtly mislabelled diagnostic in a PDF.
   const declined = classifyTexError("Undefined control sequence \\color", AT);
   assert.equal(declined.code, "unsupported");
   assert.equal(declined.construct, "\\color");
@@ -383,9 +282,6 @@ test("classifyTexError keeps `unsupported` and `undefined-command` apart", () =>
 });
 
 test("geometry that cannot be read is an engine error, never a guessed box", () => {
-  // The document cannot cause this — it would mean MathJax's output shape moved
-  // under a version bump. A guessed baseline is the silent wrong answer D38
-  // exists to prevent, so the failure is `internal` and there is no geometry.
   const noUnits = readMathGeometry(
     '<svg style="vertical-align: -1.5em;" width="2ex" height="3ex" viewBox="0 0 1 1">',
     AT,
@@ -402,8 +298,6 @@ test("geometry that cannot be read is an engine error, never a guessed box", () 
   assert.equal(notSvg.geometry, null);
   assert.deepEqual(codesOf(notSvg.diagnostics), ["internal"]);
 
-  // A bare `0` is a length, not a missing value: `0ex` and `0` are the same, and
-  // it is what MathJax writes for a run that sits exactly on the baseline.
   const flat = readMathGeometry(
     '<svg style="vertical-align: 0;" width="2.5ex" height="1ex" viewBox="0 -442 572 453">',
     AT,
@@ -418,8 +312,6 @@ test("geometry that cannot be read is an engine error, never a guessed box", () 
 });
 
 test("rendering is deterministic", () => {
-  // Goldens elsewhere in this package depend on it, and a font cache that leaked
-  // ids between calls would break them in a way nothing else here would catch.
   const first = renderer.render({ tex: "\\frac{a}{b}", display: true, at: AT });
   const second = renderer.render({ tex: "\\frac{a}{b}", display: true, at: AT });
   assert.equal(first.run?.svg, second.run?.svg);
@@ -427,13 +319,6 @@ test("rendering is deterministic", () => {
 });
 
 test("the whole symbol sweep renders synchronously — no font range loads lazily", () => {
-  // The guard on `FONT_WARMUP`. MathJax v4 loads New Computer Modern in dynamic
-  // ranges, and a cold `\mathbb{R}` *throws* rather than draws. `render()` is
-  // synchronous by contract, so every range the declared scope can reach has to
-  // be in memory before a caller ever gets the renderer.
-  //
-  // A range the warm-up misses shows up here as a diagnostic mentioning a load —
-  // which is the point: a red test, not a thrown retry inside someone's compile.
   const sweep = [
     "\\mathbb{R}\\mathbb{Z}\\mathbb{N}\\mathbb{Q}\\mathbb{C}",
     "\\mathcal{L}\\mathcal{A}\\mathcal{F}\\mathcal{O}\\mathcal{P}",
@@ -467,14 +352,6 @@ test("the whole symbol sweep renders synchronously — no font range loads lazil
 });
 
 test("a run is always exactly one <svg> — MathJax's own line breaking is off", () => {
-  // MathJax v4 breaks long *inline* math by itself, emitting several `<svg>`s
-  // separated by `<mjx-break>` inside one container. Measured: this expression
-  // came back as seven children before `linebreaks: { inline: false }`.
-  //
-  // The math work puts line breaking inside math explicitly out of scope, Atrium
-  // already breaks lines with Knuth-Plass over its own boxes, and the math work's
-  // overrun check needs one unbroken width to measure against the text block.
-  // A pre-broken run would quietly defeat all three.
   const wide =
     "\\to\\gets\\longrightarrow\\hookrightarrow\\rightleftharpoons\\Longleftrightarrow\\mapsto" +
     "\\uparrow\\downarrow\\nearrow\\rightsquigarrow\\twoheadrightarrow\\Rightarrow\\Leftrightarrow";
@@ -484,8 +361,6 @@ test("a run is always exactly one <svg> — MathJax's own line breaking is off",
     const svg = result.run?.svg ?? "";
     assert.equal(svg.match(/<svg\b/g)?.length, 1, "a run must be a single <svg>");
     assert.ok(!svg.includes("mjx-break"), "MathJax must not have broken the run into lines");
-    // And the width is the run's real natural width, which is what the overrun
-    // check downstream compares against the text block.
     assert.ok((result.run?.geometry.widthEx ?? 0) > 20, "a broken run would report only its first line's width");
   }
 });

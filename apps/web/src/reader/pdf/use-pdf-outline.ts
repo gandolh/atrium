@@ -3,15 +3,6 @@ import type { PDFDocumentProxy } from "pdfjs-dist";
 
 import type { TocEntry } from "../chrome";
 
-/**
- * Builds shared `TocEntry[]` from a PDF's outline (the PDF reader TOC decision:
- * "PDF gets a TOC only when an outline exists"). Uses PDF.js
- * `doc.getOutline()`, then resolves each node's destination to a 1-based page
- * number so `onNavigate` can jump directly.
- *
- * Returns an empty array when the PDF has no outline; the reader then hides the
- * TOC control entirely.
- */
 export function usePdfOutline(doc: PDFDocumentProxy | null): TocEntry[] {
   const [entries, setEntries] = useState<TocEntry[]>([]);
 
@@ -32,9 +23,6 @@ export function usePdfOutline(doc: PDFDocumentProxy | null): TocEntry[] {
       const flat: TocEntry[] = [];
       let counter = 0;
 
-      // Resolve a node's `dest` (named string OR explicit array) to a 1-based
-      // page number; `null` if it can't be resolved (we still list it, just
-      // non-navigable).
       const resolvePage = async (dest: string | unknown[] | null): Promise<number | null> => {
         try {
           const explicit = typeof dest === "string" ? await doc.getDestination(dest) : dest;
@@ -56,7 +44,7 @@ export function usePdfOutline(doc: PDFDocumentProxy | null): TocEntry[] {
             id: `toc-${counter++}`,
             label: node.title,
             depth,
-            target: page, // number | null; PdfReader's onNavigate handles null.
+            target: page,
           });
           if (node.items && node.items.length > 0) {
             await walk(node.items as OutlineNode[], depth + 1);

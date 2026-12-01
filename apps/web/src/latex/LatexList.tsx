@@ -10,16 +10,6 @@ import { PlusIcon } from "../components/places";
 import { DownloadMenu } from "./DownloadMenu";
 import { useCreateLatexProject, useDeleteLatexProject, useLatexProjects } from "./use-latex";
 
-/**
- * `/latex` list — the per-profile LaTeX project index.
- * Modelled directly on `notes/NotesList.tsx`: LaTeX is a destination sibling
- * to Notes (D33g generalised by D36 to every authored thing), not a media
- * chip and not a card in the gallery grid, so this renders the same single
- * left-aligned column of rows rather than a tinted tile shelf.
- *
- * "New project" creates one — the server seeds it with a hello-world
- * `main.tex` — and opens it in the editor.
- */
 export function LatexList() {
   useApplyTheme();
   const navigate = useNavigate();
@@ -35,7 +25,6 @@ export function LatexList() {
     create.mutate("Untitled project", { onSuccess: (project) => openProject(project.id) });
   }
 
-  // New project: the band's solid button at 1280, a full-width 48 px button under the title on a phone.
   const newProjectButton = (extra: string) => (
     <button type="button" onClick={newProject} disabled={create.isPending} className={`${BUTTON_SOLID} ${extra}`}>
       <PlusIcon />
@@ -111,14 +100,6 @@ export function LatexList() {
   );
 }
 
-/**
- * One row in the LaTeX index: a neutral document glyph (no kind tint — LaTeX
- * projects are a draft, not a media kind with a tint slot in design.md's
- * fixed four; `bg-paper-container` is the system's own neutral-well token,
- * not a fabricated colour), title, compile status + relative updated date.
- * Same hover/focus "active state" rule as `NoteRow`: a 2px accent rule on
- * `paper-raised`.
- */
 function ProjectRow({
   project,
   onOpen,
@@ -148,7 +129,6 @@ function ProjectRow({
           <span>{formatRelative(project.updatedAt)}</span>
         </span>
       </button>
-      {/* A project that has never compiled has no PDF; a failed first compile has none either, and the server says so. */}
       <DownloadMenu
         projectId={project.id}
         title={project.title}
@@ -180,7 +160,6 @@ function compileStatusLabel(status: LatexProject["compileStatus"]): string {
   }
 }
 
-/** Quiet document glyph for the row's neutral swatch — 1.75 stroke, inline SVG. */
 function ProjectGlyph() {
   return (
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.75} className="h-4.5 w-4.5" aria-hidden>
@@ -190,9 +169,6 @@ function ProjectGlyph() {
   );
 }
 
-/** Relative date for the list row (design.md wants "relative date", not an absolute
- * one) — falls back to an absolute short date past a week, where "N weeks ago"
- * stops being useful context. Identical to `notes/NotesList.tsx`'s `formatRelative`. */
 function formatRelative(iso: string): string {
   const then = new Date(iso).getTime();
   const seconds = Math.max(0, (Date.now() - then) / 1000);

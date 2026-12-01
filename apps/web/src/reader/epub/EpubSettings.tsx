@@ -3,46 +3,19 @@ import { SliderControl, ThemePicker } from "../chrome";
 import { useReaderStore, type FontFace } from "../../store/reader-store";
 import { cssToken } from "../../lib/tokens";
 
-/**
- * EPUB settings body (the "Aa" panel) — the font/theme controls that make EPUB
- * the "star" reflowable experience. Rendered inside the shared
- * `SettingsPopover`. All values live in Zustand (`fontSettings`, `theme`); the
- * reader mirrors them onto the epub.js `rendition.themes` so the reflowed text
- * actually re-typesets/re-colors.
- *
- * Grammar borrowed from Kindle/Books: theme swatches as miniature pages, font
- * choices shown as specimens in their own face, A−/A+ steppers flanking the
- * size slider.
- */
-
-// Literal fallbacks for `cssToken` running outside a DOM (tests/SSR) — must
-// match `--font-reading` / `--font-ui` in globals.css exactly.
 const FALLBACK_READING_STACK = "'Newsreader', Georgia, serif";
 const FALLBACK_UI_STACK = "'Archivo', system-ui, sans-serif";
 
-/**
- * The reading pane's two-way face toggle (design.md "one rule decides every
- * type choice": Newsreader wrote it, Archivo says it). Replaces the old
- * serif/sans/mono family list.
- */
 export const FONT_FACES: { label: string; value: FontFace }[] = [
   { label: "Newsreader", value: "reading" },
   { label: "Archivo", value: "ui" },
 ];
 
-/**
- * Resolve a face to the literal CSS stack epub.js needs (its `rendition.themes
- * .font()` call and the `themeRules` body rule both take a literal string, not
- * a custom property — see `lib/tokens.ts`). Reads the SAME `--font-reading` /
- * `--font-ui` tokens the rest of the app uses, so the EPUB body always matches
- * whatever the design system currently defines for that role.
- */
 export function fontStackFor(face: FontFace): string {
   if (face === "ui") return cssToken("--font-ui") || FALLBACK_UI_STACK;
   return cssToken("--font-reading") || FALLBACK_READING_STACK;
 }
 
-// Bounds shared with the reader's theme application.
 export const FONT_SIZE = { min: 12, max: 32 };
 export const LINE_SPACING = { min: 1.2, max: 2.2 };
 export const MARGINS = { min: 0, max: 80 };
@@ -62,7 +35,6 @@ export function EpubSettings() {
 
       <div className="flex flex-col gap-1.5">
         <span className="text-xs text-reader-fg/80">Font</span>
-        {/* The font is saved to the profile on the server: a guarded ToggleGroup (base-ui rule 16). */}
         <ToggleGroup
           label="Font"
           value={fontSettings.family}

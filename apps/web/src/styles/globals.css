@@ -1,55 +1,7 @@
 @import "tailwindcss";
 
-/* dark: follows the theme switch (base-ui rule 14): it keys off `data-theme` on <html>, never off the system
-   setting. The System choice resolves to light or dark in `useApplyTheme` and writes that, so the attribute is
-   only ever light, sepia or dark. */
 @custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
 
-/*
- * ── "Reading Room" design system (Atrium — corpus/wiki/design.md, D33) ───────
- *
- * The visual language for Atrium, a personal media gallery (books, music,
- * video, notes). Adopted 2026-08-24 (D33); replaces "Quiet Paper / Quiet
- * Gallery" (D27), the book-shaped system the product outgrew.
- *
- * Reading Room revalues the palette onto a warm axis (a warm off-white ground
- * with a faint grey cast; a *warm* dark so cover art reads true in both), adds
- * four kind tints, and swaps three type families for two — Newsreader for
- * anything a person wrote, Archivo for anything the interface says.
- *
- * The token IDENTIFIERS (`--paper*`, `--ink*`, `--line*`, `--accent`,
- * `--font-*`) are deliberately KEPT — renaming them would churn every component
- * className (D32's no-churn principle). Only their values changed.
- *
- * Three token layers:
- *
- * 1. THEME CONSTANTS (--theme-<name>-*) : each reading theme's fixed palette,
- *    defined once and never remapped. They are the single source of truth for
- *    the --reader-* layer below, for the theme-picker swatches (which must
- *    paint all three themes at once) and for the EPUB iframe (where the parent
- *    document's custom properties do not cascade — see lib/tokens.ts).
- *
- * 2. --reader-* : the three THEMES (light/sepia/dark) applied to the reading/
- *    playback surface + chrome via `data-theme`. Zustand's `theme` field drives
- *    which is active. Load-bearing; predates the design system. Unchanged as
- *    ARCHITECTURE — Reading Room only revalues light + dark onto the warm axis.
- *
- * 3. --color-* gallery palette : the LIBRARY + chrome design tokens (warm
- *    off-white surfaces, ink text, faded-ink accent, four kind tints) plus the
- *    structure/motion tokens. Exposed to Tailwind via `@theme static inline`:
- *    `inline` so opacity modifiers (`bg-paper/70`) resolve against the themed
- *    var, `static` so every token is emitted to :root whether or not a utility
- *    happens to use it — components reach them as `var(--token)` from inline
- *    styles too, and Tailwind cannot see those.
- */
-
-/* ── 1. Theme constants (design.md "Colours") ────────────────────────────────
-   Fixed per-theme palettes. NEVER remapped under [data-theme] — code that must
-   render a theme other than the active one (ThemePicker's miniature pages) and
-   code that must ship a colour as a literal string into a context CSS variables
-   cannot reach (the EPUB section iframes) resolves these instead of inlining
-   hex. Light/dark are Reading Room's warm axis; sepia is unchanged (it was
-   already warm). */
 :root {
   --theme-light-bg: #eceef1;
   --theme-light-fg: #1c1a16;
@@ -69,24 +21,12 @@
   --theme-dark-border: #34383e;
   --theme-dark-accent: #97b8e0;
 
-  /* EPUB search hit. Injected as an SVG `fill` INSIDE the section iframe, so it
-     has to travel as a literal string (see EpubReader's onJumpToMatch); this is
-     its single definition. Blend-mode multiply keeps it legible on all three
-     grounds, so it does not vary by theme. */
   --highlight-search: #facc15;
 
-  /* The note sheet is deliberately a fixed light paper in EVERY theme (a sheet
-     of paper looks the same; the desk around it changes — see notes/NoteEditor)
-     so dark ink stays legible in dark mode. These three are therefore theme-
-     independent by design, not by oversight. */
   --note-sheet: #fdfcfa;
   --note-sheet-ink: #1a1917;
   --note-sheet-rule: #d9d3c4;
 
-  /* Pen colours for the note editor. A stroke's colour is persisted into the
-     note, so it is resolved to a literal at pick time — but the palette itself
-     lives here, not in the component. Theme-independent for the same reason the
-     sheet is. */
   --note-ink-default: #1a1917;
   --note-ink-blue: #2f5486;
   --note-ink-red: #ba1a1a;
@@ -94,7 +34,6 @@
   --note-ink-amber: #e8a72c;
 }
 
-/* ── 2. Reading themes ───────────────────────────────────────────────────── */
 :root,
 [data-theme="light"] {
   --reader-bg: var(--theme-light-bg);
@@ -120,83 +59,45 @@
   --reader-accent: var(--theme-dark-accent);
 }
 
-/* ── 3. Gallery palette (library + chrome). design.md "Colours" — Light. ──── */
 :root {
   --paper: #eceef1;
   --paper-raised: #ffffff;
   --paper-low: #e2e5e9;
   --paper-container: #dcdfe2;
-  /* Not in design.md's table — one step past `paper-container` for the rare
-     double-recessed fill (checked select option, active shelf chip). */
   --paper-container-high: #d0d3d7;
   --ink: #1c1a16;
   --ink-variant: #5f594f;
   --line: #d5d9df;
-  /* The design has one hairline, so `line-soft` carries the same value as `line`. */
   --line-soft: #d5d9df;
-  /* The 3:1 edge of a field, a chip, a secondary button and the search box. */
   --outline: #7e8084;
-  /* Accent means STATE only (progress, active, focus, links) — never a button
-     fill, never decoration. The solid button is ink. */
   --accent: #2b5185;
   --accent-soft: #4a6fa5;
   --on-accent: #faf8f5;
-  /* The current place in the rail and on the bottom bar. */
   --place-current: #e6ecf5;
   --on-place-current: #2b5185;
-  --ink-fill: #26231f; /* solid "Ink" button */
+  --ink-fill: #26231f;
   --ink-fill-hover: #403b34;
   --on-ink-fill: #faf8f4;
   --danger: #a8281e;
   --danger-soft: #f6ddd7;
 
-  /* Kind tints — the one decorative move (design.md "Kind tints"). A mixed
-     grid must read by kind with every badge stripped. */
   --tint-book: #ebe1cd;
   --tint-music: #eedcdf;
   --tint-video: #dbe4ee;
   --tint-note: #d9e8dc;
-  /* The faint letter on a coverless tile. */
   --tile-initial: #dccfb2;
-  /* The 3px rule at a cover's foot, and the reader's progress rule. */
   --progress: #2b5185;
-  /* A PDF cover's paper and type: fixed in every theme except dark's softer paper. */
   --pdf-page: #fdfcf9;
   --pdf-ink: #3a3832;
 
-  /* Elevation, per theme so a shadow can differ on a dark ground. */
   --elev-1: 0 1px 2px rgb(17 19 22 / 0.1), 0 2px 6px rgb(17 19 22 / 0.08);
   --elev-2: 0 8px 24px rgb(17 19 22 / 0.16), 0 1px 3px rgb(17 19 22 / 0.12);
   --elev-bar: 0 -1px 6px rgb(17 19 22 / 0.08);
 
-  /* ── Code surface (latex/SourceEditor) ────────────────────────────────────
-     The LaTeX editor is a WORKING surface, not a reading surface, but it lives
-     in the same system: its CodeMirror theme is built from these tokens rather
-     than imported with a stock palette of its own. Same pattern as the note
-     editor's `--note-ink-*` — a component palette that belongs in globals.css,
-     never in a component.
-
-     Deliberately TWO hues and no more. Reading Room is quiet, and LaTeX only
-     needs to separate three things from the prose around them: the control
-     sequence, its argument, and a comment. Everything else falls back to
-     existing tokens (comments/brackets `--ink-variant`, numbers + math
-     identifiers `--ink`, malformed input `--danger`).
-
-     Neither hue is `--accent`, in any theme: accent means STATE (design.md),
-     and syntax classification is not state. They are also kept clear of all
-     three accent hues (light blue #2b5185, sepia orange-brown #92400e, dark
-     light-blue #97b8e0) so a highlighted command never reads as an active
-     control. Both hold ≥6.5:1 on their theme's editor ground. */
-  --code-command: #1f5c4e; /* \section, \begin, math delimiters — teal-green */
-  --code-arg: #6b3a7d; /* {article}, {fig:plot}, \ref keys — plum */
+  --code-command: #1f5c4e;
+  --code-arg: #6b3a7d;
 }
 
-/*
- * Light is canonical (above). Sepia + dark are variants: remap the paper/ink/
- * accent tokens onto the corresponding reading-theme palette so the library
- * themes with the reader (the theme switch drives `data-theme`). Structural
- * tokens (radii, fonts, motion) stay constant.
- */
 [data-theme="sepia"] {
   --paper: #f4ecd8;
   --paper-raised: #faf4e6;
@@ -216,8 +117,6 @@
   --ink-fill: #3b2f1e;
   --ink-fill-hover: #54452f;
   --on-ink-fill: #faf4e6;
-  /* The four kind tints gain chroma (closest pair 0.029 apart in OKLab, up from
-     0.018); sepia's book tint deepens into parchment. */
   --tint-book: #ddcfaf;
   --tint-music: #eedcdf;
   --tint-video: #dbe4ee;
@@ -230,7 +129,6 @@
   --elev-2: 0 8px 24px rgb(60 40 10 / 0.18), 0 1px 3px rgb(60 40 10 / 0.14);
   --elev-bar: 0 -1px 6px rgb(60 40 10 / 0.1);
 
-  /* Revalued onto sepia's warmer, lighter ground; same two hues. */
   --code-command: #1c5648;
   --code-arg: #653573;
 }
@@ -262,7 +160,6 @@
   --tint-video: #1d2631;
   --tint-note: #1c2a21;
   --tile-initial: #3b3224;
-  /* A lighter blue than light's, so the rule holds 3:1 on the page. */
   --progress: #4f7fc0;
   --pdf-page: #f4f2ee;
   --pdf-ink: #33312c;
@@ -270,13 +167,10 @@
   --elev-2: 0 8px 24px rgb(0 0 0 / 0.55), 0 1px 3px rgb(0 0 0 / 0.5);
   --elev-bar: 0 -1px 6px rgb(0 0 0 / 0.4);
 
-  /* Lifted for the dark ground (both ≥8:1 on `--paper-low` #0c0b09). */
   --code-command: #7fc4b0;
   --code-arg: #c3a0d4;
 }
 
-/* ── Structure (design.md "Structure") ───────────────────────────────────────
-   8px grid, 4px micro. Page margin tightens on phones; density is the point. */
 :root {
   --page-margin: 16px;
   --gutter: 14px;
@@ -289,14 +183,12 @@
 }
 
 @theme static inline {
-  /* Reading-theme tokens */
   --color-reader-bg: var(--reader-bg);
   --color-reader-fg: var(--reader-fg);
   --color-reader-surface: var(--reader-surface);
   --color-reader-border: var(--reader-border);
   --color-reader-accent: var(--reader-accent);
 
-  /* Gallery palette */
   --color-paper: var(--paper);
   --color-paper-raised: var(--paper-raised);
   --color-paper-low: var(--paper-low);
@@ -318,7 +210,6 @@
   --color-danger: var(--danger);
   --color-danger-soft: var(--danger-soft);
 
-  /* Kind tints → bg-tint-book / border-tint-music / ring-tint-video / … */
   --color-tint-book: var(--tint-book);
   --color-tint-music: var(--tint-music);
   --color-tint-video: var(--tint-video);
@@ -328,40 +219,23 @@
   --color-pdf-page: var(--pdf-page);
   --color-pdf-ink: var(--pdf-ink);
 
-  /* The note sheet's fixed light paper (theme-independent by design). */
   --color-note-sheet: var(--note-sheet);
   --color-note-sheet-ink: var(--note-sheet-ink);
   --color-note-sheet-rule: var(--note-sheet-rule);
 
-  /* Code-surface colours → text-code-command / text-code-arg. */
   --color-code-command: var(--code-command);
   --color-code-arg: var(--code-arg);
 
-  /* Type roles (design.md "Typography"). Families self-hosted in main.tsx.
-     Newsreader wrote it; Archivo says it. The two display/reading roles share a
-     family on purpose — the identifiers are kept so no className churns. */
   --font-display: "Newsreader", Georgia, serif;
   --font-reading: "Newsreader", Georgia, serif;
   --font-ui: "Archivo", system-ui, sans-serif;
-  /* The ONE place a third family is admitted, and it is not a brand face: the
-     LaTeX source pane (latex/SourceEditor). Fixed-width is structural there —
-     alignment, columns and a caret that lands where the eye says it will —
-     not decoration, and `\begin{tabular}` set in Archivo is unreadable. This
-     is the platform's own monospace stack, self-hosted by definition (nothing
-     is downloaded), so design.md's "two families, self-hosted, no CDN" rule is
-     untouched: no third *brand* face joins Newsreader and Archivo. Defined
-     here so the editor resolves a token like everything else. */
   --font-code: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
 
-  /* Radii: covers 8, controls and cards 12, tiles and the list card 16, chips round. */
   --radius-cover: 8px;
   --radius-card: 12px;
   --radius-tile: 16px;
   --radius-chip: 20px;
 
-  /* Stacking (base-ui rule 6): a role, not a number. Chrome sits over the page, a scrim over the chrome, a popup
-     (a dialog, a drawer, a menu) over the scrim, and a toast over everything. The values are the ones the app used
-     before they were named, so nothing moves. */
   --z-index-raised: 10;
   --z-index-sticky: 20;
   --z-index-chrome: 30;
@@ -370,14 +244,11 @@
   --z-index-popup: 50;
   --z-index-toast: 60;
 
-  /* Elevation. Depth is tonal — a hairline plus a soft shadow, never a glow. L1 is the rail, the band, the tiles and
-     the list card; float is for menus and the reader's pill; bar is for the phone bars; lift is a tile's hover. */
   --shadow-l1: var(--elev-1);
   --shadow-float: var(--elev-2);
   --shadow-bar: var(--elev-bar);
   --shadow-lift: 0 14px 30px -18px rgb(26 25 23 / 0.45);
 
-  /* Type: six UI sizes (the reader's text size is the reader's own setting). */
   --text-display: 2.5rem;
   --text-display--line-height: 2.75rem;
   --text-display--letter-spacing: -0.02em;
@@ -401,23 +272,17 @@
   --text-micro--line-height: 1rem;
   --text-micro--font-weight: 500;
 
-  /* Shell sizes: the rail at 1280, the phone's bottom bar, the page cap. */
   --width-rail: 232px;
   --height-bar: 64px;
   --container-page: 1152px;
 
-  /* Motion (design.md "Motion"). One curve for the whole system; the JS side of
-     the same numbers lives in lib/motion.ts. */
   --ease-paper: cubic-bezier(0.2, 0.7, 0.3, 1);
 
-  /* Layout rhythm → gap-gutter / p-page / max-w-measure. */
   --spacing-gutter: var(--gutter);
   --spacing-page: var(--page-margin);
   --container-measure: var(--measure);
 }
 
-/* What the shell's chrome takes from the edges of the screen: the rail at 1280 and wider, the bottom bar on a phone.
-   `data-shell` is set by routes/root-layout.tsx. The player dock clears both, and the shell pads for the bar. */
 [data-shell] {
   --rail-offset: 0px;
   --bar-offset: 0px;
@@ -434,8 +299,6 @@
   }
 }
 
-/* Native form chrome (select popups, scrollbars) follows the active theme —
-   without this the UA paints light dropdown lists inside the dark/sepia app. */
 :root,
 [data-theme="light"],
 [data-theme="sepia"] {
@@ -449,32 +312,15 @@ body {
   margin: 0;
   background-color: var(--reader-bg);
   color: var(--reader-fg);
-  /* The interface speaks Archivo; the reading pane opts into Newsreader. */
   font-family: var(--font-ui);
-  /* "Numbers line up" (design.md "Typography"): every figure the interface
-     reports — progress, duration, size, page counts — sets tabular figures.
-     Declared once on the base rather than sprinkled per call site so no figure
-     can be missed; the reflowable reading surfaces (EPUB section iframes, the
-     PDF canvas) render outside this tree and are unaffected. Individual
-     elements can still opt out with Tailwind's `proportional-nums`. */
   font-variant-numeric: tabular-nums;
 }
 
-/* A rightward touch swipe with nothing to scroll horizontally is Chrome's
-   back-navigation gesture — which yanked readers out of the book when they
-   swiped back a page. Nothing in the app scrolls horizontally at the document
-   level, so suppress horizontal overscroll navigation app-wide (vertical
-   pull-to-refresh etc. is left alone). */
 html,
 body {
   overscroll-behavior-x: none;
 }
 
-/* Paged-mode PDF page turns (reader/pdf/PdfReader.tsx): the incoming page
-   slides in a touch from the direction of travel. Deliberately small and fast
-   — feedback, not theater. (EPUB turns stay instant: animating transform/
-   opacity on an ancestor of the epub iframe promotes it to a compositor layer
-   that can cache stale pixels — see EpubReader's jump-veil comment.) */
 @keyframes page-slide-fwd {
   from {
     opacity: 0.25;
@@ -488,22 +334,11 @@ body {
   }
 }
 
-/*
- * QuietSelect's OPEN list (components/QuietSelect.tsx). The closed control is
- * styled in the component; the popup itself is UA chrome that `color-scheme`
- * can only flip light/dark — in sepia it stays a stark white list with the
- * UA's blue selection. Where `appearance: base-select` is supported (Chromium
- * 135+) we opt in and draw the picker on Reading Room tokens: raised sheet,
- * hairline border, 4px radius, paper-container hover/checked fills, accent
- * checkmark. Elsewhere this block is inert and the native popup remains.
- */
 @supports (appearance: base-select) {
   select.quiet-select,
   select.quiet-select::picker(select) {
     appearance: base-select;
   }
-  /* base-select draws its own ▼ inside the button — hide it; the component
-     already renders the Reading Room chevron (double arrows otherwise). */
   select.quiet-select::picker-icon {
     display: none;
   }
@@ -537,41 +372,14 @@ body {
   }
 }
 
-/* EPUB continuous-scroll mode (manager: "continuous", flow: "scrolled").
-   epub.js's `.epub-container` is the vertical scroller and ships with
-   `overflow: auto` on BOTH axes. On platforms with classic (space-occupying)
-   scrollbars, the vertical bar shrinks the client width while epub.js keeps the
-   section view at the full pre-scrollbar width, so the container reports a few
-   px of horizontal overflow and paints a stray horizontal scrollbar (reported
-   on WSL/Linux; invisible with macOS overlay scrollbars). Continuous reading is
-   vertical-only, so clip the horizontal axis. Scoped by `data-reader-flow` (set
-   by EpubReader) so paged mode — which epub.js lays out as horizontal columns —
-   is untouched. The page image is centred and narrower than the column, so
-   nothing visible is cut. */
 [data-reader-flow="scroll"] .epub-container,
 [data-reader-flow="scroll"] .epub-view {
   overflow-x: hidden !important;
 }
-/* The continuous manager preloads/measures sections as you scroll; the browser's
-   scroll anchoring then fights those height changes and makes the position jump.
-   Disabling scroll-anchoring here is the accepted mitigation (see audiobookshelf's
-   epub.js reader). */
 [data-reader-flow="scroll"] .epub-container {
   overflow-anchor: none;
 }
 
-/*
- * LaTeX source pane (latex/SourceEditor). CodeMirror's own theme is built from
- * tokens in latex/source-theme.ts; these two rules are the parts that cannot
- * live there — a keyframe and a media query, neither of which style-mod's
- * theme objects express.
- *
- * `.cm-atrium-reveal` is painted on the line a diagnostic points at when the
- * editor jumps to it (chunk 9 wires the click; chunk 8 owns the landing). One
- * quiet accent wash that settles out — accent means state, and "this is the
- * line you asked for" is state. Paper settles, it does not flash: 600ms on the
- * system curve, the same duration as the reader's chrome fade.
- */
 @keyframes latex-reveal-line {
   from {
     background-color: color-mix(in srgb, var(--accent) 30%, transparent);
@@ -583,10 +391,6 @@ body {
 .cm-atrium-reveal {
   animation: latex-reveal-line 600ms var(--ease-paper);
 }
-/* Motion degrades (design.md): with reduced motion the wash is dropped
-   entirely rather than shortened. Nothing is lost — the jump also puts the
-   caret on the line and CodeMirror's active-line highlight marks it, so the
-   destination still reads without anything moving. */
 @media (prefers-reduced-motion: reduce) {
   .cm-atrium-reveal {
     animation: none;

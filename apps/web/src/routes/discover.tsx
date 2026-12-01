@@ -14,28 +14,7 @@ import { CATALOG_LANGUAGES, CATALOG_TOPICS, DEFAULT_CATALOG_LANGUAGE } from "../
 
 const routeApi = getRouteApi("/discover");
 
-/**
- * `/discover` — browse and import books from Project Gutenberg (the Gutenberg discover page,
- * chunk 22b). A **utility surface** (wiki/design.md D27, design principle 5):
- * plain and efficient, no hero, no decoration — the polish budget stays on
- * the reader.
- *
- * The URL search params (`q`, `topic`, `lang`, `page`) are the single source
- * of truth the catalog query reads, so a search deep-links and survives a
- * refresh. The search box debounces ~300ms before it writes to `q`; topic and
- * language are plain selects that write immediately. Paging is a "More"
- * button that swaps `page` — no infinite scroll.
- *
- * The "In library" badge cross-references the already-fetched library list
- * (`useLibrary`, the same query/key `routes/home.tsx` reads) against each
- * result's Gutenberg id, per `LibraryBook.sourceId`. The import mutation
- * (`useCatalogSearch`'s sibling `useImportBook`, instantiated per-card in
- * `CatalogResultCard`) invalidates that same `["library"]` key so the badge
- * and the gallery both pick up a fresh import without a manual refetch.
- */
 export function Discover() {
-  // Same shared theme mechanism as the library home, so a direct visit to
-  // /discover (deep link, refresh) still lands in the user's chosen theme.
   useApplyTheme();
 
   const navigate = useNavigate();
@@ -48,15 +27,10 @@ export function Discover() {
 
   const [searchInput, setSearchInput] = useState(q);
 
-  // Keep the box in sync when the URL's `q` changes from elsewhere (back/
-  // forward navigation, a topic pick, etc) rather than only ever writing.
   useEffect(() => {
     setSearchInput(q);
   }, [q]);
 
-  // Debounce (~300ms) before writing to the URL — the URL stays the source of
-  // truth the catalog query below reads, so typing never itself triggers a
-  // fetch per keystroke.
   useEffect(() => {
     const trimmed = searchInput.trim();
     if (trimmed === q) return;
@@ -103,9 +77,6 @@ export function Discover() {
     page,
   });
 
-  // Reuse the library home's own query/key (lib/use-library.ts `useLibrary`) so
-  // the badge cross-reference shares its cache instead of a second fetch, and
-  // the import mutation's `["library"]` invalidation reaches it too.
   const library = useLibrary("recent");
   const inLibraryIds = useMemo(() => {
     const ids = new Set<string>();
@@ -120,9 +91,6 @@ export function Discover() {
 
   return (
     <main className={`${PAGE_FRAME} gap-6 text-ink`}>
-      {/* The shared app shell (wordmark home link + theme toggle) persists here
-          — /discover used to drop it entirely, stranding the user without nav
-          or the theme control. */}
       <AppHeader
         actions={
           <Link to="/" className={BUTTON}>
@@ -137,9 +105,6 @@ export function Discover() {
       </header>
 
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-        {/* Explicit submit alongside the debounced live search: Enter or the
-            button commits the query immediately (the debounce effect's
-            `trimmed === q` guard keeps its later tick a no-op). */}
         <form
           onSubmit={(e) => {
             e.preventDefault();
@@ -190,8 +155,6 @@ export function Discover() {
       <section aria-label="Catalog results" className="flex flex-col gap-5">
         <div className="flex items-baseline gap-3">
           <h2 className="font-display text-2xl font-semibold text-ink">{heading}</h2>
-          {/* A page change can take a moment; without a signal the held-over
-              previous results read as "search is broken". */}
           {catalog.isFetching && !catalog.isLoading && (
             <span role="status" className="font-ui text-sm text-ink-variant motion-safe:animate-pulse">
               Searching…
@@ -232,9 +195,6 @@ function CatalogResults({
   page: number;
   inLibraryIds: Set<string>;
   onMore: (page: number) => void;
-  /** True while a page/filter change is refetching — `keepPreviousData` keeps the
-   *  prior results on screen (no infinite-scroll flash), so the "More" button is
-   *  the only place that needs to say "this is still working". */
   loadingMore: boolean;
 }) {
   if (data.results.length === 0) {
@@ -245,8 +205,6 @@ function CatalogResults({
 
   return (
     <>
-      {/* Dim the held-over results while a new query is in flight so the page
-          visibly reacts to a search. */}
       <div
         className={`grid grid-cols-2 gap-x-6 gap-y-8 transition-opacity sm:grid-cols-3 lg:grid-cols-5 ${
           loadingMore ? "opacity-50" : ""

@@ -17,28 +17,11 @@ import { useAuthStore } from "../lib/auth";
 import { useApplyTheme } from "../reader/chrome/use-apply-theme";
 import { authMessage, currentPasswordMessage } from "./messages";
 
-/**
- * `/settings` — the account (D58): its password, its Ward link, signing out.
- *
- * The same plain left-aligned column as `/profiles`, its sibling: a settings
- * surface, not a media destination. Profiles are people inside the account;
- * this page is the account itself, the household's key.
- *
- * Ward round trips end here. Linking, and confirming it's you before a first
- * password, both leave for Ward and come back to `/atrium/settings?ward=…`;
- * the auth client reads that once at startup, and the hooks below report it.
- */
 export function AccountSettings() {
   useApplyTheme();
   const session = useSession();
   const signedOut = useAuthStore((s) => s.signedOut);
 
-  /*
-   * Every way this page can end the session lands here: signing out, signing
-   * out of Ward too, and unlinking Ward from a session that began with it. The
-   * hooks' state says signed out first; the store follows, and the gate puts
-   * the login page up.
-   */
   useEffect(() => {
     if (session.status === "signed_out") signedOut();
   }, [session.status, signedOut]);
@@ -132,7 +115,6 @@ function Done({ children }: { children: ReactNode }) {
   );
 }
 
-/** What the last Ward round trip came back with, if this page load is its end. */
 function WardResult() {
   const { result, error, clear } = useWardResult();
   if (!result && !error) return null;
@@ -160,7 +142,6 @@ function WardResult() {
   );
 }
 
-/** A password change, for an account that has one. Ends its other sessions. */
 function ChangePassword() {
   const { changePassword, pending, error, done } = useChangePassword();
   const [current, setCurrent] = useState("");
@@ -189,17 +170,10 @@ function ChangePassword() {
   );
 }
 
-/**
- * A first Atrium password, for an account made by a Ward sign-in. It is what
- * lets that person in while Ward is down. Allowed within ten minutes of a Ward
- * sign-in; after that Ward asks for its own password first.
- */
 function FirstPassword() {
   const local = useSetLocalPassword();
   const [next, setNext] = useState("");
 
-  // On success the session is re-read, `hasPassword` turns true, and this
-  // section gives way to the password change.
   async function submit(e: FormEvent) {
     e.preventDefault();
     if (await local.setPassword(next)) setNext("");
@@ -230,15 +204,8 @@ function FirstPassword() {
   );
 }
 
-/**
- * Link a Ward account to this one, or unlink it. Never matched by name: you
- * link your own. Both ask for the account's password again, typed beside the
- * button; a refusal stays here, with the field focused.
- */
 function WardLink({ linked, hasPassword }: { linked: boolean; hasPassword: boolean }) {
   const link = useWardLink();
-  // Unlinking ends every session that began with Ward, this one included if
-  // it did; the page's effect then hands over to the login page.
   const unlink = useWardUnlink();
   const [password, setPassword] = useState("");
   const field = useRef<HTMLInputElement>(null);
@@ -290,12 +257,6 @@ function WardLink({ linked, hasPassword }: { linked: boolean; hasPassword: boole
   );
 }
 
-/**
- * Change the account's username. The id stays, so profiles, progress and
- * sessions stay with the account; only the name changes. A name another
- * account holds, or one that looks like it (`AIice` against `alice`), comes
- * back as `username_taken`.
- */
 function ChangeUsername({ current }: { current: string }) {
   const rename = useRenameUser();
   const [name, setName] = useState(current);
@@ -347,7 +308,6 @@ function ChangeUsername({ current }: { current: string }) {
   );
 }
 
-/** Sign out here, or here and at Ward too when this session began with Ward. */
 function SignOut({ wardSession }: { wardSession: boolean }) {
   const { logout, pending, error } = useLogout();
   const out = useWardSignOut();
@@ -363,8 +323,6 @@ function SignOut({ wardSession }: { wardSession: boolean }) {
           <button
             type="button"
             disabled={pending || out.pending}
-            // Ends this session, then leaves for Ward, which ends the Ward
-            // session too and sends the browser back to Atrium.
             onClick={() => void out.signOut()}
             className={SECONDARY}
           >

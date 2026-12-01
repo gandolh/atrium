@@ -7,16 +7,8 @@ import { coverPathFor, filePathFor } from "../src/lib/paths.js";
 import { knex } from "../src/db/knex.js";
 import { buildTestApp, type TestApp } from "./harness.js";
 
-/**
- * The jukebox role (D55): an account whose only atrium role is `jukebox` is the Discord
- * bot, and it reaches `/jukebox/*` plus the file and cover of `audio` items.
- * Everything else is 403 `JUKEBOX_ROLE_FORBIDDEN`, because the library has no
- * owners and a leaked bot password must not be able to delete it.
- */
-
 const AUDIO_BYTES = Buffer.alloc(4096, 7);
 
-/** A library row straight into SQLite, with its file (and cover) on disk. */
 async function seed(id: string, format: FileType, kind: MediaKind, withCover: boolean): Promise<void> {
   await knex("books").insert({
     id,
@@ -155,9 +147,6 @@ describe("the jukebox role", () => {
     });
   });
 
-  // A role is one string in atrium's own row now (D58), and every role but
-  // `jukebox` is full access: `member`, and anything Ward's grant named for an
-  // account that existed before `roleFor` mapped it, such as `admin`.
   for (const role of ["member", "admin"]) {
     describe(`signed in as ${role}`, () => {
       let cookie: string;
@@ -188,7 +177,6 @@ describe("the jukebox role", () => {
           payload: { progress: 0.5 },
         });
         assert.equal(progress.statusCode, 200, progress.body);
-        // An empty upload is the route's own 400/406, not the guard's 403.
         const upload = await t.app.inject({ method: "POST", url: "/library", headers: { cookie } });
         assert.notEqual(upload.statusCode, 403);
         assert.ok(upload.statusCode < 500, upload.body);

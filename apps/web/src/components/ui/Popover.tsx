@@ -5,10 +5,8 @@ import { cn } from "../../lib/cn";
 
 type WithClass<P> = Omit<P, "className"> & { className?: string };
 
-/** A panel anchored to a button, opened by a tap. It is not modal: the page behind stays reachable. */
 export const Popover = BasePopover.Root;
 
-/** The button that opens it. A styled button of the caller's own goes in through `render`, never as a child. */
 export const PopoverTrigger = BasePopover.Trigger;
 
 export interface PopoverPopupProps extends WithClass<ComponentProps<typeof BasePopover.Popup>> {
@@ -17,7 +15,6 @@ export interface PopoverPopupProps extends WithClass<ComponentProps<typeof BaseP
   sideOffset?: number;
 }
 
-/** The positioner and the popup, in their portal. The look is the caller's `className`. */
 export function PopoverPopup({
   side = "bottom",
   align = "center",
@@ -34,5 +31,4 @@ export function PopoverPopup({
   );
 }
 
-/** The panel's heading: it names the panel for a screen reader. */
 export const PopoverTitle = BasePopover.Title;

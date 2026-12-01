@@ -7,14 +7,6 @@ import { compile } from "../src/index.ts";
 import type { CompileResult, FontHandle, Page } from "../src/index.ts";
 import { checkGolden, compareDump, dumpResult, goldenTest, loadFixture } from "./harness.ts";
 
-/**
- * Tests for the harness itself. Chunk 1 has no engine, so these prove the road
- * rather than the traffic: that a fixture loads, that a compile function's
- * output serialises to a stable dump, and that a mismatch produces a diff a
- * human can act on.
- */
-
-/** A font stub. Only `id` reaches the dump; the rest satisfies the interface. */
 const STUB_FONT: FontHandle = {
   id: "stub-roman",
   postscriptName: "StubRoman",
@@ -49,11 +41,6 @@ function run(text: string, x: number, y: number): Page["items"][number] {
   };
 }
 
-/**
- * Stands in for a real compile: it ignores the source and returns a fixed
- * layout, which is exactly what is needed to test the harness independently of
- * an engine that does not exist yet.
- */
 function stubCompile(files: Record<string, Uint8Array>, entrypoint: string): CompileResult {
   return {
     pdf: null,
@@ -83,11 +70,7 @@ function stubCompile(files: Record<string, Uint8Array>, entrypoint: string): Com
   };
 }
 
-// The end-to-end path: fixture -> compile -> dump -> golden.
 goldenTest("hello-stub", stubCompile, { fixture: "hello" });
-// `compile()` refuses without a font provider — it performs no I/O and so
-// cannot find a face itself. That refusal is the one end-to-end path through
-// the harness that needs no fonts; `compile.test.ts` holds the real goldens.
 goldenTest("hello-nofonts", compile, { fixture: "hello" });
 
 test("loadFixture reads a .tex file and keeps its name as the entrypoint", () => {
@@ -154,7 +137,6 @@ test("compareDump shows the changed line with surrounding context", () => {
   assert.match(diff, /@@ golden line 1 @@/);
   assert.match(diff, /^-l4$/m);
   assert.match(diff, /^\+CHANGED$/m);
-  // Context on both sides, but not the whole file.
   assert.match(diff, /^ l3$/m);
   assert.match(diff, /^ l5$/m);
 });
@@ -163,7 +145,6 @@ test("compareDump handles insertions and deletions, not just replacements", () =
   const diff = compareDump("a\nb\nc\n", "a\nc\n");
   assert.ok(diff !== null);
   assert.match(diff, /^-b$/m);
-  // `[^+]` so the `+++ actual` header does not count as an added line.
   assert.doesNotMatch(diff, /^\+[^+]/m);
 });
 
@@ -182,7 +163,6 @@ test("blessing writes the golden, and the written golden then matches", () => {
   checkGolden("blessed", dump, { goldenDir, bless: true });
   assert.equal(readFileSync(join(goldenDir, "blessed.txt"), "utf8"), dump);
 
-  // The round trip is the point: what blessing writes is what checking accepts.
   assert.doesNotThrow(() => checkGolden("blessed", dump, { goldenDir, bless: false }));
   assert.throws(() => checkGolden("blessed", `${dump}extra\n`, { goldenDir, bless: false }), /golden mismatch/);
 });

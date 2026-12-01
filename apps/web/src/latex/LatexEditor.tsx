@@ -34,69 +34,19 @@ import {
 } from "./use-latex";
 import { clearStash, readStash, writeStash, type StashOwner, type StashedSource } from "../lib/unsaved-stash";
 
-/**
- * The LaTeX editor at `/latex?project=<id>`.
- *
- * Three panes: the project's file tree, a CodeMirror 6 source pane, and the
- * PDF preview. **Split on desktop, tabbed on a phone** — decision 5 is light
- * edits on the phone, not full authoring, so the phone gets one pane at a time
- * (workable) rather than three squeezed side by side (equal, and useless).
- *
- * `SourceEditor` is code-split (`React.lazy`, the reader code-split's precedent): CodeMirror
- * is worth its weight on this one destination and nowhere else, and the library
- * home must not download an editor it will never show.
- *
- * ## What this file does NOT own
- * - **Chunk 9** (landed) — the compile button (`CompileButton`), the PDF
- *   preview and the diagnostics panel (`LatexPreviewPane`, `DiagnosticsPanel`).
- *   `jumpTo` below is the hook a diagnostic click uses to land the caret.
- * - **Chunk 10** — the publish dialog. One marked mount point in the header.
- *
- * ## Saving
- * Debounced autosave at the notes editor's cadence (`AUTOSAVE_MS`), flushed on
- * tab-hide, on unmount and on switching files. **Single-writer,
- * last-write-wins per file** (decision 7): the whole buffer goes up as one
- * `PUT`, the server's copy becomes what was sent, and there is no CRDT, no
- * live cursor and no conflict UI to reason about.
- *
- * Every unsaved edit is also copied to this device (`lib/unsaved-stash.ts`, brief
- * 85), because a 401 replaces the editor with the login page and takes the
- * buffer with it. A save that lands removes the copy; opening the file again
- * as the same account and profile offers it back ("Recovered unsaved
- * changes").
- */
-
 const SourceEditor = lazy(() => import("./SourceEditor").then((m) => ({ default: m.SourceEditor })));
 
-/**
- * The autosave debounce, in milliseconds. **Matched to `notes/NoteEditor.tsx`,
- * not invented here** — two sibling authoring surfaces that save at different
- * speeds feel like two different apps, and 900ms is already the number the
- * notes editor settled on (long enough to coalesce a burst of typing, short
- * enough that closing the tab a second after the last keystroke still lands).
- */
 const AUTOSAVE_MS = 900;
 
-/** Which single pane a phone is showing. Desktop shows all three at once. */
 type Pane = "files" | "source" | "preview";
 
-/**
- * "Open file X and put the caret on line N" — the one thing chunk 9's
- * diagnostics panel needs from the editor. Mirrors the shared `Diagnostic`
- * contract's `file` / `line` / `column`, so a diagnostic can be handed over
- * unchanged.
- */
 export interface LatexJumpTarget {
   file: string;
-  /** 1-based. `0` (a whole-document diagnostic) opens the file without a caret move. */
   line: number;
-  /** 1-based, when the engine pinned one. */
   column?: number;
 }
 
 export function LatexEditor({ id }: { id: string }) {
-  // Same mechanism as every other page-level component: without it `data-theme`
-  // freezes at whatever the list view's cleanup left behind on navigation in.
   useApplyTheme();
   const theme = useResolvedTheme();
 
@@ -119,10 +69,6 @@ export function LatexEditor({ id }: { id: string }) {
   const editable = openPath !== null && isTextPath(openPath);
   const text = useLatexFileText(id, editable ? openPath : null);
 
-  // --- The open buffer ------------------------------------------------------
-  // `draft` is the authority for the open file while it is open; the query that
-  // seeded it never re-seeds (staleTime: Infinity + the guard below), exactly
-  // as NoteEditor refuses to let a refetch clobber in-flight edits.
   const [draft, setDraft] = useState<{ path: string; text: string } | null>(null);
   const [dirty, setDirty] = useState(false);
   const draftRef = useRef(draft);
@@ -131,9 +77,6 @@ export function LatexEditor({ id }: { id: string }) {
   const writeRef = useRef(write);
   writeRef.current = write;
 
-  // --- The device copy of unsaved source -------------------------
-  // Keyed to the signed-in account and the active profile as well as the
-  // project, so whoever signs in next on this device never sees it.
   const session = useSession();
   const accountId = session.status === "signed_in" ? session.user.id : null;
   const profileId = useActiveProfileId();
@@ -143,41 +86,11 @@ export function LatexEditor({ id }: { id: string }) {
   );
   const ownerRef = useRef(owner);
   ownerRef.current = owner;
-  /**
-   * A copy found for the open file that differs from the server's, waiting for
-   * the person to restore or discard it. While it waits, the copy is left
-   * exactly as found: nothing typed meanwhile overwrites it, and no save
-   * clears it.
-   */
   const [recovered, setRecovered] = useState<({ path: string } & StashedSource) | null>(null);
   const recoveredRef = useRef(recovered);
   recoveredRef.current = recovered;
 
-  /**
-   * The write queue: the promise for the LAST write this editor put on the
-   * wire, resolving to whether the buffer it carried actually reached the
-   * server. Every PUT is chained onto it, and it NEVER rejects — a failed write
-   * resolves `false` (the red banner below already reports the real error).
-   *
-   * Two jobs, both load-bearing:
-   *
-   * 1. **Chaining.** Two PUTs to the same path are two independent HTTP
-   *    requests handled by two independent async handlers; nothing on either
-   *    side orders them. Left concurrent, an older autosave could land AFTER a
-   *    newer one and put stale bytes on disk — last-write-wins is only a
-   *    coherent model if "last" means last-sent.
-   * 2. **Awaiting.** `flush()` hands this promise back so compile and publish
-   *    can wait for the buffer to be genuinely on disk before they run. See
-   *    `flush` and `onCompile`.
-   */
   const writeQueueRef = useRef<Promise<boolean>>(Promise.resolve(true));
-  /**
-   * The `{path, text}` of a write that is on the wire right now, or null. Only
-   * a de-duplicator: `dirty` is no longer cleared when a PUT is SENT (see
-   * `flush`), so without this, Ctrl-S followed by Compile would queue two
-   * identical PUTs of the same bytes. Cleared as soon as the write settles,
-   * either way, so a failed write can always be retried.
-   */
   const queuedRef = useRef<{ path: string; text: string } | null>(null);
 
   useEffect(() => {
@@ -188,9 +101,6 @@ export function LatexEditor({ id }: { id: string }) {
     setDirty(false);
   }, [editable, openPath, text.data]);
 
-  // Once per opened file (and per account and profile): is there a copy of it
-  // that never reached the server? A copy equal to the server's text is
-  // already saved and simply goes.
   const draftPath = draft?.path ?? null;
   const checkedRef = useRef<string | null>(null);
   useEffect(() => {
@@ -203,38 +113,14 @@ export function LatexEditor({ id }: { id: string }) {
     setRecovered(stashed && stashed.text !== text.data ? { path: draftPath, ...stashed } : null);
   }, [owner, draftPath, openPath, text.data]);
 
-  // Copy every unsaved buffer to the device, except a file whose earlier copy
-  // is still on offer.
   useEffect(() => {
     if (!dirty || !draft || !owner) return;
     if (recovered?.path === draft.path) return;
     writeStash(owner, draft.path, draft.text);
   }, [draft, dirty, owner, recovered]);
 
-  /**
-   * Write the pending buffer now, if there is one, and resolve once **the
-   * server has it** — `true` when the buffer on screen is on disk, `false` when
-   * the write failed and the server still holds older bytes.
-   *
-   * The return value is the whole point. This used to call `mutate()` and
-   * return synchronously, so `onCompile`/`PublishDialog.onConfirm` fired their
-   * POST immediately after — an unordered race against a PUT that had not
-   * finished writing to disk, which compiled (and could PUBLISH) the previous
-   * autosave instead of what is on screen. Awaiting this promise is what makes
-   * the "flush FIRST, always" invariant real rather than hoped for. Callers
-   * that cannot await (unmount, tab-hide, a diagnostic jump) may still ignore
-   * it; the ones whose correctness depends on the ordering must not.
-   *
-   * Note `dirty` is cleared on SUCCESS, not on send: a failed write leaves the
-   * buffer marked unsaved so the next `flush()` retries it. It does not restart
-   * the autosave timer by itself (that effect's dependencies did not change),
-   * so a server that is down does not turn into a PUT loop — the retry rides on
-   * the next keystroke, or on the next Compile / Publish / Ctrl-S.
-   */
   const flush = useCallback((): Promise<boolean> => {
     const pending = draftRef.current;
-    // Nothing of our own to send: still hand back the queue, so a caller that
-    // is about to compile waits for an autosave that is ALREADY in flight.
     if (!pending || !dirtyRef.current) return writeQueueRef.current;
     const { path, text: content } = pending;
     const inFlight = queuedRef.current;
@@ -246,10 +132,6 @@ export function LatexEditor({ id }: { id: string }) {
       writeRef.current.mutateAsync({ path, content }).then(
         () => {
           queuedRef.current = null;
-          // Clear "unsaved" only if the buffer has not moved since we sent it.
-          // A keystroke (or a file switch) during the round trip means what is
-          // on screen is NOT what the server holds, and saying "Saved" there
-          // would be a lie that also stops the next autosave from firing.
           const current = draftRef.current;
           if (current && current.path === path && current.text === content) {
             dirtyRef.current = false;
@@ -264,8 +146,6 @@ export function LatexEditor({ id }: { id: string }) {
           return false;
         },
       );
-    // `.then(run, run)`: the previous write's outcome does not gate this one —
-    // newer bytes are always worth sending — but its COMPLETION does.
     const next = writeQueueRef.current.then(run, run);
     writeQueueRef.current = next;
     return next;
@@ -277,7 +157,6 @@ export function LatexEditor({ id }: { id: string }) {
     setDirty(true);
   }, []);
 
-  /** Put the recovered copy in the buffer; the autosave then sends it. */
   const restoreRecovered = useCallback(() => {
     const copy = recoveredRef.current;
     if (!copy) return;
@@ -289,7 +168,6 @@ export function LatexEditor({ id }: { id: string }) {
     setRecovered(null);
   }, []);
 
-  /** Keep the server's version and forget the copy. */
   const discardRecovered = useCallback(() => {
     const copy = recoveredRef.current;
     const who = ownerRef.current;
@@ -297,16 +175,12 @@ export function LatexEditor({ id }: { id: string }) {
     setRecovered(null);
   }, []);
 
-  // Debounced autosave. Every keystroke restarts the timer, so a burst of
-  // typing costs one PUT rather than one per character.
   useEffect(() => {
     if (!dirty) return;
     const timer = setTimeout(() => void flush(), AUTOSAVE_MS);
     return () => clearTimeout(timer);
   }, [draft, dirty, flush]);
 
-  // Flush on tab-hide and on unmount — closing the tab mid-debounce must not
-  // cost the last 900ms of work. (`flush` is stable, so this mounts once.)
   useEffect(() => {
     const onHide = () => void flush();
     document.addEventListener("visibilitychange", onHide);
@@ -316,10 +190,6 @@ export function LatexEditor({ id }: { id: string }) {
     };
   }, [flush]);
 
-  // Ctrl/Cmd-S saves now instead of asking the browser to save the page. It
-  // changes nothing about the model — the file was going to be written 900ms
-  // later anyway — but muscle memory that appears to do nothing reads as an
-  // editor that is not saving.
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key !== "s" || !(event.metaKey || event.ctrlKey)) return;
@@ -330,7 +200,6 @@ export function LatexEditor({ id }: { id: string }) {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [flush]);
 
-  /** Open a file, flushing whatever the previous one still owed. */
   const openFile = useCallback(
     (path: string) => {
       void flush();
@@ -340,13 +209,6 @@ export function LatexEditor({ id }: { id: string }) {
     [flush],
   );
 
-  /**
-   * **Chunk 9's entry point.** Open the file a diagnostic points at and put the
-   * caret on its line. Safe to call for a file that is not open yet — the
-   * reveal is applied once that document is loaded (`SourceEditor` matches the
-   * target's `file` against the document it is showing before acting), and a
-   * `line` of `0` just opens the file.
-   */
   const jumpTo = useCallback(
     (target: LatexJumpTarget) => {
       void flush();
@@ -357,43 +219,17 @@ export function LatexEditor({ id }: { id: string }) {
     },
     [flush],
   );
-  /**
-   * The compile button's action. `flush()` FIRST, always — and now
-   * actually AWAITED, because "first" was previously only a hope: `flush()`
-   * returned the instant `mutate()` was called, so the PUT and the compile POST
-   * went out as two unordered requests to two independent handlers. Whenever
-   * the PUT's disk write had not completed by the time the compile handler read
-   * the project tree, the compile graded the PREVIOUS autosave — silently, with
-   * the correct source on screen the whole time.
-   *
-   * A write that FAILED does not compile at all: the server holds older bytes,
-   * so compiling would grade the wrong document just as surely, only with no
-   * race to blame. The failure is already on screen — `write.error` renders in
-   * the `role="alert"` banner below — and the buffer stays marked unsaved, so
-   * pressing Compile again retries the write and then compiles.
-   */
   const onCompile = useCallback(() => {
     void flush().then((saved) => {
       if (saved) compile.mutate();
     });
   }, [flush, compile]);
 
-  /**
-   * The compile button's OTHER action, once it's showing "Cancel" (the compile worker's
-   * last chunk). No `flush()` — cancelling doesn't touch the buffer, there is
-   * nothing to save before stopping a compile. `cancelCompile.isPending` is
-   * `CompileButton`'s `cancelling` prop, which disables the button for the
-   * (tens-of-milliseconds) span of this request so a second click can't queue
-   * a second cancel; harmless if it did (the route just answers `cancelled:
-   * false`), but there's no reason to invite it.
-   */
   const onCancelCompile = useCallback(() => {
     if (cancelCompile.isPending) return;
     cancelCompile.mutate();
   }, [cancelCompile]);
 
-  // Open the entrypoint on arrival, falling back to the first editable file so
-  // the pane is never blank in a project whose entrypoint was deleted.
   const fileList = files.data;
   const entrypoint = project.data?.entrypoint ?? "main.tex";
   const pickDefault = useCallback(
@@ -412,7 +248,6 @@ export function LatexEditor({ id }: { id: string }) {
     setOpenPath(pickDefault(fileList));
   }, [openPath, fileList, pickDefault]);
 
-  // --- Project title (same debounce as the file buffer) ---------------------
   const [title, setTitle] = useState("");
   const [titleLoaded, setTitleLoaded] = useState(false);
   useEffect(() => {
@@ -432,11 +267,6 @@ export function LatexEditor({ id }: { id: string }) {
     return () => clearTimeout(timer);
   }, [title, titleLoaded, project.data]);
 
-  // --- Tree actions ---------------------------------------------------------
-  // Deliberately NOT `write.isPending` or `updateProject.isPending`: those fire
-  // on every autosave tick, and disabling the tree's buttons once per 900ms of
-  // typing makes the whole rail blink in the corner of the eye. Only the two
-  // operations that actually restructure the tree hold it.
   const treeBusy = renameFile.isPending || deleteFile.isPending;
 
   const onCreate = useCallback(
@@ -457,16 +287,11 @@ export function LatexEditor({ id }: { id: string }) {
 
   const onRename = useCallback(
     (from: string, to: string) => {
-      // Awaited for the same reason `onDelete` waits below: a PUT still in
-      // flight when the rename lands recreates the OLD path, leaving a stale
-      // duplicate behind and the renamed file holding older bytes.
       void flush().then(() => {
         renameFile.mutate(
           { from, to },
           {
             onSuccess: (file) => {
-              // The old path is gone; its copy (if any) would only resurface
-              // on a new file that happens to take the name.
               const who = ownerRef.current;
               if (who) clearStash(who, from);
               setDraft((prev) => (prev?.path === from ? { ...prev, path: file.path } : prev));
@@ -481,22 +306,11 @@ export function LatexEditor({ id }: { id: string }) {
 
   const onDelete = useCallback(
     (path: string) => {
-      // **Disarm the pending write BEFORE the DELETE goes out, synchronously.**
-      // Edit the open file (arming the 900ms autosave) and delete it inside that
-      // window, and the timer used to fire after the DELETE had landed and PUT
-      // the buffer straight back — silently RECREATING the file we just removed,
-      // with the tree already showing it gone. Clearing `dirtyRef` here (not in
-      // `onSuccess`, a round trip later) is what makes that impossible: `flush`
-      // reads the ref, not the state, so a timer that fires anyway is a no-op.
-      // `queuedRef` goes with it so nothing can be re-sent for this path.
       if (draftRef.current?.path === path) {
         dirtyRef.current = false;
         setDirty(false);
         queuedRef.current = null;
       }
-      // A write already ON THE WIRE can resurrect the file just as well, and no
-      // amount of local flag-clearing recalls it — so wait for the queue to
-      // drain before asking for the delete. Never rejects (see `writeQueueRef`).
       void writeQueueRef.current.then(() => {
         deleteFile.mutate(path, {
           onSuccess: () => {
@@ -507,11 +321,6 @@ export function LatexEditor({ id }: { id: string }) {
               setDirty(false);
               setDraft(null);
             }
-            // Pick the replacement HERE, from the list minus the file just
-            // deleted, rather than clearing `openPath` and letting the
-            // open-on-arrival effect choose. That effect would run against the
-            // still-invalidating cache and cheerfully re-open the file we just
-            // deleted — which is exactly what it did before this line existed.
             setOpenPath((prev) =>
               prev === path ? pickRef.current((listRef.current ?? []).filter((f) => f.path !== path)) : prev,
             );
@@ -524,15 +333,6 @@ export function LatexEditor({ id }: { id: string }) {
 
   const onSetEntrypoint = useCallback((path: string) => updateProject.mutate({ entrypoint: path }), [updateProject]);
 
-  // The most recent failed action, whichever it was. One banner, real messages
-  // (the routes answer with prose for every case reachable from here).
-  // `compile.error` is a POST that never landed at all — a busy slot (409,
-  // `COMPILE_BUSY`) or a transport failure — as opposed to a compile that ran
-  // and *reported* a failure, which shows in the diagnostics panel instead.
-  // `cancelCompile.error` is the same idea for `/cancel`: the only failure it
-  // can carry is a transport error or 409 `COMPILE_ELSEWHERE` (this project
-  // isn't the one running), and that `message` is written to be shown here
-  // verbatim — no special-casing needed beyond landing it in this list.
   const actionError =
     write.error ??
     renameFile.error ??
@@ -552,27 +352,6 @@ export function LatexEditor({ id }: { id: string }) {
 
   const openFileRow = useMemo(() => fileList?.find((f) => f.path === openPath) ?? null, [fileList, openPath]);
 
-  /**
-   * Whether `CompileButton` shows "Cancel" instead of "Compile" — **server
-   * truth first, this mutation's local state second**.
-   *
-   * `compile.isPending` alone is the state of THIS mounted `useMutation`, and
-   * wiring the toggle to it was a real hole rather than a cosmetic one: reload
-   * the tab, open the project in a second one, or arrive from a different
-   * project, and the button read "Compile" against a compile that was plainly
-   * running, because a fresh mutation instance starts `isPending: false`. The
-   * server's own 409 tells people to go and cancel the compile on the named
-   * project (`busyMessage`) and hands them its id, so the action the message
-   * instructs was the one action the UI could not offer — the LaTeX editor's rule
-   * (never offer an action the user cannot reach) broken from the other side,
-   * with the capability real and unreachable.
-   *
-   * `latexCompileRunning(project.data)` is therefore the primary source, kept
-   * fresh by `useLatexProject`'s while-running poll. The local flag is still
-   * OR-ed in and not replaced: it covers the instant between `compile.mutate()`
-   * and the first response that carries `compileStatus: "running"`, where the
-   * server is already compiling and this tab has not been told yet.
-   */
   const compiling = latexCompileRunning(project.data) || compile.isPending;
 
   if (project.isLoading) {
@@ -596,7 +375,6 @@ export function LatexEditor({ id }: { id: string }) {
 
   return (
     <div className="flex h-[calc(100dvh-var(--dock-height,0px)-var(--bar-offset,0px))] flex-col bg-reader-bg text-ink">
-      {/* Header block: back, title, save state, and the two later chunks' slots. */}
       <div className="flex shrink-0 flex-col border-b border-line-soft/50 bg-paper/95 backdrop-blur-sm">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2 px-page py-2.5">
           <Link
@@ -638,8 +416,6 @@ export function LatexEditor({ id }: { id: string }) {
           />
         </div>
 
-        {/* Tabs are the phone's whole navigation between the three panes; on a
-            desktop all three are visible at once, so the row disappears. */}
         <nav aria-label="Editor panes" className="flex gap-1 px-page pb-1 md:hidden">
           <PaneTab active={pane === "files"} onClick={() => setPane("files")}>
             Files
@@ -680,7 +456,6 @@ export function LatexEditor({ id }: { id: string }) {
       )}
 
       <div className="flex min-h-0 flex-1">
-        {/* --- File tree ---------------------------------------------------- */}
         <aside
           aria-label="Project files"
           className={`min-h-0 w-full shrink-0 bg-paper md:block md:w-60 md:border-r md:border-line-soft/60 ${
@@ -708,7 +483,6 @@ export function LatexEditor({ id }: { id: string }) {
           )}
         </aside>
 
-        {/* --- Source pane -------------------------------------------------- */}
         <section
           aria-label="Source"
           className={`min-h-0 w-full min-w-0 flex-col bg-paper-low md:flex md:flex-1 md:border-r md:border-line-soft/60 ${
@@ -728,7 +502,6 @@ export function LatexEditor({ id }: { id: string }) {
           />
         </section>
 
-        {/* --- Preview pane ------------------------------------------------- */}
         <section
           aria-label="Preview"
           className={`min-h-0 w-full min-w-0 flex-col bg-paper-low md:flex md:flex-1 ${
@@ -749,11 +522,6 @@ export function LatexEditor({ id }: { id: string }) {
   );
 }
 
-/**
- * The source pane's contents: the lazy CodeMirror editor, or the reason there
- * isn't one (nothing open, still loading, or a file that is bytes rather than
- * text).
- */
 function SourcePane({
   docKey,
   draft,
@@ -823,7 +591,6 @@ function SourcePane({
   );
 }
 
-/** A quiet centred message filling a pane. */
 function PaneNotice({ title, children }: { title: string; children: ReactNode }) {
   return (
     <div className="flex flex-1 flex-col items-center justify-center gap-2 px-6 py-16 text-center">
@@ -833,23 +600,12 @@ function PaneNotice({ title, children }: { title: string; children: ReactNode })
   );
 }
 
-/**
- * The save indicator. Words, not a coloured dot: "unsaved" is the one thing in
- * this header a person might actually need to read at a glance, and a 6px
- * accent dot would be decoration doing a label's job.
- *
- * Not a live region, on purpose. It changes on every autosave tick, so
- * announcing it would talk over someone typing once a second; the one state
- * worth interrupting for — a save that failed — is already announced by the
- * `role="alert"` banner above.
- */
 function SaveState({
   open,
   dirty,
   saving,
   failed,
 }: {
-  /** False when no file is open — an editor with nothing in it is not "Saved". */
   open: boolean;
   dirty: boolean;
   saving: boolean;
@@ -860,7 +616,6 @@ function SaveState({
   return <span className={`shrink-0 font-ui text-xs ${failed ? "text-danger" : "text-ink-variant"}`}>{label}</span>;
 }
 
-/** A phone pane tab. Active state is an accent underline — accent means state. */
 function PaneTab({ active, onClick, children }: { active: boolean; onClick: () => void; children: string }) {
   return (
     <button
@@ -878,7 +633,6 @@ function PaneTab({ active, onClick, children }: { active: boolean; onClick: () =
   );
 }
 
-/** Page shell for the loading / not-found states, matching the other destinations. */
 function Shell({ children }: { children: ReactNode }) {
   return (
     <main className="flex min-h-[calc(100dvh-var(--dock-height,0px))] flex-1 flex-col gap-3 px-4 pt-4 pb-4 text-ink min-[821px]:px-6">

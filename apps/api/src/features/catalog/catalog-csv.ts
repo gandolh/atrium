@@ -3,20 +3,8 @@ import { pipeline } from "node:stream/promises";
 import { createGunzip } from "node:zlib";
 import type { CatalogEntry, CatalogFileWriter } from "./store.js";
 
-/**
- * Reading Project Gutenberg's catalog feed, `pg_catalog.csv.gz`: one record a
- * book, with the columns `Text#, Type, Issued, Title, Language, Authors,
- * Subjects, LoCC, Bookshelves`. Lists inside a column are `; `-separated, and
- * a title can run over two lines inside its quotes.
- *
- * The feed is streamed: gunzipped, decoded and parsed chunk by chunk, and
- * written in batches, so the whole CSV is never in memory at once.
- */
-
-/** A batch is one transaction in the new file; a few hundred keep each one short. */
 const BATCH_SIZE = 500;
 
-/** The columns the import reads. A feed without one of them is refused, and the old copy kept. */
 const COLUMNS = {
   id: "Text#",
   type: "Type",
@@ -31,22 +19,14 @@ const COLUMNS = {
 type ColumnIndex = Record<keyof typeof COLUMNS, number>;
 
 export interface CsvReader {
-  /** Feed the next piece of text; answers the records it completed. */
   push(text: string): string[][];
-  /** The text is over: answers the last record when the text did not end on a line break. */
   end(): string[][];
 }
 
-/**
- * An incremental RFC 4180 reader: commas, quoted fields with `""` for a quote
- * and line breaks inside, CRLF or LF. Text can be cut anywhere, a `""` pair
- * across two pushes included. Blank lines are skipped.
- */
 export function createCsvReader(): CsvReader {
   let field = "";
   let record: string[] = [];
   let quoted = false;
-  // A quote ended the last push inside a quoted field: `""` or the closing quote, decided by the next character.
   let quoteAtEnd = false;
   const special = /[,\n\r"]/g;
 
@@ -108,10 +88,8 @@ export function createCsvReader(): CsvReader {
             endRecord(out);
             break;
           case "\r":
-            // CRLF: the LF ends the record.
             break;
           case '"':
-            // A quote opens a quoted field only at its start; elsewhere it is text.
             if (field === "") quoted = true;
             else field += '"';
             break;
@@ -132,7 +110,6 @@ export function createCsvReader(): CsvReader {
   };
 }
 
-/** Where each column the import reads sits in the header. Throws when one is missing. */
 export function catalogColumns(header: readonly string[]): ColumnIndex {
   const index = {} as ColumnIndex;
   for (const [key, name] of Object.entries(COLUMNS) as [keyof typeof COLUMNS, string][]) {
@@ -143,7 +120,6 @@ export function catalogColumns(header: readonly string[]): ColumnIndex {
   return index;
 }
 
-/** A `; `-separated list, trimmed, without empty entries. */
 function list(value: string | undefined): string[] {
   return (value ?? "")
     .split(";")
@@ -151,13 +127,6 @@ function list(value: string | undefined): string[] {
     .filter((item) => item !== "");
 }
 
-/**
- * A creator's name as a person reads it: `Dickens, Charles, 1812-1870` is
- * `Dickens, Charles` and `Homer, 751? BCE-651? BCE` is `Homer`. Null for a
- * contributor, whom the feed marks with a role (`Leech, John, 1817-1864
- * [Illustrator]`, `[Editor]`, `[Translator]`): a book's authors are its
- * creators, as Gutenberg's own pages list them.
- */
 function creatorName(raw: string): string | null {
   if (/\[[^\]]*\]$/.test(raw)) return null;
   const parts = raw.split(",").map((part) => part.trim());
@@ -166,7 +135,6 @@ function creatorName(raw: string): string | null {
   return name === "" ? null : name;
 }
 
-/** A title's lines (a title and its subtitle) on one line: `Title: Subtitle`. */
 function oneLine(title: string): string {
   const lines = title
     .split(/\r?\n/)
@@ -178,7 +146,6 @@ function oneLine(title: string): string {
   );
 }
 
-/** One record as a catalog entry, or null when its id is not a positive integer (a stray line). */
 export function toCatalogEntry(record: readonly string[], columns: ColumnIndex): CatalogEntry | null {
   const rawId = record[columns.id]?.trim() ?? "";
   if (!/^\d+$/.test(rawId)) return null;
@@ -198,11 +165,6 @@ export function toCatalogEntry(record: readonly string[], columns: ColumnIndex):
   };
 }
 
-/**
- * Stream a gzipped catalog CSV into `writer`, in batches. Throws when the feed
- * is not gzip, lacks a column, ends inside a quote or holds no book; the
- * caller then discards the file and keeps the old copy.
- */
 export async function importCatalogCsv(gzipped: AsyncIterable<Uint8Array>, writer: CatalogFileWriter): Promise<void> {
   const reader = createCsvReader();
   const decoder = new StringDecoder("utf8");

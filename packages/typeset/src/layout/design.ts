@@ -62,15 +62,6 @@ export const SIZE10: SizeLadder = {
   Huge: { size: 24.88, baselineSkip: 30 },
 };
 
-/**
- * `article.cls`'s `\@startsection` calls, one per level.
- *
- * `before`/`after` are the magnitudes of `\@startsection`'s third and fourth
- * arguments in `ex` units of the *body* size; LaTeX writes them negative to
- * signal "do not indent the paragraph that follows", which chunk 6 has already
- * encoded as `ParagraphBlock.indent === false`, so only the magnitude is
- * needed here.
- */
 interface HeadingDesign {
   /** Which rung of the ladder the title is set on. */
   size: keyof SizeLadder;
@@ -102,35 +93,8 @@ export const HEADING_DESIGN: Readonly<Record<HeadingLevel, HeadingDesign>> = {
   paragraph: { size: "normalsize", beforeEx: 3.25, afterEx: 1 },
 };
 
-/** `\leftmargini` … `\leftmarginvi` from `size10.clo`, in em of the body size. */
 const LIST_LEFT_MARGIN_EM = [2.5, 2.2, 1.87, 1.7, 1, 1] as const;
 
-/**
- * `\@listi` … `\@listiii` from `size10.clo`: `\topsep`, `\parsep` and
- * `\itemsep` per nesting depth, in points. Depths past the third reuse the
- * third, as LaTeX's `\@listiii` does.
- *
- * Each of the three is *rubber*, and the stretch and shrink components are
- * transcribed here with the natural width because they are as much a part of
- * the citation as it is — a list whose glue cannot give is a list the page
- * builder has to break somewhere worse. Verbatim from `size10.clo`:
- * ```
- * \def\@listi{\leftmargin\leftmargini
- *             \parsep 4\p@ \@plus2\p@ \@minus\p@
- *             \topsep 8\p@ \@plus2\p@ \@minus4\p@
- *             \itemsep4\p@ \@plus2\p@ \@minus\p@}
- * \def\@listii {… \topsep 4\p@ \@plus2\p@ \@minus\p@
- *               \parsep 2\p@ \@plus\p@  \@minus\p@
- *               \itemsep\parsep}
- * \def\@listiii{… \topsep 2\p@ \@plus\p@\@minus\p@
- *               \parsep \z@
- *               \itemsep\topsep}
- * ```
- * Note `\itemsep` is not `\parsep` at every depth: it equals `\parsep` at
- * depths 1 and 2 but `\topsep` at depth 3, where `\parsep` is flatly zero.
- * (`\@listiii`'s `\partopsep` is not carried: this engine does not implement
- * the extra space a list gets when it starts a paragraph.)
- */
 const LIST_SPACING = [
   { top: 8, topStretch: 2, topShrink: 4, par: 4, parStretch: 2, parShrink: 1, item: 4, itemStretch: 2, itemShrink: 1 },
   { top: 4, topStretch: 2, topShrink: 1, par: 2, parStretch: 1, parShrink: 1, item: 2, itemStretch: 1, itemShrink: 1 },
@@ -158,12 +122,6 @@ export interface ListSpacing {
   itemShrink: number;
 }
 
-/**
- * `\labelitemi` … `\labelitemiv` from `latex.ltx`: bullet, en dash, centred
- * asterisk, centred period. Keyed by `ListBlock.variantDepth` — LaTeX's
- * `\@itemdepth` counts only `itemize`s, which is why an `itemize` inside an
- * `enumerate` still gets a bullet.
- */
 const ITEMIZE_LABELS = ["•", "–", "∗", "·"] as const;
 
 export function itemizeLabel(variantDepth: number): string {
@@ -214,7 +172,6 @@ export interface PageDesign {
   secPenalty: number;
 }
 
-/** 8.5in x 11in and ISO A4, in PDF points. */
 const LETTER = { width: 612, height: 792 } as const;
 const A4 = { width: 595.276, height: 841.89 } as const;
 
@@ -260,7 +217,6 @@ export function listSpacing(design: PageDesign, depth: number): ListSpacing {
   const em = design.sizes.normalsize.size;
   const index = Math.min(Math.max(depth, 1), LIST_LEFT_MARGIN_EM.length) - 1;
   const leftMargin = (LIST_LEFT_MARGIN_EM[index] as number) * em;
-  // `\labelsep` is 0.5em at every depth in `size10.clo`.
   const labelSep = 0.5 * em;
   const spacing = LIST_SPACING[Math.min(index, LIST_SPACING.length - 1)] as (typeof LIST_SPACING)[number];
   return {
@@ -279,10 +235,6 @@ export function listSpacing(design: PageDesign, depth: number): ListSpacing {
   };
 }
 
-/**
- * `\@dottedtocline`'s indent and number width per level, from `article.cls`,
- * in em of the body size. `\@pnumwidth` is 1.55em and shared by every level.
- */
 const TOC_INDENT_EM: Readonly<Record<HeadingLevel, { indent: number; numberWidth: number }>> = {
   section: { indent: 0, numberWidth: 1.5 },
   subsection: { indent: 1.5, numberWidth: 2.3 },
@@ -298,8 +250,6 @@ export function tocIndent(design: PageDesign, level: HeadingLevel): { indent: nu
   return { indent: spec.indent * em, numberWidth: spec.numberWidth * em };
 }
 
-// --- reading the document's own opinions ------------------------------------
-
 /**
  * Apply `\documentclass` options and `\usepackage[...]{geometry}` to the
  * default design.
@@ -311,9 +261,6 @@ export function tocIndent(design: PageDesign, level: HeadingLevel): { indent: nu
  */
 export function documentDesign(document: LatexDocument, file: string, diagnostics: Diagnostic[]): PageDesign {
   const design = defaultDesign();
-  // The `\documentclass` line itself when the document has one. `wholeFile` is
-  // the fallback for a document that has none — which is an error in its own
-  // right and carries no class options for this function to report on.
   const at: SourceRef = document.classLoc ?? wholeFile(file);
 
   applyPaperOptions(design, splitOptions(document.classOptions));
@@ -345,7 +292,6 @@ function splitOptions(options: string): string[] {
     .filter((o) => o.length > 0);
 }
 
-/** `letterpaper` / `a4paper`, understood both as a class option and a `geometry` one. */
 function applyPaperOptions(design: PageDesign, options: readonly string[]): boolean {
   let matched = false;
   for (const option of options) {
@@ -360,7 +306,6 @@ function applyPaperOptions(design: PageDesign, options: readonly string[]): bool
   return matched;
 }
 
-/** Changing the sheet keeps the margins and re-derives the text block from them. */
 function setPaper(design: PageDesign, width: number, height: number): void {
   const right = design.paperWidth - design.marginLeft - design.textWidth;
   const bottom = design.paperHeight - design.marginTop - design.textHeight;
@@ -372,8 +317,6 @@ function setPaper(design: PageDesign, width: number, height: number): void {
 
 function applyGeometry(design: PageDesign, options: string, loc: SourceRef, diagnostics: Diagnostic[]): void {
   const em = design.sizes.normalsize.size;
-  // Collected first and applied together: `margin=2cm,left=3cm` must end up
-  // with a 3cm left margin whatever order the two arrive in.
   let left: number | null = null;
   let right: number | null = null;
   let top: number | null = null;
@@ -444,13 +387,6 @@ function applyGeometry(design: PageDesign, options: string, loc: SourceRef, diag
       case "height":
         textHeight = value;
         break;
-      // A paper dimension is the one geometry option that can produce a design
-      // no PDF can express. It is checked *here*, where the document's own
-      // request is still in hand, so the diagnostic can name the option, quote
-      // the line it is on and be reported as what it is — the document asking
-      // for an impossible page. `pdf/content.ts` checks the media box again
-      // before it writes one, but by then the only thing a bad value could
-      // mean is an engine bug, which is what it reports it as.
       case "paperwidth":
       case "paperheight": {
         if (!Number.isFinite(value) || value <= 0) {
@@ -512,9 +448,6 @@ export function resolveDocumentLength(length: DocumentLength, ctx: LengthContext
       return length.value * ctx.size * (length.unit === "ex" ? 0.431 : 1);
     case "relative":
       switch (length.of) {
-        // `\linewidth` is the measure *in force* — narrower than `\textwidth`
-        // inside a list or a float's caption — while `\columnwidth` equals
-        // `\textwidth` in the one-column article this engine sets.
         case "linewidth":
           return length.factor * ctx.measure;
         case "textwidth":
@@ -555,8 +488,6 @@ export function parseDimension(text: string, em: number): number | null {
       return value * 12;
     case "em":
       return value * em;
-    // TeX's `ex` is the x-height of the current font; Latin Modern Roman's is
-    // 0.431em, which is what makes `3.5ex` above a section come out at ~15pt.
     case "ex":
       return value * em * 0.431;
     case "sp":

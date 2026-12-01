@@ -5,14 +5,9 @@ import { linkWardSubjects, MIGRATED_ROLE } from "../src/db/ward-subjects.js";
 import { createWardIdentities } from "../vendor/ward/ward-auth.js";
 import { buildTestApp, type TestApp } from "./harness.js";
 
-// D58: every Ward subject atrium's profiles know becomes a local user whose id
-// IS that subject, linked to it, so no profile row is rewritten. Run on every
-// boot, so it must skip what exists and never touch a user made since.
 describe("Ward subjects become local users", () => {
   let t: TestApp;
   const now = new Date().toISOString();
-  // Two subjects sharing their first eight characters, so the placeholder
-  // names collide and the second must be lengthened.
   const SUBJECTS = ["0a1b2c3d-1111-4000-8000-000000000001", "0a1b2c3d-2222-4000-8000-000000000002"];
 
   before(async () => {

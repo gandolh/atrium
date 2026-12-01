@@ -8,11 +8,6 @@ import { closeDatabase, knex } from "../src/db/knex.js";
 import { migrationSource } from "../src/db/migrations/index.js";
 import { buildTestApp, type TestApp } from "./harness.js";
 
-// The Ward cutover dropped `profiles` with foreign keys off, so no
-// ON DELETE fired and every profile-scoped row survived as an orphan. The prune
-// migration deletes them. This file's database starts PRE-cutover, with one
-// household's data in it, and is walked forward one migration at a time.
-
 const options = { migrationSource, tableName: "knex_migrations", disableTransactions: true };
 const now = new Date().toISOString();
 const scoped = ["reading_progress", "notes", "note_folders", "latex_projects"];
@@ -25,14 +20,12 @@ describe("the cutover's orphans are pruned", () => {
   let t: TestApp;
 
   before(async () => {
-    // The baseline alone: the schema as it stood before Ward.
     await knex.migrate.up(options);
 
     await knex("users").insert({ id: "u1", username: "household", password_hash: "x", created_at: now });
     await knex("profiles").insert({ id: "p1", user_id: "u1", name: "Default", color: "cream", created_at: now });
     await knex("books").insert([
       { id: "b1", title: "Read", format: "pdf", size_bytes: 4, created_at: now, source: "upload" },
-      // The book a pre-cutover LaTeX project published (D37).
       { id: "b2", title: "Published", format: "pdf", size_bytes: 4, created_at: now, source: "latex" },
     ]);
     await knex("document_versions").insert({ id: "v1", book_id: "b2", version_no: 1, published_at: now });
@@ -60,14 +53,12 @@ describe("the cutover's orphans are pruned", () => {
   });
   after(async () => {
     console.warn = realWarn;
-    // `t.close()` also closes the database; without a `t` (an earlier failure)
-    // the pool must still be closed or the process never exits.
     if (t) await t.close();
     else await closeDatabase();
   });
 
   it("the cutover alone leaves every child row orphaned", async () => {
-    await knex.migrate.up(options); // 20260906000000-ward-cutover
+    await knex.migrate.up(options);
     for (const table of scoped) assert.equal(await count(table), 1, table);
     const violations = (await knex.raw("PRAGMA foreign_key_check")) as unknown[];
     assert.equal(violations.length, 4, JSON.stringify(violations));
@@ -100,7 +91,7 @@ describe("the cutover's orphans are pruned", () => {
   it("running again is a no-op", async () => {
     warnings.length = 0;
     console.warn = (...args: unknown[]) => void warnings.push(args.join(" "));
-    await knex.migrate.up(options).catch(() => undefined); // nothing pending
+    await knex.migrate.up(options).catch(() => undefined);
     console.warn = realWarn;
     const { up } = await import("../src/db/migrations/20260925000000-prune-cutover-orphans.js");
     await up(knex);

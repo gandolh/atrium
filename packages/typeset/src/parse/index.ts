@@ -4,12 +4,6 @@ import { mapContentList } from "./from-unified-latex.ts";
 import { normalizeLineEndings } from "./normalize.ts";
 import type { ParseResult } from "./ast.ts";
 
-/**
- * `@unified-latex`'s parser only depends on the macro/environment catalog
- * baked into `getParser()` at construction time, not on anything from a
- * particular document — it's safe, and considerably cheaper, to build it
- * once per process rather than per call.
- */
 const parser = getParser();
 
 /**

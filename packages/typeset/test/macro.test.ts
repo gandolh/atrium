@@ -6,15 +6,6 @@ import { createExpandContext, expandMacros } from "../src/macro/expand.ts";
 import type { Diagnostic } from "../src/diagnostics.ts";
 import type { LatexNode } from "../src/parse/index.ts";
 
-/**
- * The `\newcommand` expander.
- *
- * These test the *mechanic* the parser forces on us — a user macro arrives
- * with `args: []` and its arguments as siblings — rather than going through
- * the document builder, so a failure points at the expander rather than at
- * whatever the builder made of its output.
- */
-
 function expand(source: string, stepBudget = 100_000): { text: string; diagnostics: Diagnostic[] } {
   const diagnostics: Diagnostic[] = [];
   const parsed = parseLatex(source, "t.tex");
@@ -23,7 +14,6 @@ function expand(source: string, stepBudget = 100_000): { text: string; diagnosti
   return { text: render(expandMacros(parsed.root, ctx)), diagnostics };
 }
 
-/** A flat, readable transcript of a node list — enough to assert expansion on. */
 function render(nodes: readonly LatexNode[]): string {
   let out = "";
   for (const node of nodes) {
@@ -71,18 +61,12 @@ function codes(diagnostics: readonly Diagnostic[]): string[] {
 }
 
 test("a macro with no arguments expands to its body", () => {
-  // `\hi` is a control word, so the tokenizer gobbles the space between it
-  // and "b" before expansion ever sees it — the classic "\TeX is
-  // great" gotcha. The space before `\hi` is untouched (it follows "a", not
-  // a control word), so the result is "a hello" immediately followed by "b".
   const { text, diagnostics } = expand("\\newcommand{\\hi}{hello}a \\hi b");
   assert.deepEqual(diagnostics, []);
   assert.equal(text, "a hellob");
 });
 
 test("a required argument is taken from the following sibling group", () => {
-  // The parser gives `\shout` `args: []` and `{loud}` as a *sibling* — the
-  // expander is what knows the group belongs to it.
   const { text } = expand("\\newcommand{\\shout}[1]{[#1!]}\\shout{loud} rest");
   assert.equal(text, "[loud!] rest");
 });
@@ -124,8 +108,6 @@ test("an optional argument plus required ones fills both", () => {
 });
 
 test("a bracket that is not an optional argument is left as text", () => {
-  // `\note` takes no optional argument, so `[see]` is ordinary prose and must
-  // survive untouched — the failure mode here is silently eating a bracket.
   const { text } = expand("\\newcommand{\\note}[1]{<#1>}\\note{x} [see]");
   assert.equal(text, "<x> [see]");
 });
@@ -158,17 +140,11 @@ test("recursion that terminates is fine — depth is not the limit, steps are", 
 });
 
 test("\\renewcommand replaces an existing definition", () => {
-  // `\v` is a control word, so the space between `\v` and `\renewcommand` is
-  // gobbled at the tokenizer level before expansion ever runs —
-  // the first `\v` (still "one") and the redefinition end up with nothing
-  // between them, and the second `\v` ("two") is glued straight on.
   const { text } = expand("\\newcommand{\\v}{one}\\v \\renewcommand{\\v}{two}\\v");
   assert.equal(text, "onetwo");
 });
 
 test("\\renewcommand of a builtin uses the arguments the parser already attached", () => {
-  // `\emph` *does* have a CTAN signature, so its argument is on the node and
-  // there is no sibling group to consume. The expander has to notice.
   const { text } = expand("\\renewcommand{\\emph}[1]{<<#1>>}\\emph{x}");
   assert.equal(text, "<<x>>");
 });
@@ -223,8 +199,6 @@ test("a macro that doubles its own body is stopped, and quickly", () => {
   const started = Date.now();
   const { diagnostics } = expand("\\newcommand{\\l}{\\l\\l}\\l", 5_000_000);
   assert.deepEqual(codes(diagnostics), ["budget-exceeded"]);
-  // Not a benchmark — a guard against the O(n²) shape this had when the work
-  // list was spliced instead of pushed back.
   assert.ok(Date.now() - started < 10_000, "runaway expansion must fail fast");
 });
 

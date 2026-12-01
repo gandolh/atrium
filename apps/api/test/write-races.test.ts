@@ -5,11 +5,6 @@ import { getProfile } from "../src/db/profiles-store.js";
 import { writePreferences } from "../src/features/profiles/service.js";
 import { buildTestApp, type TestApp } from "./harness.js";
 
-// Two read-then-write paths the Knex move left racy (D47's bug
-// class). The races call the service functions together, as the controller
-// does, because through `app.inject` the guard's own queries stagger two
-// requests enough to hide the overlap; two devices give no such guarantee.
-
 describe("check-and-write races", () => {
   let t: TestApp;
   let cookie: string;
@@ -55,8 +50,6 @@ describe("check-and-write races", () => {
   });
 
   it("two preference writes with different keys, from one snapshot, both persist", async () => {
-    // The controller reads the profile, then writes; two requests can both
-    // read before either writes. Both calls get that same snapshot.
     const snapshot = (await getProfile(profileId))!;
     const started = performance.now();
     await Promise.all([

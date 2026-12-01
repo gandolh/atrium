@@ -90,10 +90,6 @@ export function hyphenateHList(hlist: HList, opts: HyphenateOptions = {}): HList
   const allow = opts.hyphenateFont;
 
   let changed = false;
-  // TeX §896 skips a whole word that already contains a hyphen the author
-  // typed. Such a word arrives here already split — `well-` then an empty
-  // discretionary then `established` — so the tail has to be recognised by what
-  // precedes it rather than by its own text.
   let afterAuthorsHyphen = false;
   const out: HList = [];
   for (const node of hlist) {
@@ -114,7 +110,6 @@ export function hyphenateHList(hlist: HList, opts: HyphenateOptions = {}): HList
   return changed ? out : hlist;
 }
 
-/** `null` when the run has no usable break, so the caller can keep the original node. */
 function hyphenateGlyphNode(
   node: GlyphNode,
   hyphenator: Hyphenator,
@@ -137,17 +132,8 @@ function hyphenateGlyphNode(
   return out;
 }
 
-/** Maximal runs of letters — TeX's rule, where a character with no `\lccode` ends the word. */
 const WORD = /\p{L}+/gu;
 
-/**
- * The break offsets Liang's patterns propose, filtered down to the ones this
- * particular glyph run can actually be cut at.
- *
- * A cut is only usable if some glyph starts exactly there. A break in the
- * middle of a ligature has no glyph boundary to fall on — `fi` is one glyph —
- * so it is dropped rather than approximated.
- */
 function usableCuts(node: GlyphNode, hyphenator: Hyphenator): number[] {
   const boundaries = clusterStarts(node.glyphs);
   const text = node.text;
@@ -158,9 +144,6 @@ function usableCuts(node: GlyphNode, hyphenator: Hyphenator): number[] {
     const start = match.index;
     const word = match[0];
     const end = start + word.length;
-    // TeX refuses to hyphenate a word that already contains an explicit hyphen
-    // (tex.web §896): the author's hyphen is the break, and a second one in the
-    // same word reads as a typo.
     if (text[start - 1] === "-" || text[end] === "-") continue;
 
     for (const offset of hyphenator.positions(word)) {
@@ -173,7 +156,6 @@ function usableCuts(node: GlyphNode, hyphenator: Hyphenator): number[] {
   return cuts;
 }
 
-/** Character offset → index of the first glyph that starts there. */
 function clusterStarts(glyphs: readonly PositionedGlyph[]): Map<number, number> {
   const starts = new Map<number, number>();
   for (let i = 0; i < glyphs.length; i++) {
@@ -183,20 +165,6 @@ function clusterStarts(glyphs: readonly PositionedGlyph[]): Map<number, number> 
   return starts;
 }
 
-/**
- * One piece of a split run, `[from, to)` in characters.
- *
- * The glyphs are **sliced, not re-shaped**. `FontHandle.shape` folds a kern
- * into the left glyph's advance and reports a width that is exactly the sum of
- * the advances, so slicing and re-adding is bit-exact: the fragments of an
- * unbroken word measure to the same width the whole word did, down to the last
- * bit. Re-shaping each fragment would silently lose every kern that straddles a
- * hyphenation point and make the *unbroken* word narrower than it should be.
- *
- * Height and depth do come from a re-shape, because they are ink extents rather
- * than sums: `typog-` has no ascender past `t`, and giving it the whole word's
- * height would push the next line down for no reason.
- */
 function fragment(
   node: GlyphNode,
   style: TextFace,
@@ -214,8 +182,6 @@ function fragment(
   for (let i = firstGlyph; i < lastGlyph; i++) {
     const g = node.glyphs[i] as PositionedGlyph;
     width += g.advance;
-    // Clusters are rebased so `/ToUnicode` still indexes into this node's own
-    // `text` rather than into the word it was cut out of.
     glyphs.push({ id: g.id, advance: g.advance, xOffset: g.xOffset, yOffset: g.yOffset, cluster: g.cluster - from });
   }
 
@@ -232,13 +198,6 @@ function fragment(
   };
 }
 
-/**
- * `\discretionary{-}{}{}`: a hyphen that exists only when the break is taken.
- *
- * `no` is empty on purpose. The word's fragments are ordinary nodes in the main
- * list, so the unbroken form is already there; putting it in `no` as well would
- * measure the word twice.
- */
 function hyphenDiscretionary(style: TextFace, shaper: Shaper, hyphenPenalty: number): Discretionary {
   return { kind: "disc", pre: [shapeRun(style, "-", shaper)], post: [], no: [], penalty: hyphenPenalty };
 }

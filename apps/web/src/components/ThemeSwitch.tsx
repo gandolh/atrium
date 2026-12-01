@@ -14,13 +14,6 @@ const THEMES: { value: Theme; label: string; name: string; glyph: ReactNode }[] 
   { value: "system", label: "System theme", name: "System", glyph: <SystemGlyph /> },
 ];
 
-/**
- * Segmented light/sepia/dark/system control (a sun, a half disc, a moon, and a screen for System, which follows the
- * operating system). It drives the shared reader `theme` store so the library, the catalog and the readers stay in
- * sync. The choice is saved to the profile on the server, so this is a guarded `ToggleGroup` (base-ui rule 16): the
- * arrow keys only move focus, and Space, Enter or a click chooses. At 1280 it sits at the rail's foot; on a phone
- * it sits in `ThemePopover`.
- */
 export function ThemeToggle({ className }: { className?: string }) {
   const theme = useReaderStore((s) => s.theme);
   const setTheme = useReaderStore((s) => s.setTheme);
@@ -47,15 +40,10 @@ export function ThemeToggle({ className }: { className?: string }) {
   );
 }
 
-/**
- * The phone's way to the same group: a button in the top bar that shows the chosen theme's icon and is named
- * `Theme: <the choice>`, opening a popover that holds the guarded group. The group and its guard don't change.
- */
 export function ThemePopover() {
   const theme = useReaderStore((s) => s.theme);
   const resolved = useResolvedTheme();
   const chosen = THEMES.find((t) => t.value === theme) ?? THEMES[0];
-  // System shows the icon of the theme it resolves to, so the button reads as what is on screen.
   const shown = THEMES.find((t) => t.value === (theme === "system" ? resolved : theme)) ?? chosen;
 
   return (
@@ -91,7 +79,6 @@ function SunGlyph() {
   );
 }
 
-// Neutral "warm tone" glyph for the sepia theme: a half-filled contrast disc (a tonal mark, not a book motif).
 function ContrastGlyph() {
   return (
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.75} className={ICON} aria-hidden>
@@ -109,7 +96,6 @@ function MoonGlyph() {
   );
 }
 
-// A screen: the choice that follows the operating system.
 function SystemGlyph() {
   return (
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.75} className={ICON} aria-hidden>

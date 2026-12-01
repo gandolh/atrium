@@ -5,13 +5,6 @@ import { Toggle } from "../components/ui/Toggle";
 import { coverUrl } from "../lib/library-api";
 import { NoteIcon } from "./icons";
 
-/**
- * Small pieces the Jukebox's panels share. The transport's quiet icon button
- * mirrors `player/transport.tsx`'s, plus the two things a remote needs that a
- * local player doesn't: `disabled` (the bot is offline) and `pressed` (shuffle
- * and repeat are toggles, and accent marks their state, never fills them).
- */
-
 export function RemoteButton({
   label,
   onClick,
@@ -23,7 +16,6 @@ export function RemoteButton({
   label: string;
   onClick: () => void;
   disabled?: boolean;
-  /** A toggle's state. Set only on toggles, so plain buttons carry no `aria-pressed`. */
   pressed?: boolean;
   size?: "sm" | "md";
   children: ReactNode;
@@ -31,7 +23,6 @@ export function RemoteButton({
   const look = `grid shrink-0 place-items-center rounded-card transition-colors ease-paper focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:cursor-not-allowed disabled:opacity-40 motion-reduce:transition-none ${
     size === "sm" ? "h-8 w-8" : "h-10 w-10"
   }`;
-  // Shuffle and repeat are toggles (a Toggle); the rest are plain buttons that carry no `aria-pressed`.
   if (pressed === undefined) {
     return (
       <button
@@ -60,11 +51,6 @@ export function RemoteButton({
   );
 }
 
-/**
- * A song's artwork: its embedded cover at the 2px artwork radius, or the music
- * tint with a note when it has none. A row thumbnail is too small for the
- * grid's title-initial fallback, so it keeps just the kind's ground and glyph.
- */
 export function TrackArt({ book, className = "" }: { book: LibraryBook | undefined; className?: string }) {
   const [failed, setFailed] = useState(false);
   const showImage = book?.hasCover && !failed;
@@ -86,16 +72,10 @@ export function TrackArt({ book, className = "" }: { book: LibraryBook | undefin
   );
 }
 
-/** "Artist · Album", whichever of the two a song has. */
 export function trackByline(artist: string | null, album: string | null): string {
   return [artist, album].filter(Boolean).join(" · ");
 }
 
-/**
- * An inline two-step confirm, copied from `LatexFileTree`'s delete: the first
- * click arms it, the second does it, and "No" backs out. No modal and no
- * `window.confirm`, which the design system has no say over.
- */
 export function ConfirmStep({
   prompt,
   confirmLabel,

@@ -1,28 +1,9 @@
-/**
- * The outbound half of the metadata lookup: how the API talks to
- * MusicBrainz, the Cover Art Archive and Open Library: `fetch` with a timeout
- * and a descriptive `User-Agent`, an error thrown on anything but a 2xx.
- *
- * What a source sees from Atrium is the search terms, the ids of the covers
- * asked for, this User-Agent and the server's IP. Never the browser's: the
- * dialog's thumbnails come through `GET /lookup/covers/...` too.
- */
-
-/**
- * Names Atrium and a contact, which MusicBrainz asks of every client
- * (`Application/version ( contact )`) and Open Library asks of frequent ones.
- * The contact is the repository's URL rather than an email address.
- */
 export const LOOKUP_USER_AGENT = "Atrium/0.1 ( https://github.com/gandolh/atrium )";
 
-/** A search that takes longer than this is "couldn't reach", not a hung dialog. */
 export const SEARCH_TIMEOUT_MS = 10_000;
-/** Covers redirect (the Cover Art Archive to archive.org), so a little longer. */
 export const COVER_TIMEOUT_MS = 15_000;
-/** A cover is a JPEG of a few hundred KB; anything past this is not one we want. */
 export const MAX_COVER_BYTES = 8 * 1024 * 1024;
 
-/** GET a JSON document. Throws on a network error, a timeout or a non-2xx. */
 export async function fetchJson(url: string): Promise<unknown> {
   const res = await fetch(url, {
     signal: AbortSignal.timeout(SEARCH_TIMEOUT_MS),
@@ -32,16 +13,8 @@ export async function fetchJson(url: string): Promise<unknown> {
   return res.json();
 }
 
-/** The source has no cover under that id: an answer, not a failure. */
 export class NoCoverError extends Error {}
 
-/**
- * GET an image into memory, following redirects, under `MAX_COVER_BYTES`.
- * Throws `NoCoverError` on a 404 and a plain error on anything else that is
- * not a 2xx, a network error, a timeout, or a body over the cap. The bytes are
- * not trusted: every caller re-encodes them through sharp before they go
- * anywhere.
- */
 export async function fetchImage(url: string): Promise<Buffer> {
   const res = await fetch(url, {
     signal: AbortSignal.timeout(COVER_TIMEOUT_MS),
@@ -76,15 +49,6 @@ const realClock: Clock = {
   sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
 };
 
-/**
- * Spaces request STARTS at least `intervalMs` apart, across the whole process.
- *
- * Each caller reserves its slot synchronously before it awaits anything, so
- * two searches arriving together (two browsers, two tabs) get two different
- * slots rather than both seeing a free one. That is the whole of MusicBrainz's
- * "at most one request a second": one gate, one process, every MusicBrainz
- * request through it.
- */
 export class RateGate {
   private nextAt = 0;
   private readonly intervalMs: number;
@@ -95,7 +59,6 @@ export class RateGate {
     this.clock = clock;
   }
 
-  /** Resolves when the caller may send its request. */
   async take(): Promise<void> {
     const now = this.clock.now();
     const at = Math.max(now, this.nextAt);
@@ -104,11 +67,6 @@ export class RateGate {
   }
 }
 
-/**
- * A small TTL cache in front of a source: a repeat search inside the TTL
- * never leaves the server. Oldest-out past
- * `maxEntries`, so a long-running API cannot grow it without bound.
- */
 export class TtlCache<T> {
   private readonly entries = new Map<string, { value: T; expires: number }>();
   private readonly ttlMs: number;

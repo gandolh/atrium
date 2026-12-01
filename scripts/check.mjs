@@ -1,6 +1,3 @@
-// `npm run check`: runs the named npm scripts one after another and keeps going after a failure, so one run
-// shows every failing step. It prints a line per step with its time, then the tail of each failure, and keeps
-// the whole output in node_modules/.cache/check/last.log: read that log instead of running the gate again.
 import { spawn } from "node:child_process";
 import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { constants } from "node:os";
@@ -24,7 +21,6 @@ console.log(`check: ${steps.join(", ")}. Full output: ${LOG}`);
 let running;
 for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"]) {
   process.on(signal, () => {
-    // Each step runs in its own process group, so a timeout or Ctrl-C must stop it here or it outlives the gate.
     if (running) stop(running, signal);
     process.exit(128 + constants.signals[signal]);
   });
@@ -50,7 +46,6 @@ console.log(
 );
 process.exit(failed.length === 0 ? 0 : 1);
 
-/** Runs one npm script with its output captured into the log, and resolves with its exit code and output. */
 function run(step) {
   return new Promise((resolve) => {
     const child = spawn("npm", ["run", step], { detached: posix, shell: !posix });
@@ -70,7 +65,6 @@ function run(step) {
   });
 }
 
-/** Sends the signal to the step's whole process group (npm, its shell and the tool), not only to npm. */
 function stop(child, signal) {
   try {
     if (posix) process.kill(-child.pid, signal);

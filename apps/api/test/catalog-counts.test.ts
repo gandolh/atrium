@@ -3,17 +3,12 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { downloadsFromRdf, readDownloadCounts, tarFiles } from "../src/features/catalog/download-counts.js";
 
-// Download counts from a fixture RDF tarball: nine books' RDF files (one with
-// no count), a README, directories and a pax header before every entry, as
-// `tar --format=pax` writes them, compressed with bzip2.
-
 const FIXTURE_TAR = readFileSync(new URL("fixtures/catalog/rdf-files.tar.bz2", import.meta.url));
 
 async function* chunked(bytes: Buffer, size: number): AsyncGenerator<Uint8Array> {
   for (let at = 0; at < bytes.length; at += size) yield bytes.subarray(at, at + size);
 }
 
-/** A tar header for one regular file, ustar, with its checksum left blank (the reader never checks it). */
 function tarHeader(name: string, size: number, type = "0"): Buffer {
   const header = Buffer.alloc(512);
   header.write(name, 0, "utf8");

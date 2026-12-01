@@ -47,21 +47,6 @@ export type LatinModernFaceId = (typeof LATIN_MODERN_FACE_IDS)[number];
  */
 export type LatinModernBytes = Readonly<Partial<Record<LatinModernFaceId, Uint8Array>>>;
 
-/**
- * Which file answers which request.
- *
- * Two entries deserve their explanation in the code rather than only in
- * `assets/fonts/README.md`:
- *
- * - **Sans italic is `oblique`.** Latin Modern Sans, like Computer Modern Sans,
- *   has no true italic; the slanted face *is* the family's italic and is what
- *   LaTeX binds `\itshape` to. Not a substitution.
- * - **Mono bold comes from the "Light" series.** Computer Modern Typewriter has
- *   no bold at all and Latin Modern inherits that; `lmmonolt10-bold` is the only
- *   bold typewriter GUST ships and is what TeX distributions use for
- *   `\ttfamily\bfseries`. Choosing it once, here, in a table a reader can see is
- *   the opposite of substituting silently at request time.
- */
 const FACE_FOR: Record<FontFamily, Record<FontWeight, Record<FontSlant, LatinModernFaceId>>> = {
   serif: {
     regular: { upright: "lmroman10-regular", italic: "lmroman10-italic" },

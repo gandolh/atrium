@@ -1,15 +1,5 @@
 import type { ReactNode } from "react";
 
-/**
- * The offer of a recovered device copy (`lib/unsaved-stash.ts`): the LaTeX
- * editor's and the Notes editor's. A choice, not an
- * automatic restore: the server's version may be newer than the copy if the
- * work was edited somewhere else since. Not `role="alert"`: it appears on
- * arrival, not in the middle of typing, and its buttons are the next thing a
- * keyboard reaches after the header.
- *
- * `subject` is what the changes were made to ("main.tex", "this note").
- */
 export function RecoveredBanner({
   subject,
   at,
@@ -21,7 +11,6 @@ export function RecoveredBanner({
   at: number;
   onRestore: () => void;
   onDiscard: () => void;
-  /** Placement only (padding, borders); the banner's look is fixed here. */
   className?: string;
 }) {
   const when = new Date(at);

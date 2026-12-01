@@ -2,21 +2,6 @@ import type { Book, NavItem } from "epubjs";
 
 import type { SearchMatch, SearchProvider } from "../chrome";
 
-/**
- * EPUB in-book search provider (D19). Implements the shared
- * `SearchProvider` contract against epub.js.
- *
- * Strategy — spine walk (the epub.js idiom): iterate every spine `Section`,
- * `load()` its document (fetched from the in-memory archive — no network),
- * run the section's built-in `find(query)` (which returns `{cfi, excerpt}`
- * pairs — the runtime shape; epub.js's own `.d.ts` mistypes it as `Element[]`),
- * then `unload()` to release the document. This mirrors epub.js's own
- * `Book.search()` example and keeps memory bounded (one section resident at a
- * time). Matches carry the CFI as the opaque `target` so `SearchPanel` → the
- * reader can `rendition.display(cfi)` to jump.
- */
-
-/** Runtime shape of `Section.find` results (see note above). */
 interface EpubFindMatch {
   cfi: string;
   excerpt: string;
@@ -29,19 +14,11 @@ interface SectionLike {
   href?: string;
 }
 
-/**
- * Build a label lookup (spine href → chapter title) from the nav TOC so each
- * result can show which chapter it's in. Best-effort: sections without a TOC
- * entry just get no label.
- */
 function buildHrefLabels(toc: NavItem[]): Map<string, string> {
   const map = new Map<string, string>();
   const walk = (items: NavItem[]) => {
     for (const item of items) {
       if (item.href) {
-        // Strip any in-page anchor so it matches the spine href. Nav hrefs can
-        // be relative to the nav doc while spine hrefs are package-relative,
-        // so also index by bare filename for suffix matching in the lookup.
         const base = item.href.split("#")[0];
         if (base && !map.has(base)) map.set(base, item.label.trim());
         const name = base?.split("/").pop();
@@ -54,7 +31,6 @@ function buildHrefLabels(toc: NavItem[]): Map<string, string> {
   return map;
 }
 
-/** Look up a chapter label for a spine href, tolerating path-relative TOCs. */
 function labelForHref(hrefLabels: Map<string, string>, href: string | undefined): string | undefined {
   if (!href) return undefined;
   const base = href.split("#")[0];
@@ -64,7 +40,6 @@ function labelForHref(hrefLabels: Map<string, string>, href: string | undefined)
 export function createEpubSearchProvider(book: Book): SearchProvider {
   return {
     async search(query: string): Promise<SearchMatch[]> {
-      // Ensure the book (and thus its spine + navigation) is parsed.
       await book.ready;
 
       let hrefLabels = new Map<string, string>();
@@ -76,15 +51,12 @@ export function createEpubSearchProvider(book: Book): SearchProvider {
       }
 
       const results: SearchMatch[] = [];
-      // epub.js `spine.each` iterates the Section list synchronously; collect
-      // then process so we can await each section's load.
       const sections: SectionLike[] = [];
-      // `spine.each` is typed loosely (`...args: any[]`); use it to gather.
       book.spine.each((section: SectionLike) => {
         sections.push(section);
       });
 
-      const MAX_RESULTS = 400; // Guard against pathological single-letter queries.
+      const MAX_RESULTS = 400;
 
       for (const section of sections) {
         try {

@@ -9,13 +9,6 @@ import {
 } from "@ebook-reader/shared";
 import { ApiError, apiFetch, apiUrl } from "./api-client";
 
-/**
- * Metadata lookup calls (D59). The browser only ever talks to the
- * API: the search, the apply and the candidates' thumbnails all go through it,
- * so MusicBrainz and Open Library see the server, never the person.
- */
-
-/** `GET /library/:id/lookup` — up to ten candidates; `[]` is "no results". */
 export async function searchLookup(
   id: string,
   query: { title: string; author: string },
@@ -26,7 +19,6 @@ export async function searchLookup(
   return lookupSearchResponseSchema.parse(await res.json());
 }
 
-/** `POST /library/:id/lookup` — write the ticked fields; answers the updated item. */
 export async function applyLookup(id: string, body: LookupApplyRequest): Promise<LibraryBook> {
   const res = await apiFetch(`/library/${id}/lookup`, {
     method: "POST",
@@ -36,12 +28,10 @@ export async function applyLookup(id: string, body: LookupApplyRequest): Promise
   return libraryBookSchema.parse(await res.json());
 }
 
-/** A candidate's thumbnail, fetched and re-encoded by the API (never hotlinked). */
 export function lookupCoverUrl(source: LookupSource, coverRef: string): string {
   return apiUrl(`/lookup/covers/${source}/${encodeURIComponent(coverRef)}`).toString();
 }
 
-/** The words for a failed search or apply. Every one of them also means nothing changed. */
 export function lookupErrorMessage(error: unknown, source: LookupSource): string {
   const name = LOOKUP_SOURCE_NAMES[source];
   if (error instanceof ApiError) {

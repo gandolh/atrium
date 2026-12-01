@@ -14,10 +14,6 @@ import {
 } from "../src/features/catalog/refresh.service.js";
 import { SourcesFailedError } from "../src/features/catalog/sources.service.js";
 
-// The refresh of the catalog copy against fixture feeds served by a fake
-// fetch: the PGLAF mirror first, gutenberg.org second, and nothing reaches the
-// network. Each test starts from no copy at all.
-
 const CSV = readFileSync(new URL("fixtures/catalog/pg_catalog.csv", import.meta.url));
 const TAR = readFileSync(new URL("fixtures/catalog/rdf-files.tar.bz2", import.meta.url));
 const MIRROR = "https://gutenberg.pglaf.org/cache/epub/feeds/";
@@ -27,7 +23,6 @@ const DAY = 24 * 60 * 60 * 1000;
 
 type Route = () => Response | Promise<Response>;
 
-/** A fetch that answers from `routes` and records every URL; anything else is a 404, never the network. */
 function fakeFetch(routes: Record<string, Route>) {
   const calls: string[] = [];
   const fetch = (async (input: string | URL | Request) => {
@@ -43,7 +38,6 @@ const feeds = (csv: Buffer = CSV): Record<string, Route> => ({
   [`${MIRROR}rdf-files.tar.bz2`]: () => new Response(TAR),
 });
 
-/** A logger that keeps what it is told. */
 function recordingLog() {
   const lines: { level: string; msg: string; reason?: string }[] = [];
   const at =
@@ -81,7 +75,6 @@ describe("refreshing the catalog copy", () => {
       [46, 98, 1400],
     );
 
-    // A week later Gutenberg has added a book and the feed carries it.
     const added = '99999,Text,2026-11-29,Bleak House Revisited,en,"Dickens, Charles, 1812-1870",,PR,\r\n';
     const second = fakeFetch(feeds(Buffer.concat([CSV, Buffer.from(added)])));
     assert.equal(await refreshCatalog({ fetch: second.fetch }), 14);
@@ -111,7 +104,6 @@ describe("refreshing the catalog copy", () => {
   it("falls back to gutenberg.org when the mirror refuses or breaks off", async () => {
     const gz = gzipSync(CSV);
     const { fetch, calls } = fakeFetch({
-      // The mirror sends half the file and stops.
       [`${MIRROR}pg_catalog.csv.gz`]: () => new Response(gz.subarray(0, gz.length >> 1)),
       [`${ORIGIN}pg_catalog.csv.gz`]: () => new Response(gz),
     });
@@ -193,7 +185,6 @@ describe("refreshing the catalog copy", () => {
 });
 
 describe("the refresh timer", () => {
-  /** Let the refresh's own I/O run until `done` holds (setTimeout is not mocked, setInterval is). */
   async function settle(done: () => boolean): Promise<void> {
     for (let turn = 0; turn < 1000 && !done(); turn++) await new Promise((resolve) => setTimeout(resolve, 5));
     assert.ok(done(), "the refresh settled");
@@ -210,12 +201,10 @@ describe("the refresh timer", () => {
     assert.equal(liveCatalog()?.importedAt(), new Date(start).toISOString());
     assert.equal(calls.length, 2);
 
-    // An hour on: checked, nothing due.
     mock.timers.tick(60 * 60 * 1000);
     await settle(() => true);
     assert.equal(calls.length, 2);
 
-    // A week and an hour on: the copy is due again, the counts are not.
     mock.timers.setTime(start + 7 * DAY);
     mock.timers.tick(60 * 60 * 1000);
     await settle(() => lines.length === 3);

@@ -6,12 +6,6 @@ import { LATIN_MODERN_FACE_IDS, createLatinModernProvider, latinModernFaceId } f
 import type { FontFamily, FontRequest, FontSlant, FontWeight } from "../src/index.ts";
 import { latinModernFontDir, loadLatinModernBytes } from "../node/fonts.ts";
 
-/**
- * Tests for the face catalogue, the committed assets and the Node loader —
- * the parts that decide *which* font answers a request, as opposed to what it
- * then measures.
- */
-
 const FAMILIES: readonly FontFamily[] = ["serif", "sans", "mono"];
 const WEIGHTS: readonly FontWeight[] = ["regular", "bold"];
 const SLANTS: readonly FontSlant[] = ["upright", "italic"];
@@ -51,9 +45,6 @@ test("latin modern: the whole request space is covered, each by its own face", (
 });
 
 test("latin modern: ids are exactly the mapping chunks 4 and 5 were handed", () => {
-  // These strings are printed verbatim into golden dumps. Changing one churns
-  // every golden in the repo, so they are pinned here deliberately rather than
-  // derived from the table they are meant to be guarding.
   const expected: Array<[FontFamily, FontWeight, FontSlant, string]> = [
     ["serif", "regular", "upright", "lmroman10-regular"],
     ["serif", "regular", "italic", "lmroman10-italic"],
@@ -75,8 +66,6 @@ test("latin modern: ids are exactly the mapping chunks 4 and 5 were handed", () 
 });
 
 test("latin modern: an absent face is undefined, never a near-enough one", () => {
-  // The caller owes a `missing-font` diagnostic. Substituting here would set a
-  // page in the wrong typeface and tell nobody.
   const serifOnly = createLatinModernProvider({
     "lmroman10-regular": loadLatinModernBytes()["lmroman10-regular"]!,
   });
@@ -107,8 +96,6 @@ test("latin modern: the loader keys bytes by face id and they parse", () => {
   for (const id of LATIN_MODERN_FACE_IDS) {
     const data = bytes[id];
     assert.ok(data instanceof Uint8Array, `${id} missing from the loader`);
-    // OpenType with CFF outlines starts with the 'OTTO' tag. If this ever
-    // fails, git has mangled a binary asset.
     assert.equal(String.fromCharCode(...data.subarray(0, 4)), "OTTO", `${id} is not an OTF`);
   }
 });
@@ -120,9 +107,6 @@ test("latin modern: the licence ships with the fonts, as the licence requires", 
 });
 
 test("latin modern: the loader finds its assets from wherever it runs", () => {
-  // The module is executed both as TypeScript source under `node --test` and,
-  // once built, from `dist/` — the directory search is what makes both work,
-  // and this is the assertion that notices when the output layout moves.
   assert.equal(
     join(latinModernFontDir(), "lmroman10-regular.otf").endsWith("assets/fonts/lmroman10-regular.otf"),
     true,

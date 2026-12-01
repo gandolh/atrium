@@ -15,23 +15,9 @@ import { NoCoverError, TtlCache, fetchImage } from "./lookup-http.js";
 import { coverArtArchiveUrl, searchMusicBrainz, searchWords } from "./musicbrainz.service.js";
 import { openLibraryCoverUrl, searchOpenLibrary } from "./openlibrary.service.js";
 
-/**
- * Metadata lookup rules (D59): search the right source for one
- * item, write back the fields a person kept, and serve the candidates'
- * thumbnails. Only ever on request — nothing here runs on upload, and nothing
- * calls it but the routes in `lookup.controller.ts`.
- *
- * Music asks MusicBrainz, books ask Open Library, video asks nobody
- * (`lookupSourceForKind`): a film lookup needs a TMDb key, which D59 leaves
- * out until the owner registers one.
- */
-
-/** Repeat searches inside 15 minutes are answered here and never reach the source. */
 const searchCache = new TtlCache<LookupCandidate[]>(15 * 60 * 1000, 200);
-/** Thumbnails, and the knowledge that a source has none (`null`), for as long. */
 const thumbnailCache = new TtlCache<Buffer | null>(15 * 60 * 1000, 100);
 
-/** For tests: forget every cached search and thumbnail. */
 export function clearLookupCaches(): void {
   searchCache.clear();
   thumbnailCache.clear();
@@ -62,13 +48,6 @@ function coverUrl(source: LookupSource, ref: string, size: "thumb" | "full"): st
   return source === "musicbrainz" ? coverArtArchiveUrl(ref, size) : openLibraryCoverUrl(ref, size);
 }
 
-// --- Search ------------------------------------------------------------------
-
-/**
- * Search the item's source. The item's own title and author are the query
- * unless the person typed one: if either `title` or `author` is given, both
- * come from the request (an empty one is left out of the query).
- */
 export async function searchForItem(id: string, params: LookupSearchParams): Promise<LookupSearchResult> {
   const row = await getBook(id);
   if (!row) return { ok: false, reason: "NOT_FOUND" };
@@ -96,22 +75,6 @@ export async function searchForItem(id: string, params: LookupSearchParams): Pro
   }
 }
 
-// --- Apply -------------------------------------------------------------------
-
-/**
- * Write the ticked fields of the chosen candidate onto the item.
- *
- * **A failure changes nothing.** The cover is fetched first and decoded
- * second, both before any write: a source that is down, a cover that turns
- * out not to exist, or bytes that are not an image all return before the row
- * or the thumbnail is touched. The cover goes through `setBookCover`, the
- * library's one cover setter (D40), so sharp re-encodes it and the source's
- * bytes are never stored as they came.
- *
- * The candidate arrives from the browser, which is fine for its text: the
- * person could type the same values. Its cover is not a URL but an id the
- * shared schema has already checked, and the URL is built here.
- */
 export async function applyLookup(id: string, body: LookupApplyRequest): Promise<LookupApplyResult> {
   const row = await getBook(id);
   if (!row) return { ok: false, reason: "NOT_FOUND" };
@@ -141,16 +104,8 @@ export async function applyLookup(id: string, body: LookupApplyRequest): Promise
   return { ok: true };
 }
 
-// --- Thumbnails --------------------------------------------------------------
-
-/** The dialog's thumbnail size: a bound, not a crop. */
 const THUMBNAIL_BOUND = 300;
 
-/**
- * A candidate's cover, small, for the dialog. Fetched by the API so the
- * person's browser never contacts the source, and re-encoded so whatever the
- * source sent is not what the browser gets.
- */
 export async function lookupThumbnail(source: LookupSource, ref: string): Promise<LookupThumbnailResult> {
   if (!isLookupCoverRef(source, ref)) return { ok: false, reason: "BAD_REF" };
   const key = `${source}/${ref}`;

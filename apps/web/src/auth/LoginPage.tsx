@@ -7,25 +7,8 @@ import { listOfflineBooks } from "../lib/offline-store";
 import { useApplyTheme } from "../reader/chrome/use-apply-theme";
 import { authMessage, sessionReasonMessage } from "./messages";
 
-/** Where atrium lives on the shared origin: the router's base, with its slash. */
 const APP_ROOT = import.meta.env.BASE_URL;
 
-/**
- * Atrium's own sign-in (D58). Rendered by `AuthGate` **in place**, on whatever
- * page the person opened, so a deep link survives signing in: once the
- * session exists the gate re-checks and the page they asked for renders.
- * `/login` is a real route too, because a refused "Sign in with Ward" lands
- * there (`/atrium/login?ward_error=…`), and once signed in it moves on to the
- * library.
- *
- * Two ways in, in this order: atrium's own username and password, which works
- * whether or not Ward is up, and "Sign in with Ward", shown only when the API
- * has Ward configured. There is no Register link: accounts come from the
- * operator's `npm run seed:user`, or from a first Ward sign-in by somebody Ward
- * holds an `atrium` grant for.
- *
- * Every message is atrium's (`messages.ts`); the library sends codes only.
- */
 export function LoginPage() {
   useApplyTheme();
   const session = useSession();
@@ -40,21 +23,17 @@ export function LoginPage() {
     ward.reset();
     if (await login(username.trim(), password)) {
       setPassword("");
-      // The cookie is set; the gate's probe now answers with the profiles.
       await checkStatus();
     }
   }
 
   function signInWithWard() {
     reset();
-    // Back to the page they opened, unless that was the login page itself.
     const here = `${window.location.pathname}${window.location.search}`;
     const returnTo = window.location.pathname.startsWith(`${APP_ROOT}login`) ? APP_ROOT : here;
     void ward.signIn({ returnTo });
   }
 
-  // One notice at a time, most specific first: what just failed, then why the
-  // last session ended.
   const notice =
     (error && authMessage(error)) ??
     (ward.error && authMessage(ward.error)) ??
@@ -140,12 +119,6 @@ export function LoginPage() {
   );
 }
 
-/**
- * Reading what is already on the device without signing in: the
- * library falls back to its downloads when its fetch fails. Offered only when
- * there is something downloaded. Any profile's downloads, because the shelf is
- * device-scoped and nobody has said who is reading yet.
- */
 function DownloadedBooks() {
   const navigate = useNavigate();
   const continueWithoutSignIn = useAuthStore((s) => s.continueWithoutSignIn);

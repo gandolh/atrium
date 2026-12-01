@@ -17,25 +17,6 @@ import type { CompileResult, Diagnostic } from "../src/index.ts";
 import { compile, createLatinModernProvider } from "../src/index.ts";
 import { loadLatinModernBytes } from "../node/fonts.ts";
 
-/**
- * The figures, tables and bibliography work's spec: the LaTeX-facing contract for figures, tables and
- * bibliography. Every construct here **parses, validates and numbers**; none of
- * them is set yet, because measurement, placement, image decode and `.bib`
- * parsing are four seams four later chunks fill in.
- *
- * So the assertions are of two kinds and nothing in between:
- *
- * - on the **document model** — the blocks, the grid, the keys, the numbers —
- *   which is what this chunk actually produces, and
- * - on the **diagnostics** — that every construct reaches a seam that says
- *   loudly it is not implemented yet (D38), exactly once, with a file and a
- *   line.
- *
- * Nothing here asserts on layout geometry. When a seam lands, its chunk's own
- * goldens will; a test that pinned a stub's non-output would only have to be
- * deleted.
- */
-
 const fonts = createLatinModernProvider(loadLatinModernBytes());
 const encoder = new TextEncoder();
 
@@ -44,7 +25,6 @@ function build(body: string, preamble = "", files: Record<string, string> = {}):
   return buildDocument({ "main.tex": source, ...files }, "main.tex");
 }
 
-/** The blocks, with a guarantee about which diagnostics were tolerated. */
 function blocksOf(result: BuildResult, allow: readonly string[] = []): Block[] {
   const unexpected = result.diagnostics.filter((d) => d.severity === "error" && !allow.includes(d.construct ?? ""));
   assert.deepEqual(
@@ -63,7 +43,6 @@ function find(result: BuildResult, construct: string): Diagnostic | undefined {
   return result.diagnostics.find((d) => d.construct === construct);
 }
 
-/** Every character an inline list would set, ignoring style. */
 function textOf(nodes: readonly Inline[]): string {
   let out = "";
   for (const node of nodes) {
@@ -82,8 +61,6 @@ function compileSource(source: string, files: Record<string, Uint8Array> = {}): 
 function doc(body: string): string {
   return `\\documentclass{article}\n\\begin{document}\n${body}\n\\end{document}\n`;
 }
-
-// --- floats -----------------------------------------------------------------
 
 test("a figure becomes a float block carrying its content and its placement", () => {
   const [block] = blocksOf(build("\\begin{figure}[htbp]\nA plot.\n\\end{figure}"));
@@ -165,8 +142,6 @@ test("an empty float warns rather than sets nothing quietly", () => {
   assert.match(hit.message, /empty/);
 });
 
-// --- captions ---------------------------------------------------------------
-
 test("captions number per float class, independently of each other", () => {
   const result = build(
     [
@@ -220,10 +195,6 @@ test("a \\caption outside a float is refused, not numbered", () => {
   const syntax = result.diagnostics.find((d) => d.code === "syntax" && d.construct === "\\caption");
   assert.ok(syntax !== undefined);
   assert.match(syntax.message, /only allowed inside a figure or table/);
-  // And that is now the *whole* of it. Chunk 39.4 retired the interim
-  // `unsupported` notice that used to ride beside this error: a caption with no
-  // float to number is wrong forever, not wrong until a capability lands, and
-  // saying "not implemented yet" about it was a promise nobody meant to keep.
   assert.equal(
     result.diagnostics.some((d) => d.code === "unsupported" && d.construct === "\\caption"),
     false,
@@ -236,9 +207,6 @@ test("\\caption[short] and \\caption* are each their own diagnostic", () => {
   const starred = find(result, "\\caption*");
   assert.ok(starred !== undefined);
   assert.equal(starred.code, "unsupported");
-  // And the text is still the caption's: `\caption*{X}` parses as `\caption`
-  // with the *star* as its argument and `{X}` as a sibling, so leaving it alone
-  // set "*" as the caption and "X" as a stray paragraph.
   const caption = (result.document.blocks[0] as FloatBlock).content[0] as CaptionBlock;
   assert.equal(caption.kind, "caption");
   assert.equal(textOf(caption.content), "The text");
@@ -264,8 +232,6 @@ test("\\listoffigures sets a heading and each caption's number and text", () => 
   assert.match(text, /List of Figures/);
   assert.match(text, /The plot/);
 });
-
-// --- images -----------------------------------------------------------------
 
 function imageOf(body: string): ImageInline {
   const result = build(body);
@@ -320,13 +286,6 @@ test("an unreadable length and an unknown key are each a diagnostic", () => {
 });
 
 test("\\includegraphics with no file name is a diagnostic and still reaches the seam", () => {
-  // `build()` is the document layer alone, and now that chunk 39.2 has
-  // landed, the document layer emits no diagnostic of its own for
-  // `\includegraphics` beyond the syntax check on the file name — decoding
-  // and placing (or failing to) is `src/image/`'s job at layout time. So the
-  // "still reaches a seam" half of this test now needs the full pipeline:
-  // an empty file name reaches `placeImage`, which reports it as
-  // `missing-file` ("no file name was given") rather than silently vanishing.
   const result = compileSource(doc("\\includegraphics"));
   assert.ok(result.diagnostics.some((d) => d.code === "syntax" && /needs a file name/.test(d.message)));
   assert.ok(result.diagnostics.some((d) => d.code === "missing-file" && d.construct === "\\includegraphics"));
@@ -340,8 +299,6 @@ test("the engine reads no image bytes: a compile with an unreadable file still r
   assert.ok(result.diagnostics.some((d) => d.construct === "\\includegraphics"));
   assert.ok(result.pages.length >= 1, "the rest of the document is still laid out");
 });
-
-// --- tables -----------------------------------------------------------------
 
 function tableOf(body: string, allow: readonly string[] = ["tabular"]): TableBlock {
   const blocks = blocksOf(build(body), allow);
@@ -368,7 +325,6 @@ test("cells split at & and rows at \\\\, with a trailing \\\\ not making an empt
   const table = tableOf("\\begin{tabular}{lll}\na & b & c \\\\\nd & e & f \\\\\n\\end{tabular}");
   assert.deepEqual(
     table.rows.map((row) => row.cells.map((cell) => textOf(cell.content))),
-    // Trailing space is trimmed, as it is at the end of any paragraph.
     [
       ["a", "b", "c"],
       ["d", "e", "f"],
@@ -419,16 +375,10 @@ test("a row with more cells than the spec declares is a diagnostic", () => {
   const hit = result.diagnostics.find((d) => d.code === "syntax");
   assert.ok(hit !== undefined);
   assert.match(hit.message, /3 cells but the column specification declares 2/);
-  // Reported, not dropped: the grid is still in the model.
   assert.equal((result.document.blocks[0] as TableBlock).rows[0]!.cells.length, 3);
 });
 
 test("a row with fewer cells than the spec declares is legal LaTeX and stays quiet", () => {
-  // Chunk 39.3 landed column measurement and grid setting for `tabular`, so
-  // the interim `unsupported` notice that used to fire on every tabular
-  // (regardless of this test's actual point) is gone. What is left is the
-  // real assertion this test was always trying to make: an underfull row is
-  // legal and produces no diagnostic at all.
   const result = build("\\begin{tabular}{ll}a\\end{tabular}");
   assert.deepEqual(codes(result.diagnostics), []);
 });
@@ -442,10 +392,6 @@ test("a malformed column specification is a diagnostic per problem", () => {
   assert.ok(badWidth.diagnostics.some((d) => d.code === "syntax" && /not a column width/.test(d.message)));
   const empty = build("\\begin{tabular}{}a\\end{tabular}");
   assert.ok(empty.diagnostics.some((d) => d.code === "syntax" && /no columns/.test(d.message)));
-  // With nothing at all after `\begin{tabular}` the parser fills no argument
-  // slot, which is the one shape that reaches the "no specification" branch:
-  // given any following token it takes *that* as the specification instead, and
-  // then reports it as an unknown column type.
   const missing = build("\\begin{tabular}\\end{tabular}");
   assert.ok(missing.diagnostics.some((d) => d.code === "syntax" && /needs a column specification/.test(d.message)));
 });
@@ -501,8 +447,6 @@ test("block content in a cell is refused rather than silently relocated", () => 
   assert.ok(result.diagnostics.some((d) => d.code === "syntax" && /cannot appear in a `tabular` cell/.test(d.message)));
 });
 
-// --- bibliography -----------------------------------------------------------
-
 test("the \\cite family becomes citation inlines carrying the raw keys", () => {
   const result = build("Text \\cite{a,b} more \\citep{c} more \\citet{d}.\\nocite{*}");
   assert.deepEqual(
@@ -514,8 +458,6 @@ test("the \\cite family becomes citation inlines carrying the raw keys", () => {
       ["\\nocite", "silent", "*", ""],
     ],
   );
-  // `\nocite` sets nothing, so it is not in the paragraph — but it is in the
-  // list above, so its keys still reach the bibliography.
   const paragraph = result.document.blocks[0] as ParagraphBlock;
   assert.equal(paragraph.content.filter((inline) => inline.kind === "citation").length, 3);
   assert.match(textOf(paragraph.content), /Text \[\?\] more \[\?\] more \[\?\]\./);
@@ -527,7 +469,6 @@ test("\\citep and \\citet adopt their keys even with no signature in the parser"
     result.citations.map((c) => c.keys.join("|")),
     ["k", "j"],
   );
-  // The keys must not have been typeset as ordinary text.
   assert.doesNotMatch(textOf((result.document.blocks[0] as ParagraphBlock).content), /\bk\b/);
 });
 
@@ -551,7 +492,6 @@ test("\\bibliography records its .bib names and the style, wherever the style wa
   assert.equal(block.source, "bibfile");
   assert.equal(block.construct, "\\bibliography");
   assert.deepEqual(block.bibFiles, ["refs", "more"]);
-  // Written *after* the \bibliography, and still picked up.
   assert.equal(block.style, "plain");
   assert.deepEqual(block.content, []);
 });
@@ -600,28 +540,6 @@ test("\\bibitem outside thebibliography is `unsupported`, and says where it belo
   assert.match(hit.message, /thebibliography/);
 });
 
-// --- the loud-failure contract for every new construct ----------------------
-
-/**
- * One diagnostic per construct, error severity, with the construct named and
- * the line it was written on — for constructs whose *capability* is a seam a
- * later chunk fills in. This is the list that must shrink, one row at a time,
- * as chunks 39.2 to 39.5 land; a row that stops reporting without its
- * capability arriving is the silent-loss regression D38 exists to catch.
- *
- * A row that *does* land keeps its capability's real terminal diagnostic here
- * instead of disappearing outright, as long as that diagnostic is still a
- * one-per-construct, file-and-line-carrying error — `code` names which one,
- * defaulting to `unsupported` for the constructs still waiting on a seam.
- * A row is deleted outright only once its construct, in this exact fixture,
- * produces no diagnostic at all: `\includegraphics{a.png}` and a valid
- * one-cell `tabular` now set for real and are covered
- * by their own suites; `\bibliographystyle{plain}` names the one style this
- * engine implements, so it is no longer even a diagnostic; and a
- * `thebibliography` with one real `\bibitem` is a valid non-empty list that
- * chunk 39.5 formats outright (an *empty* one still reports `unsupported` —
- * see `unsupported.test.ts`'s environment inventory for that shape).
- */
 const SEAM_CONSTRUCTS: readonly {
   source: string;
   construct: string;
@@ -629,12 +547,6 @@ const SEAM_CONSTRUCTS: readonly {
   code?: string;
   messagePattern?: RegExp;
 }[] = [
-  // `figure`, `figure*`, `table` and `table*` are deleted rows, by the rule in
-  // this table's doc comment: chunk 39.4 places floats, so none of the four
-  // produces any diagnostic at all in this fixture. `test/floats.test.ts` is
-  // their coverage now.
-  // Chunk 39.5 landed: with no `\bibliography` in the fixture, a citation key
-  // resolves to nothing, which is `undefined-reference`, not `unsupported`.
   {
     source: "\\cite{k}",
     construct: "\\cite",
@@ -663,8 +575,6 @@ const SEAM_CONSTRUCTS: readonly {
     code: "undefined-reference",
     messagePattern: /no bibliography entry for "k"/,
   },
-  // The named .bib file does not exist in this fixture's project, which is
-  // now `missing-file`, naming the file.
   {
     source: "\\bibliography{refs}",
     construct: "\\bibliography",
@@ -672,9 +582,6 @@ const SEAM_CONSTRUCTS: readonly {
     code: "missing-file",
     messagePattern: /refs/,
   },
-  // Chunk 39.4 landed and retired this row's interim notice. A `\caption`
-  // outside a float is not a missing capability — it is an authoring error,
-  // permanently — so the diagnostic that remains is the plain `syntax` one.
   {
     source: "\\caption{x}",
     construct: "\\caption",
@@ -750,7 +657,6 @@ beta & 22 \\\\
     assert.ok(d.line > 0, `${d.message} has no line`);
     assert.ok(typeof d.construct === "string" && d.construct.length > 0, `${d.message} names no construct`);
   }
-  // Both cross-references resolved to their captions' numbers.
   const text = result.pages
     .flatMap((page) => page.items)
     .filter((item) => item.kind === "glyphrun")
@@ -773,10 +679,6 @@ test("malformed brief-39 source never throws, whatever shape it is", () => {
     "\\bibliography{}",
     "\\begin{thebibliography}",
     "\\bibitem",
-    // (A `figure` with two `\caption`s used to sit here. It is not malformed —
-    // it is two numbered captions in one float, which chunk 39.4 sets and
-    // numbers without complaint, so it has no place in a list of sources that
-    // must each produce a diagnostic. `test/floats.test.ts` covers it.)
   ];
   for (const source of nasty) {
     const result = compileSource(doc(source));

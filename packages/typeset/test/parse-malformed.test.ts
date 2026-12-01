@@ -2,20 +2,6 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { parseLatex } from "../src/parse/index.ts";
 
-/**
- * Malformed-input handling (chunk 3's other non-negotiable line):
- * an unclosed environment, an unclosed group, or a stray `}` must produce a
- * `syntax` diagnostic with the right line, and `parseLatex` must never throw.
- *
- * `@unified-latex`'s base parser is lenient by construction — confirmed by
- * direct testing (see `from-unified-latex.ts`'s doc comment) — it never
- * throws for any of these and never marks the tree as broken either; a
- * mismatched `\begin`/`\end` just leaves both as ordinary macros, and an
- * unclosed `{`/stray `}` just leaves the brace as a literal character. All
- * of the actual detection work happens in `checkMalformed` in
- * `from-unified-latex.ts`; these tests are about that detection's output.
- */
-
 test("an unclosed environment produces a syntax diagnostic naming it, at the \\begin line", () => {
   const { root, diagnostics } = parseLatex("intro\n\\begin{itemize}\n\\item one\n", "x.tex");
   assert.equal(diagnostics.length, 1);
@@ -23,11 +9,9 @@ test("an unclosed environment produces a syntax diagnostic naming it, at the \\b
   assert.equal(d.severity, "error");
   assert.equal(d.code, "syntax");
   assert.equal(d.file, "x.tex");
-  assert.equal(d.line, 2); // "\\begin{itemize}" is line 2
+  assert.equal(d.line, 2);
   assert.match(d.message, /unclosed environment `itemize`/);
   assert.equal(d.construct, "\\begin{itemize}");
-  // Still produces a tree — the \begin/{itemize} are mapped faithfully as a
-  // command and a sibling group, not dropped.
   assert.ok(root.some((n) => n.type === "command" && n.name === "begin"));
 });
 
@@ -37,7 +21,7 @@ test("a mismatched \\end produces its own diagnostic naming the environment it c
   const [openDiag, closeDiag] = diagnostics;
   assert.match(openDiag!.message, /unclosed environment `itemize`/);
   assert.equal(closeDiag!.code, "syntax");
-  assert.equal(closeDiag!.line, 3); // "\\end{enumerate}" is line 3
+  assert.equal(closeDiag!.line, 3);
   assert.match(closeDiag!.message, /\\end\{enumerate\} has no matching \\begin\{enumerate\}/);
 });
 
@@ -57,7 +41,6 @@ test("an unclosed group produces a syntax diagnostic at the opening brace", () =
   assert.equal(d.line, 1);
   assert.match(d.message, /unmatched \{/);
   assert.equal(d.construct, "{");
-  // The brace survives as literal text rather than being silently dropped.
   assert.ok(root.some((n) => n.type === "text" && n.value === "{"));
 });
 

@@ -5,9 +5,6 @@ import { PDFDocument, StandardFonts } from "pdf-lib";
 import { attachmentDisposition } from "../src/lib/content-disposition.js";
 import { buildTestApp, type TestApp } from "./harness.js";
 
-// Download saves what the reader and the editor already show, under a name made from the title. The name travels
-// twice (an ASCII fallback and the real UTF-8 name), so a Romanian title survives; a draft that is not yours is a 404.
-
 const TITLE = "Încercări și țeluri";
 const AUTHOR = "Ion Creangă";
 

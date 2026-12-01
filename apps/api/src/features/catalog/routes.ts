@@ -9,19 +9,6 @@ import { toLibraryBook } from "../library/index.js";
 import { importGutenbergBook, searchCatalog } from "./service.js";
 import { errorBody, invalidRequestAs } from "../../plugins/errors.js";
 
-/**
- * Catalog (Project Gutenberg) HTTP.
- *
- * - `GET /catalog/gutenberg` searches Atrium's own copy of the Gutenberg
- *   catalog (search / topic / language / page, popular by default). It never
- *   leaves the server; before the first import finishes it answers 503.
- * - `POST /library/import { gutenbergId }` pulls one book into the library,
- *   from the PGLAF mirror or gutenberg.org.
- *
- * Both sit behind the app-wide auth guard — no bespoke auth. Errors match the
- * library routes' JSON shape: `{ error: string }`, and a request that fails a
- * schema answers with the sentence each route has always sent.
- */
 export const catalogRoutes: FastifyPluginAsyncZod = async (app) => {
   app.get(
     "/catalog/gutenberg",

@@ -4,15 +4,8 @@ import type { LibraryBook, Player } from "@ebook-reader/shared";
 import { ConfirmStep, RemoteButton, TrackArt, trackByline } from "./controls";
 import { CloseIcon, DownIcon, UpIcon } from "./icons";
 
-/** The section head every Jukebox panel uses: Newsreader `section` (design.md). */
 export const SECTION_HEAD = "font-display text-wordmark font-medium text-ink";
 
-/**
- * A Player's Queue: the songs that play before the Playlist
- * continues, each with who added it. Reorder, remove and clear work here and
- * nowhere else, and they keep working while the bot is offline: the Queue is
- * atrium's, and the bot reads it when it is back.
- */
 export function QueuePanel({
   player,
   booksById,

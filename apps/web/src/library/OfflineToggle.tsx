@@ -1,24 +1,5 @@
 import type { OfflineDownloadStatus } from "../lib/use-library";
 
-/**
- * Per-book "Available offline" control — a quiet icon
- * button anchored top-left on the cover, mirroring the format badge's
- * top-right position (`CoverCard`). One glyph + one tap per lifecycle state:
- *
- *   idle        → download glyph, hidden until the card is hovered/focused
- *                 (same reveal pattern as the card's "…" menu trigger); tap
- *                 starts the download.
- *   downloading → a progress ring (determinate from `progress`, spinning
- *                 when indeterminate); always visible, non-interactive — the
- *                 data layer exposes no cancel.
- *   downloaded  → a small dimmed check, always visible; tap removes the
- *                 local copy. Removal never touches the network, so it stays
- *                 enabled even when `canDownload` is false.
- *   error       → a retry glyph, always visible; tap retries the download.
- *
- * `canDownload` gates the idle/error taps only (starting a download needs a
- * network round-trip through `fetchBookFile`).
- */
 export function OfflineToggle({
   bookTitle,
   state,
@@ -82,7 +63,6 @@ export function OfflineToggle({
     );
   }
 
-  // idle
   return (
     <button
       type="button"
@@ -99,7 +79,6 @@ export function OfflineToggle({
   );
 }
 
-/** Determinate ring (from `progress`) that spins in place when indeterminate (`progress === null`). */
 function ProgressRing({ progress }: { progress: number | null }) {
   const size = 16;
   const stroke = 2;

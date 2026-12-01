@@ -3,11 +3,6 @@ import assert from "node:assert/strict";
 import { knex } from "../src/db/knex.js";
 import { buildTestApp, type TestApp } from "./harness.js";
 
-// The compile slot's durable half joined through `profiles.user_id`,
-// which the Ward cutover dropped, so every compile, publish and cancel was a
-// 500 on any database past that migration. This file's database has run every
-// migration, cutover included. Typecheck cannot see a Knex column string; this
-// can.
 describe("LaTeX compile on the post-cutover schema", () => {
   let t: TestApp;
   let owner: string;
@@ -43,7 +38,7 @@ describe("LaTeX compile on the post-cutover schema", () => {
 
     const cancelled = await post(owner, `/latex/${id}/cancel`);
     assert.equal(cancelled.statusCode, 200, cancelled.body);
-    assert.equal(cancelled.json().cancelled, false); // nothing was running
+    assert.equal(cancelled.json().cancelled, false);
   });
 
   describe("the slot is per account, not per profile", () => {
@@ -51,8 +46,6 @@ describe("LaTeX compile on the post-cutover schema", () => {
 
     before(async () => {
       held = await newProject(owner, "Held");
-      // The durable half of the slot: a project of this account marked
-      // running, as a compile in flight (or in another process) leaves it.
       await knex("latex_projects").where({ id: held }).update({ compile_status: "running" });
     });
     after(async () => {

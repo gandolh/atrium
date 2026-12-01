@@ -2,12 +2,6 @@ import { useNavigate } from "@tanstack/react-router";
 
 import { ToolbarButton } from "./ReaderToolbar";
 
-/**
- * Back-to-home toolbar control. Both readers render `fixed inset-0`, covering
- * the app shell's nav (and the PageNav click-zones would swallow its clicks
- * anyway), so the toolbar is the reader's only reliable way back to the
- * uploader. Format-agnostic — lives in the shared chrome's `leftControls` slot.
- */
 export function HomeButton() {
   const navigate = useNavigate();
   return (

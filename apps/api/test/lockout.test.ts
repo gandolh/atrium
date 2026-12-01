@@ -2,12 +2,8 @@ import { before, after, describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { buildTestApp, type TestApp } from "./harness.js";
 
-// The library reads AUTH_TRUSTED_PROXIES when the guard registers,
-// which is inside buildTestApp, so it is set first. This file is its own
-// process, so no other test sees it.
 process.env.AUTH_TRUSTED_PROXIES = "172.16.0.0/12";
 
-// In the container the socket peer is Docker's bridge, never the client.
 const BRIDGE = "172.18.0.1";
 const ORIGIN = "http://localhost:5173";
 const PASSWORD = "correct horse battery";
@@ -42,13 +38,11 @@ describe("the sign-in lockout behind a trusted proxy", () => {
     assert.equal(locked.statusCode, 429);
     assert.ok(Number(locked.headers["retry-after"]) > 0);
 
-    // The owner, through the same proxy, from another address.
     const owner = await login(PASSWORD, BRIDGE, "198.51.100.7");
     assert.equal(owner.statusCode, 200, owner.body);
   });
 
   it("the proxy's appended entry is the key, so a client cannot prepend its way out", async () => {
-    // Caddy appends the peer it saw; the locked-out client's own prefix is ignored.
     const res = await login(PASSWORD, BRIDGE, "198.51.100.7, 203.0.113.5");
     assert.equal(res.statusCode, 429);
   });

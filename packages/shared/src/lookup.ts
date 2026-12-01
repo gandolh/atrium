@@ -1,5 +1,4 @@
 import { z } from "zod";
-// The leaf module, not ./index.js, which re-exports this file.
 import type { MediaKind } from "./file-validation.js";
 
 /**
@@ -40,9 +39,7 @@ export function lookupSourceForKind(kind: MediaKind): LookupSource | null {
   }
 }
 
-/** A MusicBrainz id (MBID): a lowercase UUID. */
 const MBID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
-/** An Open Library cover id: a positive integer. */
 const OPEN_LIBRARY_COVER_ID = /^[1-9][0-9]{0,11}$/;
 
 /**
@@ -60,18 +57,12 @@ export function isLookupCoverRef(source: LookupSource, ref: string): boolean {
 export const lookupCandidateSchema = z
   .object({
     source: lookupSourceSchema,
-    /** The match's id at its source: a MusicBrainz recording MBID, an Open Library work key. */
     sourceId: z.string().min(1).max(200),
     title: z.string().min(1).max(500),
-    /** Artist credit (music) or author(s) (books), or null when the source has none. */
     author: z.string().min(1).max(500).nullable(),
-    /** The album (music) or series (books), or null. Open Library's search carries no series. */
     series: z.string().min(1).max(500).nullable(),
-    /** Track number on the album, or position in the series, or null. */
     seriesIndex: z.number().finite().nonnegative().nullable(),
-    /** Shown to help pick, never stored: the library has no year column. */
     year: z.number().int().nullable(),
-    /** The cover's id at its source, or null when the source has none — see `isLookupCoverRef`. */
     coverRef: z.string().max(64).nullable(),
   })
   .superRefine((candidate, ctx) => {

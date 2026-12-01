@@ -4,12 +4,6 @@ import { readFileSync } from "node:fs";
 import { coverPathFor } from "../src/lib/paths.js";
 import { buildTestApp, type TestApp } from "./harness.js";
 
-// The newest file's ETag was the book id, and a published document's
-// newest bytes are copied OVER the same path on every publish, so a browser
-// revalidating after a re-publish got a 304 and showed v1 labelled as v2. Covers
-// were `public, immutable` for a year under a URL that never changed, though a
-// re-publish and D40's setter both rewrite them in place.
-
 const document = (body: string) => `\\documentclass{article}\n\\begin{document}\n${body}\n\\end{document}\n`;
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -70,7 +64,7 @@ describe("a re-published document and a replaced cover are never served stale", 
   });
 
   it("after a re-publish, the old validator gets v2's bytes, not a 304", async () => {
-    await sleep(20); // a distinct mtime even where sizes happened to match
+    await sleep(20);
     assert.equal((await writeMain("Second edition, with a good deal more text on its first page.")).statusCode, 200);
     v2 = (await publish()).version.id;
 

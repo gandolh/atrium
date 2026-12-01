@@ -8,17 +8,6 @@ import type { CompileResult, GlyphRun, Page } from "../src/index.ts";
 import { loadLatinModernBytes } from "../node/fonts.ts";
 import { dumpResult, goldenTest, loadFixture } from "./harness.ts";
 
-/**
- * End-to-end tests for `compile()`: source in, pages and a
- * PDF out.
- *
- * The two golden fixtures are the acceptance criterion — plain prose and a
- * structured document — and they are checked *by eye* as well as by diff. The
- * PDF written under `writes a PDF that opens` is the artefact that was opened;
- * a golden file can only tell you that nothing changed, never that the page was
- * right in the first place.
- */
-
 const fonts = createLatinModernProvider(loadLatinModernBytes());
 
 function run(name: string, opts: Parameters<typeof compile>[2] = {}): CompileResult {
@@ -47,12 +36,8 @@ function pageText(page: Page): string {
     .join(" ");
 }
 
-// --- the acceptance goldens -------------------------------------------------
-
 goldenTest("prose", compile, { compileOptions: { fonts } });
 goldenTest("structured", compile, { compileOptions: { fonts } });
-
-// --- a real PDF -------------------------------------------------------------
 
 test("a .tex file of plain prose compiles to a real PDF", () => {
   const result = run("prose");
@@ -75,9 +60,6 @@ test("writes a PDF that opens, for the eyeball check the brief asks for", () => 
   assert.ok(result.pdf !== null);
   const path = join(mkdtempSync(join(tmpdir(), "typeset-pdf-")), "structured.pdf");
   writeFileSync(path, result.pdf);
-  // Three pages, a folio on each, and the last one carrying the section that
-  // `\newpage` pushed there. Everything else about this file was checked by
-  // opening it.
   assert.equal(result.pages.length, 3);
   for (const page of result.pages) {
     assert.equal(page.width, 612);
@@ -89,22 +71,16 @@ test("writes a PDF that opens, for the eyeball check the brief asks for", () => 
 });
 
 test("the same source compiles to byte-identical PDFs", () => {
-  // No clock anywhere in the pipeline (`renderPdf` is never given a
-  // `creationDate`), which is what makes a byte assertion possible at all.
   const a = run("prose").pdf;
   const b = run("prose").pdf;
   assert.ok(a !== null && b !== null);
   assert.deepEqual([...a], [...b]);
 });
 
-// --- the two-pass cycle -----------------------------------------------------
-
 test("\\pageref resolves to a real page number rather than ??", () => {
   const result = run("structured");
   const text = result.pages.map(pageText).join(" ");
   assert.doesNotMatch(text, /\?\?/);
-  // `sec:lists` is on page 1 of this fixture, and the sentence that references
-  // it is too — a forward reference resolved by the second layout pass.
   assert.match(pageText(result.pages[0] as Page), /begins on page/);
 });
 
@@ -117,16 +93,12 @@ test("the table of contents carries page numbers from the previous pass", () => 
 });
 
 test("a \\pageref to a label that never reaches a page is reported", () => {
-  // `\label` in the preamble never becomes vertical material, so its marker is
-  // never placed — the case `resolvePageNumbers` exists to report.
   const files = {
     "main.tex": encode("\\documentclass{article}\n\\begin{document}\n\\pageref{nowhere}\n\\end{document}\n"),
   };
   const result = compile(files, "main.tex", { fonts });
   assert.ok(result.diagnostics.some((d) => d.code === "undefined-reference"));
 });
-
-// --- footnotes --------------------------------------------------------------
 
 test("a footnote lands at the foot of the page its mark is on", () => {
   const filler = "Filler text that pushes the mark down the page. ".repeat(40);
@@ -138,8 +110,6 @@ test("a footnote lands at the foot of the page its mark is on", () => {
   assert.ok(withMark !== undefined, "the note was set somewhere");
   assert.ok(pageText(withMark).includes("A sentence with a note"), "on the same page as its mark");
 
-  // One `GlyphRun` per word, so identify the note by its size rather than by
-  // its text: `\footnotesize` is 8pt against the body's 10pt.
   const runs = glyphRuns(withMark);
   const note = runs.filter((item) => item.size === 8);
   const body = runs.filter((item) => item.size === 10 && item.y <= 72 + 648);
@@ -152,11 +122,8 @@ test("a footnote lands at the foot of the page its mark is on", () => {
     withMark.items.some((item) => item.kind === "rule" && item.y > bodyBottom && item.y < noteTop),
     "with the footnote rule between them",
   );
-  // The mark itself is a raised superscript at `\scriptsize`.
   assert.ok(runs.some((item) => item.size === 7));
 });
-
-// --- page design ------------------------------------------------------------
 
 test("geometry's margin option moves the text block", () => {
   const wide = compile(
@@ -170,7 +137,7 @@ test("geometry's margin option moves the text block", () => {
   );
   const first = glyphRuns(wide.pages[0] as Page)[0];
   assert.ok(first !== undefined);
-  assert.equal(Math.round(first.x), 144 + 15); // 2in margin plus \parindent
+  assert.equal(Math.round(first.x), 144 + 15);
 });
 
 test("a4paper changes the media box", () => {
@@ -203,8 +170,6 @@ test("an empty document is one blank page, not zero pages", () => {
   assert.equal(result.pages.length, 1);
   assert.ok(result.pdf !== null);
 });
-
-// --- refusals ---------------------------------------------------------------
 
 test("compiling without a font provider refuses rather than substituting a face", () => {
   const fixture = loadFixture("prose");
@@ -257,19 +222,12 @@ test("maxOutputBytes caps the PDF", () => {
 });
 
 test("an unsupported construct keeps its error and produces no PDF", () => {
-  // `\includegraphics` used to be the exemplar here; chunk 39.2 implemented it
-  // for real (a missing file is now `missing-file`, not `unsupported`, and a
-  // resolvable one places into the PDF), so `\textsc` — still genuinely
-  // unsupported — takes over the role this test actually needs.
   const { files, entrypoint } = project("\\textsc{cat}");
   const result = compile(files, entrypoint, { fonts });
   assert.equal(result.pdf, null);
   assert.ok(result.diagnostics.some((d) => d.code === "unsupported"));
-  // The pages are still there, so an editor can show a preview beside the error.
   assert.ok(result.pages.length >= 1);
 });
-
-// --- UTF-8 ------------------------------------------------------------------
 
 test("decodeUtf8 handles ASCII, multi-byte and astral characters", () => {
   assert.equal(decodeUtf8(encode("plain ASCII")), "plain ASCII");
@@ -279,17 +237,13 @@ test("decodeUtf8 handles ASCII, multi-byte and astral characters", () => {
 
 test("decodeUtf8 strips a byte-order mark", () => {
   assert.equal(decodeUtf8(new Uint8Array([0xef, 0xbb, 0xbf, 0x61])), "a");
-  // Only at the start: a BOM in the middle is a real zero-width no-break space.
   assert.equal(decodeUtf8(new Uint8Array([0x61, 0xef, 0xbb, 0xbf])), "a\ufeff");
 });
 
 test("decodeUtf8 replaces malformed bytes and keeps going", () => {
   assert.equal(decodeUtf8(new Uint8Array([0x61, 0xff, 0x62])), "a\ufffdb");
-  // Overlong `/`, the classic path-traversal smuggle.
   assert.equal(decodeUtf8(new Uint8Array([0xc0, 0xaf])), "\ufffd\ufffd");
-  // Truncated sequence: only the sequence is lost, not the text after it.
   assert.equal(decodeUtf8(new Uint8Array([0xe2, 0x82, 0x61])), "\ufffda");
-  // A surrogate half is not a scalar value.
   assert.equal(decodeUtf8(new Uint8Array([0xed, 0xa0, 0x80])), "\ufffd");
 });
 
@@ -303,8 +257,6 @@ test("a UTF-8 document sets its accented characters", () => {
   const result = compile(files, entrypoint, { fonts });
   assert.match(pageText(result.pages[0] as Page), /Caf\u00e9/);
 });
-
-// --- the dump is still readable ---------------------------------------------
 
 test("the golden dump of a real compile names pages, glyph runs and rules", () => {
   const dump = dumpResult(run("structured"), "main.tex");

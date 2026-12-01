@@ -3,8 +3,6 @@ import assert from "node:assert/strict";
 import { knex } from "../src/db/knex.js";
 import { buildTestApp, type TestApp } from "./harness.js";
 
-// atrium cannot enumerate Ward's accounts, so a newly-granted account's first
-// request is what provisions its profile. Tabs arrive together.
 describe("first contact", () => {
   let t: TestApp;
   before(async () => {

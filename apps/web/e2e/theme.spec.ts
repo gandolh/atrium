@@ -17,7 +17,6 @@ test.describe("at 1280", () => {
       await expect.poll(() => THEME_ATTR(page)).toBe(theme);
     }
 
-    // System resolves to light or dark by the operating system, live.
     await page.emulateMedia({ colorScheme: "dark" });
     await group.getByRole("button", { name: "System theme" }).click();
     await expect.poll(() => THEME_ATTR(page)).toBe("dark");

@@ -7,10 +7,6 @@ import { refreshCatalog, refreshDownloadCounts } from "../src/features/catalog/r
 import { buildTestApp, type TestApp } from "./harness.js";
 import { CONTAINER, buildZip, opf } from "./zip-builder.js";
 
-// Discover's two routes on the catalog copy: the search, which never leaves
-// the server, and adding a book, which downloads its EPUB from the PGLAF
-// mirror or gutenberg.org. A fake fetch stands in for both sources.
-
 const CSV = readFileSync(new URL("fixtures/catalog/pg_catalog.csv", import.meta.url));
 const TAR = readFileSync(new URL("fixtures/catalog/rdf-files.tar.bz2", import.meta.url));
 const MIRROR = "https://gutenberg.pglaf.org/";
@@ -25,7 +21,6 @@ const calls: string[] = [];
 before(async () => {
   t = await buildTestApp();
   cookie = await t.signIn("reader");
-  // Every outbound request, the import route's included, is answered here and never reaches the network.
   globalThis.fetch = (async (input: string | URL | Request) => {
     const url = String(input instanceof Request ? input.url : input);
     calls.push(url);
@@ -127,7 +122,6 @@ describe("adding a book from Discover", () => {
     const res = await addBook(98);
     assert.equal(res.statusCode, 201, res.body);
     assert.deepEqual(calls, [epubUrl(98), epubUrl(98, ORIGIN)]);
-    // These bytes are no EPUB, so the title comes from the catalog copy.
     assert.equal(res.json().title, "A Tale of Two Cities");
   });
 

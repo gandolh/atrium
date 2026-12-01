@@ -13,10 +13,6 @@ import {
 import { searchCatalog } from "../src/features/catalog/service.js";
 import { createCatalogFile, openCatalogStore, type CatalogStore } from "../src/features/catalog/store.js";
 
-// The catalog copy built from a fixture: thirteen real rows of Gutenberg's
-// pg_catalog.csv (CRLF, a two-line title, a `""` quote, an illustrator, a
-// two-language book, a recording), imported into a fresh catalog.db.
-
 const FIXTURE_CSV = readFileSync(new URL("fixtures/catalog/pg_catalog.csv", import.meta.url));
 const dir = mkdtempSync(join(tmpdir(), "atrium-catalog-search-"));
 after(() => rmSync(dir, { recursive: true, force: true }));
@@ -25,7 +21,6 @@ async function* chunked(bytes: Buffer, size: number): AsyncGenerator<Uint8Array>
   for (let at = 0; at < bytes.length; at += size) yield bytes.subarray(at, at + size);
 }
 
-/** A new catalog file from gzipped CSV bytes, fed in small chunks so records span them. */
 async function buildCopy(name: string, csv: Buffer): Promise<{ path: string; books: number }> {
   const path = join(dir, name);
   const writer = createCatalogFile(path);
@@ -118,9 +113,7 @@ describe("searching the catalog copy", () => {
     assert.deepEqual(ids(store, { q: "dickens", sort: "ascending" }), [46, 98, 1400]);
     assert.deepEqual(ids(store, { q: "dick", sort: "ascending" }), [46, 98, 1400]);
     assert.deepEqual(ids(store, { q: "great", sort: "ascending" }), [1400, 64317]);
-    // Every word must match.
     assert.deepEqual(ids(store, { q: "great dickens" }), [1400]);
-    // Case and accents fold.
     assert.deepEqual(ids(store, { q: "MISERABLES" }), [17489]);
   });
 
@@ -131,7 +124,6 @@ describe("searching the catalog copy", () => {
 
   it("filters by a topic phrase in subjects or bookshelves", () => {
     assert.deepEqual(ids(store, { topic: "Science fiction", sort: "ascending" }), [36, 84]);
-    // Bookshelves count too: Alice and the Christmas Carol sit on Children's Literature.
     assert.deepEqual(ids(store, { topic: "children", sort: "ascending" }), [11, 46]);
     assert.deepEqual(ids(store, { q: "wells", topic: "science fiction" }), [36]);
   });
@@ -194,7 +186,6 @@ describe("searching the catalog copy", () => {
     assert.equal(store.countsImportedAt(), "2026-11-30T13:00:00.000Z");
     const popular = ids(store, { languages: "en" });
     assert.deepEqual(popular.slice(0, 3), [84, 1342, 11]);
-    // The rest have no count and follow by id.
     assert.deepEqual(popular.slice(3), [2, 36, 46, 63, 98, 417, 1400, 3002, 64317]);
     assert.deepEqual(ids(store, { q: "dickens" }), [46, 98, 1400]);
   });
@@ -204,7 +195,6 @@ describe("paging the catalog copy", () => {
   let store: CatalogStore;
 
   before(async () => {
-    // The fixture plus forty generated poems, so a search spans two pages of 32.
     const poems = Array.from(
       { length: 40 },
       (_, n) => `${90001 + n},Text,2026-01-01,Poems ${n + 1},en,"Poet, Example, 1900-1950",Poetry,PR,Poetry\r\n`,

@@ -2,30 +2,13 @@ import type { ReactNode } from "react";
 
 import { ToolbarButton } from "../chrome";
 
-/**
- * PDF-specific toolbar controls, split into the toolbar's two
- * semantic groups (2026-07-16 UI review, track C — the bar reads as
- * *navigation | view | position* instead of Home alone in a corner):
- *
- * - `PdfNavControls` → the LEFT cluster, beside Home: outline + search
- *   (moving around the document).
- * - `PdfViewControls` → the CENTER format-adaptive slot: zoom out / fit-width /
- *   zoom in, the "invert colors" dark toggle (the only viable dark mode for a
- *   fixed-layout PDF), and the settings trigger. EPUB fills the same slot with
- *   its font/theme trigger (`EpubViewControls`) — the shell is untouched.
- *
- * The numeric zoom readout and fit-width hide on narrow bars so the pill never
- * overflows a phone viewport; zoom in/out and invert stay.
- */
 export function PdfNavControls({
   hasToc,
   onOpenToc,
   onOpenSearch,
 }: {
-  /** Only render the TOC button when the PDF has an outline (open-question resolution). */
   hasToc: boolean;
   onOpenToc: () => void;
-  /** Open the shared in-book search panel (additive). */
   onOpenSearch: () => void;
 }) {
   return (
@@ -57,7 +40,6 @@ export function PdfViewControls({
   onFitWidth: () => void;
   inverted: boolean;
   onToggleInvert: () => void;
-  /** The settings popover trigger (theme picker + the fixed-layout note). */
   settingsTrigger?: ReactNode;
 }) {
   return (

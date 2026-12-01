@@ -5,28 +5,7 @@ import { useApplyTheme } from "../reader/chrome/use-apply-theme";
 import { useActiveProfileId, useAuthStore } from "../lib/auth";
 import { profileTintClass } from "../lib/profile-colors";
 
-/**
- * "Who's reading?" — the full-screen gate `AuthGate` mounts after the lock
- * screen passes and while `useNeedsPicker()` is true (brief decision 6: shown
- * once after login, then again only once the device has sat idle past
- * `PROFILE_PICKER_IDLE_MS`). Switching is free (D35 decision 5) — one tap, no
- * password, no PIN, so this renders no lock affordance at all, not even a
- * disabled one; a lock here would imply a protection this feature explicitly
- * doesn't have.
- *
- * Design (brief step 6, explicit): "a quiet typographic grid of name + color,
- * not Netflix's avatar wall." So no avatar circle, no initials badge — each
- * tile IS the profile's kind-tint ground with its name set in the interface
- * voice (design.md: a name here is a card label, same rule CoverCard's title
- * follows even though the words are "written"). The grid tiles hold the
- * colour signal the way a CoverCard's ground already does; nothing new is
- * invented for it.
- */
 export function ProfilePicker() {
-  // Every top-level surface applies the active theme itself (see LibraryHome,
-  // NotesList, Discover) — this gate REPLACES the page tree while it's shown,
-  // so without its own call `data-theme` would stay whatever the previous
-  // page left it as, or unset on a first load.
   useApplyTheme();
   const profiles = useAuthStore((s) => s.profiles);
   const activeProfileId = useActiveProfileId();
@@ -39,8 +18,6 @@ export function ProfilePicker() {
     setPendingId(id);
     try {
       await switchProfile(id);
-      // On success the store flips `pickerRequired` to false and this gate
-      // unmounts itself (AuthGate re-renders `children`) — nothing else to do.
     } catch {
       setError("Couldn't switch profiles. Check your connection and try again.");
       setPendingId(null);
@@ -57,11 +34,6 @@ export function ProfilePicker() {
           <p className="font-ui text-sm text-ink-variant">Pick a profile to continue.</p>
         </div>
 
-        {/* `role="group"`, not "list": each tile below is an interactive
-            `<button>`, and overriding a button's implicit role with
-            "listitem" is invalid ARIA — browsers drop the interactive
-            semantics entirely, so a screen reader (or an accessibility-tree
-            query) would lose the buttons. */}
         <div role="group" aria-label="Profiles" className="mt-10 grid grid-cols-2 gap-4 sm:grid-cols-3">
           {profiles.map((profile) => (
             <ProfileTile

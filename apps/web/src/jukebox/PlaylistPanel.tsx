@@ -8,12 +8,6 @@ import { ConfirmStep, RemoteButton, TrackArt, trackByline } from "./controls";
 import { QueueAddIcon, QueueNextIcon, SpeakerIcon, TrashIcon } from "./icons";
 import { SECTION_HEAD } from "./QueuePanel";
 
-/**
- * The Playlist (D56): every song in the library, in the order a Player walks
- * it, and the place to add and delete songs. Upload is the ordinary library
- * upload, MP3 only. Delete is the ordinary library delete, so it asks twice
- * and says plainly that the song goes for everyone.
- */
 export function PlaylistPanel({
   tracks,
   currentId,
@@ -24,12 +18,9 @@ export function PlaylistPanel({
   onDelete,
 }: {
   tracks: LibraryBook[];
-  /** The Track the selected Player is on, marked in the list. */
   currentId: string | null;
-  /** The bot is offline: "Play now" is a control, so it waits; queueing still works. */
   offline: boolean;
   upload: { add: (files: File[]) => void; busy: boolean; busyLabel: string; failed: string[] };
-  /** Absent while there is no Player to play on or queue to. */
   onPlay?: (bookId: string) => void;
   onQueue?: (bookId: string, at: "next" | "end") => void;
   onDelete: (book: LibraryBook) => void;

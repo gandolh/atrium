@@ -6,7 +6,6 @@ for (const area of AREAS) {
   test(`${area.name}: nothing animates or transitions under reduced motion`, async ({ page }) => {
     await page.goto(area.path);
     await page.waitForLoadState("networkidle");
-    // Let a page's own entrance settle: a running animation at rest is what the check is for.
     await page.waitForTimeout(800);
 
     const running = await page.evaluate(() =>

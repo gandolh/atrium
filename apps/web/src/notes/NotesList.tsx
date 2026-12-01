@@ -19,24 +19,6 @@ import {
   useUpdateFolder,
 } from "./use-notes";
 
-/**
- * `/notes` list (restyled onto Reading Room in the Notes destination; folders in
- * note folders) — the per-profile notes index. Notes is not a media chip (D33g: a
- * notebook is *authored*, not *collected*), so unlike the library's tinted tile
- * grid this renders as a single left-aligned column of rows — title, page
- * count, relative date — closer to the reader's contents list than to a cover
- * shelf.
- *
- * Folders turn that column into a **collapsible tree**, following the idiom
- * `latex/LatexFileTree.tsx` already set rather than inventing a second one:
- * indentation by depth, a rotating chevron, inline create/rename, a two-step
- * delete confirm in place, and hover-revealed row actions. The rows themselves
- * are unchanged — same 2px `accent` left rule on `paper-raised`, which is the
- * one state a row in this list carries.
- *
- * The tree stays deliberately plain. There are two notes in the real library;
- * folders are here to be correct when they matter, not to become the page.
- */
 export function NotesList() {
   useApplyTheme();
   const navigate = useNavigate();
@@ -51,7 +33,6 @@ export function NotesList() {
 
   const profileId = useActiveProfileId();
   const [collapsed, toggleCollapsed] = useCollapsedFolders(profileId);
-  /** The folder a "+ Folder" click is creating under; `null` = at the root. */
   const [creatingUnder, setCreatingUnder] = useState<string | null | undefined>(undefined);
 
   const tree = useMemo(() => buildFolderTree(folders ?? [], notes ?? []), [folders, notes]);
@@ -73,7 +54,6 @@ export function NotesList() {
     create.mutate(undefined, { onSuccess: (note) => openNote(note.id) });
   }
 
-  // New folder is the quiet button and New note the solid one, in the band at 1280 and as a pair on a phone.
   const newFolderButton = (extra: string) => (
     <button type="button" onClick={() => setCreatingUnder(null)} disabled={busy} className={`${BUTTON} ${extra}`}>
       <FolderPlusIcon />
@@ -108,7 +88,6 @@ export function NotesList() {
       <section aria-label="Notes" className="flex flex-col gap-5 max-[820px]:gap-4">
         <h1 className={PAGE_TITLE}>Notes</h1>
 
-        {/* A matched 48 px pair on a phone; at 1280 the same two buttons are the band's. */}
         <div className="grid grid-cols-2 gap-3 min-[821px]:hidden">{phoneActions}</div>
 
         {isLoading ? (
@@ -148,8 +127,6 @@ export function NotesList() {
           />
         ) : (
           <div className="flex max-w-180 flex-col divide-y divide-line overflow-hidden rounded-tile border border-line bg-paper-raised shadow-l1">
-            {/* A root-level "new folder" input sits above the tree; a nested one
-                is rendered in place under its parent row, below. */}
             {creatingUnder === null && (
               <NameInput
                 label="New folder name"
@@ -209,46 +186,20 @@ export function NotesList() {
   );
 }
 
-/* -------------------------------------------------------------------------
- * The tree
- * ---------------------------------------------------------------------- */
-
 interface FolderNode {
   folder: NoteFolder;
   children: FolderNode[];
-  /** Notes filed directly in this folder, newest-updated first (the API order). */
   notes: NoteSummary[];
-  /** Notes in this folder AND everything under it — what a collapsed row hides. */
   noteCount: number;
 }
 
 interface Tree {
   roots: FolderNode[];
-  /** Notes at the root — `folderId === null`, and the pre-folders behaviour. */
   rootNotes: NoteSummary[];
 }
 
-/**
- * How deep the renderer will follow `parentId` before giving up.
- *
- * The server refuses to create a cycle (`wouldCycleNoteFolder`), so this should
- * never bite. It exists because the failure it prevents is the one the brief
- * names: a cycle **hangs the list render**, and a render that trusts the
- * server's invariant has no way back from a database that acquired one anyway —
- * a hand-edited row, a restored backup. A capped walk draws a truncated tree;
- * an uncapped one locks the tab.
- */
 const MAX_DEPTH = 64;
 
-/**
- * Assemble the flat folder + note lists into a tree.
- *
- * Deliberately forgiving about bad input, for the same reason as the depth cap:
- * a folder whose `parentId` names something this profile cannot see is drawn at
- * the ROOT rather than dropped, and a note whose `folderId` is likewise unknown
- * is drawn at the root too. Losing sight of a notebook because a parent row went
- * missing would be the worst possible failure mode for this screen.
- */
 function buildFolderTree(folders: NoteFolder[], notes: NoteSummary[]): Tree {
   const known = new Set(folders.map((f) => f.id));
   const childrenOf = new Map<string | null, NoteFolder[]>();
@@ -290,11 +241,6 @@ type Row =
   | { kind: "folder"; depth: number; folder: NoteFolder; noteCount: number }
   | { kind: "note"; depth: number; note: NoteSummary };
 
-/**
- * Flatten the tree into the rows actually rendered, skipping anything under a
- * collapsed folder. One flat list keeps the hairline dividers even across
- * nesting levels — a nested `<ul>` per level would break `divide-y`.
- */
 function flattenTree(tree: Tree, collapsed: ReadonlySet<string>): Row[] {
   const rows: Row[] = [];
   const walk = (nodes: FolderNode[], depth: number) => {
@@ -306,18 +252,14 @@ function flattenTree(tree: Tree, collapsed: ReadonlySet<string>): Row[] {
     }
   };
   walk(tree.roots, 0);
-  // Root-level notes last, under every top-level folder — the same reading
-  // order as a file manager, and where a note that has never been filed lives.
   for (const note of tree.rootNotes) rows.push({ kind: "note", depth: 0, note });
   return rows;
 }
 
-/** One entry in a "move to…" menu: the root, then every folder in tree order. */
 interface FolderOption {
   id: string;
   label: string;
   depth: number;
-  /** Every folder on the path from the root to this one, this one included. */
   ancestry: readonly string[];
 }
 
@@ -328,8 +270,6 @@ function folderOptions(tree: Tree): FolderOption[] {
       const path = [...ancestry, node.folder.id];
       out.push({
         id: node.folder.id,
-        // Non-breaking spaces: a native <option> collapses ordinary ones, and
-        // the indent is the only thing that shows nesting inside a picker.
         label: `${"\u00a0\u00a0".repeat(depth)}${node.folder.name}`,
         depth,
         ancestry: path,
@@ -341,20 +281,6 @@ function folderOptions(tree: Tree): FolderOption[] {
   return out;
 }
 
-/* -------------------------------------------------------------------------
- * Rows
- * ---------------------------------------------------------------------- */
-
-/**
- * A folder row: disclosure chevron, a neutral container swatch, the name and
- * how many notes are inside (including subfolders — that is exactly what a
- * collapsed row hides).
- *
- * The swatch is `paper-container`, NOT `tint-note`. Kind tints carry kind
- * (design.md), and a folder is not a kind of thing you can read — keeping the
- * green tint exclusive to notes is what lets the column still read by kind with
- * every label stripped.
- */
 function FolderRow({
   folder,
   depth,
@@ -404,9 +330,6 @@ function FolderRow({
     );
   }
 
-  // A folder cannot be moved into itself or into anything beneath it — that is
-  // the cycle the server refuses with a 400. Filtering the picker means the UI
-  // never even offers the request; the server check is still the authority.
   const destinations = options.filter((o) => !o.ancestry.includes(folder.id));
 
   return (
@@ -455,8 +378,6 @@ function FolderRow({
             </button>
           </span>
         ) : (
-          // Always laid out, at 1280 and on a phone: Move and Delete are visible at rest (on a phone they take the
-          // row's second line, inside the card).
           <span className="flex shrink-0 items-center gap-4 max-[479px]:basis-full max-[479px]:justify-between max-[479px]:pl-16">
             <MoveSelect
               label={`Move ${folder.name} into another folder`}
@@ -493,14 +414,6 @@ function FolderRow({
   );
 }
 
-/**
- * One note row: a small `tint-note` glyph (design.md's kind-tint move, extended
- * to notes wherever they're represented outside the editor — the editor's own
- * sheet is document content and keeps its fixed paper tone), title, page count +
- * relative date. Hover/focus is the row's "active" state — a 2px accent rule on
- * `paper-raised`, matching the reader's contents list (`TocSidebar`) rather than
- * a media tile's hover-lift.
- */
 function NoteRow({
   note,
   depth,
@@ -562,11 +475,6 @@ function NoteRow({
   );
 }
 
-/* -------------------------------------------------------------------------
- * Shared row parts
- * ---------------------------------------------------------------------- */
-
-/** Depth indent, matching `LatexFileTree`'s 12px + 14px-per-level rhythm. */
 function indentFor(depth: number): { paddingLeft: string } {
   return { paddingLeft: `${12 + depth * 14}px` };
 }
@@ -600,16 +508,6 @@ function RowAction({
   );
 }
 
-/**
- * The "move to…" picker — a native `<select>` wearing `QuietSelect`'s control
- * styling but with a visually hidden label instead of a printed one: on a row
- * that already says what it is, a second "MOVE TO" caption would be noise. The
- * element stays native so keyboard, screen-reader and mobile picker behaviour
- * all come for free.
- *
- * The root is the empty-string option, because `<option value>` is a string and
- * `null` has no representation there; it is mapped back on the way out.
- */
 function MoveSelect({
   label,
   value,
@@ -647,11 +545,6 @@ function MoveSelect({
   );
 }
 
-/**
- * The one inline text input the tree uses, for both "new folder" and "rename" —
- * no modal and no `window.prompt`, which the design system has no say over.
- * Modelled on `LatexFileTree`'s `PathInput`.
- */
 function NameInput({
   label,
   initial,
@@ -716,11 +609,6 @@ function NameInput({
   );
 }
 
-/* -------------------------------------------------------------------------
- * Collapsed-folder memory
- * ---------------------------------------------------------------------- */
-
-/** Per-profile, because the tree is per-profile — see `use-notes.ts`'s keys. */
 const collapsedKey = (profileId: string | null) => `atrium.notes.collapsed.${profileId ?? "none"}`;
 
 function readCollapsed(profileId: string | null): ReadonlySet<string> {
@@ -729,31 +617,13 @@ function readCollapsed(profileId: string | null): ReadonlySet<string> {
     const parsed: unknown = raw ? JSON.parse(raw) : null;
     return new Set(Array.isArray(parsed) ? parsed.filter((v): v is string => typeof v === "string") : []);
   } catch {
-    // Private mode, blocked site data, or a corrupt value: an empty set means
-    // every folder is drawn open, which is the correct default anyway.
     return new Set();
   }
 }
 
-/**
- * Which folders the viewer has collapsed, remembered per profile in
- * `localStorage`.
- *
- * Stores only the folders deliberately CLOSED, so a folder that appears later
- * is never hidden behind a stale flag — the same choice `LatexFileTree` makes,
- * kept durable here because a notes tree is navigated across sessions rather
- * than within one editor sitting.
- *
- * `localStorage` and not the server on purpose (note folders rule 7): which
- * branches one person has folded shut on one device is a per-viewer
- * convenience, not shared state, and it must never be something a failed write
- * can break the page over — hence the try/catch on both sides.
- */
 function useCollapsedFolders(profileId: string | null): [ReadonlySet<string>, (id: string) => void] {
   const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(() => new Set());
 
-  // Re-read on a profile switch: the previous profile's folded branches say
-  // nothing about this one's tree, and their ids do not even exist in it.
   useEffect(() => {
     setCollapsed(readCollapsed(profileId));
   }, [profileId]);
@@ -778,11 +648,6 @@ function useCollapsedFolders(profileId: string | null): [ReadonlySet<string>, (i
   return [collapsed, toggle];
 }
 
-/* -------------------------------------------------------------------------
- * Glyphs + formatting
- * ---------------------------------------------------------------------- */
-
-/** Quiet notebook glyph for the row's `tint-note` swatch — 1.75 stroke, inline SVG. */
 function NoteGlyph() {
   return (
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.75} className="h-4.5 w-4.5" aria-hidden>
@@ -792,7 +657,6 @@ function NoteGlyph() {
   );
 }
 
-/** Folder glyph — same 1.75 stroke, on the neutral container swatch. */
 function FolderGlyph() {
   return (
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.75} className="h-4.5 w-4.5" aria-hidden>
@@ -801,8 +665,6 @@ function FolderGlyph() {
   );
 }
 
-/** Disclosure chevron. Rotates rather than swaps, and holds still under
- *  `prefers-reduced-motion` (design.md: motion always has a degraded path). */
 function Chevron({ open }: { open: boolean }) {
   return (
     <svg
@@ -828,9 +690,6 @@ function ChevronDown({ className }: { className?: string }) {
   );
 }
 
-/** Relative date for the list row (design.md wants "relative date", not an absolute
- * one) — falls back to an absolute short date past a week, where "N weeks ago"
- * stops being useful context. */
 function formatRelative(iso: string): string {
   const then = new Date(iso).getTime();
   const seconds = Math.max(0, (Date.now() - then) / 1000);

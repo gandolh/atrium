@@ -4,12 +4,6 @@ import { latexPdfDownloadUrl, latexSourceDownloadUrl } from "./latex-api";
 
 const ITEM = "block w-full cursor-default px-3 py-2 text-left text-sm outline-none";
 
-/**
- * Save a draft to the computer: its source as a zip, or the PDF of the last good compile.
- *
- * The PDF item is disabled, with the reason on its title, while the draft has never compiled. `beforeSource` runs
- * first for the source (the editor flushes its pending buffer so the zip holds what is on screen).
- */
 export function DownloadMenu({
   projectId,
   title,
@@ -18,7 +12,6 @@ export function DownloadMenu({
   triggerClassName,
 }: {
   projectId: string;
-  /** The draft's name, for the trigger's accessible label. */
   title: string;
   hasPdf: boolean;
   beforeSource?: () => Promise<unknown>;

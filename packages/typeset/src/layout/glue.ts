@@ -62,10 +62,6 @@ export function addNodeExtent(into: Extent, node: HNode | VNode, direction: "h" 
     into.shrink[node.shrinkOrder] += node.shrink;
     return;
   }
-  // Every other node is rigid along the list it sits in. A discretionary
-  // measures as its *unbroken* form (`naturalSize`'s contract); glue inside a
-  // discretionary's `no` list therefore contributes its natural size and no
-  // flex, which is what TeX's `replace_count` material does too.
   into.natural += naturalSize(node, direction);
 }
 
@@ -105,7 +101,6 @@ export function badness(shortfall: number, available: number): number {
   return b > INF_BAD ? INF_BAD : b;
 }
 
-/** The highest glue order with anything in it — TeX's `o` loop, §659. */
 function highestOrder(flex: readonly [number, number, number, number]): GlueOrder {
   if (flex[3] !== 0) return 3;
   if (flex[2] !== 0) return 2;
@@ -138,15 +133,10 @@ export function computeGlueSet(extent: Extent, target: number): GlueSetting {
     const order = highestOrder(extent.stretch);
     const available = extent.stretch[order];
     if (available === 0) {
-      // §659: nothing can grow, so the box keeps its natural size and simply
-      // fails to reach the target. `glue_sign` is `normal`, and the badness of
-      // stretching by anything with nothing available is `inf_bad` by §108.
       return { set: { ratio: 0, sign: 0, order: 0 }, badness: INF_BAD, overfull: 0 };
     }
     return {
       set: { ratio: excess / available, sign: 1, order },
-      // §660: an infinitely stretchable box is never underfull, however far it
-      // was stretched — `\hfill` is a statement of intent, not a shortfall.
       badness: order === 0 ? badness(excess, available) : 0,
       overfull: 0,
     };
@@ -157,18 +147,12 @@ export function computeGlueSet(extent: Extent, target: number): GlueSetting {
   const available = extent.shrink[order];
 
   if (available === 0) {
-    // Nothing shrinks: the content simply sticks out by the whole shortfall.
     return { set: { ratio: 0, sign: 0, order: 0 }, badness: INF_BAD, overfull: shortfall };
   }
   if (order > 0) {
-    // §664: infinite shrinkability absorbs any surplus, so the box is never
-    // overfull and its badness is zero.
     return { set: { ratio: shortfall / available, sign: -1, order }, badness: 0, overfull: 0 };
   }
   if (available < shortfall) {
-    // §664 exactly: glue is set to *full* shrink (`glue_set := 1.0`) and the
-    // surplus is reported as an overfull box. The line is still emitted — a
-    // visibly-too-long line that a human can see and fix beats a crash.
     return { set: { ratio: 1, sign: -1, order: 0 }, badness: INF_BAD, overfull: shortfall - available };
   }
   return {
@@ -228,7 +212,6 @@ export function hpack(content: HNode[], target: number | "natural"): PackReport 
       case "marker":
         break;
       case "disc": {
-        // The unbroken form is what sits in the box, so it is what contributes.
         const inner = hpack(node.no, "natural");
         if (inner.box.height > height) height = inner.box.height;
         if (inner.box.depth > depth) depth = inner.box.depth;

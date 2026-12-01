@@ -3,21 +3,17 @@ import type { ReactNode } from "react";
 
 import { cn } from "../../lib/cn";
 
-/** The app's one manager, so code outside React can raise a toast. */
 const manager = Toast.createToastManager();
 
 export interface NotifyOptions {
   title: ReactNode;
   description?: ReactNode;
   type?: "info" | "error";
-  /** Milliseconds before it closes; 0 keeps it until dismissed. An error always stays until dismissed. */
   timeout?: number;
   action?: { label: string; onClick: () => void };
-  /** Runs when the toast closes, whichever way: dismissed, timed out or closed by code. */
   onClose?: () => void;
 }
 
-/** Shows a toast and returns its id. An error stays until it is dismissed, and is announced at once. */
 export function notify({ title, description, type = "info", timeout, action, onClose }: NotifyOptions): string {
   return manager.add({
     title,
@@ -30,12 +26,10 @@ export function notify({ title, description, type = "info", timeout, action, onC
   });
 }
 
-/** Closes one toast by id. */
 export function dismiss(id: string): void {
   manager.close(id);
 }
 
-/** Wraps the app once: `<ToastHost>…</ToastHost>`. F6 moves keyboard focus into the toast region. */
 export function ToastHost({ children }: { children: ReactNode }) {
   return (
     <Toast.Provider toastManager={manager} limit={3}>

@@ -1,10 +1,5 @@
 import type { ReactNode } from "react";
 
-/**
- * The shell's places: where the rail (at 1280) and the bottom bar (on a phone) take you. Notes, LaTeX and the
- * Jukebox are peers of the library, not kinds (D33 g, D36), so they are places here. Browse catalogs is an action
- * on the rail, not a place.
- */
 export interface Place {
   to: "/" | "/notes" | "/latex" | "/jukebox";
   label: string;

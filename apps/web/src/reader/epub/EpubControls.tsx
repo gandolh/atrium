@@ -2,17 +2,6 @@ import type { ReactNode } from "react";
 
 import { ToolbarButton } from "../chrome";
 
-/**
- * EPUB-specific toolbar controls, split into the toolbar's two
- * semantic groups (2026-07-16 UI review, track C — the bar reads as
- * *navigation | view | position* instead of Home alone in a corner):
- *
- * - `EpubNavControls` → the LEFT cluster, beside Home: contents + search
- *   (moving around the book).
- * - `EpubViewControls` → the CENTER format-adaptive slot: the font/theme
- *   settings trigger (how the book looks). PDF fills the same slot with
- *   zoom/invert (`PdfViewControls`) — the shell (`ReaderToolbar`) is untouched.
- */
 export function EpubNavControls({
   onOpenToc,
   hasToc,
@@ -21,7 +10,6 @@ export function EpubNavControls({
 }: {
   onOpenToc: () => void;
   hasToc: boolean;
-  /** Whether the contents sidebar is currently docked open (button reads as pressed). */
   tocActive?: boolean;
   onOpenSearch: () => void;
 }) {
@@ -39,12 +27,7 @@ export function EpubNavControls({
   );
 }
 
-export function EpubViewControls({
-  settingsTrigger,
-}: {
-  /** The settings popover trigger (font/family/spacing/margins + theme). */
-  settingsTrigger: ReactNode;
-}) {
+export function EpubViewControls({ settingsTrigger }: { settingsTrigger: ReactNode }) {
   return <div className="flex items-center gap-1">{settingsTrigger}</div>;
 }
 

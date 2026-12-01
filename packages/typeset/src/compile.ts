@@ -1,8 +1,5 @@
 import type { Diagnostic } from "@ebook-reader/shared";
 import type { FontProvider } from "./font/handle.ts";
-// Type-only, and load-bearing that it stays so: `math/bridge.ts` keeps MathJax
-// behind a dynamic `import()` so this module's static graph never pulls ~70 MB
-// into a caller that never sets a formula.
 import type { MathRenderer } from "./math/index.ts";
 import type { Page } from "./layout/page.ts";
 import { buildPages } from "./layout/page.ts";
@@ -207,11 +204,6 @@ export function compile(
   }
 }
 
-/**
- * The pipeline, in the order it runs: decode, build the document model, lay it
- * out, break it into pages, emit a PDF. Everything that can go wrong becomes a
- * diagnostic; `compile()`'s `catch` above exists only for engine bugs.
- */
 function compileProject(
   files: Record<string, Uint8Array>,
   entrypoint: string,
@@ -235,9 +227,6 @@ function compileProject(
 
   const fonts = opts.fonts;
   if (fonts === null) {
-    // The engine performs no I/O (D38), so it cannot go and find a face: a
-    // caller that wants type must hand one over. Substituting something built
-    // in would produce a document set in the wrong font with nothing to say so.
     diagnostics.push(
       error(
         "missing-font",
@@ -248,26 +237,9 @@ function compileProject(
     return { pdf: null, pages: [], diagnostics, stats: { pages: 0, steps: build.steps, bytes: 0 } };
   }
 
-  // Layout gets whatever the document layer left of the budget, so the ceiling
-  // is on the compile as a whole rather than per stage.
   const budget = createBudget(Math.max(0, opts.stepBudget - build.steps), opts.signal);
-  // `Budget.reported` is documented as latched across stages so that one runaway
-  // produces one diagnostic — but this is a *new* Budget, so the latch resets
-  // here. When the document layer is what exhausted the budget it has already
-  // reported, and this stage then starts with ~0 steps and trips on its very
-  // first `spend()`, reporting the same stop twice. Carry the latch across.
-  //
-  // Derived from the counters, NOT by looking for an existing `budget-exceeded`
-  // diagnostic. Sniffing the code was the first attempt and it was wrong: other
-  // failures carry that code too, and any of them would have latched the flag
-  // and swallowed a *genuine* layout exhaustion entirely — a silently truncated
-  // document with nothing saying why, which is the exact opposite of D38.
-  // `steps` and `aborted` say what actually happened and cannot collide.
   budget.reported = build.steps >= opts.stepBudget || (opts.signal !== null && opts.signal.aborted);
   const design = documentDesign(build.document, entrypoint, diagnostics);
-  // One shaper for the whole compile, reused across every layout pass: line
-  // breaking re-measures constantly, the font layer has no cache, and a second
-  // pass re-shapes almost exactly the same words as the first.
   const shaper = createShaper();
 
   const laid = layoutDocument(build, design, fonts, shaper, budget, entrypoint, opts, files);
@@ -294,8 +266,6 @@ function compileProject(
   const rendered = renderPdf(laid.pages, {
     file: entrypoint,
     maxOutputBytes: opts.maxOutputBytes,
-    // No `creationDate`: a clock read here would make the bytes differ between
-    // two compiles of the same source, and the tests assert on those bytes.
   });
   for (const d of rendered.diagnostics) diagnostics.push(d);
   stats.bytes = rendered.pdf?.length ?? 0;
@@ -308,14 +278,6 @@ function compileProject(
   };
 }
 
-/**
- * How many times the document may be laid out. Two is the normal answer and the
- * cycle LaTeX documents with its `.aux` file; the third exists because filling
- * a `\pageref` in changes how wide that reference prints, which can move the
- * line it sits on to another page and therefore change the very number that was
- * filled in. A run that is still moving after three passes is reported rather
- * than iterated on — TeX itself just tells you to re-run.
- */
 const MAX_LAYOUT_PASSES = 3;
 
 interface LaidOutDocument {
@@ -323,24 +285,6 @@ interface LaidOutDocument {
   diagnostics: Diagnostic[];
 }
 
-/**
- * The two-pass cycle.
- *
- * 1. Lay the whole document out. Every `\pageref` and every table-of-contents
- *    entry prints `??`, because no page numbers exist yet.
- * 2. Collect `marker name → page` from where the layout's `Marker` nodes landed.
- * 3. Hand that to `resolvePageNumbers`, which rewrites `ReferenceInline.text`
- *    in place.
- * 4. Lay out again, now reading the rewritten text.
- *
- * The loop stops as soon as a pass produces the same page numbers it was given,
- * which is the fixed point that makes the output self-consistent. A document
- * with no markers at all reaches it after one pass and is never laid out twice.
- *
- * Diagnostics are taken from the **final** pass only. Every pass produces the
- * same overfull boxes, and reporting each one two or three times would say
- * something false about the document.
- */
 function layoutDocument(
   build: BuildResult,
   design: PageDesign,
@@ -349,7 +293,6 @@ function layoutDocument(
   budget: Budget,
   entrypoint: string,
   opts: ResolvedCompileOptions,
-  /** The project's bytes, undecoded — `\includegraphics` resolves against these. */
   files: Record<string, Uint8Array>,
 ): LaidOutDocument {
   let known: ReadonlyMap<string, number> = new Map();
@@ -359,11 +302,6 @@ function layoutDocument(
 
   for (let pass = 1; pass <= MAX_LAYOUT_PASSES; pass++) {
     const passDiagnostics: Diagnostic[] = [];
-    // `files` reaches layout because an image is an input like any other (D38):
-    // `\includegraphics` resolves its name against this map and nothing else.
-    // `opts.math` is `null` for every caller that sets no mathematics, and the
-    // layout context carries it exactly as it carries `files`: an input the
-    // engine was handed, never one it went and found.
     const ctx = createLayoutContext(
       design,
       fonts,
@@ -379,8 +317,6 @@ function layoutDocument(
     const built = buildPages(list, {
       design,
       footnotes: ctx.footnotes,
-      // The float queue's input. Keyed by the marker
-      // `vlist.ts` left where each float was written, in document order.
       floats: ctx.floats,
       fonts,
       shaper,
@@ -396,12 +332,6 @@ function layoutDocument(
       break;
     }
     known = built.markerPages;
-    // Bail BEFORE resolving references. A stopped budget means layout never
-    // reached the end of the document, so `markerPages` is truncated — and
-    // resolving against it reports every label in the unreached tail as "never
-    // placed on a page", which is an invented error about a perfectly good
-    // label. The compile has already failed; inventing extra causes makes the
-    // diagnostic list actively misleading about why.
     if (budget.stopped) break;
     referenceDiagnostics = build.resolvePageNumbers(known);
   }
@@ -425,28 +355,6 @@ function samePages(a: ReadonlyMap<string, number>, b: ReadonlyMap<string, number
   return true;
 }
 
-// --- decoding ---------------------------------------------------------------
-
-/**
- * Project bytes as text.
- *
- * `buildDocument` wants `Record<string, string>`; `compile()` is handed
- * `Record<string, Uint8Array>`. Bridging the two needs a UTF-8 decoder, and
- * `src/` has none: it compiles with `"types": []` and the ES2022 lib alone, so
- * `TextDecoder` — a DOM/Node global, not an ECMAScript one — is not in scope,
- * which is the same wall that keeps `node:fs` out (D38).
- *
- * Threading a decoder in through `CompileOptions` was the alternative. It is
- * rejected because it would make *decoding* a caller's responsibility: two
- * callers could hand over decoders that disagree about malformed input, and the
- * engine's output would then depend on its embedding rather than on its input.
- * Thirty lines of UTF-8 is a small price for a compile that is a pure function
- * of `files` on every host.
- *
- * Malformed input is not an error. A stray byte becomes U+FFFD and the rest of
- * the file still compiles, which is what `TextDecoder` does in its default
- * non-fatal mode and what a person editing a file in the wrong encoding needs.
- */
 function decodeFiles(files: Record<string, Uint8Array>): Record<string, string> {
   const out: Record<string, string> = {};
   for (const path of Object.keys(files)) out[path] = decodeUtf8(files[path] as Uint8Array);
@@ -454,7 +362,6 @@ function decodeFiles(files: Record<string, Uint8Array>): Record<string, string> 
 }
 
 const REPLACEMENT = 0xfffd;
-/** Emitted in blocks so a large file does not build one enormous argument list. */
 const DECODE_CHUNK = 4096;
 
 export function decodeUtf8(bytes: Uint8Array): string {
@@ -473,8 +380,6 @@ export function decodeUtf8(bytes: Uint8Array): string {
     }
   };
 
-  // A byte-order mark is metadata, not text: leaving it in would put an
-  // invisible character in front of `\documentclass`.
   let i = bytes.length >= 3 && bytes[0] === 0xef && bytes[1] === 0xbb && bytes[2] === 0xbf ? 3 : 0;
 
   while (i < bytes.length) {
@@ -484,9 +389,6 @@ export function decodeUtf8(bytes: Uint8Array): string {
       i += 1;
       continue;
     }
-    // Length and the smallest value the sequence is allowed to encode, so an
-    // overlong form (the classic `\xC0\xAF` "/" smuggle) is rejected rather
-    // than decoded.
     let length: number;
     let code: number;
     let lowest: number;
@@ -513,8 +415,6 @@ export function decodeUtf8(bytes: Uint8Array): string {
       const b = bytes[i + k];
       if (b === undefined || (b & 0xc0) !== 0x80) {
         valid = false;
-        // Resynchronise at the offending byte rather than past it, so a
-        // truncated sequence followed by valid text loses only the sequence.
         i += k;
         break;
       }
@@ -524,7 +424,6 @@ export function decodeUtf8(bytes: Uint8Array): string {
       emit(REPLACEMENT);
       continue;
     }
-    // Surrogates are not scalar values, and nothing above U+10FFFF exists.
     if (code < lowest || code > 0x10ffff || (code >= 0xd800 && code <= 0xdfff)) {
       emit(REPLACEMENT);
       i += length;

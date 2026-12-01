@@ -3,11 +3,6 @@ import { join } from "node:path";
 
 import { apiJson, AREAS, NOW, test, type ThemePick } from "./fixtures";
 
-/**
- * Screenshots of every screen, for comparing a build against the board's comps. Off unless `SHOTS_DIR` names a folder
- * (outside git): `SHOTS_DIR=<dir> npx playwright test shots --workers=2`. One file per screen, theme and width,
- * named `<screen>-<theme>-<width>.png`, with the clock frozen at `NOW`.
- */
 const dir = process.env.SHOTS_DIR ?? "";
 const THEMES: readonly ThemePick[] = ["light", "sepia", "dark"];
 const WIDTHS = [

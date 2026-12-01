@@ -1,6 +1,6 @@
 ---
 summary: Dated snapshot (2026-11-02) of Atrium, per area — the media library (books, music, video) and its readers, Notes, the LaTeX editor on its own typesetting engine, profiles, accounts (local plus "Sign in with Ward", in production since 2026-10-13), the Jukebox, the two improvement sweeps (done 2026-10-03 and 2026-10-27), the metadata lookup (2026-10-28); what is deployed, what the owner still owes, and where the older history lives. The web app wears the "Rail and reading table" redesign (D63, 2026-11-13): a rail and bottom bar shell, stronger tints, sentence-case labels; it needs the web deploy.
-updated: 2026-11-30
+updated: 2026-12-01
 ---
 
 # Status — 2026-11-02
@@ -83,6 +83,7 @@ numbering restarted at 01 on 2026-11-02 (see [`../log.md`](../log.md),
   `base-ui`, `motion` and `zod` are their own chunks, and the entry chunk is 291 kB (was 1,080 kB). Needs the web deploy
   (`node cli.ts atrium deploy`); the API is unchanged ([performance.md](performance.md)).
 - **Docs site** (2026-10-19). Docusaurus at `/atrium/docs`, same URLs.
+- **AI tells in the UI text and look** (2026-12-01, brief 16, research only). 63 word findings (41 Change, 5 Owner, 17 Keep) and 15 look findings (8 Change, 7 Keep); the Change rows wait in [the todo](../todos/unslop-the-ui.md) for the owner's go ([ai-tells.md](ai-tells.md)).
 
 ## Next (owner)
 

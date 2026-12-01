@@ -11,6 +11,7 @@ import { useActiveProfileId } from "../lib/auth";
 import { ReaderChunkErrorBoundary } from "../reader/ReaderChunkErrorBoundary";
 import { useApplyTheme, useResolvedTheme, type ResolvedTheme } from "../reader/chrome/use-apply-theme";
 import { CompileButton } from "./CompileButton";
+import { DownloadMenu } from "./DownloadMenu";
 import { latexErrorMessage } from "./latex-api";
 import { LatexFileTree } from "./LatexFileTree";
 import { basename, formatBytes, isTextPath } from "./latex-paths";
@@ -618,6 +619,14 @@ export function LatexEditor({ id }: { id: string }) {
             cancelling={cancelCompile.isPending}
             onCompile={onCompile}
             onCancel={onCancelCompile}
+          />
+
+          <DownloadMenu
+            projectId={id}
+            title={title.trim() || "Untitled project"}
+            hasPdf={Boolean(pdf.data)}
+            beforeSource={flush}
+            triggerClassName="shrink-0 rounded-card border border-line-soft px-3 py-1.5 font-ui text-sm font-medium text-ink-variant transition hover:text-ink focus-visible:outline-2 focus-visible:outline-accent"
           />
 
           <PublishDialog

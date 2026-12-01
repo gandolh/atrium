@@ -11,6 +11,7 @@ import {
   updateProgressSchema,
   type FileType,
 } from "@ebook-reader/shared";
+import { attachmentDisposition } from "../../lib/content-disposition.js";
 import { coverOwnerId, coverPathFor, filePathFor, versionPdfPathFor } from "../../lib/paths.js";
 import { getDocumentVersion } from "../../db/latex-store.js";
 import { getProfile, getProfileProgress, upsertProfileProgress } from "../../db/profiles-store.js";
@@ -167,7 +168,7 @@ export const libraryRoutes: FastifyPluginAsyncZod = async (app) => {
   // change, and both change together.
   app.get(
     "/library/:id/file",
-    { schema: { params: idParams, querystring: z.object({ version: oneString }) } },
+    { schema: { params: idParams, querystring: z.object({ version: oneString, download: oneString }) } },
     async (request, reply) => {
       const { id } = request.params;
       const row = await getBook(id);
@@ -203,7 +204,16 @@ export const libraryRoutes: FastifyPluginAsyncZod = async (app) => {
 
       // A version is always a PDF — publishing produces nothing else.
       const contentType = version ? CONTENT_TYPE.pdf : CONTENT_TYPE[row.format];
-      const disposition = `inline; filename="${version ? `${version.id}.pdf` : `${id}.${row.format}`}"`;
+      // `?download=1` is the Download action: the same bytes, saved under the item's title (plus the author for a
+      // book) instead of shown. A version downloads as the PDF it is.
+      const disposition =
+        request.query.download === "1"
+          ? attachmentDisposition(
+              row.kind === "book" && row.author ? `${row.title} - ${row.author}` : row.title,
+              version ? "pdf" : row.format,
+              "download",
+            )
+          : `inline; filename="${version ? `${version.id}.pdf` : `${id}.${row.format}`}"`;
 
       // Total size from disk — needed for Content-Range and to clamp the range.
       // We never read the whole file into memory: `createReadStream({start,end})`

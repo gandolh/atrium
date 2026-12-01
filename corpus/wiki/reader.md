@@ -1,6 +1,6 @@
 ---
 summary: The reader experience — PDF + EPUB renderers sharing one Kindle-style frame: nav, TOC, search, themes, progress rail, resume, a paged⇄scroll mode toggle, and a shared running header.
-updated: 2026-11-02
+updated: 2026-11-30
 ---
 
 # Reader
@@ -17,7 +17,8 @@ route's hydrate hook streams `GET /library/:id/file` behind an opening screen
 while reading progress `PATCH`es back. Detection is still by extension/MIME
 (D13), and **both formats open the reader directly** — EPUB→PDF export is a
 secondary "Download as PDF" action in the EPUB toolbar (see
-[conversion.md](conversion.md)).
+[conversion.md](conversion.md)). Saving the file itself is the card menu's **Download** (2026-11-30): the same
+route with `?download=1`, which only switches the disposition to `attachment`, named from the title and author.
 
 ## The reading surface
 The page is the interface (PRODUCT.md). EPUB renders as a **single centered,

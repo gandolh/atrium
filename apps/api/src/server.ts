@@ -28,6 +28,7 @@ import {
   sweepOrphanThumbnails,
 } from "./features/library/index.js";
 import { cancelAllLatexCompiles } from "./features/latex/index.js";
+import { startCatalogRefresh, stopCatalogRefresh } from "./features/catalog/index.js";
 import { createWardClient, wardClientOptionsFromEnv } from "../vendor/ward/ward-auth.js";
 
 /**
@@ -166,6 +167,10 @@ async function start(): Promise<void> {
     void sweepOrphanThumbnails(app.log).catch((err) => {
       app.log.error({ err }, "orphan thumbnail sweep failed");
     });
+    // Discover's own copy of the Gutenberg catalog (D64): opened now, imported
+    // in the background when it is missing or a week old, then checked hourly.
+    // A failed import is logged and never stops the API.
+    startCatalogRefresh(app.log);
     // `initDatabase` reaps rows left `running` by a process that died
     // mid-conversion; this reclaims the disk those same jobs were using. The
     // converted book's id never outlived the process, so the output is named
@@ -216,6 +221,8 @@ closeWithGrace({ delay: SHUTDOWN_DELAY_MS, logger: app.log }, async ({ signal, e
   // thread dies with the process regardless.
   const compiles = cancelAllLatexCompiles();
   if (compiles > 0) app.log.info({ signal, compiles }, "cancelled LaTeX compiles on shutdown");
+  // An import in flight is aborted and its partial file deleted; the copy on disk stays.
+  await stopCatalogRefresh();
   await app.close();
   // Last, so nothing above can find the pool already destroyed.
   await closeDatabase();

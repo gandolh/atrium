@@ -190,8 +190,8 @@ export function Discover() {
       <section aria-label="Catalog results" className="flex flex-col gap-5">
         <div className="flex items-baseline gap-3">
           <h2 className="font-display text-2xl font-semibold text-ink">{heading}</h2>
-          {/* Gutendex round-trips can take several seconds; without a signal the
-              held-over previous results read as "search is broken". */}
+          {/* A page change can take a moment; without a signal the held-over
+              previous results read as "search is broken". */}
           {catalog.isFetching && !catalog.isLoading && (
             <span role="status" className="font-ui text-sm text-ink-variant motion-safe:animate-pulse">
               Searching…
@@ -203,8 +203,8 @@ export function Discover() {
           <CatalogSkeleton />
         ) : catalog.isError ? (
           <ErrorState
-            title="Couldn't reach Project Gutenberg"
-            body="The catalog may be temporarily unavailable. Please try again."
+            title="Couldn't search the catalog"
+            body="Atrium keeps its own copy of the Project Gutenberg catalog, and right after a restart it may still be importing it. Try again in a minute."
             onRetry={() => void catalog.refetch()}
           />
         ) : catalog.data ? (
@@ -246,7 +246,7 @@ function CatalogResults({
   return (
     <>
       {/* Dim the held-over results while a new query is in flight so the page
-          visibly reacts to a search (Gutendex can take seconds). */}
+          visibly reacts to a search. */}
       <div
         className={`grid grid-cols-2 gap-x-6 gap-y-8 transition-opacity sm:grid-cols-3 lg:grid-cols-5 ${
           loadingMore ? "opacity-50" : ""

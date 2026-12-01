@@ -1,6 +1,6 @@
 ---
 summary: Dated snapshot (2026-11-02) of Atrium, per area — the media library (books, music, video) and its readers, Notes, the LaTeX editor on its own typesetting engine, profiles, accounts (local plus "Sign in with Ward", in production since 2026-10-13), the Jukebox, the two improvement sweeps (done 2026-10-03 and 2026-10-27), the metadata lookup (2026-10-28); what is deployed, what the owner still owes, and where the older history lives. The web app wears the "Rail and reading table" redesign (D63, 2026-11-13): a rail and bottom bar shell, stronger tints, sentence-case labels; it needs the web deploy.
-updated: 2026-11-26
+updated: 2026-11-30
 ---
 
 # Status — 2026-11-02
@@ -71,6 +71,14 @@ numbering restarted at 01 on 2026-11-02 (see [`../log.md`](../log.md),
   every small page take the new tokens. Playwright checks (focus ring, reduced motion, 390 overflow, the
   theme group, the page-turn swipe) and `npm run check:contrast` cover it. Web deploy only; the API is
   unchanged.
+- **Discover** (2026-11-30, D64). Searches Atrium's own copy of the Gutenberg catalog
+  (`catalog.db`, FTS5), imported from the PGLAF mirror at start and weekly, with download counts
+  for Popular monthly; Gutendex, which answered the box with a Cloudflare challenge, is gone.
+  Adding a book downloads from the mirror, then gutenberg.org. Needs the API and web deploy
+  (`node cli.ts atrium all`); the first start imports the catalog ([discover.md](discover.md)).
+- **Downloads** (2026-11-30). A library card's menu and the LaTeX editor and list can save to the computer: the item's
+  file named from its title, a draft's source as a `.zip`, its last PDF ([latex.md](latex.md)). Needs the API and web
+  deploy (`node cli.ts atrium all`).
 - **The web build** (2026-11-26). `npm run build` prints no warning: routes other than the library home are lazy, `react`,
   `base-ui`, `motion` and `zod` are their own chunks, and the entry chunk is 291 kB (was 1,080 kB). Needs the web deploy
   (`node cli.ts atrium deploy`); the API is unchanged ([performance.md](performance.md)).

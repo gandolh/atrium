@@ -65,7 +65,14 @@
       "rule": 6,
       "path": "apps/api/src/features/latex/routes.ts",
       "match": "GET /latex/:id/pdf",
-      "reason": "Sends the draft PDF: a binary reply has no response schema (Q53). It declares its params."
+      "reason": "Sends the draft PDF: a binary reply has no response schema (Q53). It declares its params and query."
+    },
+    {
+      "check": "structure",
+      "rule": 6,
+      "path": "apps/api/src/features/latex/routes.ts",
+      "match": "GET /latex/:id/source.zip",
+      "reason": "Sends the draft's tree as a zip: a binary reply has no response schema (Q53). It declares its params."
     },
     {
       "check": "house-style",

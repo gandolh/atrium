@@ -3,7 +3,8 @@ import { motion } from "motion/react";
 import { lookupSourceForKind, type LibraryBook, type MediaKind } from "@ebook-reader/shared";
 
 import { Menu, MenuGroup, MenuGroupLabel, MenuItem, MenuPopup, MenuTrigger } from "../components/ui/Menu";
-import { coverUrl } from "../lib/library-api";
+import { coverUrl, downloadUrl } from "../lib/library-api";
+import { saveDownload } from "../lib/save-download";
 import { coverLayoutId } from "../lib/cover-layout-id";
 import { useMotionTransition } from "../lib/motion";
 import { formatTime } from "../player/format-time";
@@ -253,6 +254,17 @@ export function CoverCard({
                 {lookupDisabled ? "Look up (requires connection)" : "Look up…"}
               </MenuItem>
             )}
+            {/* Saves the stored file as it is, named from the title. Needs the network, like Look up. */}
+            <MenuItem
+              disabled={lookupDisabled}
+              onClick={() => saveDownload(downloadUrl(book.id))}
+              title={lookupDisabled ? "Downloading requires a connection" : undefined}
+              className={`block w-full cursor-default px-3 py-2 text-left text-sm outline-none ${
+                lookupDisabled ? "cursor-not-allowed text-ink-variant" : "text-ink data-[highlighted]:bg-paper-low"
+              }`}
+            >
+              {lookupDisabled ? "Download (requires connection)" : "Download"}
+            </MenuItem>
             {/* The Jukebox page: queue a song on the Discord bot. One Player is one
                     item; several are listed by guild name under a caption. */}
             {discordPlayers.length === 1 && (

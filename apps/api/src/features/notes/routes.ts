@@ -13,7 +13,8 @@ import {
   updateNoteSchema,
 } from "@ebook-reader/shared";
 import { NOTE_MAX_BYTES } from "../../config.js";
-import { pdfFilename, renderNotePdf } from "./note-pdf.service.js";
+import { attachmentDisposition } from "../../lib/content-disposition.js";
+import { renderNotePdf } from "./note-pdf.service.js";
 import { toFolder, toNote, toSummary } from "./mapper.js";
 import {
   canonicalNote,
@@ -100,13 +101,9 @@ export const notesRoutes: FastifyPluginAsyncZod = async (app) => {
     if (!row) return reply.status(404).send({ error: "NOT_FOUND" });
     const note = canonicalNote(row);
     const bytes = await renderNotePdf(note.title, note.pages);
-    const ascii = pdfFilename(note.title);
     return reply
       .header("Content-Type", "application/pdf")
-      .header(
-        "Content-Disposition",
-        `attachment; filename="${ascii}"; filename*=UTF-8''${encodeURIComponent(`${note.title || "note"}.pdf`)}`,
-      )
+      .header("Content-Disposition", attachmentDisposition(note.title, "pdf", "note"))
       .send(Buffer.from(bytes));
   });
 

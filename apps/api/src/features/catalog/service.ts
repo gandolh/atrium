@@ -7,19 +7,14 @@ import { coverPathFor, filePathFor } from "../../lib/paths.js";
 import { extractMeta } from "../library/index.js";
 import { insertBook } from "../../db/library-store.js";
 import type { NewBookRow } from "../../db/library-types.js";
-import {
-  OverCapError,
-  cacheGet,
-  cacheKey,
-  cacheSet,
-  downloadCapped,
-  fetchCatalog,
-  resolveGutenbergBook,
-} from "./gutendex.service.js";
+import { toCatalogBook } from "./mapper.js";
+import { liveCatalog } from "./refresh.service.js";
+import { OverCapError, SourcesFailedError, downloadEpub, type SourceOptions } from "./sources.service.js";
+import type { CatalogOrder, CatalogStore } from "./store.js";
 
 /**
- * Catalog rules: the cached search, and the import that turns a
- * Gutenberg book into an ordinary library row.
+ * Catalog rules: the search over Atrium's own copy of the Gutenberg catalog,
+ * and the import that turns a Gutenberg book into an ordinary library row.
  *
  * The import deliberately runs the **same** extract→store pipeline the upload
  * route uses. A catalog book is not a special kind of book — it is a book with
@@ -29,62 +24,106 @@ import {
  * point.
  */
 
-export type SearchResult =
-  { ok: true; data: CatalogSearchResponse; cached: boolean } | { ok: false; reason: "UPSTREAM"; cause: unknown };
+/** Results a page, as the catalog has always paged them. */
+const PAGE_SIZE = 32;
+
+export type SearchResult = { ok: true; data: CatalogSearchResponse } | { ok: false; reason: "NOT_READY" };
 
 export type ImportResult =
   | { ok: true; row: NewBookRow }
   | { ok: false; reason: "NOT_FOUND" }
   | { ok: false; reason: "NO_EPUB" }
   | { ok: false; reason: "TOO_LARGE" }
-  | { ok: false; reason: "RESOLVE_FAILED"; cause: unknown }
   | { ok: false; reason: "DOWNLOAD_FAILED"; cause: unknown };
 
-/** Search the catalog, serving a repeat query from the TTL cache. */
-export async function searchCatalog(params: CatalogSearchParams): Promise<SearchResult> {
-  const key = cacheKey(params);
-  const cached = cacheGet(key);
-  if (cached) return { ok: true, data: cached, cached: true };
+/** The words of a query, as the search index splits them: runs of letters and digits, in any script. */
+const words = (text: string | undefined) => text?.match(/[\p{L}\p{N}]+/gu) ?? [];
 
-  try {
-    const data = await fetchCatalog(params);
-    cacheSet(key, data);
-    return { ok: true, data, cached: false };
-  } catch (cause) {
-    return { ok: false, reason: "UPSTREAM", cause };
+/**
+ * The order a `sort` asks for. Popular is the most downloaded first; until
+ * the first count import has finished there are no counts to sort by, so it
+ * shows the newest books instead.
+ */
+function orderFor(sort: CatalogSearchParams["sort"], store: CatalogStore): CatalogOrder {
+  switch (sort) {
+    case "ascending":
+      return "oldest";
+    case "descending":
+      return "newest";
+    case "popular":
+    case undefined:
+      return store.countsImportedAt() === null ? "newest" : "downloads";
   }
 }
 
 /**
- * Resolve, download and store one Gutenberg book, returning the inserted row.
- *
- * Four upstream failures, all of them ordinary answers rather than bugs: no
- * such book, no EPUB edition, an EPUB over the upload cap, and the network. The
- * caller maps each to its status code.
+ * Search the copy: `q` matches the starts of words in titles and authors'
+ * names, `topic` a phrase in subjects and bookshelves, `languages` any of a
+ * comma-separated list. `NOT_READY` until the first import has finished.
  */
-export async function importGutenbergBook(gutenbergId: number, log: FastifyBaseLogger): Promise<ImportResult> {
-  // 1. Resolve metadata + the EPUB URL via Gutendex.
-  let resolved;
-  try {
-    resolved = await resolveGutenbergBook(gutenbergId);
-  } catch (cause) {
-    return { ok: false, reason: "RESOLVE_FAILED", cause };
+export function searchCatalog(params: CatalogSearchParams, store = liveCatalog()): SearchResult {
+  if (store === null) return { ok: false, reason: "NOT_READY" };
+  const page = params.page ?? 1;
+  const query = words(params.q);
+  // A query with no word in it matches nothing, rather than everything.
+  if (params.q !== undefined && query.length === 0) {
+    return { ok: true, data: { results: [], count: 0, nextPage: null } };
   }
-  if (!resolved) return { ok: false, reason: "NOT_FOUND" };
-  if (!resolved.epubUrl) return { ok: false, reason: "NO_EPUB" };
-  const { book, epubUrl } = resolved;
+  const { rows, count } = store.search({
+    words: query,
+    topic: words(params.topic),
+    languages: (params.languages ?? "")
+      .split(",")
+      .map((code) => code.trim().toLowerCase())
+      .filter((code) => code !== ""),
+    order: orderFor(params.sort, store),
+    limit: PAGE_SIZE,
+    offset: (page - 1) * PAGE_SIZE,
+  });
+  return {
+    ok: true,
+    data: {
+      results: rows.map(toCatalogBook),
+      count,
+      nextPage: page * PAGE_SIZE < count ? page + 1 : null,
+    },
+  };
+}
 
-  // 2. Download the EPUB (the one gutenberg.org request per the robot policy;
-  //    size-capped at the upload limit, so memory stays bounded).
+/**
+ * Download and store one Gutenberg book, returning the inserted row.
+ *
+ * The copy says whether the book exists and has an EPUB; without a copy (the
+ * first import still running) the download decides. Four outcomes are
+ * ordinary answers rather than bugs: no such book, no EPUB edition, an EPUB
+ * over the upload cap, and no source that serves it. The caller maps each to
+ * its status code.
+ */
+export async function importGutenbergBook(
+  gutenbergId: number,
+  log: FastifyBaseLogger,
+  options: SourceOptions = {},
+): Promise<ImportResult> {
+  const store = liveCatalog();
+  const book = store?.get(gutenbergId);
+  if (store !== null && book === undefined) return { ok: false, reason: "NOT_FOUND" };
+  if (book !== undefined && book.type !== "Text") return { ok: false, reason: "NO_EPUB" };
+  const title = book?.title ?? `Project Gutenberg #${gutenbergId}`;
+
+  // 1. Download the EPUB from the first source that serves it, size-capped at
+  //    the upload limit so memory stays bounded.
   let bytes: Buffer;
   try {
-    bytes = await downloadCapped(epubUrl, MAX_UPLOAD_BYTES);
+    bytes = await downloadEpub(gutenbergId, MAX_UPLOAD_BYTES, options);
   } catch (cause) {
     if (cause instanceof OverCapError) return { ok: false, reason: "TOO_LARGE" };
+    if (cause instanceof SourcesFailedError && cause.notFound) {
+      return { ok: false, reason: book === undefined ? "NOT_FOUND" : "NO_EPUB" };
+    }
     return { ok: false, reason: "DOWNLOAD_FAILED", cause };
   }
 
-  // 3. Run the EXISTING extract→store pipeline (mirrors the upload route).
+  // 2. Run the EXISTING extract→store pipeline (mirrors the upload route).
   const id = randomUUID();
   const format = "epub" as const;
   await mkdir(LIBRARY_FILES_DIR, { recursive: true });
@@ -99,21 +138,21 @@ export async function importGutenbergBook(gutenbergId: number, log: FastifyBaseL
 
     let meta;
     try {
-      meta = await extractMeta(bytes, format, `${book.title}.epub`);
+      meta = await extractMeta(bytes, format, `${title}.epub`);
       if (meta.cover) {
         await mkdir(THUMBNAILS_DIR, { recursive: true });
         await writeFile(coverPathFor(id), meta.cover);
       }
     } catch (err) {
-      // A book with no cover is still a book. Fall back to what Gutendex already
-      // told us rather than failing an import over a thumbnail.
+      // A book with no cover is still a book. Fall back to what the catalog
+      // copy already says rather than failing an import over a thumbnail.
       log.warn({ err }, "cover/metadata extraction failed for import");
       meta = {
-        title: book.title,
-        author: book.authors[0] ?? null,
+        title,
+        author: book?.authors[0] ?? null,
         series: null,
         seriesIndex: null,
-        subjects: book.subjects,
+        subjects: book?.subjects ?? [],
         cover: null,
       };
     }

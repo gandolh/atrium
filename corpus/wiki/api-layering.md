@@ -1,6 +1,6 @@
 ---
 summary: How apps/api is organised (the house code structure since 2026-11-12, D62) — server.ts and app.ts, config.ts, plugins/, features/<name>/ used through their index, the stores in db/, zod route schemas through the type provider, what routes/service/store may do, the tagged-union outcome convention, profile scoping in SQL, the error bodies, Knex migrations, and the test harness.
-updated: 2026-11-12
+updated: 2026-11-30
 ---
 
 # API layering (`apps/api/src`)
@@ -29,7 +29,7 @@ src/
     health/       GET /health
     profiles/     routes · service · mapper
     library/      routes · service · mapper + extract · calibre · convert · maintenance services
-    catalog/      routes · service · gutendex service
+    catalog/      routes · service · store · mapper · refresh · sources services + catalog-csv · download-counts
     notes/        routes · service · store · folders-store · mapper · note-pdf service
     latex/        routes · service · compile service · latex-paths · latex-worker · project-tree service
     jukebox/      routes · service · store · mapper · types
@@ -57,11 +57,13 @@ and multipart routes declare their inputs only, each recorded in
 `scripts/conventions.json`.
 
 **Outbound calls** go through a module's own client, never from the browser:
-`catalog/gutendex.service.ts` (2026-07-16) and `lookup/` (the metadata lookup of 2026-10-28, D59: Look
+`catalog/sources.service.ts` (Gutenberg's feeds and EPUBs, the PGLAF mirror then
+gutenberg.org; since 2026-11-30 the search itself runs on a local copy, D64,
+[discover.md](discover.md)) and `lookup/` (the metadata lookup of 2026-10-28, D59: Look
 up on request, MusicBrainz and the Cover Art Archive for music, Open Library
-for books). Each sets a timeout and a descriptive `User-Agent`, caches in
-memory, and turns an unreachable source into a tagged `UPSTREAM` outcome the
-route answers as a 502 naming it. MusicBrainz requests pass one
+for books). Each sets a timeout and a descriptive `User-Agent` and turns an
+unreachable source into a tagged outcome the route answers as a 502; lookup
+also caches in memory. MusicBrainz requests pass one
 process-wide `RateGate` (one a second). A cover is fetched by an id the server
 builds the URL from, never a URL the client sent.
 

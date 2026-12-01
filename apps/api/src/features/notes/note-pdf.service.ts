@@ -295,18 +295,3 @@ export async function renderNotePdf(title: string, pages: NotePage[]): Promise<U
   }
   return doc.save();
 }
-
-/**
- * An ASCII filename for `Content-Disposition`. The header's plain `filename=`
- * parameter is a latin-1 token, so a title with an em-dash or a CJK character
- * has to degrade rather than travel raw; the route pairs this with a `filename*`
- * carrying the real UTF-8 name.
- */
-export function pdfFilename(title: string): string {
-  const ascii = title
-    .replace(/[^\x20-\x7e]/g, "")
-    .replace(/["\\/:*?<>|]/g, "")
-    .trim()
-    .slice(0, 80);
-  return `${ascii || "note"}.pdf`;
-}

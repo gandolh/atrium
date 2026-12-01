@@ -52,6 +52,7 @@ const config = await import("../src/config.js");
 const resolved = {
   DATA_DIR: config.DATA_DIR,
   DB_PATH: config.DB_PATH,
+  CATALOG_DB_PATH: config.CATALOG_DB_PATH,
   LIBRARY_FILES_DIR: config.LIBRARY_FILES_DIR,
   THUMBNAILS_DIR: config.THUMBNAILS_DIR,
   LATEX_PROJECTS_DIR: config.LATEX_PROJECTS_DIR,

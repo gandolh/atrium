@@ -174,3 +174,21 @@ rule. The owner calls stay on the wiki page.
 - Widened 2026-12-01 (owner, choosing "Add the look first"): the briefs cover the look too. The controller made these
   calls: impeccable's detector on the source, its product slop test as the judged half, and the rule that a change to
   the approved look is an Owner call.
+
+## Outcome (2026-12-01)
+
+Built as research only; nothing outside `corpus/` changed. The page is [wiki/ai-tells.md](../../wiki/ai-tells.md) and the
+Change rows wait in [the todo](../../todos/unslop-the-ui.md) for the owner's go.
+
+- **Words:** 63 findings, 41 Change, 5 Owner, 17 Keep. The dash is the one real tell (32 Change rows, 31 em-dash lines
+  and one en dash); the rest are "Please" and "successfully" (4), one title case, three naming drifts and one vague
+  fallback. No AI vocabulary, exclamation mark or emoji in a string.
+- **Look:** the detector (2 hits on 155 files, the same with and without config) plus a hand read gave 15 findings: 8
+  Change (12 todo rows), 0 Owner, 7 Keep. The Change rows are three side stripes in the undrawn LaTeX and Jukebox
+  screens, characters used as icons, a dropzone tile the board drew bare, pulsing skeletons the board drew still, and the
+  manifest colours still on the old beige.
+- **Owner calls:** curly apostrophes (estate-wide), Remove or Delete, Discover or Browse catalogs, Warm or Sepia, and the
+  developer instruction in the load-error text.
+- **Deviations:** the brief says to create `corpus/todos/unslop-the-ui.md`, while `corpus/CLAUDE.md` says there is no
+  `todos/`; the folder already held one file, so the brief's instruction was followed. The gray ruling is recorded in
+  `wiki/design.md` and brief 15, not in `decisions.md`.

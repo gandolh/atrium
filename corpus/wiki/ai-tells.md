@@ -5,7 +5,7 @@ updated: 2026-12-01
 
 # AI tells in Atrium's text and look
 
-Research for [brief 16](../briefs/todo/16-find-the-ai-tells-in-the-ui-text.md). Nothing outside `corpus/` changed. The Change
+Research for [brief 16](../briefs/done/16-find-the-ai-tells-in-the-ui-text.md). Nothing outside `corpus/` changed. The Change
 findings, with every row, are in [the todo](../todos/unslop-the-ui.md), which waits for the owner's go. Quoted strings are
 copied from the source as of 2026-12-01.
 

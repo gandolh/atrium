@@ -2963,3 +2963,7 @@ titles survive. The card menu has a Download item, and the editor and the LaTeX 
 disabled until the first compile). The brief's "detail view" has no home outside the reader and the players, which the
 brief keeps off limits, so it is not built. Needs `node cli.ts atrium all`. Details:
 [briefs/done/14-download-a-library-item-or-a-latex-draft.md](briefs/done/14-download-a-library-item-or-a-latex-draft.md).
+
+## [2026-12-01] brief | Brief 16: Find the AI tells in Atrium's UI text
+
+Filed from the owner's ask of 2026-12-01 to unslop the UIs, one research brief per project with an interface. It reads the UI text against the unslop skill's patterns, presents the findings in `wiki/ui-text.md`, and puts the proposed changes in a todo for the owner's go. No code changes. See [briefs/todo/16-find-the-ai-tells-in-the-ui-text.md](briefs/todo/16-find-the-ai-tells-in-the-ui-text.md).

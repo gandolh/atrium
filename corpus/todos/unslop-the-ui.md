@@ -112,4 +112,6 @@ for a screen the board did not draw or for code that drifted from what it drew.
 | `apps/web/src/latex/LatexList.tsx:50` | `motion-safe:animate-pulse` on the loading rows (52, 53 the same) | Remove the pulse, as for Notes | Gratuitous motion |
 | `apps/web/src/routes/discover.tsx:255` | `motion-safe:animate-pulse` on the result skeleton (256 the same) | Remove the pulse, as for the library | Gratuitous motion |
 | `apps/web/src/jukebox/JukeboxPage.tsx:97` | `motion-safe:animate-pulse` on the loading block | Remove the pulse | Gratuitous motion |
-| `apps/web/vite.config.ts:84` | `theme_color: "#eeeae2"` (and the same colour as background_color on 85) | `"#eceef1"`, the light ground that `index.html:11` and `--paper` already use since the gray decision | Drift from the 2026-11-29 gray ground |
+
+The manifest colours (`apps/web/vite.config.ts:84-85`, `#eeeae2`) were fixed on 2026-12-01 outside this pass, as a
+follow-up to brief 15, and ship with its deploy.

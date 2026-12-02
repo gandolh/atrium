@@ -34,7 +34,7 @@ const KIND_LABELS: Record<MediaKind, string> = {
 };
 
 const GRID =
-  "grid grid-flow-row-dense grid-cols-[repeat(auto-fill,minmax(150px,1fr))] items-start gap-x-3 gap-y-3 min-[821px]:grid-cols-[repeat(auto-fill,minmax(152px,1fr))] min-[821px]:gap-y-4";
+  "grid grid-flow-row-dense grid-cols-[repeat(auto-fill,minmax(150px,1fr))] items-stretch gap-x-3 gap-y-3 min-[821px]:grid-cols-[repeat(auto-fill,minmax(152px,1fr))] min-[821px]:gap-y-4";
 
 function cellSpan(book: LibraryBook): string | undefined {
   return (book.kind ?? "book") === "video" ? "col-span-2" : undefined;
@@ -326,7 +326,7 @@ export function LibraryHome() {
                   transition={motionTransition("refilter", reduced, {
                     delay: (Math.min(i, 11) * STAGGER_MS) / 1000,
                   })}
-                  className={cellSpan(book)}
+                  className={`h-full ${cellSpan(book) ?? ""}`}
                 >
                   {renderCover(book)}
                 </motion.div>

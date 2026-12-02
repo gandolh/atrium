@@ -85,9 +85,9 @@ export function CoverCard({
 
   return (
     <div
-      className={`group flex min-w-0 flex-col rounded-tile border border-line ${tintClass} px-2 pt-2 pb-1 shadow-l1 transition-[transform,box-shadow] duration-300 ease-paper motion-safe:hover:-translate-y-1 motion-safe:hover:shadow-lift`}
+      className={`group flex h-full min-w-0 flex-col rounded-tile border border-line ${tintClass} px-2 pt-2 pb-1 shadow-l1 transition-[transform,box-shadow] duration-300 ease-paper motion-safe:hover:-translate-y-1 motion-safe:hover:shadow-lift`}
     >
-      <div className={`relative ${mediaAspect} w-full`}>
+      <div className={`relative ${mediaAspect} w-full grow`}>
         <button
           type="button"
           onClick={() => onOpen(book)}
@@ -247,47 +247,28 @@ export function CoverArt({
   const kind = book.kind ?? "book";
   const showImage = book.hasCover && !imgFailed;
 
-  if (kind === "audio") {
-    return showImage ? (
-      <div className="flex h-full w-full items-center justify-center">
+  const src = coverUrl(book.id, book.coverVersion);
+
+  if (showImage && book.format !== "pdf") {
+    return (
+      <div className="relative h-full w-full">
         <img
-          src={coverUrl(book.id, book.coverVersion)}
+          src={src}
           alt=""
+          aria-hidden
           onError={onImgError}
-          className="aspect-square max-h-full max-w-full object-cover"
+          className="absolute inset-0 h-full w-full scale-110 object-cover opacity-60 blur-xl"
         />
+        <img src={src} alt="" onError={onImgError} className="relative h-full w-full object-contain" />
       </div>
-    ) : (
-      <CoverFallback title={book.title} kind="audio" />
     );
   }
 
-  if (kind === "video") {
-    return showImage ? (
-      <div className="flex h-full w-full items-center justify-center">
-        <img
-          src={coverUrl(book.id, book.coverVersion)}
-          alt=""
-          onError={onImgError}
-          className="max-h-full max-w-full object-contain"
-        />
-      </div>
-    ) : (
-      <CoverFallback title={book.title} kind="video" />
-    );
+  if (showImage) {
+    return <img src={src} alt="" onError={onImgError} className="h-full w-full object-contain object-bottom pt-11" />;
   }
 
-  const isPdf = book.format === "pdf";
-  return showImage ? (
-    <img
-      src={coverUrl(book.id, book.coverVersion)}
-      alt=""
-      onError={onImgError}
-      className={isPdf ? "h-full w-full object-contain object-bottom pt-11" : "h-full w-full object-cover"}
-    />
-  ) : (
-    <CoverFallback title={book.title} kind={kind} />
-  );
+  return <CoverFallback title={book.title} kind={kind} />;
 }
 
 function DotsGlyph({ className }: { className?: string }) {

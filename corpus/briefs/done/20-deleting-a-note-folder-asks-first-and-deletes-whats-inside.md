@@ -88,3 +88,19 @@ All settled. None of them is open.
 - Asked 2026-12-02 (owner): a confirm modal with the number of files deleted, no modal when there are none. Making a
   folder delete remove its contents (today it lifts them to the parent), the wording and the focus on Cancel are the
   controller's calls.
+
+## Outcome
+
+Built 2026-12-02. `deleteNoteFolder` in `folders-store.ts` collects the folder's subtree from the profile's folders,
+then in one transaction deletes the notes in it first and the folders after, every query keyed on `profile_id`; the
+route still answers 204 and 404. `apps/api/test/note-folder-delete.test.ts` covers the subtree, nothing landing at the
+root, notes outside it, another profile's same-shaped folder (404, untouched), an empty pair and a missing id. The web
+app has `components/ConfirmDialog.tsx` (props: `open`, `title`, children as the body, `confirmLabel`, `danger`,
+`pending`, `pendingLabel`, `error`, `finalFocus`, `onConfirm`, `onCancel`; Cancel takes focus first; it won't close
+while `pending`). A folder with no note inside is deleted at once; otherwise the modal reads "This deletes 5 notes and 2
+folders inside it. It can't be undone." (folder clause only when there are subfolders; singulars handled).
+
+Checks: `npm run check` exit 0. Walked in a headless browser: an empty folder (no modal), one note (singular), a nested
+folder (5 notes, 2 folders; all of them gone, nothing at the root), Cancel changes nothing. Shots in
+`verify/2026-12-02-folder-delete/` (modal at 1280 light, 390 dark; the one-note modal; the list before).
+

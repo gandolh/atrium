@@ -3028,3 +3028,10 @@ it). Move to… is a dialog with the root called Root. A note drags onto a folde
 mouse, with a polite status line; touch and keyboard use the menu. The title and the New folder and New note buttons sit
 in one header card, and the band holds none of them. `wiki/design-components.md` and D61's line follow. Shots in
 `verify/2026-12-02-notes-rows/`. See [briefs/done/19-note-rows-open-a-menu-and-a-note-drags-onto-a-folder.md](briefs/done/19-note-rows-open-a-menu-and-a-note-drags-onto-a-folder.md).
+
+## [2026-12-02] done | Brief 20: deleting a note folder asks first, counts what goes, and deletes what's inside
+
+`DELETE /note-folders/:id` now deletes the folder, its subfolders and every note in them in one transaction (notes
+first); it no longer lifts them to the parent. The web app deletes an empty folder at once and otherwise asks in a
+`ConfirmDialog` that counts the notes and folders. The "Note folder" glossary entry follows. Shots in
+`verify/2026-12-02-folder-delete/`. See [briefs/done/20-deleting-a-note-folder-asks-first-and-deletes-whats-inside.md](briefs/done/20-deleting-a-note-folder-asks-first-and-deletes-whats-inside.md).

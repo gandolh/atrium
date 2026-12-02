@@ -12,7 +12,7 @@ function editorTheme(dark: boolean): Extension {
     {
       "&": {
         color: "var(--ink)",
-        backgroundColor: "var(--paper-low)",
+        backgroundColor: "var(--paper-raised)",
         fontSize: "13.5px",
         height: "100%",
       },
@@ -27,7 +27,7 @@ function editorTheme(dark: boolean): Extension {
         caretColor: "var(--ink)",
       },
       ".cm-gutters": {
-        backgroundColor: "var(--paper-low)",
+        backgroundColor: "var(--paper-raised)",
         color: "var(--ink-variant)",
         borderRight: "1px solid var(--line-soft)",
         fontVariantNumeric: "tabular-nums",

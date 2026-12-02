@@ -1,4 +1,14 @@
-import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import {
+  Suspense,
+  lazy,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type CSSProperties,
+  type ReactNode,
+} from "react";
 import { Link } from "@tanstack/react-router";
 import type { LatexFile } from "@ebook-reader/shared";
 
@@ -17,6 +27,7 @@ import { LatexFileTree } from "./LatexFileTree";
 import { basename, formatBytes, isTextPath } from "./latex-paths";
 import { LatexPreviewPane } from "./LatexPreviewPane";
 import { PublishDialog } from "./PublishDialog";
+import { SplitHandle, useSplitShare } from "./SplitHandle";
 import type { RevealTarget } from "./SourceEditor";
 import {
   latexCompileRunning,
@@ -62,6 +73,8 @@ export function LatexEditor({ id }: { id: string }) {
   const pdf = useLatexPdf(id);
 
   const [pane, setPane] = useState<Pane>("source");
+  const split = useSplitShare();
+  const splitRef = useRef<HTMLDivElement>(null);
   const [openPath, setOpenPath] = useState<string | null>(null);
   const [reveal, setReveal] = useState<RevealTarget | null>(null);
   const revealNonce = useRef(0);
@@ -388,9 +401,15 @@ export function LatexEditor({ id }: { id: string }) {
             onChange={(event) => setTitle(event.target.value)}
             aria-label="Project title"
             placeholder="Untitled project"
-            className="min-w-0 flex-1 rounded-card bg-transparent px-1 font-display text-lg font-semibold text-ink outline-none focus:bg-paper-low"
+            className="min-w-28 flex-1 rounded-card bg-transparent px-1 font-display text-lg font-semibold text-ink outline-none focus:bg-paper-low"
           />
-          <SaveState open={draft !== null} dirty={dirty} saving={write.isPending} failed={write.isError} />
+          <SaveState
+            open={draft !== null}
+            dirty={dirty}
+            saving={write.isPending}
+            failed={write.isError}
+            savedAt={openFileRow?.updatedAt}
+          />
 
           <CompileButton
             pending={compiling}
@@ -483,40 +502,43 @@ export function LatexEditor({ id }: { id: string }) {
           )}
         </aside>
 
-        <section
-          aria-label="Source"
-          className={`min-h-0 w-full min-w-0 flex-col bg-paper-low md:flex md:flex-1 md:border-r md:border-line-soft/60 ${
-            pane === "source" ? "flex" : "hidden"
-          }`}
-        >
-          <SourcePane
-            docKey={openPath}
-            draft={draft}
-            editable={editable}
-            loading={text.isLoading}
-            error={text.error}
-            sizeBytes={openFileRow?.sizeBytes ?? 0}
-            theme={theme}
-            reveal={reveal}
-            onChange={onSourceChange}
-          />
-        </section>
+        <div ref={splitRef} style={{ "--split": split.share } as CSSProperties} className="flex min-h-0 min-w-0 flex-1">
+          <section
+            aria-label="Source"
+            className={`min-h-0 w-full min-w-0 flex-col bg-paper-raised md:flex md:shrink-0 md:grow-0 md:basis-[calc(100%*var(--split)/100)] ${
+              pane === "source" ? "flex" : "hidden"
+            }`}
+          >
+            <SourcePane
+              docKey={openPath}
+              draft={draft}
+              editable={editable}
+              loading={text.isLoading}
+              error={text.error}
+              sizeBytes={openFileRow?.sizeBytes ?? 0}
+              theme={theme}
+              reveal={reveal}
+              onChange={onSourceChange}
+            />
+          </section>
 
-        <section
-          aria-label="Preview"
-          className={`min-h-0 w-full min-w-0 flex-col bg-paper-low md:flex md:flex-1 ${
-            pane === "preview" ? "flex" : "hidden"
-          }`}
-        >
-          <LatexPreviewPane
-            pdfFile={pdf.data ?? null}
-            pdfLoading={pdf.isLoading}
-            compiling={compile.isPending}
-            result={compileLog.data}
-            resultLoading={compileLog.isLoading}
-            onJump={jumpTo}
-          />
-        </section>
+          <SplitHandle share={split.share} onChange={split.set} onReset={split.reset} containerRef={splitRef} />
+          <section
+            aria-label="Preview"
+            className={`min-h-0 w-full min-w-0 flex-col bg-paper-low md:flex md:flex-1 ${
+              pane === "preview" ? "flex" : "hidden"
+            }`}
+          >
+            <LatexPreviewPane
+              pdfFile={pdf.data ?? null}
+              pdfLoading={pdf.isLoading}
+              compiling={compile.isPending}
+              result={compileLog.data}
+              resultLoading={compileLog.isLoading}
+              onJump={jumpTo}
+            />
+          </section>
+        </div>
       </div>
     </div>
   );
@@ -605,15 +627,32 @@ function SaveState({
   dirty,
   saving,
   failed,
+  savedAt,
 }: {
   open: boolean;
   dirty: boolean;
   saving: boolean;
   failed: boolean;
+  savedAt: string | undefined;
 }) {
   if (!open) return null;
-  const label = failed ? "Not saved" : saving ? "Saving…" : dirty ? "Unsaved changes" : "Saved";
+  const moment = savedAt ? formatSavedAt(savedAt) : "";
+  const saved = moment ? `Saved ${moment}` : "Saved";
+  const label = failed ? "Not saved" : saving ? "Saving…" : dirty ? "Unsaved changes" : saved;
   return <span className={`shrink-0 font-ui text-xs ${failed ? "text-danger" : "text-ink-variant"}`}>{label}</span>;
+}
+
+function formatSavedAt(iso: string): string {
+  const when = new Date(iso);
+  if (Number.isNaN(when.getTime())) return "";
+  const sameYear = when.getFullYear() === new Date().getFullYear();
+  return when.toLocaleString(undefined, {
+    day: "numeric",
+    month: "short",
+    ...(sameYear ? {} : { year: "numeric" }),
+    hour: "2-digit",
+    minute: "2-digit",
+  });
 }
 
 function PaneTab({ active, onClick, children }: { active: boolean; onClick: () => void; children: string }) {

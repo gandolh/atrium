@@ -3010,3 +3010,7 @@ A user button at the right end of the band and the phone top bar opens Signed in
 shows on every shell page. The profile switcher lost its Account item. The storage readout left the library for a This
 device section on the Settings page (formerly Account). Screenshots and the 360 px check are left to the owner. Details:
 [briefs/done/17-the-topbar-has-a-user-menu-and-settings-shows-this-devices-storage.md](briefs/done/17-the-topbar-has-a-user-menu-and-settings-shows-this-devices-storage.md).
+
+## [2026-12-02] follow-up | Brief 17: shots, 360 px check and formatBytes GB
+
+The top bar holds at 360 and 390 px in all three themes (no overflow, no fix); shots are in `verify/2026-12-02-user-menu/`. `formatBytes` now prints GB, with a unit test. See [briefs/done/17-the-topbar-has-a-user-menu-and-settings-shows-this-devices-storage.md](briefs/done/17-the-topbar-has-a-user-menu-and-settings-shows-this-devices-storage.md).

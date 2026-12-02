@@ -115,3 +115,15 @@ its Account item. `StorageCaption` is gone; Settings (was Account) has a This de
 `formatBytes` is the one in `latex/latex-paths.ts`; the library's copy was deleted. It prints KB and MB only, so a
 usage past 1 GB would read in MB. `npm run check` passed. Not done: the before and after screenshots and the 360 px
 phone top bar check by eye (wordmark, profile switcher, theme button and user button in 360 px is the tight case).
+
+Follow-up 2026-12-02: the shots and the phone check were done afterwards, against dev servers on a scratch storage root
+and a scratch account. After shots only; the before shots were skipped because the old tree needs a checkout of the
+earlier commit in the main working copy. They are in `corpus/verify/2026-12-02-user-menu/`: the phone top bar at
+360x800 and 390x844 in light, sepia and dark, Settings at both sizes (light, sepia, dark), the user menu open at 1280x800
+light and 390x844 dark, and the login screen after Sign out. Verdict: the top bar does not overflow or wrap. At 360 the
+four controls end at 344 px (16 px margin), the page is 360 px wide, and the bar is 61 px high in every theme; no fix
+was needed. A Playwright walk confirmed the menu opens with Signed in as, Settings and Sign out, Settings opens
+`/settings` headed "Settings", and Sign out returns to the login screen. The library shot has no book saved offline, so
+the This device wording shown is the none-saved one. `formatBytes` in `latex/latex-paths.ts` now prints GB (one
+decimal) from 1024 MB, with a unit test in `latex-paths.test.ts` (the web app gets a `test` script on `node:test`); its
+other callers, the LaTeX file tree and editor, read sizes the same way.

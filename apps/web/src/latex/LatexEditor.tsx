@@ -17,10 +17,11 @@ import { AppHeader } from "../components/AppHeader";
 import { BUTTON } from "../components/button-styles";
 import { PAGE_TITLE } from "../components/page-frame";
 import { RecoveredBanner } from "../components/RecoveredBanner";
+import { ApiError } from "../lib/api-client";
 import { useActiveProfileId } from "../lib/auth";
 import { ReaderChunkErrorBoundary } from "../reader/ReaderChunkErrorBoundary";
 import { useApplyTheme, useResolvedTheme, type ResolvedTheme } from "../reader/chrome/use-apply-theme";
-import { CompileButton } from "./CompileButton";
+import { CompileButton, useAutoCompile } from "./CompileButton";
 import { ExportMenu } from "./ExportMenu";
 import { latexErrorMessage } from "./latex-api";
 import { LatexFileTree } from "./LatexFileTree";
@@ -48,6 +49,8 @@ import { clearStash, readStash, writeStash, type StashOwner, type StashedSource 
 const SourceEditor = lazy(() => import("./SourceEditor").then((m) => ({ default: m.SourceEditor })));
 
 const AUTOSAVE_MS = 900;
+const AUTO_COMPILE_IDLE_MS = 2000;
+const AUTO_COMPILE_RETRY_MS = 5000;
 
 type Pane = "files" | "source" | "preview";
 
@@ -165,7 +168,9 @@ export function LatexEditor({ id }: { id: string }) {
     return next;
   }, []);
 
+  const sourceEditedRef = useRef(false);
   const onSourceChange = useCallback((next: string) => {
+    sourceEditedRef.current = true;
     setDraft((prev) => (prev ? { ...prev, text: next } : prev));
     dirtyRef.current = true;
     setDirty(true);
@@ -233,14 +238,84 @@ export function LatexEditor({ id }: { id: string }) {
     },
     [flush],
   );
-  const onCompile = useCallback(() => {
+  const [autoCompile, setAutoCompile] = useAutoCompile();
+  const compiling = latexCompileRunning(project.data) || compile.isPending;
+  const compilingRef = useRef(compiling);
+  compilingRef.current = compiling;
+  const compileRef = useRef(compile);
+  compileRef.current = compile;
+  const [autoRun, setAutoRun] = useState(false);
+  const followUpRef = useRef(false);
+  const retryTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const clearAutoRetry = useCallback(() => {
+    if (retryTimerRef.current !== null) clearTimeout(retryTimerRef.current);
+    retryTimerRef.current = null;
+  }, []);
+
+  const startAutoRef = useRef<(isRetry: boolean) => void>(() => undefined);
+  startAutoRef.current = (isRetry: boolean) => {
+    if (compilingRef.current) {
+      followUpRef.current = true;
+      return;
+    }
+    setAutoRun(true);
+    sourceEditedRef.current = false;
     void flush().then((saved) => {
-      if (saved) compile.mutate();
+      if (!saved) return;
+      compileRef.current.mutate(undefined, {
+        onError: (error) => {
+          if (!(error instanceof ApiError) || error.status !== 409) return;
+          compileRef.current.reset();
+          if (isRetry) return;
+          clearAutoRetry();
+          retryTimerRef.current = setTimeout(() => startAutoRef.current(true), AUTO_COMPILE_RETRY_MS);
+        },
+      });
     });
-  }, [flush, compile]);
+  };
+
+  useEffect(() => {
+    if (!autoCompile) {
+      followUpRef.current = false;
+      clearAutoRetry();
+      return;
+    }
+    if (!sourceEditedRef.current) return;
+    const timer = setTimeout(() => {
+      if (!sourceEditedRef.current) return;
+      sourceEditedRef.current = false;
+      startAutoRef.current(false);
+    }, AUTO_COMPILE_IDLE_MS);
+    return () => clearTimeout(timer);
+  }, [draft, autoCompile, clearAutoRetry]);
+
+  useEffect(() => clearAutoRetry, [clearAutoRetry]);
+
+  const wasCompilingRef = useRef(compiling);
+  useEffect(() => {
+    const ended = wasCompilingRef.current && !compiling;
+    wasCompilingRef.current = compiling;
+    if (ended && followUpRef.current) {
+      followUpRef.current = false;
+      startAutoRef.current(false);
+    }
+  }, [compiling]);
+
+  const onCompile = useCallback(() => {
+    followUpRef.current = false;
+    sourceEditedRef.current = false;
+    clearAutoRetry();
+    void flush().then((saved) => {
+      if (!saved) return;
+      setAutoRun(false);
+      compile.mutate();
+    });
+  }, [flush, compile, clearAutoRetry]);
 
   const onCancelCompile = useCallback(() => {
     if (cancelCompile.isPending) return;
+    followUpRef.current = false;
     cancelCompile.mutate();
   }, [cancelCompile]);
 
@@ -347,12 +422,14 @@ export function LatexEditor({ id }: { id: string }) {
 
   const onSetEntrypoint = useCallback((path: string) => updateProject.mutate({ entrypoint: path }), [updateProject]);
 
+  const quietCompileError =
+    autoRun && compile.error instanceof ApiError && compile.error.status === 409 ? null : compile.error;
   const actionError =
     write.error ??
     renameFile.error ??
     deleteFile.error ??
     updateProject.error ??
-    compile.error ??
+    quietCompileError ??
     cancelCompile.error ??
     null;
   const dismissError = useCallback(() => {
@@ -365,8 +442,6 @@ export function LatexEditor({ id }: { id: string }) {
   }, [write, renameFile, deleteFile, updateProject, compile, cancelCompile]);
 
   const openFileRow = useMemo(() => fileList?.find((f) => f.path === openPath) ?? null, [fileList, openPath]);
-
-  const compiling = latexCompileRunning(project.data) || compile.isPending;
 
   if (project.isLoading) {
     return (
@@ -415,6 +490,9 @@ export function LatexEditor({ id }: { id: string }) {
           <CompileButton
             pending={compiling}
             cancelling={cancelCompile.isPending}
+            hasPdf={Boolean(pdf.data)}
+            autoCompile={autoCompile}
+            onAutoCompileChange={setAutoCompile}
             onCompile={onCompile}
             onCancel={onCancelCompile}
           />

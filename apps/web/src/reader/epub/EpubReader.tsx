@@ -33,7 +33,7 @@ import { EpubNavControls, EpubViewControls } from "./EpubControls";
 import { EpubSettings, fontStackFor } from "./EpubSettings";
 import { useEpubToc } from "./use-epub-toc";
 import { cssToken } from "../../lib/tokens";
-import { useEpubTheme, themeRules } from "./use-epub-theme";
+import { settledLayout, useEpubTheme, themeRules } from "./use-epub-theme";
 import { createEpubSearchProvider } from "./epub-search";
 import { resolveSpineHref } from "./resolve-spine-href";
 import {
@@ -113,6 +113,7 @@ export function EpubReader({ file, book }: { file: File; book?: LibraryBook | nu
   const [railTicks, setRailTicks] = useState<RailTick[]>([]);
   const [locationsReady, setLocationsReady] = useState(false);
   const jumpSteppingRef = useRef(false);
+  const openingCfiRef = useRef<string | null>(null);
   const [jumping, setJumping] = useState(false);
 
   const cfi = typeof currentLocation === "string" ? currentLocation : null;
@@ -225,7 +226,8 @@ export function EpubReader({ file, book }: { file: File; book?: LibraryBook | nu
     setLocationsReady(false);
     jumpSteppingRef.current = false;
     const saved = openingLocation(useReaderStore.getState());
-    setCurrentLocation(typeof saved === "string" ? saved : null);
+    openingCfiRef.current = typeof saved === "string" ? saved : null;
+    setCurrentLocation(openingCfiRef.current);
     void (async () => {
       const buf = await file.arrayBuffer();
       if (!cancelled) setData(buf);
@@ -392,6 +394,28 @@ export function EpubReader({ file, book }: { file: File; book?: LibraryBook | nu
     },
     [rendition],
   );
+
+  useEffect(() => {
+    const opening = openingCfiRef.current;
+    if (!rendition || !opening) return;
+    let stale = false;
+    let relocations = 0;
+    const moved = () => stale || relocations > 1;
+    const onRelocated = () => {
+      relocations += 1;
+      if (relocations !== 1) return;
+      void settledLayout(rendition, moved).then(() => {
+        if (moved()) return;
+        rendition.off("relocated", onRelocated);
+        jumpTo(opening);
+      });
+    };
+    rendition.on("relocated", onRelocated);
+    return () => {
+      stale = true;
+      rendition.off("relocated", onRelocated);
+    };
+  }, [rendition, jumpTo]);
 
   const onNavigateToc = useCallback(
     (entry: TocEntry) => {

@@ -88,7 +88,14 @@ async function readAndLeave(page: Page, baseURL: string, format: Format, leave: 
   await expect(pageField).toHaveValue(pageInView, { timeout: 20_000 });
   await page.waitForTimeout(PAST_THE_DEBOUNCE_MS);
   expect(await stored(page, baseURL, book.id), "reopening keeps the place").toEqual(whileReading);
+
+  await page.reload();
+  await expect(pageField).toHaveValue(pageInView, { timeout: 20_000 });
+  await page.waitForTimeout(PAST_THE_DEBOUNCE_MS);
+  expect(await stored(page, baseURL, book.id), "a fresh load keeps the place").toEqual(whileReading);
 }
+
+test.describe.configure({ timeout: 60_000 });
 
 test.afterEach(async ({ page, baseURL }) => {
   for (const { title } of Object.values(FIXTURES)) await removeBooks(page, baseURL ?? "", title);

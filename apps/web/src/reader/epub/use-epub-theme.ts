@@ -286,7 +286,7 @@ async function redisplayAt(rendition: Rendition, cfi: string, isStale: () => boo
 const STABLE_FRAMES = 6;
 const SETTLE_CAP_MS = 2000;
 
-async function settledLayout(rendition: Rendition, isStale: () => boolean): Promise<void> {
+export async function settledLayout(rendition: Rendition, isStale: () => boolean): Promise<void> {
   const docs = (): Document[] =>
     (rendition.getContents() as unknown as { document?: Document }[])
       .map((c) => c.document)

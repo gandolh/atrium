@@ -19,6 +19,17 @@ import { fetchNotePdf } from "./notes-api";
 import { SaveButton } from "./SaveButton";
 import { useNote, useNoteAutosave } from "./use-notes";
 
+const CUSTOM_COLOR_KEY = "atrium.note-custom-colour";
+
+function readCustomColor(): string | null {
+  try {
+    const stored = localStorage.getItem(CUSTOM_COLOR_KEY);
+    return stored && /^#[0-9a-f]{6}$/i.test(stored) ? stored.toLowerCase() : null;
+  } catch {
+    return null;
+  }
+}
+
 function storedTitle(title: string): string {
   return title.trim() || "Untitled note";
 }
@@ -65,6 +76,16 @@ export function NoteEditor({ id }: { id: string }) {
   const [title, setTitle] = useState("");
   const [pages, setPages] = useState<NotePage[]>([]);
   const [loaded, setLoaded] = useState(false);
+
+  const [customColor, setCustomColor] = useState<string | null>(readCustomColor);
+  const rememberCustomColor = useCallback((hex: string) => {
+    setCustomColor(hex);
+    try {
+      localStorage.setItem(CUSTOM_COLOR_KEY, hex);
+    } catch {
+      return;
+    }
+  }, []);
 
   const kit = useNoteKit({ pages, onPagesChange: setPages });
   const { page, pageIndex, replacePages } = kit;
@@ -315,7 +336,7 @@ export function NoteEditor({ id }: { id: string }) {
           />
         )}
 
-        <NoteToolbar kit={kit} />
+        <NoteToolbar kit={kit} customColor={customColor} onCustomColorChange={rememberCustomColor} />
       </div>
 
       <div className="flex flex-1 justify-center overflow-auto bg-paper-low px-4 py-6">

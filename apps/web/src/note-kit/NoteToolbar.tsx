@@ -1,18 +1,23 @@
-import { useMemo, type ReactNode } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { NOTE_TOOL_LABELS, PAGE_TEMPLATES, type PageTemplate } from "@ebook-reader/shared";
 
 import { RadioGroup, RadioItem } from "./components/ui/RadioGroup";
 import { cssToken } from "./lib/tokens";
 import { EraserIcon, HighlighterIcon, PageBlankIcon, PageGridIcon, PageRuledIcon, PlusIcon } from "./icons";
+import { CustomColorSwatch } from "./ColorPicker";
 import { NibSlot } from "./NibPicker";
 import { INKS, THICKNESS, type NoteKitTool } from "./tools";
 import type { NoteKit } from "./use-note-kit";
 
 export interface NoteToolbarProps {
   kit: NoteKit;
+  customColor?: string | null;
+  onCustomColorChange?: (color: string) => void;
 }
 
-export function NoteToolbar({ kit }: NoteToolbarProps) {
+export function NoteToolbar({ kit, customColor, onCustomColorChange }: NoteToolbarProps) {
+  const [ownCustom, setOwnCustom] = useState<string | null>(null);
+  const custom = customColor === undefined ? ownCustom : customColor;
   const {
     tool,
     setTool,
@@ -71,17 +76,33 @@ export function NoteToolbar({ kit }: NoteToolbarProps) {
         ))}
       </RadioGroup>
 
-      <RadioGroup label="Color" value={color} onValueChange={setColor} className="flex items-center gap-1.5">
-        {inks.map((ink) => (
-          <RadioItem
-            key={ink.token}
-            value={ink.value}
-            aria-label={ink.name}
-            className="block h-6 w-6 rounded-full ring-1 ring-black/10 transition data-checked:outline-2 data-checked:outline-offset-2 data-checked:outline-accent"
-            style={{ background: `var(${ink.token})` }}
-          />
-        ))}
-      </RadioGroup>
+      <div className="flex items-center md:gap-1.5">
+        <RadioGroup label="Color" value={color} onValueChange={setColor} className="flex items-center md:gap-1.5">
+          {inks.map((ink) => (
+            <RadioItem
+              key={ink.token}
+              value={ink.value}
+              aria-label={ink.name}
+              className="group grid h-11 w-11 place-items-center rounded-full focus-visible:outline-2 focus-visible:outline-accent md:h-6 md:w-6"
+            >
+              <span
+                className="block size-6 rounded-full ring-1 ring-black/10 transition group-data-checked:outline-2 group-data-checked:outline-offset-2 group-data-checked:outline-accent"
+                style={{ background: `var(${ink.token})` }}
+              />
+            </RadioItem>
+          ))}
+        </RadioGroup>
+        <CustomColorSwatch
+          color={custom}
+          active={custom !== null && color === custom}
+          onActivate={() => custom && setColor(custom)}
+          onPick={(hex) => {
+            setColor(hex);
+            setOwnCustom(hex);
+            onCustomColorChange?.(hex);
+          }}
+        />
+      </div>
 
       <RadioGroup
         label="Thickness"

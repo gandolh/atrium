@@ -126,7 +126,9 @@ export function NibSlot({
               >
                 <NibIcon nib={value} />
                 <span className="w-24 shrink-0">{NOTE_TOOL_LABELS[value]}</span>
-                <NibSwatch nib={value} color={color} className="h-5 w-full min-w-0" />
+                <span className="min-w-0 flex-1 rounded-sm bg-note-sheet px-1 ring-1 ring-black/15">
+                  <NibSwatch nib={value} color={color} className="h-5 w-full" />
+                </span>
               </MenuRadioItem>
             ))}
           </MenuRadioGroup>

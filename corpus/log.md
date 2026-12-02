@@ -2979,3 +2979,18 @@ The look: impeccable's detector found 2 hits on 155 files, and with the hand rea
 them the manifest colours still on the old beige. The page is `wiki/ai-tells.md`; the Change rows wait in
 `todos/unslop-the-ui.md` for the owner's go. Details:
 [briefs/done/16-find-the-ai-tells-in-the-ui-text.md](briefs/done/16-find-the-ai-tells-in-the-ui-text.md).
+
+## [2026-12-02] brief | Briefs 17 to 34: the owner's asks of 2026-12-02
+
+Filed from one long message of the owner's, nothing built. The shell: a user menu at the topbar's right end and a
+Settings page that now holds the device storage readout (17). The library: cards fill their row, art scales and the
+gaps get a blurred copy of the art (18). Notes: ⋮ row menus, "Root", dragging a note onto a folder, a header card (19);
+a folder delete that asks, counts and now deletes what is inside instead of lifting it (20, needs the API). The note
+editor: its writing code moves into `apps/web/src/note-kit/` first (21), then a Save button that waits for the server,
+a split pen picker and a New page banner (22), a colour wheel (23), portrait and landscape pages (24, needs the API),
+and research on a writing assist for Latin letters (25). LaTeX: a ⋮ menu on the list (26); a white source, a
+draggable split and a dated "Saved" (27); a preview that fills its pane under an always-visible header (28); file-row
+menus, one Export menu and "Publish" renamed "Save to gallery" (29); an Overleaf-style Auto compile switch (30); errors
+and warnings in a notifications centre (31). The Jukebox: diagnose why the bot shows offline, read only (32); a
+numbered, scrolling queue and playlist without the narrative line (33); research on a light embedded browser (34). Ten
+rows of `todos/unslop-the-ui.md` are marked promoted to briefs 22, 29 and 31. See `briefs/todo/`.

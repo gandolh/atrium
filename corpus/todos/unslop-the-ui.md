@@ -9,6 +9,10 @@ on its owner calls. No brief is filed yet. Quoted strings keep the source's apos
 `&rsquo;` where the JSX has it. Paths are from the repo root. A word row's proposal keeps every fact in today's
 text. A line the approved design draws is marked "drawn": only its mechanical tell changes.
 
+On 2026-12-02 the owner's asks for the note editor and the LaTeX editor touched ten of these rows. Each now ends
+with "Promoted: brief N": that brief applies it, so a later unslop pass skips it. The other rows still wait for
+the owner's go.
+
 ## The words
 
 ### Library home and the dropzone
@@ -49,21 +53,21 @@ text. A line the approved design draws is marked "drawn": only its mechanical te
 | File and line | Today | Proposed | Pattern |
 |---|---|---|---|
 | `apps/web/src/notes/NotesList.tsx:121` | `write — with a pen, highlighter, and text.` (drawn) | `write, with a pen, highlighter, and text.` | 13 |
-| `apps/web/src/notes/NoteEditor.tsx:506` | `Not saved — retrying` | `Not saved, retrying` | 13 |
-| `apps/web/src/notes/NoteEditor.tsx:1000` | ``${NOTE_TOOL_LABELS[nib]} — choose nib`` (the aria-label) | ``Choose nib (${NOTE_TOOL_LABELS[nib]})`` | 13 |
-| `apps/web/src/notes/NoteEditor.tsx:1001` | ``${NOTE_TOOL_LABELS[nib]} — choose nib`` (the title) | ``Choose nib (${NOTE_TOOL_LABELS[nib]})`` | 13 |
+| `apps/web/src/notes/NoteEditor.tsx:506` | `Not saved — retrying` | `Not saved, retrying` | 13. Promoted: brief 22 |
+| `apps/web/src/notes/NoteEditor.tsx:1000` | ``${NOTE_TOOL_LABELS[nib]} — choose nib`` (the aria-label) | ``Choose nib (${NOTE_TOOL_LABELS[nib]})`` | 13. Promoted: brief 22 |
+| `apps/web/src/notes/NoteEditor.tsx:1001` | ``${NOTE_TOOL_LABELS[nib]} — choose nib`` (the title) | ``Choose nib (${NOTE_TOOL_LABELS[nib]})`` | 13. Promoted: brief 22 |
 
 ### LaTeX
 
 | File and line | Today | Proposed | Pattern |
 |---|---|---|---|
-| `apps/web/src/latex/LatexList.tsx:75` | `to start writing — a draft that lives only here until you publish it.` | `to start writing. A draft lives only here until you publish it.` | 13 |
-| `apps/web/src/latex/PublishDialog.tsx:91` | `existing library entry — it will not create a second card.` | `existing library entry. It will not create a second card.` | 13 |
-| `apps/web/src/latex/PublishDialog.tsx:127` | `Nothing was published — try` (the sentence ends "again." on line 128) | `Nothing was published. Try` | 13 |
+| `apps/web/src/latex/LatexList.tsx:75` | `to start writing — a draft that lives only here until you publish it.` | `to start writing. A draft lives only here until you publish it.` | 13. Promoted: brief 29 |
+| `apps/web/src/latex/PublishDialog.tsx:91` | `existing library entry — it will not create a second card.` | `existing library entry. It will not create a second card.` | 13. Promoted: brief 29 |
+| `apps/web/src/latex/PublishDialog.tsx:127` | `Nothing was published — try` (the sentence ends "again." on line 128) | `Nothing was published. Try` | 13. Promoted: brief 29 |
 | `apps/web/src/latex/latex-api.ts:181` | `Not found — it may have been deleted or renamed.` | `Not found. It may have been deleted or renamed.` | 13 |
 | `apps/web/src/latex/latex-api.ts:183` | `Too large — this project has hit its size limit.` | `Too large. This project has hit its size limit.` | 13 |
 | `apps/web/src/latex/latex-api.ts:157` | `fallback = "Something went wrong."` | `fallback = "Something went wrong. Try again."` (the same fallback `auth/messages.ts:24` already words so; `latex/LatexEditor.tsx:437` calls the function with no fallback, so this text does reach the screen) | 27 |
-| `apps/web/src/latex/DiagnosticsPanel.tsx:41` | `Compiled successfully.` | `Compiled.` (the other branch says what was found, this one says nothing was) | 23 |
+| `apps/web/src/latex/DiagnosticsPanel.tsx:41` | `Compiled successfully.` | `Compiled.` (the other branch says what was found, this one says nothing was) | 23. Promoted: brief 31 |
 
 ### Manifest and server text
 
@@ -96,10 +100,10 @@ for a screen the board did not draw or for code that drifted from what it drew.
 
 | File and line | Today | Fix | Rule |
 |---|---|---|---|
-| `apps/web/src/latex/DiagnosticsPanel.tsx:115` | `rounded-card border-l-2` stripe, coloured danger on line 116 for an error row | Drop the stripe; the error's message is already `text-ink` against `text-ink-variant`, so set it `text-danger` instead | Detector `side-tab` (hit) |
-| `apps/web/src/latex/LatexFileTree.tsx:223` | `border-l-2` stripe, coloured accent on line 224 for the open file | Drop the stripe; the row already has `bg-paper-raised`, `font-semibold` and `aria-current` | Side-tab family (the detector missed it) |
+| `apps/web/src/latex/DiagnosticsPanel.tsx:115` | `rounded-card border-l-2` stripe, coloured danger on line 116 for an error row | Drop the stripe; the error's message is already `text-ink` against `text-ink-variant`, so set it `text-danger` instead | Detector `side-tab` (hit). Promoted: brief 31 |
+| `apps/web/src/latex/LatexFileTree.tsx:223` | `border-l-2` stripe, coloured accent on line 224 for the open file | Drop the stripe; the row already has `bg-paper-raised`, `font-semibold` and `aria-current` | Side-tab family (the detector missed it). Promoted: brief 29 |
 | `apps/web/src/jukebox/PlaylistPanel.tsx:125` | `border-l-2` stripe, coloured accent on line 126 for the current track | Drop the stripe; the title already turns `text-accent` and the row has `aria-current` | Side-tab family (the detector missed it) |
-| `apps/web/src/notes/NoteEditor.tsx:1089` | Tool icons typed as text: `glyph: "▄"` (also ⌫ on 1090, ▢ ≣ ▦ on 1095 to 1097, ✕ on 920, ▾ on 1009) | Draw them with the SVG icons the same file uses for the nibs | Characters used as icons |
+| `apps/web/src/notes/NoteEditor.tsx:1089` | Tool icons typed as text: `glyph: "▄"` (also ⌫ on 1090, ▢ ≣ ▦ on 1095 to 1097, ✕ on 920, ▾ on 1009) | Draw them with the SVG icons the same file uses for the nibs | Characters used as icons. Promoted: brief 22 |
 | `apps/web/src/jukebox/PlaylistPanel.tsx:49` | `"+ Add songs"` with the plus typed into the label | Use the plus icon beside the word, as the drawn `Add` button does | Characters used as icons |
 
 ### Drift from what the board drew

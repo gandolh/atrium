@@ -1,6 +1,6 @@
 ---
 summary: The /latex destination — projects, the compile job, publishing into the library as versioned documents, where the sandbox actually lives now that the engine is pure, and the worker thread the engine is hosted on.
-updated: 2026-11-30
+updated: 2026-12-02
 ---
 
 # LaTeX in Atrium
@@ -144,3 +144,13 @@ duplication is the price of not branching the one derivation D39 unified.
 See [decisions.md](decisions.md) D37/D38/D39, [typeset.md](typeset.md) for the
 engine, and [glossary-authoring.md](glossary-authoring.md) for **LaTeX
 project**, **Draft**, **Published document** and **Version**.
+
+## The editor's panes
+
+On 2026-12-02 the source sits on `--paper-raised` (white in Light, the raised surface in Dark and Sepia), in the pane
+and in the CodeMirror theme's editor and gutter. From 768 px a separator (`latex/SplitHandle.tsx`) sits between the
+source and the preview: drag with pointer capture, Left/Right move 5 percent, Home/End go to 25 and 75, a double click
+returns to 50. The share lives in `localStorage` (`atrium.latex.split`) and the panes read it through the `--split`
+custom property. Phones keep the Files, Source and Preview tabs. The header's save state reads "Saved 2 Dec, 14:32"
+from the open file's `updatedAt` (the write's answer replaces the list entry), with the year when it is not the
+current one.

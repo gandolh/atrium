@@ -81,3 +81,31 @@ All settled. None of them is open.
 - Asked 2026-12-02 (owner): a white document side, a draggable middle bar, the date on "Saved". White only in Light
   (the raised surface in Dark and Sepia), the 25 percent limits, the remembered share and the date format are the
   controller's calls.
+
+## Outcome
+
+Built 2026-12-02. Code in `apps/web/src/latex/` (`LatexEditor.tsx`, `SplitHandle.tsx`, `source-theme.ts`); shots in
+`verify/2026-12-02-latex-split/` (before and after at 1280x800 Light and 390x844 Dark; after also Sepia and Dark at
+1280, and a 35 percent split).
+
+- **White source.** The pane, the editor and the gutter use `--paper-raised`. Contrast measured from the token values
+  (WCAG ratios, on the raised fill, then on the active-line tint, `--paper-container` at 55 percent over it):
+
+  | Theme | Command (`--code-command`) | Argument (`--code-arg`) | Ink | Gutter and comments (`--ink-variant`) |
+  | ----- | -------------------------- | ----------------------- | --- | ------------------------------------- |
+  | Light | 7.78 / 6.64                | 8.31 / 7.10             | 17.37 / 14.83 | 6.93 / 5.92                  |
+  | Sepia | 7.74 / 7.03                | 8.29 / 7.53             | 11.88 / 10.80 | 7.22 / 6.56                  |
+  | Dark  | 8.12 / 7.52                | 7.24 / 6.71             | 13.40 / 12.42 | 6.17 / 5.72                  |
+
+  Every pair is above 4.5 to 1.
+- **The split.** Checked in the dev app: a drag to either edge stops at 25 and 75 percent, Home and End, Left and
+  Right (5 percent), a double click back to 50, and the share (35) survived a reload. The handle takes no layout width
+  (8 px hit area, negative margins), so the shares are of the whole pair.
+- **Dated "Saved".** Editing showed "Unsaved changes", then "Saved Dec 2, 08:33 PM" (the browser's en-US format; en-GB
+  gives "2 Dec, 20:33"). Opening an unchanged file shows its list `updatedAt`.
+- **Deviation.** The title input got `min-w-28` (was `min-w-0`), because the longer save label squeezed the title to
+  two letters at 390 px; the header now wraps its buttons instead.
+- **Checks.** `npm run check` exit 0; `bash corpus/lint.sh` exit 0.
+
+**Owner steps:** `node cli.ts atrium deploy` from the vps-deploy checkout (web only; no API change).
+

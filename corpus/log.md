@@ -3080,3 +3080,11 @@ Each LaTeX project row shows its title, status and time and one ⋮ menu: Downlo
 until the first compile), Delete. Delete asks first through the shared `ConfirmDialog` and names the library copy that
 stays when the project was published. Shots in `verify/2026-12-02-latex-row-menu/`. See
 [briefs/done/26-the-latex-list-keeps-download-and-delete-in-a-row-menu.md](briefs/done/26-the-latex-list-keeps-download-and-delete-in-a-row-menu.md).
+
+## [2026-12-02] done | Brief 27: the LaTeX source sits on white, the split drags, "Saved" shows its date
+
+The source pane and its CodeMirror theme use `--paper-raised` (white in Light, the raised surface in Dark and Sepia;
+code colours 5.7 to 8.3 to 1 or better in all three). A separator between source and preview drags, uses the keys and
+resets on a double click, within 25 to 75 percent, and is kept in `localStorage`. The save state reads "Saved" plus the
+file's `updatedAt`. Shots in `verify/2026-12-02-latex-split/`. See
+[briefs/done/27-the-latex-source-is-white-the-split-drags-and-saved-shows-its-date.md](briefs/done/27-the-latex-source-is-white-the-split-drags-and-saved-shows-its-date.md).

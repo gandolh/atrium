@@ -6,6 +6,6 @@ export default {
   ignoreBinaries: ["pdftotext"],
   workspaces: {
     ".": { entry: ["scripts/*.mjs"] },
-    "apps/web": { ignoreDependencies: ["@playwright/test"] },
+    "apps/web": { entry: ["src/note-kit/index.ts"], ignoreDependencies: ["@playwright/test"] },
   },
 };

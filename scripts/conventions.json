@@ -119,8 +119,8 @@
     {
       "check": "base-ui",
       "rule": 5,
-      "path": "apps/web/src/notes/NoteEditor.tsx",
-      "reason": "Inline style holds computed geometry (the sheet's size and pan, text boxes, pen widths) and the ink swatches' colour, which is a token the palette resolves at pick time."
+      "path": "apps/web/src/note-kit",
+      "reason": "The note kit's inline style holds computed geometry (the sheet's size and pan, text boxes, pen widths) and the ink swatches' colour, which is a token the palette resolves at pick time."
     }
   ],
   "stylesheet": "styles/globals.css"

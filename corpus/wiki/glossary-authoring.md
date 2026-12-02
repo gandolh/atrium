@@ -20,9 +20,14 @@ One per-user notebook: an ordered list of note pages, stored server-side
 _Avoid_: notebook, document, doc, sketch
 
 **Note page**:
-A single page inside a note, carrying a template (blank / ruled / grid), its
-strokes and its text boxes.
+A single page inside a note, carrying a template (blank / ruled / grid), a page
+orientation, its strokes and its text boxes.
 _Avoid_: canvas, sheet, slide, board
+
+**Page orientation**:
+Whether a note page is portrait (taller than wide) or landscape (wider than
+tall), set per page; portrait is the default (2026-12-02). See `wiki/note-kit.md`.
+_Avoid_: layout, rotation
 
 **Stroke**:
 One vector ink mark — sampled points with pressure, rendered via

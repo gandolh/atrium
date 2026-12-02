@@ -18,7 +18,7 @@ no workspace, no build of its own. Extraction is a later, separate decision.
 | `NoteSheet`: drawing, erasing, placing text, pinch zoom, the reset-zoom chip | The title field |
 | The text box (`TextBoxView`): typing, moving, deleting | The unsaved-copy stash and its recovered banner |
 | The nib picker (`NibSlot`: a split control, the pen button plus a chevron that opens the menu; `NibSwatch`, `NibIcon`) | The PDF export through the API |
-| `NoteToolbar`: tools, inks, thickness, page background, page navigation, adding a page (a plus icon) | The Save button (`notes/SaveButton.tsx`), its Ctrl+S, the save status and the too-large alert |
+| `NoteToolbar`: tools, inks, thickness, page background, page orientation, page navigation, adding a page (a plus icon) | The Save button (`notes/SaveButton.tsx`), its Ctrl+S, the save status and the too-large alert |
 | Tool state, the page list's current page, undo and redo | The header: back link, undo and redo buttons, the export group |
 | Page rendering to SVG and PNG (`renderPageSvg`, `downloadPagePng`) | The session, the profile and the router |
 
@@ -28,8 +28,8 @@ the sheet (`bg-paper-low`, centred, `overflow-auto`) is the host's layout, not t
 ## Files
 
 `index.ts` (the only public file) · `use-note-kit.ts` (the hook) · `NoteToolbar.tsx` · `NibPicker.tsx` · `NewPageBanner.tsx` · `icons.tsx` (SVG icons, 24 px box, 1.75 stroke) · `ColorPicker.tsx` + `color.ts` (the custom colour swatch, wheel, hex helpers) ·
-`NoteSheet.tsx` · `TextBoxView.tsx` · `PageBackground.tsx` · `page-geometry.ts` (stroke outlines, rule lines) ·
-`render.ts` (SVG and PNG) · `tools.ts` (the tool type, the five inks, the three thickness steps, `BLANK_PAGE`) ·
+`NoteSheet.tsx` · `TextBoxView.tsx` · `PageBackground.tsx` · `page-geometry.ts` (stroke outlines, rule lines,
+`fitsLandscape`; its test `page-geometry.test.ts`) · `render.ts` (SVG and PNG, `textBoxLines`) · `tools.ts` (the tool type, the five inks, the three thickness steps, `BLANK_PAGE`) ·
 `lib/` (copies of `cssToken`, `usePrefersReducedMotion` with `EASE_PAPER_CSS`, and `cn`) · `components/ui/` (copies of
 the `Menu`, `Popover`, `RadioGroup` and `Slider` wrappers, only the parts the kit uses). `check-base-ui` accepts `components/ui/` there by
 its default `**/components/ui` glob.
@@ -66,9 +66,11 @@ interface NoteKit {
   thicknessIndex: number; // 0..2 into the kit's thickness steps; starts at 1
   setThicknessIndex: (index: number) => void;
   setPageTemplate: (template: PageTemplate) => void; // undoable, no-op when unchanged
+  setPageOrientation: (orientation: PageOrientation) => void; // undoable, no-op when unchanged or refused
+  canTurnLandscape: boolean; // false while the current page's writing would cross a landscape page's foot
   prevPage: () => void;
   nextPage: () => void;
-  addPage: () => void; // undoable; inserts a page after the current one, same background, and shows it
+  addPage: () => void; // undoable; inserts a page after the current one, same background and orientation, and shows it
   beginChange: () => void; // pushes an undo step (the sheet calls it)
   mutatePage: (fn: (page: NotePage) => NotePage) => void; // changes the current page
   replacePages: (pages: NotePage[]) => void; // one undoable step, e.g. a recovered copy
@@ -84,7 +86,7 @@ function NoteSheet(props: { kit: NoteKit }): JSX.Element;
 function NewPageBanner(props: { kit: NoteKit }): JSX.Element; // full-width "New page" button; the host puts it under the sheet
 function renderPageSvg(page: NotePage): string;
 function downloadPagePng(page: NotePage, filename: string): Promise<void>;
-const BLANK_PAGE: NotePage; // { strokes: [], texts: [], template: "blank" }
+const BLANK_PAGE: NotePage; // { strokes: [], texts: [], template: "blank", orientation: "portrait" }
 ```
 
 How the host uses it:
@@ -108,6 +110,16 @@ colour in `localStorage` under `atrium.note-custom-colour`, every read and write
 back as `customColor`. Without the props the swatch keeps the colour for the session only. No colour library: a
 native `<input type="color">` draws each OS's own picker (Android shows a palette), and the small libraries draw a square.
 
+Page orientation (2026-12-02) is per page. The sheet, its background, the SVG and the PNG take the page's height from
+`pageAspect(page)` in the shared package (`PAGE_ASPECT` portrait, `1 / PAGE_ASPECT` landscape); positions stay
+normalised to the page's width, so turning a page rewrites nothing but the field. The toolbar's "Page orientation"
+group (a portrait and a landscape page icon) sits after the page background. Landscape is disabled, with the reason as
+its title, when `fitsLandscape(page, textBoxLines)` is false: a stroke point within one stroke width of the landscape
+foot (`1 / PAGE_ASPECT`) or below it, or a text box with text whose measured lines end below it. Landscape to portrait
+is always allowed. The PNG stays 1400 px wide (1400 × 990 landscape). Zoomed in, the sheet's bottom margin grows by
+the scaled overhang (`y + (scale − 1) × height`, tweened with the reset), so the host's New page banner sits below the
+scaled sheet at every zoom; the pan re-clamps when the page's shape changes (a page flip, a switch, an undo).
+
 Rules the hook keeps from before the move: `onPagesChange` takes an updater function, since the sheet sends several
 changes per pointer event (coalesced erase points, a text box drag); the history holds 50 steps; undo clamps the page
 index to the restored page count, redo doesn't; seeding the pages from the server is not an undo step.
@@ -129,7 +141,8 @@ The kit keeps Atrium's look. A host (or a future library's consumer) provides:
   and `tailwind-merge`. `note-kit/lib/cn.ts` copies the app's `cn()` with its token lists: a token added to the app's
   `cn()` that the kit uses goes into the kit's copy too.
 - **`@ebook-reader/shared`**: the notes contract (`NotePage`, `Stroke`, `TextBox`, the nib passes, `PAGE_ASPECT`,
-  `STROKE_VB`), which the API's PDF export also uses. An extraction takes it along.
+  `pageAspect`, `PAGE_ORIENTATIONS`, `STROKE_VB`), which the API's PDF export also uses (each page at A4 in its own
+  direction, 595.28 × 841.89 pt or 841.89 × 595.28 pt). An extraction takes it along.
 
 ## The boundary
 

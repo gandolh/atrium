@@ -78,7 +78,7 @@ export function LatexList() {
         ) : !projects || projects.length === 0 ? (
           <EmptyState
             title="No LaTeX projects yet"
-            body="Create your first project to start writing — a draft that lives only here until you publish it."
+            body="Create your first project to start writing. A draft lives only here until you save it to the gallery."
             action={
               <button
                 type="button"

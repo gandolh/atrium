@@ -1,6 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { LatexFile } from "@ebook-reader/shared";
 
+import { ConfirmDialog } from "../components/ConfirmDialog";
+import { Menu, MenuItem, MenuPopup, MenuSeparator, MenuTrigger } from "../components/ui/Menu";
+import { DotsIcon } from "../components/ui/icons";
 import { buildFileTree, dirnameOf, formatBytes, isTextPath, type TreeNode } from "./latex-paths";
 
 interface LatexFileTreeProps {
@@ -176,6 +179,8 @@ function TreeRow({
   );
 }
 
+const ITEM = "block w-full cursor-default px-3 py-2 text-left text-sm outline-none max-[820px]:py-3";
+
 function FileRow({
   node,
   style,
@@ -197,7 +202,9 @@ function FileRow({
   onDelete: (path: string) => void;
   onSetEntrypoint: (path: string) => void;
 }) {
-  const [mode, setMode] = useState<"idle" | "renaming" | "confirming">("idle");
+  const [mode, setMode] = useState<"idle" | "renaming">("idle");
+  const [confirming, setConfirming] = useState(false);
+  const trigger = useRef<HTMLButtonElement>(null);
   const editable = isTextPath(node.path);
 
   if (mode === "renaming") {
@@ -220,8 +227,8 @@ function FileRow({
 
   return (
     <li
-      className={`group relative flex items-center gap-2 border-l-2 pr-2 transition-colors focus-within:bg-paper-raised hover:bg-paper-raised ${
-        isOpen ? "border-l-accent bg-paper-raised" : "border-l-transparent"
+      className={`flex items-center gap-1 pr-1 transition-colors focus-within:bg-paper-raised hover:bg-paper-raised ${
+        isOpen ? "bg-paper-raised" : ""
       }`}
     >
       <button
@@ -229,7 +236,7 @@ function FileRow({
         onClick={() => onOpen(node.path)}
         aria-current={isOpen ? "true" : undefined}
         style={style}
-        className="flex min-w-0 flex-1 items-baseline gap-2 py-1.5 text-left focus-visible:outline-2 focus-visible:outline-accent"
+        className="flex min-w-0 flex-1 items-baseline gap-2 py-2.5 text-left focus-visible:outline-2 focus-visible:outline-accent"
       >
         <span
           title={`${node.path} · ${formatBytes(node.file.sizeBytes)}`}
@@ -242,71 +249,54 @@ function FileRow({
         {isEntrypoint && <span className="shrink-0 font-ui text-micro font-semibold text-ink-variant ">main</span>}
       </button>
 
-      {mode === "confirming" ? (
-        <span className="flex shrink-0 items-center gap-1">
-          <button
-            type="button"
-            onClick={() => {
-              setMode("idle");
-              onDelete(node.path);
-            }}
-            className="rounded-card px-1.5 py-1 font-ui text-micro font-semibold text-danger transition hover:opacity-80 focus-visible:outline-2 focus-visible:outline-accent"
-          >
-            Delete?
-          </button>
-          <button
-            type="button"
-            onClick={() => setMode("idle")}
-            className="rounded-card px-1.5 py-1 font-ui text-micro text-ink-variant transition hover:text-ink focus-visible:outline-2 focus-visible:outline-accent"
-          >
-            No
-          </button>
-        </span>
-      ) : (
-        <span className="flex shrink-0 items-center gap-0.5 md:hidden md:group-focus-within:flex md:group-hover:flex">
+      <Menu modal={false}>
+        <MenuTrigger
+          ref={trigger}
+          aria-label={`More actions for ${node.name}`}
+          disabled={busy}
+          className="grid h-9 w-9 shrink-0 place-items-center rounded-card text-ink transition hover:bg-paper-container focus-visible:outline-2 focus-visible:outline-accent disabled:opacity-40 max-[820px]:h-11 max-[820px]:w-11"
+        >
+          <DotsIcon className="h-[18px] w-[18px]" />
+        </MenuTrigger>
+        <MenuPopup
+          align="end"
+          className="w-48 overflow-hidden rounded-card border border-line bg-paper-raised font-ui shadow-float"
+        >
           {editable && !isEntrypoint && (
-            <RowAction
-              label={`Make ${node.name} the main file`}
+            <MenuItem
               onClick={() => onSetEntrypoint(node.path)}
-              disabled={busy}
+              className={`${ITEM} text-ink data-[highlighted]:bg-paper-low`}
             >
-              Main
-            </RowAction>
+              Make main file
+            </MenuItem>
           )}
-          <RowAction label={`Rename ${node.name}`} onClick={() => setMode("renaming")} disabled={busy}>
+          <MenuItem onClick={() => setMode("renaming")} className={`${ITEM} text-ink data-[highlighted]:bg-paper-low`}>
             Rename
-          </RowAction>
-          <RowAction label={`Delete ${node.name}`} onClick={() => setMode("confirming")} disabled={busy}>
+          </MenuItem>
+          <MenuSeparator className="my-1 h-px bg-line-soft" />
+          <MenuItem
+            onClick={() => setConfirming(true)}
+            className={`${ITEM} text-danger data-[highlighted]:bg-danger-soft/50`}
+          >
             Delete
-          </RowAction>
-        </span>
-      )}
+          </MenuItem>
+        </MenuPopup>
+      </Menu>
+      <ConfirmDialog
+        open={confirming}
+        title={`Delete \u201c${node.name}\u201d?`}
+        confirmLabel="Delete"
+        danger
+        finalFocus={trigger}
+        onCancel={() => setConfirming(false)}
+        onConfirm={() => {
+          setConfirming(false);
+          onDelete(node.path);
+        }}
+      >
+        It can&rsquo;t be undone.
+      </ConfirmDialog>
     </li>
-  );
-}
-
-function RowAction({
-  label,
-  onClick,
-  disabled,
-  children,
-}: {
-  label: string;
-  onClick: () => void;
-  disabled?: boolean;
-  children: string;
-}) {
-  return (
-    <button
-      type="button"
-      aria-label={label}
-      title={label}
-      onClick={onClick}
-      disabled={disabled}
-      className="rounded-card px-1.5 py-1 font-ui text-micro text-ink-variant transition hover:text-ink focus-visible:outline-2 focus-visible:outline-accent disabled:opacity-40"
-    >
-      {children}
-    </button>
   );
 }
 

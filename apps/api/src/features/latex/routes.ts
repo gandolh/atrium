@@ -567,7 +567,7 @@ export const latexRoutes: FastifyPluginAsyncZod = async (app) => {
         return reply.status(422).send({
           error: "COMPILE_FAILED",
           message:
-            "This document does not compile, so there is nothing to publish. Fix the errors in the log and publish again.",
+            "This document does not compile, so there is nothing to save to the gallery. Fix the errors in the log and try again.",
           result,
         });
       }
@@ -620,7 +620,8 @@ export const latexRoutes: FastifyPluginAsyncZod = async (app) => {
           await deleteBook(bookId);
           return reply.status(409).send({
             error: "PUBLISH_RACED",
-            message: "Another publish of this project finished first. Publish again to add your version to it.",
+            message:
+              "Another save of this project to the gallery finished first. Save again to add your version to it.",
           });
         }
       }

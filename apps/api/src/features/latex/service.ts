@@ -115,8 +115,8 @@ interface ProjectTreeWalk {
 
 function truncationMessage(t: TreeTruncation): string {
   return t.reason === "depth"
-    ? `A directory in this project is nested more than ${MAX_TREE_DEPTH} levels deep (at \`${t.at}\`), so its contents cannot be counted towards the project's size or included in a published version. Move those files closer to the project root.`
-    : `This project has more than ${MAX_TREE_FILES} files, so the rest cannot be counted towards its size or included in a published version. Delete some files first.`;
+    ? `A directory in this project is nested more than ${MAX_TREE_DEPTH} levels deep (at \`${t.at}\`), so its contents cannot be counted towards the project's size or included in a version saved to the gallery. Move those files closer to the project root.`
+    : `This project has more than ${MAX_TREE_FILES} files, so the rest cannot be counted towards its size or included in a version saved to the gallery. Delete some files first.`;
 }
 
 export async function walkProjectTree(projectId: string): Promise<ProjectTreeWalk> {
@@ -268,7 +268,7 @@ export function refuseUnaccountablePath(reply: FastifyReply, relativePath: strin
     error: "INVALID_PATH",
     field,
     reason: "too-deep",
-    message: `That path nests more than ${MAX_TREE_DEPTH} directories deep. Files that deep cannot be counted towards the project's size limit or included in a published version, so they are not accepted.`,
+    message: `That path nests more than ${MAX_TREE_DEPTH} directories deep. Files that deep cannot be counted towards the project's size limit or included in a version saved to the gallery, so they are not accepted.`,
   });
   return true;
 }

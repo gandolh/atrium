@@ -8,19 +8,22 @@ import type { LatexJumpTarget } from "./LatexEditor";
 import { usePublishLatexProject } from "./use-latex";
 
 export function PublishDialog({
+  open,
+  onOpenChange,
   projectId,
   projectTitle,
   publishedBookId,
   flush,
   onJump,
 }: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
   projectId: string;
   projectTitle: string;
   publishedBookId: string | null;
   flush: () => Promise<boolean>;
   onJump: (target: LatexJumpTarget) => void;
 }) {
-  const [open, setOpen] = useState(false);
   const [saving, setSaving] = useState(false);
   const [saveFailed, setSaveFailed] = useState(false);
   const publish = usePublishLatexProject(projectId);
@@ -28,14 +31,9 @@ export function PublishDialog({
   const isRepublish = publishedBookId !== null;
   const busy = saving || publish.isPending;
 
-  const openDialog = () => {
-    publish.reset();
-    setSaveFailed(false);
-    setOpen(true);
-  };
   const closeDialog = () => {
     if (busy) return;
-    setOpen(false);
+    onOpenChange(false);
     setSaveFailed(false);
     publish.reset();
   };
@@ -52,7 +50,7 @@ export function PublishDialog({
   };
 
   const onDiagnosticJump = (target: LatexJumpTarget) => {
-    setOpen(false);
+    onOpenChange(false);
     publish.reset();
     onJump(target);
   };
@@ -61,14 +59,6 @@ export function PublishDialog({
 
   return (
     <>
-      <button
-        type="button"
-        onClick={openDialog}
-        className="shrink-0 rounded-card border border-line-soft px-3 py-1.5 font-ui text-sm font-medium text-ink-variant transition hover:text-ink focus-visible:outline-2 focus-visible:outline-accent"
-      >
-        Publish
-      </button>
-
       <Dialog
         open={open}
         onOpenChange={(next) => {
@@ -79,17 +69,17 @@ export function PublishDialog({
           <div className="flex flex-col gap-2 p-6 pb-0">
             <DialogTitle className="font-display text-xl font-semibold text-ink">
               {publish.isSuccess
-                ? "Published"
+                ? "Saved"
                 : isRepublish
-                  ? `Publish a new version of “${projectTitle}”?`
-                  : `Publish “${projectTitle}”?`}
+                  ? `Save a new version of “${projectTitle}” to the gallery?`
+                  : `Save “${projectTitle}” to the gallery?`}
             </DialogTitle>
 
             {!publish.isSuccess && !compileFailure && (
               <p className="font-ui text-sm text-ink-variant">
                 {isRepublish
-                  ? "This adds a new version to the existing library entry — it will not create a second card. Readers who haven't explicitly opened an older version will see this one."
-                  : "This compiles the project and adds it to your library as a new entry. You can publish again any time to add another version."}
+                  ? "This adds a new version to the existing library entry, not a second card. Readers see this version unless they open an older one."
+                  : "This compiles the project and adds it to your library as a new entry. You can save again any time to add another version."}
               </p>
             )}
           </div>
@@ -98,17 +88,16 @@ export function PublishDialog({
             {compileFailure ? (
               <div className="-mx-6 flex flex-col gap-2">
                 <p className="px-6 font-ui text-sm text-ink-variant">
-                  This document doesn't compile, so there's nothing to publish. Fix these first, then publish again.
+                  This document doesn't compile, so there's nothing to save. Fix these first, then try again.
                 </p>
                 <DiagnosticsPanel result={compileFailure} loading={false} onJump={onDiagnosticJump} />
               </div>
             ) : publish.isSuccess ? (
               <div className="flex flex-col gap-3">
                 <p className="font-ui text-sm text-ink-variant">
-                  Published as{" "}
+                  Saved to the gallery as{" "}
                   <span className="font-semibold text-ink tabular-nums">version {publish.data.version.versionNo}</span>{" "}
-                  of <span className="font-semibold text-ink">&ldquo;{publish.data.book.title}&rdquo;</span> in your
-                  library.
+                  of <span className="font-semibold text-ink">&ldquo;{publish.data.book.title}&rdquo;</span>.
                 </p>
                 <Link
                   to="/read"
@@ -120,12 +109,11 @@ export function PublishDialog({
               </div>
             ) : publish.isError ? (
               <p role="alert" className="font-ui text-sm text-danger">
-                {latexErrorMessage(publish.error, "Couldn't publish this project. Try again.")}
+                {latexErrorMessage(publish.error, "Couldn't save this project to the gallery. Try again.")}
               </p>
             ) : saveFailed ? (
               <p role="alert" className="font-ui text-sm text-danger">
-                Your latest changes couldn't be saved, so this would publish an older draft. Nothing was published — try
-                again.
+                Your latest changes couldn't be saved, so this would save an older draft. Nothing was saved. Try again.
               </p>
             ) : null}
           </div>
@@ -164,7 +152,7 @@ export function PublishDialog({
                   onClick={onConfirm}
                   className="rounded-sm bg-ink-fill px-4 py-1.5 font-ui text-sm font-semibold text-on-ink-fill transition hover:opacity-90 disabled:opacity-50"
                 >
-                  {publish.isPending ? "Publishing…" : saving ? "Saving…" : "Publish"}
+                  {publish.isPending || saving ? "Saving…" : "Save to gallery"}
                 </button>
               </>
             )}

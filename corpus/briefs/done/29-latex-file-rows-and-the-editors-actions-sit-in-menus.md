@@ -113,3 +113,26 @@ All settled. None of them is open.
   dropdown with a background; Publish renamed "Save to gallery"; a Settings modal for auto compile, or Overleaf's
   compile-button menu instead. The label "Export", the confirm dialog for a file, leaving Settings out (auto compile goes
   to the compile button, brief 30) and the dialog's wording are the controller's calls.
+
+## Outcome
+
+Built 2026-12-02. Code in `apps/web/src/latex/` (`ExportMenu.tsx` new, `DownloadMenu.tsx` removed, `LatexFileTree.tsx`,
+`LatexEditor.tsx`, `PublishDialog.tsx`, `LatexList.tsx`) and the strings in `apps/api/src/features/latex/`. Shots in
+`verify/2026-12-02-latex-menus/`: before and after at 1280x800 Light and 390x844 Dark; after also Sepia and Dark at
+1280 and Light and Sepia at 390; the row menu and the Export menu open in each; the delete confirm, the dialog, the
+done line and the compile-failure list.
+
+- **File rows.** Every row ends in a ⋮ ("More actions for <file>", 36 px, 44 px under 820 px wide) with Make main
+  file (text files that are not main), Rename (still the inline path field) and Delete (danger, `ConfirmDialog`
+  "Delete <file>?" / "It can't be undone."). The accent stripe is gone; the "main" badge stays.
+- **Export.** One `BUTTON` (outline on `paper-raised`) with a chevron: Download source (.zip), Download PDF (disabled
+  until a compile), a separator, Save to gallery…. `PublishDialog` takes `open`/`onOpenChange`; the editor owns the
+  state. Menu items are 44 px tall under 820 px. At 390 px the title stays readable on the first header row, with
+  Compile and Export on the second.
+- **Words.** "Publish" is "Save to gallery" in the dialog, the list's empty state and the two API messages. Besides
+  the brief's list, `service.ts` also said "included in a published version" in the too-deep-path message, now
+  "included in a version saved to the gallery" (the acceptance grep covers that folder). The success title is "Saved"
+  because the body already says "Saved to the gallery as version N of …". The glossary entry carries the UI label.
+- **Walked in the dev app:** Make main (not offered on the main file or the PNG), Rename, Delete (cancel, then
+  confirm), both downloads, first save, a new version, and a save of a document that doesn't compile.
+- **Owner step:** `node cli.ts atrium all` (two API messages changed with the web).

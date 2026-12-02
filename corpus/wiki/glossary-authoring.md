@@ -71,7 +71,8 @@ _Avoid_: working copy, unpublished, source
 
 **Published document**:
 The single library entry a LaTeX project produces. One entry per project however
-often publish is pressed — repeat publishes add versions, never cards.
+often publish is pressed — repeat publishes add versions, never cards. The UI calls the
+act "Save to gallery" (the code keeps `publish`); the editor's Export menu holds that item beside the two downloads.
 _Avoid_: export, output, final, artifact
 
 **Version**:

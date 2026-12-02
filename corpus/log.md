@@ -3099,3 +3099,11 @@ controls, with a `headerEnd` slot for brief 31. `use-preview-reader-isolation.ts
 touches the reader store, and a library book's position and zoom stay the same after using it. Shots in
 `verify/2026-12-02-latex-preview/`. See
 [briefs/done/28-the-latex-preview-fills-its-pane-under-an-always-visible-header.md](briefs/done/28-the-latex-preview-fills-its-pane-under-an-always-visible-header.md).
+
+## [2026-12-02] done | Brief 29: LaTeX file rows get a ⋮ menu, Download and Publish share an Export menu
+
+Every file row has an always-visible ⋮ (Make main file, Rename, Delete with a confirm) and loses its accent stripe.
+The header's Download and Publish are one filled Export menu (`ExportMenu.tsx`: two downloads, then Save to
+gallery…), and "Publish" reads "Save to gallery" in the UI and in two API messages (plus one in `service.ts`); code
+names stay. No Settings item: auto compile goes on the Recompile button. Shots in `verify/2026-12-02-latex-menus/`. See
+[briefs/done/29-latex-file-rows-and-the-editors-actions-sit-in-menus.md](briefs/done/29-latex-file-rows-and-the-editors-actions-sit-in-menus.md).

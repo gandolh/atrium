@@ -130,8 +130,16 @@ edit.
 
 A draft can be saved to the computer (2026-11-30): `GET /latex/:id/source.zip` is `zipProjectTree`, the same files a
 published version carries, and `GET /latex/:id/pdf?download=1` is the last good compile. Both are named from the title
-and keep the profile check of every draft route. The editor's header and each list row carry the menu; the PDF item
-is disabled until a compile has succeeded.
+and keep the profile check of every draft route. The editor's header carries them in one **Export** menu (a filled
+`BUTTON` with a chevron, `ExportMenu.tsx`): Download source (.zip), Download PDF, then Save to gallery…, which opens
+`PublishDialog` (controlled by `open`/`onOpenChange`; the UI says "Save to gallery", the code says publish). Each list
+row carries its own ⋮ menu; the PDF item is disabled until a compile has succeeded.
+
+## The file tree
+
+Every file row ends in an always-visible ⋮ (36 px, 44 px under 820 px wide): Make main file (only a text file that
+is not already main), Rename (inline path field, as before) and Delete (danger, confirmed in `ConfirmDialog`). The
+open file is marked by its raised fill, bold name and `aria-current`; the accent stripe went (2026-12-02).
 
 ## Storage
 

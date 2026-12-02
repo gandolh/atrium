@@ -60,6 +60,10 @@ export interface ReaderState {
   clearLoadedBook: () => void;
 }
 
+export function openingLocation(state: Pick<ReaderState, "currentLocation" | "initialLocation">): ReaderLocation {
+  return state.currentLocation ?? state.initialLocation;
+}
+
 const DEFAULT_FONT_SETTINGS: FontSettings = {
   size: 18,
   family: "reading",
@@ -142,10 +146,19 @@ export const useReaderStore = create<ReaderState>((set) => ({
       loadedFormat,
       loadedBookId: null,
       initialLocation: null,
+      currentLocation: null,
       loadedVersionId: null,
     }),
   setLoadedBook: (loadedFile, loadedFormat, loadedBookId, initialLocation = null, loadedVersionId = null) =>
-    set({ loadedFile, loadedFormat, loadedBookId, initialLocation, loadedVersionId, progressFraction: null }),
+    set({
+      loadedFile,
+      loadedFormat,
+      loadedBookId,
+      initialLocation,
+      currentLocation: null,
+      loadedVersionId,
+      progressFraction: null,
+    }),
   setLoadedVersionId: (loadedVersionId) => set({ loadedVersionId }),
   setProgressFraction: (progressFraction) => set({ progressFraction }),
   setZoom: (zoom) => set({ zoom }),

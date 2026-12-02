@@ -8,7 +8,7 @@ import "react-pdf/dist/Page/AnnotationLayer.css";
 import "./pdf-worker";
 
 import type { LibraryBook } from "@ebook-reader/shared";
-import { useReaderStore } from "../../store/reader-store";
+import { openingLocation, useReaderStore } from "../../store/reader-store";
 import {
   ConvertControl,
   HomeButton,
@@ -81,7 +81,7 @@ export function PdfReader({ file, book }: { file: File; book?: LibraryBook | nul
   useAutoHideChrome();
 
   useEffect(() => {
-    const saved = useReaderStore.getState().initialLocation;
+    const saved = openingLocation(useReaderStore.getState());
     setCurrentLocation(typeof saved === "number" && saved >= 1 ? saved : 1);
   }, [file, setCurrentLocation]);
 

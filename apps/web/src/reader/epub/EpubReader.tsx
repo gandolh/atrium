@@ -3,7 +3,7 @@ import { ReactReader, ReactReaderStyle, type IReactReaderStyle } from "react-rea
 import { EpubCFI, type Book, type NavItem, type Rendition } from "epubjs";
 
 import type { LibraryBook } from "@ebook-reader/shared";
-import { useReaderStore } from "../../store/reader-store";
+import { openingLocation, useReaderStore } from "../../store/reader-store";
 import {
   ConvertControl,
   HomeButton,
@@ -224,7 +224,7 @@ export function EpubReader({ file, book }: { file: File; book?: LibraryBook | nu
     setRailTicks([]);
     setLocationsReady(false);
     jumpSteppingRef.current = false;
-    const saved = useReaderStore.getState().initialLocation;
+    const saved = openingLocation(useReaderStore.getState());
     setCurrentLocation(typeof saved === "string" ? saved : null);
     void (async () => {
       const buf = await file.arrayBuffer();

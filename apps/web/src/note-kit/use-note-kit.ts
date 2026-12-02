@@ -1,7 +1,9 @@
-import { useCallback, useRef, useState, type Dispatch, type SetStateAction } from "react";
-import type { NoteNib, NotePage, PageTemplate } from "@ebook-reader/shared";
+import { useCallback, useMemo, useRef, useState, type Dispatch, type SetStateAction } from "react";
+import type { NoteNib, NotePage, PageOrientation, PageTemplate } from "@ebook-reader/shared";
 
 import { cssToken } from "./lib/tokens";
+import { fitsLandscape } from "./page-geometry";
+import { textBoxLines } from "./render";
 import { BLANK_PAGE, INKS, type NoteKitTool } from "./tools";
 
 const HISTORY_LIMIT = 50;
@@ -24,6 +26,8 @@ export interface NoteKit {
   thicknessIndex: number;
   setThicknessIndex: (index: number) => void;
   setPageTemplate: (template: PageTemplate) => void;
+  setPageOrientation: (orientation: PageOrientation) => void;
+  canTurnLandscape: boolean;
   prevPage: () => void;
   nextPage: () => void;
   addPage: () => void;
@@ -76,6 +80,19 @@ export function useNoteKit({ pages, onPagesChange }: NoteKitOptions): NoteKit {
     [pages, pageIndex, beginChange, mutatePage],
   );
 
+  const canTurnLandscape = useMemo(() => fitsLandscape(page, textBoxLines), [page]);
+
+  const setPageOrientation = useCallback(
+    (o: PageOrientation) => {
+      const current = pages[pageIndex];
+      if (!current || current.orientation === o) return;
+      if (o === "landscape" && !fitsLandscape(current, textBoxLines)) return;
+      beginChange();
+      mutatePage((p) => ({ ...p, orientation: o }));
+    },
+    [pages, pageIndex, beginChange, mutatePage],
+  );
+
   const undo = useCallback(() => {
     const prev = undoRef.current.pop();
     if (!prev) return;
@@ -107,10 +124,14 @@ export function useNoteKit({ pages, onPagesChange }: NoteKitOptions): NoteKit {
   const addPage = useCallback(() => {
     beginChange();
     const at = Math.min(pageIndex, pages.length - 1) + 1;
-    const template = page.template;
-    onPagesChange((prev) => [...prev.slice(0, at), { ...structuredClone(BLANK_PAGE), template }, ...prev.slice(at)]);
+    const { template, orientation } = page;
+    onPagesChange((prev) => [
+      ...prev.slice(0, at),
+      { ...structuredClone(BLANK_PAGE), template, orientation },
+      ...prev.slice(at),
+    ]);
     setPageIndex(at);
-  }, [beginChange, onPagesChange, page.template, pageIndex, pages.length]);
+  }, [beginChange, onPagesChange, page, pageIndex, pages.length]);
 
   return {
     page,
@@ -125,6 +146,8 @@ export function useNoteKit({ pages, onPagesChange }: NoteKitOptions): NoteKit {
     thicknessIndex,
     setThicknessIndex,
     setPageTemplate,
+    setPageOrientation,
+    canTurnLandscape,
     prevPage,
     nextPage,
     addPage,

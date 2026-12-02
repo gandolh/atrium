@@ -1,13 +1,30 @@
 import { useMemo, useState, type ReactNode } from "react";
-import { NOTE_TOOL_LABELS, PAGE_TEMPLATES, type PageTemplate } from "@ebook-reader/shared";
+import {
+  NOTE_TOOL_LABELS,
+  PAGE_ORIENTATIONS,
+  PAGE_TEMPLATES,
+  type PageOrientation,
+  type PageTemplate,
+} from "@ebook-reader/shared";
 
 import { RadioGroup, RadioItem } from "./components/ui/RadioGroup";
 import { cssToken } from "./lib/tokens";
-import { EraserIcon, HighlighterIcon, PageBlankIcon, PageGridIcon, PageRuledIcon, PlusIcon } from "./icons";
+import {
+  EraserIcon,
+  HighlighterIcon,
+  PageBlankIcon,
+  PageGridIcon,
+  PageLandscapeIcon,
+  PagePortraitIcon,
+  PageRuledIcon,
+  PlusIcon,
+} from "./icons";
 import { CustomColorSwatch } from "./ColorPicker";
 import { NibSlot } from "./NibPicker";
 import { INKS, THICKNESS, type NoteKitTool } from "./tools";
 import type { NoteKit } from "./use-note-kit";
+
+const LANDSCAPE_REFUSED = "Writing in the lower half would fall off a landscape page. Add a new page for landscape.";
 
 export interface NoteToolbarProps {
   kit: NoteKit;
@@ -28,6 +45,8 @@ export function NoteToolbar({ kit, customColor, onCustomColorChange }: NoteToolb
     thicknessIndex: thickness,
     setThicknessIndex: setThickness,
     setPageTemplate: setTemplate,
+    setPageOrientation: setOrientation,
+    canTurnLandscape,
     pageIndex,
     pageCount,
     prevPage: onPrevPage,
@@ -35,6 +54,7 @@ export function NoteToolbar({ kit, customColor, onCustomColorChange }: NoteToolb
     addPage: onAddPage,
   } = kit;
   const template = kit.page.template;
+  const orientation = kit.page.orientation;
   const tools: { value: NoteKitTool; label: string; icon: ReactNode }[] = [
     { value: "highlighter", label: NOTE_TOOL_LABELS.highlighter, icon: <HighlighterIcon /> },
     { value: "eraser", label: "Eraser", icon: <EraserIcon /> },
@@ -45,6 +65,10 @@ export function NoteToolbar({ kit, customColor, onCustomColorChange }: NoteToolb
     blank: { label: "Blank page", icon: <PageBlankIcon /> },
     ruled: { label: "Ruled page", icon: <PageRuledIcon /> },
     grid: { label: "Grid page", icon: <PageGridIcon /> },
+  };
+  const orientations: Record<PageOrientation, { label: string; icon: ReactNode }> = {
+    portrait: { label: "Portrait page", icon: <PagePortraitIcon /> },
+    landscape: { label: "Landscape page", icon: <PageLandscapeIcon /> },
   };
   return (
     <div className="flex flex-wrap items-center gap-3 border-t border-line-soft/50 px-4 py-2.5">
@@ -137,6 +161,30 @@ export function NoteToolbar({ kit, customColor, onCustomColorChange }: NoteToolb
               aria-label={label}
               title={label}
               className="grid h-11 w-11 place-items-center rounded-card text-ink-variant transition hover:not-data-checked:text-ink focus-visible:outline-2 focus-visible:outline-accent data-checked:bg-paper-raised data-checked:text-accent data-checked:shadow-sm md:h-9 md:w-9"
+            >
+              {icon}
+            </RadioItem>
+          );
+        })}
+      </RadioGroup>
+
+      <RadioGroup
+        label="Page orientation"
+        value={orientation}
+        onValueChange={setOrientation}
+        className="flex items-center gap-1 rounded-sm border border-line-soft/60 bg-paper-low p-0.5"
+      >
+        {PAGE_ORIENTATIONS.map((value: PageOrientation) => {
+          const { label, icon } = orientations[value];
+          const refused = value === "landscape" && orientation !== "landscape" && !canTurnLandscape;
+          return (
+            <RadioItem
+              key={value}
+              value={value}
+              disabled={refused}
+              aria-label={label}
+              title={refused ? LANDSCAPE_REFUSED : label}
+              className="grid h-11 w-11 place-items-center rounded-card text-ink-variant transition hover:not-data-checked:not-data-disabled:text-ink focus-visible:outline-2 focus-visible:outline-accent data-checked:bg-paper-raised data-checked:text-accent data-checked:shadow-sm data-disabled:cursor-not-allowed data-disabled:opacity-40 md:h-9 md:w-9"
             >
               {icon}
             </RadioItem>

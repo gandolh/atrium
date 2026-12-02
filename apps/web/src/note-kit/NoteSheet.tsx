@@ -1,9 +1,9 @@
 import { usePinch } from "@use-gesture/react";
-import { useCallback, useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
+import { useCallback, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import {
   HIGHLIGHTER_SCALE,
-  PAGE_ASPECT,
   STROKE_VB,
+  pageAspect,
   type NoteTool,
   type Stroke,
   type StrokePoint,
@@ -44,9 +44,8 @@ export function NoteSheet({ kit }: NoteSheetProps) {
   const drawing = useRef(false);
   const activePointer = useRef<number | null>(null);
 
+  const aspect = pageAspect(page);
   const [transform, setTransform] = useState({ scale: 1, x: 0, y: 0 });
-  const transformRef = useRef(transform);
-  transformRef.current = transform;
   const gesturing = useRef(false);
   const [animating, setAnimating] = useState(false);
   const reducedMotion = usePrefersReducedMotion();
@@ -54,14 +53,21 @@ export function NoteSheet({ kit }: NoteSheetProps) {
   const clampPan = useCallback(
     (scale: number, x: number, y: number) => {
       if (scale <= 1) return { x: 0, y: 0 };
-      const h = width * PAGE_ASPECT;
+      const h = width * aspect;
       return {
         x: Math.min(0, Math.max(-(scale - 1) * width, x)),
         y: Math.min(0, Math.max(-(scale - 1) * h, y)),
       };
     },
-    [width],
+    [width, aspect],
   );
+
+  const view = useMemo(
+    () => ({ scale: transform.scale, ...clampPan(transform.scale, transform.x, transform.y) }),
+    [transform, clampPan],
+  );
+  const transformRef = useRef(view);
+  transformRef.current = view;
 
   usePinch(
     ({ origin: [ox, oy], offset: [scale], first, last, memo }) => {
@@ -195,8 +201,10 @@ export function NoteSheet({ kit }: NoteSheetProps) {
     }
   }
 
-  const height = width * PAGE_ASPECT;
-  const zoomed = transform.scale > 1.01;
+  const height = width * aspect;
+  const zoomed = view.scale > 1.01;
+  const overhang = Math.max(0, view.y + (view.scale - 1) * height);
+  const tween = `180ms ${EASE_PAPER_CSS}`;
 
   return (
     <>
@@ -205,11 +213,12 @@ export function NoteSheet({ kit }: NoteSheetProps) {
         className="relative w-full max-w-3xl shrink-0 touch-none overflow-hidden rounded-card border border-line-soft shadow-l1"
         style={{
           height,
+          marginBottom: overhang,
           background: "var(--note-sheet)",
           cursor: tool === "eraser" ? "cell" : tool === "text" ? "text" : "crosshair",
-          transform: `translate(${transform.x}px, ${transform.y}px) scale(${transform.scale})`,
+          transform: `translate(${view.x}px, ${view.y}px) scale(${view.scale})`,
           transformOrigin: "0 0",
-          transition: animating && !reducedMotion ? `transform 180ms ${EASE_PAPER_CSS}` : "none",
+          transition: animating && !reducedMotion ? `transform ${tween}, margin-bottom ${tween}` : "none",
           willChange: "transform",
         }}
         onPointerDown={onPointerDown}
@@ -220,10 +229,10 @@ export function NoteSheet({ kit }: NoteSheetProps) {
           if (drawing.current && e.pointerId === activePointer.current) endStroke();
         }}
       >
-        <PageBackground template={page.template} />
+        <PageBackground template={page.template} aspect={aspect} />
 
         <svg
-          viewBox={`0 0 ${STROKE_VB} ${STROKE_VB * PAGE_ASPECT}`}
+          viewBox={`0 0 ${STROKE_VB} ${STROKE_VB * aspect}`}
           preserveAspectRatio="none"
           className="pointer-events-none absolute inset-0 h-full w-full"
         >
@@ -268,7 +277,7 @@ export function NoteSheet({ kit }: NoteSheetProps) {
           className="fixed right-4 z-chrome flex items-center gap-1.5 rounded-chip border border-line-soft/60 bg-paper/95 px-3 py-1.5 font-ui text-xs font-medium text-ink-variant shadow-l1 backdrop-blur-sm transition hover:text-ink focus-visible:outline-2 focus-visible:outline-accent"
           aria-label="Reset zoom"
         >
-          <span aria-hidden="true">⤢</span> {Math.round(transform.scale * 100)}%
+          <span aria-hidden="true">⤢</span> {Math.round(view.scale * 100)}%
         </button>
       )}
     </>

@@ -63,6 +63,24 @@ export function PageGridIcon() {
   );
 }
 
+export function PagePortraitIcon() {
+  return (
+    <Icon>
+      <path d="M6 3.5 H14 L18 7.5 V20.5 H6 Z" />
+      <path d="M14 3.5 V7.5 H18" />
+    </Icon>
+  );
+}
+
+export function PageLandscapeIcon() {
+  return (
+    <Icon>
+      <path d="M3.5 6 H16.5 L20.5 10 V18 H3.5 Z" />
+      <path d="M16.5 6 V10 H20.5" />
+    </Icon>
+  );
+}
+
 export function CloseIcon({ className = "h-4 w-4" }: { className?: string }) {
   return (
     <Icon className={className}>

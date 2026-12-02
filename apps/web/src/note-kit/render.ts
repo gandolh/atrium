@@ -1,7 +1,7 @@
-import { PAGE_ASPECT, STROKE_VB, type NotePage } from "@ebook-reader/shared";
+import { STROKE_VB, pageAspect, type NotePage, type TextBox } from "@ebook-reader/shared";
 
 import { cssToken } from "./lib/tokens";
-import { ruleLines, strokeLayers } from "./page-geometry";
+import { TEXT_LINE_HEIGHT, ruleLines, strokeLayers } from "./page-geometry";
 
 function xmlEscape(text: string): string {
   return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
@@ -31,20 +31,29 @@ function wrapLines(text: string, fontSize: number, fontFamily: string, maxWidth:
   return lines;
 }
 
+function fontFamily(): string {
+  return `${cssToken("--font-ui") || "sans-serif"}, sans-serif`;
+}
+
+export function textBoxLines(box: TextBox): number {
+  return wrapLines(box.text, box.size * STROKE_VB, fontFamily(), box.w * STROKE_VB).length;
+}
+
 export function renderPageSvg(page: NotePage): string {
+  const aspect = pageAspect(page);
   const w = STROKE_VB;
-  const h = STROKE_VB * PAGE_ASPECT;
+  const h = STROKE_VB * aspect;
   const sheet = cssToken("--note-sheet") || "#fdfcfa";
   const rule = cssToken("--note-sheet-rule") || "#d9d3c4";
   const ink = cssToken("--note-sheet-ink") || "#1a1917";
-  const family = `${cssToken("--font-ui") || "sans-serif"}, sans-serif`;
+  const family = fontFamily();
 
   const parts: string[] = [
     `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">`,
     `<rect x="0" y="0" width="${w}" height="${h}" fill="${sheet}"/>`,
   ];
 
-  const { horizontal, vertical } = ruleLines(page.template ?? "blank");
+  const { horizontal, vertical } = ruleLines(page.template ?? "blank", aspect);
   if (horizontal.length || vertical.length) {
     parts.push(`<g stroke="${rule}" stroke-width="1.2">`);
     for (const y of horizontal) parts.push(`<line x1="0" y1="${y}" x2="${w}" y2="${y}"/>`);
@@ -67,7 +76,7 @@ export function renderPageSvg(page: NotePage): string {
       parts.push(
         `<text x="${box.x * STROKE_VB}" y="${y}" font-family="${xmlEscape(family)}" font-size="${size}" fill="${ink}">${xmlEscape(line)}</text>`,
       );
-      y += size * 1.375;
+      y += size * TEXT_LINE_HEIGHT;
     }
   }
 
@@ -98,7 +107,7 @@ export async function downloadPagePng(page: NotePage, filename: string): Promise
   });
   const canvas = document.createElement("canvas");
   canvas.width = PNG_WIDTH;
-  canvas.height = Math.round(PNG_WIDTH * PAGE_ASPECT);
+  canvas.height = Math.round(PNG_WIDTH * pageAspect(page));
   const ctx = canvas.getContext("2d");
   if (!ctx) throw new Error("The page could not be rendered");
   ctx.drawImage(image, 0, 0, canvas.width, canvas.height);

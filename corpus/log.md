@@ -3116,3 +3116,13 @@ When On, a source edit idle for 2 s compiles once it is saved. Edits during a co
 the editor causes no 409. A 409 from another tab is retried once after 5 s, with no error shown. Checked in the dev
 app against real compiles, including a second tab holding the compile. Shots in `verify/2026-12-02-auto-compile/`. See
 [briefs/done/30-recompile-has-an-auto-compile-switch.md](briefs/done/30-recompile-has-an-auto-compile-switch.md).
+
+## [2026-12-02] done | Brief 31: LaTeX errors and warnings sit in a bell popover in the Preview header
+
+The panel under the PDF is gone, so the PDF has the pane's full height. A bell at the right end of the Preview header
+carries a count badge (danger for errors, neutral for warnings only, none when clean) and opens a popover with the
+status line, errors, warnings and notes, and the raw log. A manual compile that fails opens it; an auto compile only
+updates the badge. The rows live in `DiagnosticsList`, shared with the save-to-gallery dialog. "Compiled successfully."
+is "Compiled." and the error stripe is gone. Badge contrast 6.4 to 11.6 in all three themes. Shots in
+`verify/2026-12-02-latex-notifications/`. See
+[briefs/done/31-latex-errors-and-warnings-sit-in-a-notifications-centre.md](briefs/done/31-latex-errors-and-warnings-sit-in-a-notifications-centre.md).

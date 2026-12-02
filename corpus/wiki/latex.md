@@ -185,5 +185,9 @@ Zoom, a split drag and a return to a hidden phone tab do the same. Dark inverts 
 
 [`LatexPreviewPane.tsx`](../../apps/web/src/latex/LatexPreviewPane.tsx) holds the zoom and draws the header card above
 it: `paper-raised` with a 1 px `line` edge, always shown, also with no PDF. It carries "Preview", "Page N of M", zoom out,
-the percent, zoom in and Fit width. Its `headerEnd` prop puts a control at the right end, and the row wraps
-right-aligned in a narrow pane. `DiagnosticsPanel` still sits under the pages.
+the percent, zoom in and Fit width. The row wraps right-aligned in a narrow pane. At its right end sits
+[`LatexNotifications.tsx`](../../apps/web/src/latex/LatexNotifications.tsx): a bell with a count badge (danger fill
+for errors, neutral for warnings only, none when clean) that opens a popover holding
+[`DiagnosticsList.tsx`](../../apps/web/src/latex/DiagnosticsList.tsx) (status, errors, warnings, raw log). It opens by
+itself only when a compile you asked for fails (button or Ctrl/Cmd+Enter), never for an auto compile. The save-to-gallery
+dialog renders the same list. Nothing sits under the pages.

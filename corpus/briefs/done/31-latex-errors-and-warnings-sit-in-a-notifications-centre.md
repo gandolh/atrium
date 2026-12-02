@@ -81,3 +81,30 @@ All settled. None of them is open.
 - Asked 2026-12-02 (owner): errors and warnings in a notification centre, maybe at the right of the Preview header.
   The bell with a badge, the popover, opening it only after a manual compile fails and the shared list are the
   controller's calls.
+
+## Outcome (2026-12-02)
+
+- **Shared list.** `DiagnosticsPanel.tsx` became `DiagnosticsList.tsx` (renamed, not kept under the old name): status
+  line, errors, warnings and notes open, "Raw log" behind its disclosure, no height cap of its own. "Compiled
+  successfully." now reads "Compiled."; the error row has no `border-l-2` stripe and its message is `text-danger`.
+  `PublishDialog.tsx` renders it on a `paper-low` band for its compile-failure view.
+- **Bell.** `LatexNotifications.tsx`: a size-8 bell at the right end of the Preview header, `aria-label` "Errors and
+  warnings, 2 errors, 1 warning". Badge: danger fill for any error, neutral `paper-container-high` for warnings only,
+  none when clean or no compile. Popover (`components/ui/Popover`): `min(380px, 100vw - 16px)` wide, 70vh tall with its
+  own scroll, fade with a reduced-motion path. A row press jumps and closes it.
+- **Opening rule.** `LatexEditor.tsx` bumps a counter prop (`openSignal`) when a compile started through `onCompile`
+  (button or Ctrl/Cmd+Enter) returns `failed`; the auto path never does. The pane's panel under the PDF is gone, and
+  the empty notice reads "Compile the project to see the PDF here."
+- **Badge contrast** (WCAG, from the theme tokens): errors, light 7.03 (paper-raised on danger), sepia 6.41, dark 7.93;
+  warnings only, light 11.57 (ink on container-high), sepia 8.81, dark 10.38. All above 4.5.
+- **Walk in the dev app** (scratch account; project with `\foo` and `\baz` undefined plus a 497 pt wide display):
+  1. Manual failing Recompile: popover opened by itself, bell "2 errors, 1 warning", badge 3.
+  2. Row press on `\baz`: popover closed, the editor's active line was line 6.
+  3. Clean source, Recompile: badge gone, label plain "Errors and warnings", popover closed.
+  4. Warning-only source, Recompile: neutral badge 1, popover stayed closed.
+  5. Auto compile On, a failing edit: after the idle pause the badge went from "1 warning" to "2 errors, 1 warning",
+     popover stayed closed.
+  6. Export, Save to gallery on the failing project: the dialog lists 2 errors and the warning, with Close.
+- **Shots** in `verify/2026-12-02-latex-notifications/`: before (1280 light, 390 dark), after closed and open at 1280
+  light, sepia and dark, 390 dark and 360 light, plus the walk's warning-only, auto-badge and publish-failure shots.
+- **Owner step:** `node cli.ts atrium deploy` (web only).

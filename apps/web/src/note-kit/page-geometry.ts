@@ -58,12 +58,6 @@ function writtenLines(box: TextBox): number {
   return box.text.split("\n").length;
 }
 
-/**
- * Whether a portrait page can turn landscape without losing anything: every
- * stroke point sits a whole stroke width above the landscape page's foot (the
- * width covers the pencil's grain), and every text box with text ends above it.
- * `lines` counts a box's lines; the editor passes one that measures wrapping.
- */
 export function fitsLandscape(page: NotePage, lines: (box: TextBox) => number = writtenLines): boolean {
   for (const stroke of page.strokes) {
     if (stroke.points.some((point) => point[1] + stroke.size > LANDSCAPE_FOOT)) return false;

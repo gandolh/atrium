@@ -73,7 +73,7 @@ export const pageTemplateSchema = z.enum(PAGE_TEMPLATES);
 export type PageTemplate = z.infer<typeof pageTemplateSchema>;
 
 /**
- * Page orientation, per page (2026-12-02). Positions stay normalised to the
+ * Page orientation, per page. Positions stay normalised to the
  * page's WIDTH whichever way the page turns, so a landscape page is width 1,
  * height `1 / PAGE_ASPECT`, and nothing stored is rewritten when a page turns.
  * `portrait` is the default, so pages stored before this field parse unchanged.

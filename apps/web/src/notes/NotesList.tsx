@@ -18,6 +18,8 @@ import {
   useNotesList,
   useUpdateFolder,
 } from "./use-notes";
+import type { FolderOption } from "./MoveToDialog";
+import { RowMenu } from "./RowMenu";
 
 export function NotesList() {
   useApplyTheme();
@@ -34,6 +36,10 @@ export function NotesList() {
   const profileId = useActiveProfileId();
   const [collapsed, toggleCollapsed] = useCollapsedFolders(profileId);
   const [creatingUnder, setCreatingUnder] = useState<string | null | undefined>(undefined);
+  const [dragging, setDragging] = useState<NoteSummary | null>(null);
+  const [dropTarget, setDropTarget] = useState<string | null | undefined>(undefined);
+  const [status, setStatus] = useState("");
+  const statusTimer = useRef<number | undefined>(undefined);
 
   const tree = useMemo(() => buildFolderTree(folders ?? [], notes ?? []), [folders, notes]);
   const rows = useMemo(() => flattenTree(tree, collapsed), [tree, collapsed]);
@@ -46,6 +52,28 @@ export function NotesList() {
     moveNote.isPending ||
     remove.isPending;
 
+  useEffect(() => () => window.clearTimeout(statusTimer.current), []);
+
+  function say(message: string) {
+    setStatus(message);
+    window.clearTimeout(statusTimer.current);
+    statusTimer.current = window.setTimeout(() => setStatus(""), 6000);
+  }
+
+  function placeNote(note: NoteSummary, folderId: string | null) {
+    if (note.folderId === folderId) return;
+    const target = folderId === null ? "Root" : (folders?.find((f) => f.id === folderId)?.name ?? "folder");
+    moveNote.mutate(
+      { id: note.id, folderId },
+      { onSuccess: () => say(`Moved \u201c${note.title}\u201d to ${target}.`) },
+    );
+  }
+
+  function endDrag() {
+    setDragging(null);
+    setDropTarget(undefined);
+  }
+
   function openNote(id: string) {
     void navigate({ to: "/notes", search: { note: id } });
   }
@@ -54,41 +82,38 @@ export function NotesList() {
     create.mutate(undefined, { onSuccess: (note) => openNote(note.id) });
   }
 
-  const newFolderButton = (extra: string) => (
-    <button type="button" onClick={() => setCreatingUnder(null)} disabled={busy} className={`${BUTTON} ${extra}`}>
+  const newFolderButton = (
+    <button
+      type="button"
+      onClick={() => setCreatingUnder(null)}
+      disabled={busy}
+      className={`${BUTTON} max-[820px]:h-12`}
+    >
       <FolderPlusIcon />
       New folder
     </button>
   );
-  const newNoteButton = (extra: string) => (
-    <button type="button" onClick={newNote} disabled={create.isPending} className={`${BUTTON_SOLID} ${extra}`}>
+  const newNoteButton = (
+    <button type="button" onClick={newNote} disabled={create.isPending} className={`${BUTTON_SOLID} max-[820px]:h-12`}>
       <PlusIcon />
       {create.isPending ? "Creating…" : "New note"}
     </button>
-  );
-  const actions = (
-    <>
-      {newFolderButton("")}
-      {newNoteButton("")}
-    </>
-  );
-  const phoneActions = (
-    <>
-      {newFolderButton("h-12 w-full")}
-      {newNoteButton("h-12 w-full")}
-    </>
   );
 
   const hasAnything = (notes?.length ?? 0) > 0 || (folders?.length ?? 0) > 0;
 
   return (
     <main className={`${PAGE_FRAME} gap-5 text-ink`}>
-      <AppHeader actions={actions} />
+      <AppHeader />
 
       <section aria-label="Notes" className="flex flex-col gap-5 max-[820px]:gap-4">
-        <h1 className={PAGE_TITLE}>Notes</h1>
-
-        <div className="grid grid-cols-2 gap-3 min-[821px]:hidden">{phoneActions}</div>
+        <div className="flex max-w-180 flex-wrap items-center justify-between gap-x-4 gap-y-3 rounded-tile border border-line bg-paper-raised px-5 py-4 shadow-l1">
+          <h1 className={`${PAGE_TITLE} max-[820px]:basis-full`}>Notes</h1>
+          <div className="flex items-center gap-3 max-[820px]:grid max-[820px]:w-full max-[820px]:grid-cols-2">
+            {newFolderButton}
+            {newNoteButton}
+          </div>
+        </div>
 
         {isLoading ? (
           <div
@@ -127,6 +152,28 @@ export function NotesList() {
           />
         ) : (
           <div className="flex max-w-180 flex-col divide-y divide-line overflow-hidden rounded-tile border border-line bg-paper-raised shadow-l1">
+            {dragging && (
+              <div
+                onDragOver={(event) => {
+                  event.preventDefault();
+                  setDropTarget(null);
+                }}
+                onDragLeave={() => setDropTarget(undefined)}
+                onDrop={(event) => {
+                  event.preventDefault();
+                  const note = dragging;
+                  endDrag();
+                  placeNote(note, null);
+                }}
+                className={`px-4 py-3 text-center font-ui text-ui font-medium transition-colors ${
+                  dropTarget === null
+                    ? "bg-paper-low text-ink outline-2 -outline-offset-2 outline-accent"
+                    : "text-ink-variant"
+                }`}
+              >
+                Move to Root
+              </div>
+            )}
             {creatingUnder === null && (
               <NameInput
                 label="New folder name"
@@ -150,6 +197,14 @@ export function NotesList() {
                   open={!collapsed.has(row.folder.id)}
                   busy={busy}
                   options={options}
+                  dropping={dropTarget === row.folder.id}
+                  canDrop={dragging !== null}
+                  onDragTarget={(over) => setDropTarget(over ? row.folder.id : undefined)}
+                  onDropNote={() => {
+                    const note = dragging;
+                    endDrag();
+                    if (note) placeNote(note, row.folder.id);
+                  }}
                   creatingHere={creatingUnder === row.folder.id}
                   onToggle={() => toggleCollapsed(row.folder.id)}
                   onStartCreate={() => setCreatingUnder(row.folder.id)}
@@ -170,7 +225,9 @@ export function NotesList() {
                   busy={busy}
                   options={options}
                   onOpen={() => openNote(row.note.id)}
-                  onMove={(folderId) => moveNote.mutate({ id: row.note.id, folderId })}
+                  onMove={(folderId) => placeNote(row.note, folderId)}
+                  onDragStart={() => setDragging(row.note)}
+                  onDragEnd={endDrag}
                   onDelete={() => remove.mutate(row.note)}
                 />
               ),
@@ -181,6 +238,9 @@ export function NotesList() {
             )}
           </div>
         )}
+        <p role="status" aria-live="polite" className="max-w-180 font-ui text-ui text-ink-variant empty:hidden">
+          {status}
+        </p>
       </section>
     </main>
   );
@@ -256,13 +316,6 @@ function flattenTree(tree: Tree, collapsed: ReadonlySet<string>): Row[] {
   return rows;
 }
 
-interface FolderOption {
-  id: string;
-  label: string;
-  depth: number;
-  ancestry: readonly string[];
-}
-
 function folderOptions(tree: Tree): FolderOption[] {
   const out: FolderOption[] = [];
   const walk = (nodes: FolderNode[], depth: number, ancestry: readonly string[]) => {
@@ -270,7 +323,7 @@ function folderOptions(tree: Tree): FolderOption[] {
       const path = [...ancestry, node.folder.id];
       out.push({
         id: node.folder.id,
-        label: `${"\u00a0\u00a0".repeat(depth)}${node.folder.name}`,
+        name: node.folder.name,
         depth,
         ancestry: path,
       });
@@ -281,6 +334,9 @@ function folderOptions(tree: Tree): FolderOption[] {
   return out;
 }
 
+const ROW =
+  "group relative flex min-h-17 items-center gap-x-3 py-3 pr-3 transition-colors focus-within:bg-paper-low hover:bg-paper-low";
+
 function FolderRow({
   folder,
   depth,
@@ -288,6 +344,10 @@ function FolderRow({
   open,
   busy,
   options,
+  dropping,
+  canDrop,
+  onDragTarget,
+  onDropNote,
   creatingHere,
   onToggle,
   onStartCreate,
@@ -303,6 +363,10 @@ function FolderRow({
   open: boolean;
   busy: boolean;
   options: FolderOption[];
+  dropping: boolean;
+  canDrop: boolean;
+  onDragTarget: (over: boolean) => void;
+  onDropNote: () => void;
   creatingHere: boolean;
   onToggle: () => void;
   onStartCreate: () => void;
@@ -334,7 +398,32 @@ function FolderRow({
 
   return (
     <>
-      <div className="group relative flex min-h-17 flex-wrap items-center gap-x-3 gap-y-0 py-3 pr-4 transition-colors focus-within:bg-paper-low hover:bg-paper-low max-[479px]:pb-1 min-[480px]:flex-nowrap">
+      <div
+        onDragOver={
+          canDrop
+            ? (event) => {
+                event.preventDefault();
+                if (!dropping) onDragTarget(true);
+              }
+            : undefined
+        }
+        onDragLeave={
+          canDrop
+            ? (event) => {
+                if (!event.currentTarget.contains(event.relatedTarget as Node | null)) onDragTarget(false);
+              }
+            : undefined
+        }
+        onDrop={
+          canDrop
+            ? (event) => {
+                event.preventDefault();
+                onDropNote();
+              }
+            : undefined
+        }
+        className={`${ROW} ${dropping ? "bg-paper-low outline-2 -outline-offset-2 outline-accent" : ""}`}
+      >
         <button
           type="button"
           onClick={onToggle}
@@ -378,25 +467,18 @@ function FolderRow({
             </button>
           </span>
         ) : (
-          <span className="flex shrink-0 items-center gap-4 max-[479px]:basis-full max-[479px]:justify-between max-[479px]:pl-16">
-            <MoveSelect
-              label={`Move ${folder.name} into another folder`}
-              value={folder.parentId}
-              rootLabel="Notes"
-              options={destinations}
-              disabled={busy}
-              onChange={onMove}
-            />
-            <RowAction label={`New folder inside ${folder.name}`} onClick={onStartCreate} disabled={busy}>
-              + Folder
-            </RowAction>
-            <RowAction label={`Rename ${folder.name}`} onClick={() => setMode("renaming")} disabled={busy}>
-              Rename
-            </RowAction>
-            <RowAction label={`Delete ${folder.name}`} onClick={() => setMode("confirming")} disabled={busy}>
-              Delete
-            </RowAction>
-          </span>
+          <RowMenu
+            name={folder.name}
+            currentId={folder.parentId}
+            options={destinations}
+            onMove={onMove}
+            items={[
+              { label: "New folder inside", onSelect: onStartCreate, disabled: busy },
+              { label: "Rename", onSelect: () => setMode("renaming"), disabled: busy },
+              { label: "Move to…", move: true, disabled: busy },
+              { label: "Delete", onSelect: () => setMode("confirming"), danger: true, disabled: busy },
+            ]}
+          />
         )}
       </div>
 
@@ -422,6 +504,8 @@ function NoteRow({
   onOpen,
   onMove,
   onDelete,
+  onDragStart,
+  onDragEnd,
 }: {
   note: NoteSummary;
   depth: number;
@@ -430,9 +514,20 @@ function NoteRow({
   onOpen: () => void;
   onMove: (folderId: string | null) => void;
   onDelete: () => void;
+  onDragStart: () => void;
+  onDragEnd: () => void;
 }) {
   return (
-    <div className="group relative flex min-h-17 flex-wrap items-center gap-x-3 gap-y-0 py-3 pr-4 transition-colors focus-within:bg-paper-low hover:bg-paper-low max-[479px]:pb-1 min-[480px]:flex-nowrap">
+    <div
+      draggable
+      onDragStart={(event) => {
+        event.dataTransfer.effectAllowed = "move";
+        event.dataTransfer.setData("text/plain", note.id);
+        onDragStart();
+      }}
+      onDragEnd={onDragEnd}
+      className={ROW}
+    >
       <button
         type="button"
         onClick={onOpen}
@@ -458,91 +553,22 @@ function NoteRow({
         </span>
       </button>
 
-      <span className="flex shrink-0 items-center gap-4 max-[479px]:basis-full max-[479px]:justify-between max-[479px]:pl-16">
-        <MoveSelect
-          label={`File ${note.title} in a folder`}
-          value={note.folderId}
-          rootLabel="Notes"
-          options={options}
-          disabled={busy}
-          onChange={onMove}
-        />
-        <RowAction label={`Delete ${note.title}`} onClick={onDelete} danger>
-          Delete
-        </RowAction>
-      </span>
+      <RowMenu
+        name={note.title}
+        currentId={note.folderId}
+        options={options}
+        onMove={onMove}
+        items={[
+          { label: "Move to…", move: true, disabled: busy },
+          { label: "Delete", onSelect: onDelete, danger: true },
+        ]}
+      />
     </div>
   );
 }
 
 function indentFor(depth: number): { paddingLeft: string } {
   return { paddingLeft: `${12 + depth * 14}px` };
-}
-
-function RowAction({
-  label,
-  onClick,
-  disabled,
-  danger,
-  children,
-}: {
-  label: string;
-  onClick: () => void;
-  disabled?: boolean;
-  danger?: boolean;
-  children: string;
-}) {
-  return (
-    <button
-      type="button"
-      aria-label={label}
-      title={label}
-      onClick={onClick}
-      disabled={disabled}
-      className={`h-11 rounded-card px-3 font-ui text-ui font-medium transition focus-visible:outline-2 focus-visible:outline-accent disabled:opacity-40 ${
-        danger ? "text-ink-variant hover:text-danger focus-visible:text-danger" : "text-ink-variant hover:text-ink"
-      }`}
-    >
-      {children}
-    </button>
-  );
-}
-
-function MoveSelect({
-  label,
-  value,
-  rootLabel,
-  options,
-  disabled,
-  onChange,
-}: {
-  label: string;
-  value: string | null;
-  rootLabel: string;
-  options: FolderOption[];
-  disabled?: boolean;
-  onChange: (folderId: string | null) => void;
-}) {
-  return (
-    <span className="relative inline-flex items-center">
-      <select
-        aria-label={label}
-        title={label}
-        value={value ?? ""}
-        disabled={disabled}
-        onChange={(event) => onChange(event.target.value === "" ? null : event.target.value)}
-        className="quiet-select flex h-9 max-w-40 appearance-none items-center rounded-card border border-outline bg-paper-raised pr-8 pl-3 font-ui text-ui font-medium text-ink transition hover:bg-paper-low focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:opacity-40 max-[820px]:h-11"
-      >
-        <option value="">{rootLabel}</option>
-        {options.map((option) => (
-          <option key={option.id} value={option.id}>
-            {option.label}
-          </option>
-        ))}
-      </select>
-      <ChevronDown className="pointer-events-none absolute right-2.5 h-4 w-4 text-ink-variant" />
-    </span>
-  );
 }
 
 function NameInput({
@@ -678,14 +704,6 @@ function Chevron({ open }: { open: boolean }) {
       }`}
     >
       <path strokeLinecap="round" strokeLinejoin="round" d="M9 6l6 6-6 6" />
-    </svg>
-  );
-}
-
-function ChevronDown({ className }: { className?: string }) {
-  return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.75} className={className} aria-hidden>
-      <path strokeLinecap="round" strokeLinejoin="round" d="m6 9 6 6 6-6" />
     </svg>
   );
 }

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { motion } from "motion/react";
 import { lookupSourceForKind, type LibraryBook, type MediaKind } from "@ebook-reader/shared";
 
+import { DotsIcon } from "../components/ui/icons";
 import { Menu, MenuGroup, MenuGroupLabel, MenuItem, MenuPopup, MenuTrigger } from "../components/ui/Menu";
 import { coverUrl, downloadUrl } from "../lib/library-api";
 import { saveDownload } from "../lib/save-download";
@@ -150,7 +151,7 @@ export function CoverCard({
             aria-label={`More actions for ${book.title}`}
             className="-mt-1 -mr-1 grid h-10 w-10 shrink-0 place-items-center rounded-card text-ink transition hover:bg-paper-raised focus-visible:outline-2 focus-visible:outline-accent max-[820px]:-mt-2 max-[820px]:-mr-2 max-[820px]:h-11 max-[820px]:w-11"
           >
-            <DotsGlyph className="h-[18px] w-[18px]" />
+            <DotsIcon className="h-[18px] w-[18px]" />
           </MenuTrigger>
           <MenuPopup
             align="end"
@@ -269,14 +270,4 @@ export function CoverArt({
   }
 
   return <CoverFallback title={book.title} kind={kind} />;
-}
-
-function DotsGlyph({ className }: { className?: string }) {
-  return (
-    <svg viewBox="0 0 24 24" fill="currentColor" className={className} aria-hidden>
-      <circle cx="12" cy="5" r="1.6" />
-      <circle cx="12" cy="12" r="1.6" />
-      <circle cx="12" cy="19" r="1.6" />
-    </svg>
-  );
 }

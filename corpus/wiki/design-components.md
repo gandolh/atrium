@@ -22,10 +22,10 @@ Split from [design.md](design.md), which holds the premise, colours, type, struc
 - **Filter chips:** pill, `outline` edge on `paper-raised`; active chip inverts to `ink-fill`. The count
   is full strength (`ink-variant` on an idle chip), zeros included.
 - **Tiles:** `tint-*` ground by kind, 1px `line`, 16px radius, artwork at 8px, the offline button and ⋮
-  both visible at rest. Book 2:3, music 1:1, **video 4:3** — the tile's box; stored video art is
-  letterboxed inside it (`object-contain`), because a frame grabbed from a video
-  keeps that video's own aspect (D40, video covers of 2026-08-28: `fit: "inside"` at a 640 bound,
-  never cropped). A PDF's cover is the file's real first page, set below the offline button's row. The
+  both visible at rest. The media area is 2:3 (video 4:3) at least and
+  grows with its row, so every card in a row shares its top and bottom edges. Art is contained and scaled to the
+  largest size that fits (`object-contain`), never cropped (D40, extended to every kind), and the gaps are filled by a
+  blurred, dimmed copy of the same art; the caption stays on the tint. A PDF's cover is the file's real first page, set below the offline button's row. The
   grid fills the width: six 154 px tiles at 1280, two at 360 and 390, four at 768. Titles, authors and notes
   never truncate. **Coverless** tiles keep the flat kind ground and add the D42 title-initial watermark.
 - **Notes list:** one raised card, 720 px at most, 68 px rows with hairlines; Move and Delete visible at rest

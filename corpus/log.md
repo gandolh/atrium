@@ -3014,3 +3014,9 @@ device section on the Settings page (formerly Account). Screenshots and the 360 
 ## [2026-12-02] follow-up | Brief 17: shots, 360 px check and formatBytes GB
 
 The top bar holds at 360 and 390 px in all three themes (no overflow, no fix); shots are in `verify/2026-12-02-user-menu/`. `formatBytes` now prints GB, with a unit test. See [briefs/done/17-the-topbar-has-a-user-menu-and-settings-shows-this-devices-storage.md](briefs/done/17-the-topbar-has-a-user-menu-and-settings-shows-this-devices-storage.md).
+
+## [2026-12-02] done | Brief 18: library cards fill their row's height, and the artwork scales into the room
+
+Cards in a row share top and bottom edges; the media area grows with the row and art is contained and scaled over a
+blurred copy of itself, never cropped. The tiles line in `wiki/design-components.md` follows. Shots in
+`verify/2026-12-02-full-height-cards/`. See [briefs/done/18-library-cards-fill-their-rows-height.md](briefs/done/18-library-cards-fill-their-rows-height.md).

@@ -87,3 +87,18 @@ All settled. None of them is open.
 - Asked 2026-12-02 (owner): full-height cards in the library, gaps filled with a background, images allowed to scale.
   Letting the media area take the extra height, "never cropped" for every kind and the blurred-copy background are the
   controller's calls.
+
+## Outcome (2026-12-02)
+
+Built in 31e9a79. The grid uses `items-stretch`, the motion wrapper and `CoverCard` are full height, and the media box
+keeps its 2:3 (video 4:3) aspect as a minimum and takes the row's extra height (`grow`). `CoverArt` draws every
+non-PDF cover `object-contain` over a decorative blurred, dimmed, enlarged copy of the same URL (`alt=""`,
+`aria-hidden`), clipped by the cover's radius; so music, video and EPUB art are never cropped and scale up. PDF covers
+keep the white page ground, coverless tiles keep the tint and grow. `CoverArt` serves the resume cards too, so they get
+the same treatment. The tiles line in `wiki/design-components.md` is updated.
+
+Shots (`corpus/verify/2026-12-02-full-height-cards/`, scratch storage and account: seven items, a portrait EPUB, a
+coverless EPUB, a PDF, three songs incl. a long title and one without art, a video): before light 1280 and dark 390;
+after light 1280, sepia 1280 and dark 390. In every row the cards share top and bottom edges; no title or author
+truncates; the caption sits on the tint, not on the backdrop. Not shot: the Continue row (it did not show for the
+seeded book in progress), and no before shot in sepia.

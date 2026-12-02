@@ -3020,3 +3020,11 @@ The top bar holds at 360 and 390 px in all three themes (no overflow, no fix); s
 Cards in a row share top and bottom edges; the media area grows with the row and art is contained and scaled over a
 blurred copy of itself, never cropped. The tiles line in `wiki/design-components.md` follows. Shots in
 `verify/2026-12-02-full-height-cards/`. See [briefs/done/18-library-cards-fill-their-rows-height.md](briefs/done/18-library-cards-fill-their-rows-height.md).
+
+## [2026-12-02] done | Brief 19: Notes rows keep their actions in a ⋮ menu, a note drags onto a folder, Notes has a header card
+
+Each row is its name, its details and a ⋮ (`DotsIcon`, now shared in `components/ui/icons.tsx`; the library tile imports
+it). Move to… is a dialog with the root called Root. A note drags onto a folder or onto a "Move to Root" zone with a
+mouse, with a polite status line; touch and keyboard use the menu. The title and the New folder and New note buttons sit
+in one header card, and the band holds none of them. `wiki/design-components.md` and D61's line follow. Shots in
+`verify/2026-12-02-notes-rows/`. See [briefs/done/19-note-rows-open-a-menu-and-a-note-drags-onto-a-folder.md](briefs/done/19-note-rows-open-a-menu-and-a-note-drags-onto-a-folder.md).

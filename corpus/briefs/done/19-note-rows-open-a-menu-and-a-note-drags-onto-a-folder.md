@@ -106,3 +106,17 @@ All settled. None of them is open.
   drag with Move to… as the touch path, and reading "header" as the title row are the controller's calls.
 - Asked back by the controller 2026-12-02 (owner): Move to… joins the ⋮ menu with its folder-picker dialog, replacing
   the visible native select of 2026-11-10. Answer: "Move into ⋮ (as filed)".
+
+## Outcome
+
+Built 2026-12-02. `DotsIcon` lives in `components/ui/icons.tsx` (the library tile imports it). `notes/RowMenu.tsx` is the
+row's ⋮ menu (it owns the Move to… dialog, `notes/MoveToDialog.tsx`, a Dialog with a RadioGroup). `NotesList.tsx` holds
+the HTML5 drag (note rows draggable, folder rows and a top "Move to Root" zone as targets) and the polite status line.
+Brief 20's `ConfirmDialog` is not built here; a folder's Delete keeps its inline confirm until then.
+
+Checks: `npm run check` exit 0. Walked in a headless browser: both menus, Move to… for a note and a folder (a folder's
+own subtree is left out), Root, keyboard and 390x844 (44 px ⋮), drops onto an open folder, a collapsed folder (stays
+collapsed) and Root with the status line. The real-mouse drag hung in the headless shell, so the drag was driven with
+synthetic drag events: a real-mouse drag in a desktop browser is left for the owner to try. Shots in
+`verify/2026-12-02-notes-rows/` (before: 1280 light, 390 dark; after: 1280 light, sepia, dark; 390 light, sepia, dark;
+menu, dialog at 1280 and 390, a drag in progress).

@@ -12,7 +12,7 @@ Split from [design.md](design.md), which holds the premise, colours, type, struc
   are neutral; only the current place takes `place-current`. The bar is four places, an icon over a label,
   the current one on a pill, fixed to the foot with the inset; the shell pads for it.
 - **Band and top bar:** a raised band at 1280 holds search at the left and the page's actions at the right
-  (Add, or New folder and New note), then the user button as its last item; the band shows on every shell
+  (Add on the library; Notes keeps its own buttons in its header card), then the user button as its last item; the band shows on every shell
   page. The user button is a secondary button (person icon and the username) that opens Signed in as, Settings
   and Sign out. A phone gets a raised top bar (wordmark, profile, a theme button that
   opens the guarded group in a popover, then the user button as an icon alone) with search right under it; its actions become a matched 48 px pair
@@ -28,8 +28,14 @@ Split from [design.md](design.md), which holds the premise, colours, type, struc
   blurred, dimmed copy of the same art; the caption stays on the tint. A PDF's cover is the file's real first page, set below the offline button's row. The
   grid fills the width: six 154 px tiles at 1280, two at 360 and 390, four at 768. Titles, authors and notes
   never truncate. **Coverless** tiles keep the flat kind ground and add the D42 title-initial watermark.
-- **Notes list:** one raised card, 720 px at most, 68 px rows with hairlines; Move and Delete visible at rest
-  (on a phone, the row's second line). Delete stays `ink-variant` until hover or focus, then danger.
+- **Notes header card:** the title "Notes" with New folder (secondary) and New note (primary) in one raised card, 720 px
+  at most; on a phone the buttons wrap under the title as a 48 px pair.
+- **Notes list:** one raised card, 720 px at most, 68 px rows with hairlines. A row is its name, its details and a ⋮
+  (`DotsIcon`, 40 px, 44 px on a phone, "More actions for <name>"). A note's menu: Move to…, Delete (danger). A folder's:
+  New folder inside, Rename, Move to…, Delete (danger, inline confirm). Move to… opens a Dialog with a RadioGroup: Root,
+  then each folder indented by depth, a folder's own subtree left out. A note drags onto a folder row (accent outline)
+  or onto "Move to Root", which shows at the top of the card while a note is dragged; a polite status line reports the
+  move. Touch and keyboard use Move to….
 - **Resume cards:** artwork + title + source + **time remaining** + a 3px bar.
 - **Player dock:** `paper-raised`, 1px top `line`; artwork, title, transport, scrub track, tabular times.
   Survives navigation. It clears the rail (at 1280) and sits above the bottom bar (on a phone).

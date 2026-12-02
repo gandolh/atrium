@@ -2,8 +2,8 @@ import { Suspense, lazy, useState, type ReactNode } from "react";
 import type { LatexCompileResult } from "@ebook-reader/shared";
 
 import { ReaderChunkErrorBoundary } from "../reader/ReaderChunkErrorBoundary";
-import { DiagnosticsPanel } from "./DiagnosticsPanel";
 import type { LatexJumpTarget } from "./LatexEditor";
+import { LatexNotifications } from "./LatexNotifications";
 import type { PdfViewStatus } from "./LatexPdfView";
 
 const LatexPdfView = lazy(() => import("./LatexPdfView").then((m) => ({ default: m.LatexPdfView })));
@@ -28,7 +28,7 @@ export function LatexPreviewPane({
   result,
   resultLoading,
   onJump,
-  headerEnd,
+  openSignal,
 }: {
   pdfFile: File | null;
   pdfLoading: boolean;
@@ -36,7 +36,7 @@ export function LatexPreviewPane({
   result: LatexCompileResult | null | undefined;
   resultLoading: boolean;
   onJump: (target: LatexJumpTarget) => void;
-  headerEnd?: ReactNode;
+  openSignal: number;
 }) {
   const [zoom, setZoom] = useState(FIT_WIDTH);
   const [status, setStatus] = useState<PdfViewStatus | null>(null);
@@ -66,7 +66,7 @@ export function LatexPreviewPane({
             </HeaderButton>
           </div>
         )}
-        {headerEnd}
+        <LatexNotifications result={result} loading={resultLoading} onJump={onJump} openSignal={openSignal} />
       </div>
 
       <div className="relative min-h-0 flex-1">
@@ -94,12 +94,10 @@ export function LatexPreviewPane({
               ? "Loading the last preview…"
               : compiling
                 ? "Compiling…"
-                : "Compile the project to see the PDF here, with any errors listed beneath it."}
+                : "Compile the project to see the PDF here."}
           </PreviewNotice>
         )}
       </div>
-
-      <DiagnosticsPanel result={result} loading={resultLoading} onJump={onJump} />
     </>
   );
 }

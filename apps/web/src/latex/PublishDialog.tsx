@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 
 import { Dialog, DialogPopup, DialogTitle } from "../components/ui/Dialog";
-import { DiagnosticsPanel } from "./DiagnosticsPanel";
+import { DiagnosticsList } from "./DiagnosticsList";
 import { latexErrorMessage, latexPublishCompileFailure } from "./latex-api";
 import type { LatexJumpTarget } from "./LatexEditor";
 import { usePublishLatexProject } from "./use-latex";
@@ -90,7 +90,9 @@ export function PublishDialog({
                 <p className="px-6 font-ui text-sm text-ink-variant">
                   This document doesn't compile, so there's nothing to save. Fix these first, then try again.
                 </p>
-                <DiagnosticsPanel result={compileFailure} loading={false} onJump={onDiagnosticJump} />
+                <div className="border-t border-line-soft/60 bg-paper-low">
+                  <DiagnosticsList result={compileFailure} loading={false} onJump={onDiagnosticJump} />
+                </div>
               </div>
             ) : publish.isSuccess ? (
               <div className="flex flex-col gap-3">

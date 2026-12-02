@@ -1,31 +1,26 @@
-import { useState, type ReactNode } from "react";
+import { useState } from "react";
 import type { Diagnostic, DiagnosticCode, LatexCompileResult } from "@ebook-reader/shared";
 
 import type { LatexJumpTarget } from "./LatexEditor";
 
-interface DiagnosticsPanelProps {
+interface DiagnosticsListProps {
   result: LatexCompileResult | null | undefined;
   loading: boolean;
   onJump: (target: LatexJumpTarget) => void;
 }
 
-export function DiagnosticsPanel({ result, loading, onJump }: DiagnosticsPanelProps) {
-  const [warningsOpen, setWarningsOpen] = useState(false);
+export function DiagnosticsList({ result, loading, onJump }: DiagnosticsListProps) {
   const [logOpen, setLogOpen] = useState(false);
 
   if (loading) {
-    return (
-      <PanelShell>
-        <p className="font-ui text-xs text-ink-variant">Loading the last compile…</p>
-      </PanelShell>
-    );
+    return <p className="px-page py-3 font-ui text-xs text-ink-variant">Loading the last compile…</p>;
   }
 
   if (!result) {
     return (
-      <PanelShell>
-        <p className="font-ui text-xs text-ink-variant">Compile the project to see errors and warnings here.</p>
-      </PanelShell>
+      <p className="px-page py-3 font-ui text-xs text-ink-variant">
+        Compile the project to see errors and warnings here.
+      </p>
     );
   }
 
@@ -38,18 +33,18 @@ export function DiagnosticsPanel({ result, loading, onJump }: DiagnosticsPanelPr
     result.status === "failed"
       ? countLabel(errors.length, "error")
       : warningCount + noteCount === 0
-        ? "Compiled successfully."
+        ? "Compiled."
         : `Compiled with ${nonErrorSummary(warningCount, noteCount)}.`;
 
   return (
-    <div className="flex max-h-[38vh] shrink-0 flex-col border-t border-line-soft/60 bg-paper-low">
+    <div className="flex flex-col">
       <div className="shrink-0 px-page py-2">
         <p aria-live="polite" className="font-ui text-sm font-medium text-ink">
           {statusLine}
         </p>
       </div>
 
-      <div className="min-h-0 flex-1 overflow-y-auto px-page pb-3">
+      <div className="px-page pb-3">
         {errors.length > 0 && (
           <ul className="flex flex-col gap-1">
             {errors.map((d, i) => (
@@ -59,23 +54,15 @@ export function DiagnosticsPanel({ result, loading, onJump }: DiagnosticsPanelPr
         )}
 
         {rest.length > 0 && (
-          <div className={errors.length > 0 ? "mt-2" : undefined}>
-            <button
-              type="button"
-              onClick={() => setWarningsOpen((v) => !v)}
-              aria-expanded={warningsOpen}
-              className="flex items-center gap-1 rounded-card py-1 font-ui text-xs font-medium text-ink-variant transition hover:text-ink focus-visible:outline-2 focus-visible:outline-accent"
-            >
-              <Disclosure open={warningsOpen} />
+          <div className={errors.length > 0 ? "mt-3" : undefined}>
+            <h3 className="py-1 font-ui text-xs font-medium text-ink-variant">
               {nonErrorSummary(warningCount, noteCount)}
-            </button>
-            {warningsOpen && (
-              <ul className="mt-1 flex flex-col gap-1">
-                {rest.map((d, i) => (
-                  <DiagnosticRow key={`w-${i}`} diagnostic={d} onJump={onJump} />
-                ))}
-              </ul>
-            )}
+            </h3>
+            <ul className="flex flex-col gap-1">
+              {rest.map((d, i) => (
+                <DiagnosticRow key={`w-${i}`} diagnostic={d} onJump={onJump} />
+              ))}
+            </ul>
           </div>
         )}
 
@@ -112,9 +99,7 @@ function DiagnosticRow({ diagnostic, onJump }: { diagnostic: Diagnostic; onJump:
       <button
         type="button"
         onClick={() => onJump({ file: diagnostic.file, line: diagnostic.line, column: diagnostic.column })}
-        className={`flex w-full flex-col items-start gap-0.5 rounded-card border-l-2 py-1 pr-2 pl-2.5 text-left transition hover:bg-paper focus-visible:outline-2 focus-visible:outline-accent ${
-          isError ? "border-l-danger" : "border-l-line"
-        }`}
+        className="flex w-full flex-col items-start gap-0.5 rounded-card px-2 py-1 text-left transition hover:bg-paper focus-visible:outline-2 focus-visible:outline-accent motion-reduce:transition-none"
       >
         <span className="flex flex-wrap items-center gap-1.5 font-ui text-micro text-ink-variant">
           <span className="tabular-nums">
@@ -127,7 +112,7 @@ function DiagnosticRow({ diagnostic, onJump }: { diagnostic: Diagnostic; onJump:
             </span>
           )}
         </span>
-        <span className={`font-ui text-sm ${isError ? "text-ink" : "text-ink-variant"}`}>{diagnostic.message}</span>
+        <span className={`font-ui text-sm ${isError ? "text-danger" : "text-ink-variant"}`}>{diagnostic.message}</span>
       </button>
     </li>
   );
@@ -146,10 +131,6 @@ function nonErrorSummary(warnings: number, notes: number): string {
   if (warnings > 0) parts.push(countLabel(warnings, "warning"));
   if (notes > 0) parts.push(countLabel(notes, "note"));
   return parts.length > 0 ? parts.join(", ") : "0 warnings";
-}
-
-function PanelShell({ children }: { children: ReactNode }) {
-  return <div className="shrink-0 border-t border-line-soft/60 bg-paper-low px-page py-3">{children}</div>;
 }
 
 function Disclosure({ open }: { open: boolean }) {

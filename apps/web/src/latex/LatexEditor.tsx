@@ -245,6 +245,7 @@ export function LatexEditor({ id }: { id: string }) {
   const compileRef = useRef(compile);
   compileRef.current = compile;
   const [autoRun, setAutoRun] = useState(false);
+  const [notificationsOpenSignal, setNotificationsOpenSignal] = useState(0);
   const followUpRef = useRef(false);
   const retryTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -309,7 +310,11 @@ export function LatexEditor({ id }: { id: string }) {
     void flush().then((saved) => {
       if (!saved) return;
       setAutoRun(false);
-      compile.mutate();
+      compile.mutate(undefined, {
+        onSuccess: (result) => {
+          if (result.status === "failed") setNotificationsOpenSignal((n) => n + 1);
+        },
+      });
     });
   }, [flush, compile, clearAutoRetry]);
 
@@ -617,6 +622,7 @@ export function LatexEditor({ id }: { id: string }) {
               result={compileLog.data}
               resultLoading={compileLog.isLoading}
               onJump={jumpTo}
+              openSignal={notificationsOpenSignal}
             />
           </section>
         </div>

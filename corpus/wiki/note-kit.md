@@ -27,11 +27,11 @@ the sheet (`bg-paper-low`, centred, `overflow-auto`) is the host's layout, not t
 
 ## Files
 
-`index.ts` (the only public file) · `use-note-kit.ts` (the hook) · `NoteToolbar.tsx` · `NibPicker.tsx` · `NewPageBanner.tsx` · `icons.tsx` (SVG icons, 24 px box, 1.75 stroke) ·
+`index.ts` (the only public file) · `use-note-kit.ts` (the hook) · `NoteToolbar.tsx` · `NibPicker.tsx` · `NewPageBanner.tsx` · `icons.tsx` (SVG icons, 24 px box, 1.75 stroke) · `ColorPicker.tsx` + `color.ts` (the custom colour swatch, wheel, hex helpers) ·
 `NoteSheet.tsx` · `TextBoxView.tsx` · `PageBackground.tsx` · `page-geometry.ts` (stroke outlines, rule lines) ·
 `render.ts` (SVG and PNG) · `tools.ts` (the tool type, the five inks, the three thickness steps, `BLANK_PAGE`) ·
 `lib/` (copies of `cssToken`, `usePrefersReducedMotion` with `EASE_PAPER_CSS`, and `cn`) · `components/ui/` (copies of
-the `Menu` and `RadioGroup` wrappers, only the parts the kit uses). `check-base-ui` accepts `components/ui/` there by
+the `Menu`, `Popover`, `RadioGroup` and `Slider` wrappers, only the parts the kit uses). `check-base-ui` accepts `components/ui/` there by
 its default `**/components/ui` glob.
 
 ## The interface
@@ -93,11 +93,20 @@ How the host uses it:
 const [pages, setPages] = useState<NotePage[]>([]);
 const kit = useNoteKit({ pages, onPagesChange: setPages }); // before any early return
 // header: kit.undo, kit.redo, kit.canUndo, kit.canRedo; PNG: downloadPagePng(kit.page, name)
-<NoteToolbar kit={kit} />
+<NoteToolbar kit={kit} customColor={customColor} onCustomColorChange={remember} />
 // a column wrapper as wide as the sheet (max-w-3xl), centred by the host:
 <NoteSheet kit={kit} />
 <NewPageBanner kit={kit} />
 ```
+
+`NoteToolbarProps` is `{ kit, customColor?: string | null, onCustomColorChange?: (hex: string) => void }`. The sixth
+swatch after the five inks opens a popover (`ColorPicker.tsx`, `color.ts`): a wheel drawn with CSS conic and radial
+gradients (hue around, saturation from the centre, a focusable handle: arrows turn the hue and change the saturation,
+Shift takes bigger steps), a brightness slider and a `#rrggbb` hex field that refuses anything else. Every move calls
+`kit.setColor(hex)` and `onCustomColorChange(hex)`. The kit holds no storage key: `NoteEditor.tsx` keeps the last
+colour in `localStorage` under `atrium.note-custom-colour`, every read and write in a `try`/`catch`, and passes it
+back as `customColor`. Without the props the swatch keeps the colour for the session only. No colour library: a
+native `<input type="color">` draws each OS's own picker (Android shows a palette), and the small libraries draw a square.
 
 Rules the hook keeps from before the move: `onPagesChange` takes an updater function, since the sheet sends several
 changes per pointer event (coalesced erase points, a text box drag); the history holds 50 steps; undo clamps the page
@@ -112,9 +121,9 @@ The kit keeps Atrium's look. A host (or a future library's consumer) provides:
   optional (the reset-zoom chip sits above it, `0px` when unset). The SVG and PNG export read the sheet, rule, ink
   and font variables at export time, with fixed light fallbacks.
 - **Tailwind colour tokens**: `accent`, `danger`, `ink`, `ink-variant`, `paper`, `paper-low`, `paper-raised`,
-  `paper-container`, `line-soft`, `note-sheet-ink`.
+  `paper-container`, `line`, `line-soft`, `note-sheet`, `note-sheet-ink`.
 - **Other tokens**: radii `rounded-card`, `rounded-chip` (plus `rounded-sm`, `rounded-full`); shadows `shadow-l1`,
-  `shadow-float` (plus `shadow-sm`); z-index `z-chrome`, `z-popup`; the `font-ui` family and the `text-micro` size.
+  `shadow-float` (plus `shadow-sm`); z-index `z-chrome`, `z-popup`; the `font-ui` and `font-code` families and the `text-micro` size.
   `text-white` and `ring-black/10` are Tailwind's own.
 - **Base UI** 1.9.0 (`@base-ui/react/menu`, `radio`, `radio-group`), `perfect-freehand`, `@use-gesture/react`, `clsx`
   and `tailwind-merge`. `note-kit/lib/cn.ts` copies the app's `cn()` with its token lists: a token added to the app's

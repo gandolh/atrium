@@ -3073,3 +3073,10 @@ below the scaled sheet. `wiki/note-kit.md` and the glossary's "Page orientation"
 ## [2026-12-02] done | Brief 24 follow-up — the landscape refusal is visible on touch
 
 The refused Landscape option is `aria-disabled` and pickable, and a pick shows the reason in a `role="status"` line beside the orientation group for 4 seconds, leaving the orientation unchanged. Logic in `note-kit/orientation-refusal.ts`; shot `verify/2026-12-02-page-orientation/after-refusal-touch-390-dark.png`. See [briefs/done/24-a-note-page-can-be-portrait-or-landscape.md](briefs/done/24-a-note-page-can-be-portrait-or-landscape.md).
+
+## [2026-12-02] done | Brief 26: the LaTeX list keeps Download and Delete in a ⋮ row menu, and Delete asks first
+
+Each LaTeX project row shows its title, status and time and one ⋮ menu: Download source (.zip), Download PDF (disabled
+until the first compile), Delete. Delete asks first through the shared `ConfirmDialog` and names the library copy that
+stays when the project was published. Shots in `verify/2026-12-02-latex-row-menu/`. See
+[briefs/done/26-the-latex-list-keeps-download-and-delete-in-a-row-menu.md](briefs/done/26-the-latex-list-keeps-download-and-delete-in-a-row-menu.md).

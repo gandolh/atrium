@@ -67,3 +67,18 @@ All settled. None of them is open.
 
 - Asked 2026-12-02 (owner): Download and Delete under a see-more dropdown on the LaTeX list. The confirm on Delete and
   its wording are the controller's calls.
+
+## Outcome
+
+Built 2026-12-02. `LatexList.tsx` swaps each row's Download menu and Delete button for one ⋮ trigger (`DotsIcon`, 40 px,
+44 px on a phone, "More actions for <title>") holding Download source (.zip), Download PDF (disabled with its reason
+until the first compile), a separator and Delete (danger). Delete opens the `ConfirmDialog`: "Delete “<title>”?", "Its
+files and its last PDF go. It can't be undone.", plus "The copy in your library stays." when `publishedBookId` is set.
+Cancel is focused first; a failed delete keeps the dialog open with the error. `components/ui/Menu.tsx` gained a
+`MenuSeparator` export (Base UI's `Menu.Separator`). `DownloadMenu.tsx`, the editor and the API are untouched.
+
+Checks: `npm run check` exit 0. Walked in a headless browser against scratch data: both downloads, the disabled PDF on a
+never-compiled project, Delete cancelled (three rows stay), Delete confirmed on a project without a gallery copy (no
+second sentence) and on one with (the library item stays). Triggers measured 40 px at 1280 and 44 px at 390. Shots in
+`verify/2026-12-02-latex-row-menu/` (before and after at 1280 light, 390 dark and 390 sepia; the menu and the dialog
+open in each).

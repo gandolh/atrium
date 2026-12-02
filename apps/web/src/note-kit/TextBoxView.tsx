@@ -1,6 +1,8 @@
 import { useRef, type PointerEvent as ReactPointerEvent } from "react";
 import type { TextBox } from "@ebook-reader/shared";
 
+import { CloseIcon } from "./icons";
+
 export function TextBoxView({
   box,
   width,
@@ -62,9 +64,9 @@ export function TextBoxView({
               onBeginChange();
               onRemove();
             }}
-            className="rounded-sm bg-danger/90 px-1.5 text-xs text-white"
+            className="grid h-6 w-6 place-items-center rounded-sm bg-danger/90 text-white"
           >
-            ✕
+            <CloseIcon className="h-3.5 w-3.5" />
           </button>
         </div>
       )}

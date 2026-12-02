@@ -1,0 +1,88 @@
+import type { ReactNode } from "react";
+
+function Icon({ children, className = "h-5 w-5" }: { children: ReactNode; className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      className={className}
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={1.75}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      {children}
+    </svg>
+  );
+}
+
+export function HighlighterIcon() {
+  return (
+    <Icon>
+      <path d="M14.5 4.5 L19.5 9.5 L11 18 L6 13 Z" />
+      <path d="M6 13 L4.5 18.5 L10 17.5" />
+      <path d="M12 20 H20" />
+    </Icon>
+  );
+}
+
+export function EraserIcon() {
+  return (
+    <Icon>
+      <path d="M8 19 L4.5 15.5 L14 6 L19.5 11.5 L12 19 Z" />
+      <path d="M9.5 10.5 L15 16" />
+      <path d="M12 19 H20" />
+    </Icon>
+  );
+}
+
+export function PageBlankIcon() {
+  return (
+    <Icon>
+      <rect x="5" y="3.5" width="14" height="17" rx="1.5" />
+    </Icon>
+  );
+}
+
+export function PageRuledIcon() {
+  return (
+    <Icon>
+      <rect x="5" y="3.5" width="14" height="17" rx="1.5" />
+      <path d="M8.5 9 H15.5 M8.5 12.5 H15.5 M8.5 16 H15.5" />
+    </Icon>
+  );
+}
+
+export function PageGridIcon() {
+  return (
+    <Icon>
+      <rect x="5" y="3.5" width="14" height="17" rx="1.5" />
+      <path d="M5 9.2 H19 M5 14.8 H19 M12 3.5 V20.5" />
+    </Icon>
+  );
+}
+
+export function CloseIcon({ className = "h-4 w-4" }: { className?: string }) {
+  return (
+    <Icon className={className}>
+      <path d="M6 6 L18 18 M18 6 L6 18" />
+    </Icon>
+  );
+}
+
+export function ChevronDownIcon() {
+  return (
+    <Icon className="h-4 w-4">
+      <path d="M6 9.5 L12 15.5 L18 9.5" />
+    </Icon>
+  );
+}
+
+export function PlusIcon({ className = "h-5 w-5" }: { className?: string }) {
+  return (
+    <Icon className={className}>
+      <path d="M12 5 V19 M5 12 H19" />
+    </Icon>
+  );
+}

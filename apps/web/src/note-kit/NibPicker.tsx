@@ -3,6 +3,7 @@ import { NOTE_NIBS, NOTE_TOOL_LABELS, type NoteNib, type StrokePoint } from "@eb
 
 import { Menu, MenuPopup, MenuRadioGroup, MenuRadioItem } from "./components/ui/Menu";
 import { RadioItem } from "./components/ui/RadioGroup";
+import { ChevronDownIcon } from "./icons";
 import { strokeLayers } from "./page-geometry";
 
 const SWATCH_POINTS: StrokePoint[] = Array.from({ length: 28 }, (_, i) => {
@@ -33,7 +34,7 @@ function NibIcon({ nib }: { nib: NoteNib }) {
   return (
     <svg
       viewBox="0 0 24 24"
-      className="h-5 w-5"
+      className="h-5 w-5 shrink-0"
       fill="none"
       stroke="currentColor"
       strokeWidth={1.75}
@@ -60,25 +61,38 @@ export function NibSlot({
   color: string;
 }) {
   const [open, setOpen] = useState(false);
-  const slotRef = useRef<HTMLSpanElement>(null);
+  const wrapRef = useRef<HTMLSpanElement>(null);
+  const chevronRef = useRef<HTMLButtonElement>(null);
+  const name = NOTE_TOOL_LABELS[nib];
 
   return (
     <>
-      <RadioItem
-        ref={slotRef}
-        value={nib}
-        aria-label={`${NOTE_TOOL_LABELS[nib]} — choose nib`}
-        title={`${NOTE_TOOL_LABELS[nib]} — choose nib`}
-        onClick={() => {
-          if (active) setOpen((v) => !v);
-        }}
-        className="grid h-9 w-12 grid-flow-col place-items-center gap-0.5 rounded-card text-ink-variant transition hover:not-data-checked:text-ink focus-visible:outline-2 focus-visible:outline-accent data-checked:bg-paper-raised data-checked:text-accent data-checked:shadow-sm"
+      <span
+        ref={wrapRef}
+        className="flex items-center rounded-card text-ink-variant has-data-checked:bg-paper-raised has-data-checked:text-accent has-data-checked:shadow-sm"
       >
-        <NibIcon nib={nib} />
-        <span aria-hidden="true" className="font-ui text-micro leading-none">
-          ▾
-        </span>
-      </RadioItem>
+        <RadioItem
+          value={nib}
+          aria-label={name}
+          title={name}
+          className="flex h-11 items-center gap-1.5 rounded-card px-2.5 transition hover:not-data-checked:text-ink focus-visible:outline-2 focus-visible:outline-accent md:h-9"
+        >
+          <NibIcon nib={nib} />
+          <span className="hidden font-ui text-xs font-medium whitespace-nowrap min-[821px]:inline">{name}</span>
+        </RadioItem>
+        <button
+          ref={chevronRef}
+          type="button"
+          aria-label={`Choose nib (${name})`}
+          title={`Choose nib (${name})`}
+          aria-haspopup="menu"
+          aria-expanded={open}
+          onClick={() => setOpen((v) => !v)}
+          className="grid h-11 w-8 place-items-center rounded-card transition hover:text-ink focus-visible:outline-2 focus-visible:outline-accent md:h-9"
+        >
+          <ChevronDownIcon />
+        </button>
+      </span>
 
       <Menu
         open={open}
@@ -89,16 +103,16 @@ export function NibSlot({
             !next &&
             details.reason === "outside-press" &&
             target instanceof Node &&
-            slotRef.current?.contains(target)
+            wrapRef.current?.contains(target)
           )
             return;
           setOpen(next);
         }}
       >
         <MenuPopup
-          anchor={slotRef}
+          anchor={wrapRef}
           aria-label="Nib"
-          finalFocus={slotRef}
+          finalFocus={chevronRef}
           className="flex w-56 flex-col gap-0.5 rounded-card border border-line-soft bg-paper-raised p-1 shadow-float"
           sideOffset={6}
         >

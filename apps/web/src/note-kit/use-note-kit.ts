@@ -106,9 +106,11 @@ export function useNoteKit({ pages, onPagesChange }: NoteKitOptions): NoteKit {
   const nextPage = useCallback(() => setPageIndex((i) => Math.min(pages.length - 1, i + 1)), [pages.length]);
   const addPage = useCallback(() => {
     beginChange();
-    onPagesChange((prev) => [...prev, structuredClone(BLANK_PAGE)]);
-    setPageIndex(pages.length);
-  }, [beginChange, onPagesChange, pages.length]);
+    const at = Math.min(pageIndex, pages.length - 1) + 1;
+    const template = page.template;
+    onPagesChange((prev) => [...prev.slice(0, at), { ...structuredClone(BLANK_PAGE), template }, ...prev.slice(at)]);
+    setPageIndex(at);
+  }, [beginChange, onPagesChange, page.template, pageIndex, pages.length]);
 
   return {
     page,

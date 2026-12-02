@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import type { NotePage, NoteSummary } from "@ebook-reader/shared";
+import type { Note, NotePage, NoteSummary } from "@ebook-reader/shared";
 
 import { ApiError } from "../lib/api-client";
 import { useActiveProfileId } from "../lib/auth";
@@ -69,16 +69,20 @@ function isTooLarge(error: unknown): boolean {
   );
 }
 
-export function useNoteAutosave(id: string) {
+export function useNoteAutosave(id: string, openedAt: string | null = null) {
   const qc = useQueryClient();
   const profileId = useActiveProfileId();
   const [status, setStatus] = useState<NoteSaveStatus>("saved");
+  const [saving, setSaving] = useState(0);
+  const [savedAt, setSavedAt] = useState<string | null>(null);
+  const [dirty, setDirty] = useState(false);
+  const confirmedAt = savedAt ?? openedAt;
 
   const draftRef = useRef<NoteDraft | null>(null);
   const versionRef = useRef(0);
   const ackedRef = useRef(0);
   const tailRef = useRef<Promise<void>>(Promise.resolve());
-  const queuedRef = useRef<Promise<void> | null>(null);
+  const queuedRef = useRef<Promise<Note | null> | null>(null);
   const ctxRef = useRef({ id, qc, profileId });
   ctxRef.current = { id, qc, profileId };
 
@@ -88,30 +92,42 @@ export function useNoteAutosave(id: string) {
 
   const markDirty = useCallback(() => {
     versionRef.current += 1;
+    setDirty(true);
   }, []);
 
   const isDirty = useCallback(() => versionRef.current !== ackedRef.current, []);
 
-  const save = useCallback((): Promise<void> => {
-    if (queuedRef.current) return queuedRef.current;
+  const save = useCallback((options?: { force?: boolean }): Promise<Note | null> => {
+    const force = options?.force === true;
+    if (queuedRef.current && !force) return queuedRef.current;
     const run = tailRef.current.then(async () => {
-      queuedRef.current = null;
+      if (queuedRef.current === run) queuedRef.current = null;
       const draft = draftRef.current;
       const version = versionRef.current;
-      if (!draft || version === ackedRef.current) return;
+      if (!draft || (!force && version === ackedRef.current)) return null;
       const { id: noteId, qc: client, profileId: pid } = ctxRef.current;
+      setSaving((n) => n + 1);
+      let saved: Note;
       try {
-        await updateNote(noteId, { title: draft.title.trim() || "Untitled note", pages: draft.pages });
+        saved = await updateNote(noteId, { title: draft.title.trim() || "Untitled note", pages: draft.pages });
       } catch (error) {
         setStatus(isTooLarge(error) ? "too-large" : "failing");
         throw error;
+      } finally {
+        setSaving((n) => n - 1);
       }
-      ackedRef.current = version;
+      ackedRef.current = Math.max(ackedRef.current, version);
       setStatus("saved");
+      setSavedAt(saved.updatedAt);
+      setDirty(versionRef.current !== ackedRef.current);
       void client.invalidateQueries({ queryKey: notesKey(pid) });
+      return saved;
     });
     queuedRef.current = run;
-    tailRef.current = run.catch(() => undefined);
+    tailRef.current = run.then(
+      () => undefined,
+      () => undefined,
+    );
     return run;
   }, []);
 
@@ -123,7 +139,7 @@ export function useNoteAutosave(id: string) {
     return () => clearInterval(timer);
   }, [status, save]);
 
-  return { status, track, markDirty, isDirty, save };
+  return { status, saving: saving > 0, dirty, savedAt: confirmedAt, track, markDirty, isDirty, save };
 }
 
 const foldersKey = (profileId: string | null) => ["note-folders", profileId] as const;

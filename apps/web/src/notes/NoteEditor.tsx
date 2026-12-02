@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
-import type { NotePage } from "@ebook-reader/shared";
+import type { Note, NotePage } from "@ebook-reader/shared";
 
 import { useSession } from "../../vendor/ward/ward-auth-react.js";
 import { RecoveredBanner } from "../components/RecoveredBanner";
@@ -14,8 +14,9 @@ import {
   type NoteStashOwner,
   type StashedNote,
 } from "../lib/unsaved-stash";
-import { BLANK_PAGE, NoteSheet, NoteToolbar, downloadPagePng, useNoteKit } from "../note-kit";
+import { BLANK_PAGE, NewPageBanner, NoteSheet, NoteToolbar, downloadPagePng, useNoteKit } from "../note-kit";
 import { fetchNotePdf } from "./notes-api";
+import { SaveButton } from "./SaveButton";
 import { useNote, useNoteAutosave } from "./use-notes";
 
 function storedTitle(title: string): string {
@@ -51,8 +52,16 @@ export function NoteEditor({ id }: { id: string }) {
   useApplyTheme();
   const navigate = useNavigate();
   const query = useNote(id);
-  const { status: saveStatus, track, markDirty, isDirty, save } = useNoteAutosave(id);
-
+  const {
+    status: saveStatus,
+    saving,
+    dirty,
+    savedAt,
+    track,
+    markDirty,
+    isDirty,
+    save,
+  } = useNoteAutosave(id, query.data?.updatedAt ?? null);
   const [title, setTitle] = useState("");
   const [pages, setPages] = useState<NotePage[]>([]);
   const [loaded, setLoaded] = useState(false);
@@ -111,20 +120,45 @@ export function NoteEditor({ id }: { id: string }) {
     };
   }, [owner, loaded]);
 
-  const saveWithCopy = useCallback((): Promise<void> => {
-    const who = ownerRef.current;
-    if (!who) return save();
-    const copying = () => copyReadyRef.current && !recoveredRef.current;
-    if (copying() && isDirty()) void writeNoteStash(who, latestRef.current);
-    const run = save();
-    run.then(
-      () => {
-        if (copying() && !isDirty()) void clearNoteStash(who);
-      },
-      () => undefined,
-    );
-    return run;
-  }, [isDirty, save]);
+  const saveWithCopy = useCallback(
+    (options?: { force?: boolean }): Promise<Note | null> => {
+      const who = ownerRef.current;
+      if (!who) return save(options);
+      const copying = () => copyReadyRef.current && !recoveredRef.current;
+      if (copying() && isDirty()) void writeNoteStash(who, latestRef.current);
+      const run = save(options);
+      run.then(
+        () => {
+          if (copying() && !isDirty()) void clearNoteStash(who);
+        },
+        () => undefined,
+      );
+      return run;
+    },
+    [isDirty, save],
+  );
+
+  const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const maxWaitRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const saveNow = useCallback(() => {
+    if (debounceRef.current) clearTimeout(debounceRef.current);
+    if (maxWaitRef.current) clearTimeout(maxWaitRef.current);
+    debounceRef.current = null;
+    maxWaitRef.current = null;
+    saveWithCopy({ force: true }).catch(() => undefined);
+  }, [saveWithCopy]);
+
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if ((event.ctrlKey || event.metaKey) && !event.altKey && event.key.toLowerCase() === "s") {
+        event.preventDefault();
+        if (!event.repeat) saveNow();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [saveNow]);
 
   const restoreRecovered = useCallback(() => {
     const copy = recoveredRef.current;
@@ -142,7 +176,6 @@ export function NoteEditor({ id }: { id: string }) {
 
   track({ title, pages });
 
-  const maxWaitRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(() => {
     if (!loaded) return;
     const seeded = seededRef.current;
@@ -155,6 +188,7 @@ export function NoteEditor({ id }: { id: string }) {
     };
     maxWaitRef.current ??= setTimeout(fire, 5000);
     const t = setTimeout(fire, 900);
+    debounceRef.current = t;
     return () => clearTimeout(t);
   }, [title, pages, loaded, markDirty, saveWithCopy]);
 
@@ -223,11 +257,11 @@ export function NoteEditor({ id }: { id: string }) {
   return (
     <div className="flex min-h-[calc(100vh-var(--dock-height,0px))] flex-col bg-reader-bg text-ink">
       <div className="sticky top-0 z-sticky flex flex-col border-b border-line-soft/50 bg-paper/95 backdrop-blur-sm">
-        <header className="flex items-center gap-3 px-4 py-2.5">
+        <header className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2.5 min-[821px]:flex-nowrap">
           <button
             type="button"
             onClick={() => void navigate({ to: "/notes" })}
-            className="rounded-sm px-2 py-1 font-ui text-sm font-medium text-ink-variant transition hover:text-ink focus-visible:outline-2 focus-visible:outline-accent"
+            className="grid min-h-11 items-center rounded-sm px-2 font-ui text-sm font-medium text-ink-variant transition hover:text-ink focus-visible:outline-2 focus-visible:outline-accent md:min-h-0 md:py-1"
             aria-label="Back to notes"
           >
             ← Notes
@@ -239,10 +273,7 @@ export function NoteEditor({ id }: { id: string }) {
             className="min-w-0 flex-1 rounded-sm bg-transparent px-1 font-display text-lg font-semibold text-ink outline-none focus:bg-paper-low"
             placeholder="Untitled note"
           />
-          <span role="status" className="shrink-0 font-ui text-xs text-ink-variant">
-            {saveStatus === "failing" ? "Not saved — retrying" : ""}
-          </span>
-          <div className="flex items-center gap-1">
+          <div className="flex w-full flex-wrap items-center gap-1 min-[821px]:w-auto min-[821px]:flex-nowrap">
             <IconBtn label="Undo" disabled={!kit.canUndo} onClick={kit.undo}>
               ↶
             </IconBtn>
@@ -255,6 +286,9 @@ export function NoteEditor({ id }: { id: string }) {
               onExportPng={() => void exportPng()}
               pageLabel={`page ${pageIndex + 1}`}
             />
+            <div className="ml-auto flex items-center gap-2">
+              <SaveButton status={saveStatus} saving={saving} dirty={dirty} savedAt={savedAt} onSave={saveNow} />
+            </div>
           </div>
         </header>
 
@@ -285,7 +319,10 @@ export function NoteEditor({ id }: { id: string }) {
       </div>
 
       <div className="flex flex-1 justify-center overflow-auto bg-paper-low px-4 py-6">
-        <NoteSheet kit={kit} />
+        <div className="flex h-fit w-full max-w-3xl flex-col gap-3">
+          <NoteSheet kit={kit} />
+          <NewPageBanner kit={kit} />
+        </div>
       </div>
     </div>
   );
@@ -304,16 +341,16 @@ function ExportControl({
 }) {
   const reducedMotion = usePrefersReducedMotion();
   const busy = exporting !== null;
-  const item = `rounded-chip px-2 py-1 font-ui text-xs font-medium text-ink-variant hover:text-ink disabled:opacity-40 focus-visible:outline-2 focus-visible:outline-accent ${
+  const item = `h-11 rounded-chip px-2 md:h-auto md:py-1 font-ui text-xs font-medium text-ink-variant hover:text-ink disabled:opacity-40 focus-visible:outline-2 focus-visible:outline-accent ${
     reducedMotion ? "" : "transition"
   }`;
   return (
     <div
-      className="ml-1 flex items-center gap-0.5 rounded-chip bg-paper-low px-1 py-0.5"
+      className="ml-1 flex items-center gap-0.5 rounded-chip bg-paper-low px-1 md:py-0.5"
       role="group"
       aria-label="Export"
     >
-      <span aria-hidden="true" className="pr-0.5 pl-1.5 font-ui text-xs text-ink-variant">
+      <span aria-hidden="true" className="hidden pr-0.5 pl-1.5 font-ui text-xs text-ink-variant md:inline">
         ↓
       </span>
       <button
@@ -358,7 +395,7 @@ function IconBtn({
       title={label}
       disabled={disabled}
       onClick={onClick}
-      className="grid h-9 w-9 place-items-center rounded-sm text-lg text-ink-variant transition hover:bg-paper-low hover:text-ink focus-visible:outline-2 focus-visible:outline-accent disabled:opacity-30"
+      className="grid h-11 w-11 place-items-center rounded-sm text-lg text-ink-variant transition hover:bg-paper-low hover:text-ink focus-visible:outline-2 focus-visible:outline-accent disabled:opacity-30 md:h-9 md:w-9"
     >
       {children}
     </button>

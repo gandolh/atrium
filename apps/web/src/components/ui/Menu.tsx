@@ -46,3 +46,4 @@ export const MenuGroup = BaseMenu.Group;
 export const MenuGroupLabel = BaseMenu.GroupLabel;
 export const MenuRadioGroup = BaseMenu.RadioGroup;
 export const MenuRadioItem = BaseMenu.RadioItem;
+export const MenuSeparator = BaseMenu.Separator;

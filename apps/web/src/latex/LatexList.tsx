@@ -1,14 +1,20 @@
-import type { ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import type { LatexProject } from "@ebook-reader/shared";
 
 import { useApplyTheme } from "../reader/chrome/use-apply-theme";
 import { AppHeader } from "../components/AppHeader";
 import { BUTTON_SOLID } from "../components/button-styles";
+import { ConfirmDialog } from "../components/ConfirmDialog";
 import { PAGE_FRAME, PAGE_TITLE } from "../components/page-frame";
 import { PlusIcon } from "../components/places";
-import { DownloadMenu } from "./DownloadMenu";
+import { Menu, MenuItem, MenuPopup, MenuSeparator, MenuTrigger } from "../components/ui/Menu";
+import { DotsIcon } from "../components/ui/icons";
+import { saveDownload } from "../lib/save-download";
+import { latexPdfDownloadUrl, latexSourceDownloadUrl } from "./latex-api";
 import { useCreateLatexProject, useDeleteLatexProject, useLatexProjects } from "./use-latex";
+
+const ITEM = "block w-full cursor-default px-3 py-2 text-left text-sm outline-none";
 
 export function LatexList() {
   useApplyTheme();
@@ -90,7 +96,7 @@ export function LatexList() {
                 key={project.id}
                 project={project}
                 onOpen={() => openProject(project.id)}
-                onDelete={() => remove.mutate(project)}
+                onDelete={() => remove.mutateAsync(project)}
               />
             ))}
           </div>
@@ -107,8 +113,27 @@ function ProjectRow({
 }: {
   project: LatexProject;
   onOpen: () => void;
-  onDelete: () => void;
+  onDelete: () => Promise<unknown>;
 }) {
+  const [confirming, setConfirming] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const hasPdf = project.compileStatus !== "none";
+
+  async function confirmDelete() {
+    setDeleting(true);
+    setDeleteError(null);
+    try {
+      await onDelete();
+      setConfirming(false);
+    } catch {
+      setDeleteError("Couldn't delete the project. Try again.");
+    } finally {
+      setDeleting(false);
+    }
+  }
+
   return (
     <div className="group relative flex min-h-17 items-center gap-3 px-4 py-3 transition-colors focus-within:bg-paper-low hover:bg-paper-low">
       <span
@@ -129,20 +154,59 @@ function ProjectRow({
           <span>{formatRelative(project.updatedAt)}</span>
         </span>
       </button>
-      <DownloadMenu
-        projectId={project.id}
-        title={project.title}
-        hasPdf={project.compileStatus !== "none"}
-        triggerClassName="h-11 rounded-card px-3 font-ui text-ui font-medium text-ink-variant transition hover:text-ink focus-visible:text-ink focus-visible:outline-2 focus-visible:outline-accent"
-      />
-      <button
-        type="button"
-        aria-label={`Delete ${project.title}`}
-        onClick={onDelete}
-        className="h-11 rounded-card px-3 font-ui text-ui font-medium text-ink-variant transition hover:text-danger focus-visible:text-danger focus-visible:outline-2 focus-visible:outline-accent"
+      <Menu modal={false}>
+        <MenuTrigger
+          ref={trigger}
+          aria-label={`More actions for ${project.title}`}
+          className="grid h-10 w-10 shrink-0 place-items-center rounded-card text-ink transition hover:bg-paper-container focus-visible:outline-2 focus-visible:outline-accent max-[820px]:h-11 max-[820px]:w-11"
+        >
+          <DotsIcon className="h-[18px] w-[18px]" />
+        </MenuTrigger>
+        <MenuPopup
+          align="end"
+          className="w-48 overflow-hidden rounded-card border border-line bg-paper-raised font-ui shadow-float"
+        >
+          <MenuItem
+            onClick={() => saveDownload(latexSourceDownloadUrl(project.id))}
+            className={`${ITEM} text-ink data-[highlighted]:bg-paper-low`}
+          >
+            Download source (.zip)
+          </MenuItem>
+          <MenuItem
+            disabled={!hasPdf}
+            onClick={() => saveDownload(latexPdfDownloadUrl(project.id))}
+            title={hasPdf ? undefined : "Compile the project first: there is no PDF yet"}
+            className={`${ITEM} ${hasPdf ? "text-ink data-[highlighted]:bg-paper-low" : "cursor-not-allowed text-ink-variant"}`}
+          >
+            Download PDF
+          </MenuItem>
+          <MenuSeparator className="my-1 h-px bg-line-soft" />
+          <MenuItem
+            onClick={() => {
+              setDeleteError(null);
+              setConfirming(true);
+            }}
+            className={`${ITEM} text-danger data-[highlighted]:bg-danger-soft/50`}
+          >
+            Delete
+          </MenuItem>
+        </MenuPopup>
+      </Menu>
+      <ConfirmDialog
+        open={confirming}
+        title={`Delete \u201c${project.title}\u201d?`}
+        confirmLabel="Delete"
+        pendingLabel="Deleting…"
+        danger
+        pending={deleting}
+        error={deleteError}
+        finalFocus={trigger}
+        onCancel={() => setConfirming(false)}
+        onConfirm={() => void confirmDelete()}
       >
-        Delete
-      </button>
+        Its files and its last PDF go. It can&rsquo;t be undone.
+        {project.publishedBookId ? " The copy in your library stays." : ""}
+      </ConfirmDialog>
     </div>
   );
 }

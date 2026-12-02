@@ -3126,3 +3126,11 @@ updates the badge. The rows live in `DiagnosticsList`, shared with the save-to-g
 is "Compiled." and the error stripe is gone. Badge contrast 6.4 to 11.6 in all three themes. Shots in
 `verify/2026-12-02-latex-notifications/`. See
 [briefs/done/31-latex-errors-and-warnings-sit-in-a-notifications-centre.md](briefs/done/31-latex-errors-and-warnings-sit-in-a-notifications-centre.md).
+
+## [2026-12-02] done | Brief 33: The Jukebox queue is numbered and scrolls, the playlist scrolls, the bot card keeps its height
+
+The Playlist's narrative line is gone. The Queue shows 1. to 15. in tabular figures and scrolls inside its card; the grid
+aligns to the top, so the bot card stays 380 px instead of stretching to the queue. The Playlist scrolls at 60 percent of
+the viewport under its filter, with lazy covers in both lists. Checked in all three themes at 1280x800 and 390x844. Shots in
+`verify/2026-12-02-jukebox-lists/`. See
+[briefs/done/33-the-jukebox-queue-is-numbered-and-scrolls.md](briefs/done/33-the-jukebox-queue-is-numbered-and-scrolls.md).

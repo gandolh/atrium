@@ -84,3 +84,26 @@ All settled. None of them is open.
 
 - Asked 2026-12-02 (owner): drop the narrative line, number and scroll the queue, keep the bot card from growing, scroll
   or paginate the playlist. Scroll over pagination, the list heights and lazy covers are the controller's calls.
+
+## Outcome (2026-12-02)
+
+Built in commit ae789ea.
+
+- **Seed:** 60 generated MP3s (2 s tones, distinct titles and artists, every third with a cover) uploaded through the
+  app; one Player row inserted by SQL into the scratch database; a queue of 15 through the queue route.
+- **Changes:** the narrative line is gone. The queue rows start with "1." to "15." in a fixed `w-7` right-aligned
+  column, `ink-variant`, tabular figures, `aria-hidden` (the `<ol>` keeps the list semantics). The queue list has
+  `max-h-[50vh]`, `lg:max-h-[22rem]` and scrolls; moving an entry scrolls it into view (`block: "nearest"`; moving song
+  56 down six places kept it inside the list). The grid has `items-start`: the bot card is 380 px at 1280x800 with 15
+  queued (it was stretched to 1144 before). The playlist list has `max-h-[60vh]` and scrolls under its filter and
+  header. `TrackArt`'s image has `loading="lazy"`. `NowPlaying.tsx` is untouched.
+- **Lazy covers:** the browser's network log showed 19 of the 20 distinct covers requested at load at 1280x800, and 15
+  at 390x844 (21 before, counting repeats); all 20 after the playlist was scrolled to its end. Chromium's lazy
+  threshold is several screens, so a list this short loads most covers up front; a long library defers the rest.
+- **Phone (390x844):** the queue is 422 px and the playlist 506 px, both under the screen. Forty wheel ticks over the
+  queue scrolled it to its end, then moved the page on (scrollY 540 to 1045). Over the playlist the list scrolled to its
+  end; the page was already at its bottom (the playlist is the last block), so there was nothing left to scroll.
+- **Themes:** light, sepia and dark at 1280x800 and 390x844, shots in `verify/2026-12-02-jukebox-lists/` (before: 1280
+  light, 390 dark; after: all six, plus each list scrolled to its end).
+- **Checks:** `npm run check` exit 0 (the Jukebox long-poll and Look up tests did not fail). `bash corpus/lint.sh` exit 0.
+- **Owner step:** `node cli.ts atrium deploy` (web only).

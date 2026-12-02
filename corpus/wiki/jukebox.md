@@ -104,6 +104,12 @@ delete is the library delete behind a two-step confirm. Music tiles on the home
 grid get "Add to Discord queue" in their More actions menu, Base UI's Menu since
 the tile-menu fix (2026-10-27), so it works from the keyboard. The Dock stays local playback.
 
+Since 2026-12-02 the Queue shows each entry's place ("1.", "2.", in tabular figures) and scrolls inside its card (22rem
+at 1024 px and up, half the viewport below); the grid aligns its items to the top, so the bot card keeps its own height.
+Moving an entry scrolls it into view. The Playlist has no intro line, scrolls at 60 percent of the viewport under its
+filter, and covers in both lists load lazily. Neither list sets `overscroll-behavior`, so a list at its end hands the
+scroll to the page.
+
 ## Why the bot showed offline (2026-12-02)
 
 On 2026-12-02 the owner said the page showed "The bot is offline". Brief 32 looked into it read only. It used

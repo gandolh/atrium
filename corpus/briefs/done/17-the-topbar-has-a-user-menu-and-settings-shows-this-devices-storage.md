@@ -106,3 +106,12 @@ All settled. None of them is open.
 - Asked 2026-12-02 (owner): remove the storage readout from the topbar, add a user dropdown leading to a settings
   page that shows it, with the username, change username and logout. The placement, the "Sign out" wording, the
   square button, the section text and dropping the profile menu's "Account" item are the controller's calls.
+
+## Outcome (2026-12-02)
+
+Built in a9e90ce. `UserMenu.tsx` (person icon, username from 821 px up, menu with Signed in as, Settings, Sign out) is
+the last item in `AppHeader`'s band and top bar; the band now renders on every shell page. The profile switcher lost
+its Account item. `StorageCaption` is gone; Settings (was Account) has a This device section with the three wordings.
+`formatBytes` is the one in `latex/latex-paths.ts`; the library's copy was deleted. It prints KB and MB only, so a
+usage past 1 GB would read in MB. `npm run check` passed. Not done: the before and after screenshots and the 360 px
+phone top bar check by eye (wordmark, profile switcher, theme button and user button in 360 px is the tight case).

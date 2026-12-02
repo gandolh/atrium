@@ -3003,3 +3003,10 @@ link is configured and Atrium answers. The fix is owner values, so no brief: a d
 container, its name and password in just-a-bot's `.env`, then `node cli.ts just-a-bot server`. Evidence and steps are in
 `wiki/jukebox.md`, "Why the bot showed offline". Details:
 [briefs/done/32-diagnose-why-the-jukebox-says-the-bot-is-offline.md](briefs/done/32-diagnose-why-the-jukebox-says-the-bot-is-offline.md).
+
+## [2026-12-02] done | Brief 17: the topbar has a user menu, and Settings shows this device's storage
+
+A user button at the right end of the band and the phone top bar opens Signed in as, Settings and Sign out; the band
+shows on every shell page. The profile switcher lost its Account item. The storage readout left the library for a This
+device section on the Settings page (formerly Account). Screenshots and the 360 px check are left to the owner. Details:
+[briefs/done/17-the-topbar-has-a-user-menu-and-settings-shows-this-devices-storage.md](briefs/done/17-the-topbar-has-a-user-menu-and-settings-shows-this-devices-storage.md).

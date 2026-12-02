@@ -76,14 +76,25 @@ export async function updateNoteFolder(
 }
 
 export async function deleteNoteFolder(profileId: string, id: string): Promise<boolean> {
-  const folder = await getNoteFolder(profileId, id);
-  if (!folder) return false;
-  await knex.transaction(async (trx) => {
-    await trx("note_folders").where({ parent_id: id, profile_id: profileId }).update({ parent_id: folder.parent_id });
-    await trx("notes").where({ folder_id: id, profile_id: profileId }).update({ folder_id: folder.parent_id });
-    await trx("note_folders").where({ id, profile_id: profileId }).delete();
+  return knex.transaction(async (trx): Promise<boolean> => {
+    if (!(await folderOn(trx, profileId, id))) return false;
+    const rows = (await trx("note_folders").where({ profile_id: profileId }).select("id", "parent_id")) as Pick<
+      NoteFolderRow,
+      "id" | "parent_id"
+    >[];
+    const children = new Map<string, string[]>();
+    for (const row of rows) {
+      if (row.parent_id === null) continue;
+      children.set(row.parent_id, [...(children.get(row.parent_id) ?? []), row.id]);
+    }
+    const subtree = [id];
+    for (let i = 0; i < subtree.length; i += 1) subtree.push(...(children.get(subtree[i] as string) ?? []));
+
+    // Notes first: `notes.folder_id` is ON DELETE SET NULL, so deleting the folders first would move the notes to the root.
+    await trx("notes").where({ profile_id: profileId }).whereIn("folder_id", subtree).delete();
+    await trx("note_folders").where({ profile_id: profileId }).whereIn("id", subtree).delete();
+    return true;
   });
-  return true;
 }
 
 export async function reassignNotes(fromProfileId: string, toProfileId: string): Promise<number> {

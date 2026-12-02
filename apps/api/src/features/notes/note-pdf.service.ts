@@ -1,19 +1,28 @@
 import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFPage, type RGB } from "pdf-lib";
 import { getStroke } from "perfect-freehand";
 import {
-  PAGE_ASPECT,
   STROKE_VB,
   nibPassPoints,
+  pageAspect,
   strokeNibPasses,
   type NotePage,
   type Stroke,
   type TextBox,
 } from "@ebook-reader/shared";
 
-const PAGE_WIDTH_PT = 595.28;
-const PAGE_HEIGHT_PT = PAGE_WIDTH_PT * PAGE_ASPECT;
+const A4_SHORT_PT = 595.28;
+const A4_LONG_PT = 841.89;
 
-const VB_TO_PT = PAGE_WIDTH_PT / STROKE_VB;
+interface SheetBox {
+  width: number;
+  height: number;
+  vbToPt: number;
+}
+
+function sheetBox(notePage: NotePage): SheetBox {
+  const [width, height] = notePage.orientation === "landscape" ? [A4_LONG_PT, A4_SHORT_PT] : [A4_SHORT_PT, A4_LONG_PT];
+  return { width, height, vbToPt: width / STROKE_VB };
+}
 
 const RULE_STEP = STROKE_VB / 24;
 const RULE_WIDTH_VB = 1.2;
@@ -86,24 +95,25 @@ export function strokeOutlinePath(stroke: Stroke): string {
   return strokeOutlineLayers(stroke)[0]?.d ?? "";
 }
 
-function drawTemplate(page: PDFPage, template: NotePage["template"]): void {
+function drawTemplate(page: PDFPage, notePage: NotePage, box: SheetBox): void {
+  const template = notePage.template ?? "blank";
   if (template === "blank") return;
-  const thickness = RULE_WIDTH_VB * VB_TO_PT;
-  const hVb = STROKE_VB * PAGE_ASPECT;
+  const thickness = RULE_WIDTH_VB * box.vbToPt;
+  const hVb = STROKE_VB * pageAspect(notePage);
   for (let y = RULE_STEP; y < hVb - 1; y += RULE_STEP) {
-    const yPt = PAGE_HEIGHT_PT - y * VB_TO_PT;
+    const yPt = box.height - y * box.vbToPt;
     page.drawLine({
       start: { x: 0, y: yPt },
-      end: { x: PAGE_WIDTH_PT, y: yPt },
+      end: { x: box.width, y: yPt },
       thickness,
       color: RULE_COLOR,
     });
   }
   if (template === "grid") {
     for (let x = RULE_STEP; x < STROKE_VB - 1; x += RULE_STEP) {
-      const xPt = x * VB_TO_PT;
+      const xPt = x * box.vbToPt;
       page.drawLine({
-        start: { x: xPt, y: PAGE_HEIGHT_PT },
+        start: { x: xPt, y: box.height },
         end: { x: xPt, y: 0 },
         thickness,
         color: RULE_COLOR,
@@ -129,45 +139,45 @@ function toWinAnsi(font: PDFFont, text: string): string {
   return out;
 }
 
-function drawTextBox(page: PDFPage, box: TextBox, font: PDFFont): void {
+function drawTextBox(page: PDFPage, box: TextBox, font: PDFFont, sheet: SheetBox): void {
   const text = toWinAnsi(font, box.text).replace(/\r/g, "");
   if (!text.trim()) return;
-  const size = box.size * PAGE_WIDTH_PT;
+  const size = box.size * sheet.width;
   page.drawText(text, {
-    x: box.x * PAGE_WIDTH_PT,
-    y: PAGE_HEIGHT_PT - (box.y * PAGE_WIDTH_PT + BASELINE_FROM_TOP * size),
+    x: box.x * sheet.width,
+    y: sheet.height - (box.y * sheet.width + BASELINE_FROM_TOP * size),
     size,
     font,
     color: SHEET_INK_COLOR,
     lineHeight: size * TEXT_LINE_HEIGHT,
-    maxWidth: box.w * PAGE_WIDTH_PT,
+    maxWidth: box.w * sheet.width,
   });
 }
 
-function drawNotePage(page: PDFPage, notePage: NotePage, font: PDFFont): void {
+function drawNotePage(page: PDFPage, notePage: NotePage, font: PDFFont, sheet: SheetBox): void {
   page.drawRectangle({
     x: 0,
     y: 0,
-    width: PAGE_WIDTH_PT,
-    height: PAGE_HEIGHT_PT,
+    width: sheet.width,
+    height: sheet.height,
     color: SHEET_COLOR,
   });
-  drawTemplate(page, notePage.template ?? "blank");
+  drawTemplate(page, notePage, sheet);
 
   for (const stroke of notePage.strokes) {
     const color = parseInkColor(stroke.color);
     for (const layer of strokeOutlineLayers(stroke)) {
       page.drawSvgPath(layer.d, {
         x: 0,
-        y: PAGE_HEIGHT_PT,
-        scale: VB_TO_PT,
+        y: sheet.height,
+        scale: sheet.vbToPt,
         color,
         opacity: layer.opacity,
       });
     }
   }
 
-  for (const box of notePage.texts) drawTextBox(page, box, font);
+  for (const box of notePage.texts) drawTextBox(page, box, font, sheet);
 }
 
 export async function renderNotePdf(title: string, pages: NotePage[]): Promise<Uint8Array> {
@@ -176,9 +186,12 @@ export async function renderNotePdf(title: string, pages: NotePage[]): Promise<U
   doc.setProducer("Atrium");
   const font = await doc.embedFont(StandardFonts.Helvetica);
 
-  const sheets: NotePage[] = pages.length ? pages : [{ strokes: [], texts: [], template: "blank" }];
+  const sheets: NotePage[] = pages.length
+    ? pages
+    : [{ strokes: [], texts: [], template: "blank", orientation: "portrait" }];
   for (const notePage of sheets) {
-    drawNotePage(doc.addPage([PAGE_WIDTH_PT, PAGE_HEIGHT_PT]), notePage, font);
+    const sheet = sheetBox(notePage);
+    drawNotePage(doc.addPage([sheet.width, sheet.height]), notePage, font, sheet);
   }
   return doc.save();
 }

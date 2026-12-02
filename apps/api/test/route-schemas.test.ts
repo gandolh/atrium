@@ -74,18 +74,18 @@ describe("route schemas", () => {
         .update({ data: JSON.stringify([{ strokes: [], texts: [], template: "grid", stray: "from an old client" }]) });
       const res = await inject(me, "GET", `/notes/${id}`);
       assert.equal(res.statusCode, 200);
-      assert.deepEqual(res.json().pages, [{ strokes: [], texts: [], template: "grid" }]);
+      assert.deepEqual(res.json().pages, [{ strokes: [], texts: [], template: "grid", orientation: "portrait" }]);
       assert.ok(!res.body.includes("stray"), res.body);
     });
 
-    it("a page stored without a template, or with an unknown tool, reads back as the hand parse made it", async () => {
+    it("a page stored without a template or orientation, or with an unknown tool, reads back as the hand parse made it", async () => {
       const id = (await inject(me, "POST", "/notes", {})).json().id as string;
       const stroke = { tool: "crayon", color: "#000", size: 0.01, points: [[1, 2, 0.5]] };
       await knex("notes")
         .where({ id })
         .update({ data: JSON.stringify([{ strokes: [stroke], texts: [] }]) });
       assert.deepEqual((await inject(me, "GET", `/notes/${id}`)).json().pages, [
-        { strokes: [{ ...stroke, tool: "pen" }], texts: [], template: "blank" },
+        { strokes: [{ ...stroke, tool: "pen" }], texts: [], template: "blank", orientation: "portrait" },
       ]);
     });
 

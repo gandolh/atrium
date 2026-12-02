@@ -2,7 +2,7 @@ import { notePageSchema, type Note, type NoteFolder, type NotePage, type NoteSum
 import type { NoteFolderRow } from "./folders-store.js";
 import type { NoteRow, NoteSummaryRow } from "./store.js";
 
-export const BLANK_PAGE: NotePage = { strokes: [], texts: [], template: "blank" };
+export const BLANK_PAGE: NotePage = { strokes: [], texts: [], template: "blank", orientation: "portrait" };
 
 function parsePages(data: string): NotePage[] {
   try {

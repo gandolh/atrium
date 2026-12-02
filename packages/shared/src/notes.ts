@@ -6,7 +6,8 @@ import { z } from "zod";
  *
  * Coordinate convention (resolution-independent so a note drawn on a phone
  * renders identically on a monitor): every position is normalized to the page
- * box where width = 1 and height = `PAGE_ASPECT`. Stroke `size` and text `size`
+ * box where width = 1 and height = `pageAspect(page)` (`PAGE_ASPECT` on a
+ * portrait page). Stroke `size` and text `size`
  * are fractions of the page width. The editor multiplies by the page's actual
  * pixel width at render time.
  */
@@ -70,6 +71,28 @@ export const NOTE_TOOL_LABELS: Record<NoteTool, string> = {
 export const PAGE_TEMPLATES = ["blank", "ruled", "grid"] as const;
 export const pageTemplateSchema = z.enum(PAGE_TEMPLATES);
 export type PageTemplate = z.infer<typeof pageTemplateSchema>;
+
+/**
+ * Page orientation, per page (2026-12-02). Positions stay normalised to the
+ * page's WIDTH whichever way the page turns, so a landscape page is width 1,
+ * height `1 / PAGE_ASPECT`, and nothing stored is rewritten when a page turns.
+ * `portrait` is the default, so pages stored before this field parse unchanged.
+ *
+ * Same accepted cost as the nibs (see `noteToolSchema`): a stale bundle parses a
+ * note through `noteSchema.parse`, which drops this key, and saves landscape
+ * pages back as portrait. The API and the web deploy together.
+ */
+export const PAGE_ORIENTATIONS = ["portrait", "landscape"] as const;
+const pageOrientationSchema = z.enum(PAGE_ORIENTATIONS);
+export type PageOrientation = z.infer<typeof pageOrientationSchema>;
+
+/**
+ * Height / width of one page: `PAGE_ASPECT` for portrait, its inverse for
+ * landscape. A page without the field reads as portrait.
+ */
+export function pageAspect(page: { orientation?: PageOrientation }): number {
+  return page.orientation === "landscape" ? 1 / PAGE_ASPECT : PAGE_ASPECT;
+}
 
 /** One sampled input point: [x, y, pressure] — x/y normalized (see convention). */
 export const strokePointSchema = z.tuple([z.number(), z.number(), z.number()]);
@@ -252,6 +275,7 @@ export const notePageSchema = z.object({
   strokes: z.array(strokeSchema),
   texts: z.array(textBoxSchema),
   template: pageTemplateSchema.default("blank"),
+  orientation: pageOrientationSchema.default("portrait"),
 });
 export type NotePage = z.infer<typeof notePageSchema>;
 

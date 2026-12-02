@@ -16,4 +16,4 @@ export const INKS = [
 ] as const;
 export const THICKNESS = [0.004, 0.007, 0.012] as const;
 
-export const BLANK_PAGE: NotePage = { strokes: [], texts: [], template: "blank" };
+export const BLANK_PAGE: NotePage = { strokes: [], texts: [], template: "blank", orientation: "portrait" };

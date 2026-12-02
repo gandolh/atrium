@@ -104,3 +104,5 @@ All settled. None of them is open.
 - Asked 2026-12-02 (owner): "Root" instead of "Notes", a ⋮ menu, drag a note into a folder, the buttons in a header
   card, the folder's three buttons in a see-more menu. Moving Move into the menu too, the dialog, the drop zone, mouse
   drag with Move to… as the touch path, and reading "header" as the title row are the controller's calls.
+- Asked back by the controller 2026-12-02 (owner): Move to… joins the ⋮ menu with its folder-picker dialog, replacing
+  the visible native select of 2026-11-10. Answer: "Move into ⋮ (as filed)".

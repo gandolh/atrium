@@ -3044,3 +3044,11 @@ The sheet, the toolbar and nib picker, tool state, undo and redo, and SVG and PN
 the PDF export and the header. Two dependency-cruiser rules keep the boundary. Before and after shots and a scripted walk
 match byte for byte. New page `wiki/note-kit.md` and the glossary's "Note kit". Shots in `verify/2026-12-02-note-kit/`.
 See [briefs/done/21-the-note-editor-lives-in-its-own-folder.md](briefs/done/21-the-note-editor-lives-in-its-own-folder.md).
+
+## [2026-12-02] done | Brief 22: the note editor has a Save button that waits for the server, a pen picker you can see, and a New page banner
+
+A Save button in the header (and Ctrl+S) forces a save and shows "Saved" with the server's `updatedAt`; failures read
+"Not saved, retrying". The pen is a split control whose chevron opens the nib menu in one click, and picking a nib
+selects the pen. The typed tool glyphs are SVG icons. A "New page" banner under the sheet, and the toolbar's plus icon,
+insert a page after the current one with its background. `wiki/note-kit.md` follows. Shots in
+`verify/2026-12-02-note-editor-chrome/`. See [briefs/done/22-the-note-editor-has-a-save-button-a-clearer-pen-picker-and-a-new-page-banner.md](briefs/done/22-the-note-editor-has-a-save-button-a-clearer-pen-picker-and-a-new-page-banner.md).

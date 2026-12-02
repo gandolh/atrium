@@ -104,3 +104,28 @@ All settled. None of them is open.
 - Asked 2026-12-02 (owner): a save button that confirms the server saved, a more obvious pen picker, a centred
   full-width New page banner under the page. The forced save, the time from the server, the split control with the
   nib's name, the SVG icons and inserting after the current page are the controller's calls.
+
+## Outcome (2026-12-02)
+
+Built as specified. `useNoteAutosave(id, openedAt)` gained `save({ force })` (returns the saved note, or null when
+nothing changed and not forced), plus `saving`, `dirty` and `savedAt` (the server's `updatedAt`, the note's own on
+opening). `notes/SaveButton.tsx` shows Save, Saving… with a spinner (`motion-safe:animate-spin`) or a check and the
+time, with the full date on its title; Ctrl+S and Cmd+S call the same forced save and clear the pending timers. The
+status text reads "Not saved, retrying". The pen is a split control (`NibSlot`): pen button with the nib's name from
+821 px up, and a 16 px chevron in its own 44 px button on a phone; picking a nib also selects the pen. The glyphs are
+SVG icons in `note-kit/icons.tsx`. `NewPageBanner` (exported from the kit) sits under the sheet in a column wrapper in
+the host; `addPage` and the toolbar's plus icon insert after the current page with its background. The header wraps
+below 821 px. Interface changes are in `wiki/note-kit.md`. Shots in `verify/2026-12-02-note-editor-chrome/`.
+
+Walk (Chromium, scratch account): on open the button shows the note's own time; a forced save sends one PATCH and the
+shown time is the server's `updatedAt`; Ctrl+S one PATCH; with PATCH aborted, Save leaves "Not saved, retrying" and a
+press after reconnecting shows "Saved"; the chevron opens the menu from the eraser and picking Pencil selects it; the
+banner on page 2 of 2 gave 2/3 ruled, and from page 1 gave a page after it.
+
+Deviations:
+
+- At 360 px, with the 12-hour time ("Saved 03:44 PM"), the Save button wraps to a third row; at 390 px it sits at the
+  right end of the second row. Nothing overflows sideways.
+- The five ink swatches stay 24 px (brief 23 owns the colours), so they are the one set of targets under 44 px on a phone.
+- The "↓" in the export group is hidden below 821 px to make room.
+- Zoomed in, the sheet's transform overlaps the banner; the banner doesn't zoom.

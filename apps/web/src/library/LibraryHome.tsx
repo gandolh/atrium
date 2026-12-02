@@ -12,7 +12,7 @@ import { BUTTON, BUTTON_SOLID } from "../components/button-styles";
 import { PAGE_FRAME, PAGE_TITLE } from "../components/page-frame";
 import { PlusIcon } from "../components/places";
 import { QuietSelect } from "../components/QuietSelect";
-import { KindChips, StorageCaption, type KindChoice } from "./LibraryHeader";
+import { KindChips, type KindChoice } from "./LibraryHeader";
 import { LibrarySearchField } from "./LibrarySearchField";
 import { matchesQuery } from "./search";
 import { UploadZone, type UploadZoneHandle } from "./UploadZone";
@@ -185,9 +185,6 @@ export function LibraryHome() {
   return (
     <main className={`${PAGE_FRAME} gap-5 text-ink`}>
       <AppHeader
-        caption={
-          <StorageCaption storage={offlineDownload.storage} downloadedCount={offlineDownload.downloaded.length} />
-        }
         search={
           !libraryEmpty && (
             <LibrarySearchField

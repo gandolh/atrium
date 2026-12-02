@@ -14,6 +14,8 @@ import {
 import { AppHeader } from "../components/AppHeader";
 import { PAGE_FRAME, PAGE_TITLE } from "../components/page-frame";
 import { useAuthStore } from "../lib/auth";
+import { useOfflineDownload } from "../lib/use-library";
+import { formatBytes } from "../latex/latex-paths";
 import { useApplyTheme } from "../reader/chrome/use-apply-theme";
 import { authMessage, currentPasswordMessage } from "./messages";
 
@@ -31,7 +33,7 @@ export function AccountSettings() {
       <AppHeader />
 
       <div className="flex flex-col gap-1">
-        <h1 className={PAGE_TITLE}>Account</h1>
+        <h1 className={PAGE_TITLE}>Settings</h1>
         {session.status === "signed_in" && (
           <p className="font-ui text-sm text-ink-variant">
             Signed in as <span className="font-semibold text-ink">{session.user.username}</span>
@@ -46,6 +48,7 @@ export function AccountSettings() {
           <ChangeUsername current={session.user.username} />
           {session.user.hasPassword ? <ChangePassword /> : <FirstPassword />}
           {session.ward.enabled && <WardLink linked={session.ward.linked} hasPassword={session.user.hasPassword} />}
+          <ThisDevice />
           <SignOut wardSession={session.session.origin === "ward"} />
         </>
       ) : (
@@ -304,6 +307,23 @@ function ChangeUsername({ current }: { current: string }) {
           {rename.pending ? "Saving…" : "Change username"}
         </button>
       </form>
+    </Section>
+  );
+}
+
+function ThisDevice() {
+  const { isSupported, downloaded, storage } = useOfflineDownload();
+  const count = downloaded.length;
+  let text: string;
+  if (!isSupported) text = "This browser can't keep books offline.";
+  else if (count === 0 || !storage || storage.quota <= 0) text = "No books saved for offline reading on this device.";
+  else {
+    const pct = Math.min(100, Math.round((storage.usage / storage.quota) * 100));
+    text = `${count} ${count === 1 ? "book" : "books"} saved for offline reading ${count === 1 ? "uses" : "use"} ${formatBytes(storage.usage)}, ${pct}% of the space this browser allows.`;
+  }
+  return (
+    <Section title="This device">
+      <p className="font-ui text-sm text-ink tabular-nums">{text}</p>
     </Section>
   );
 }

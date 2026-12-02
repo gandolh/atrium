@@ -34,30 +34,3 @@ export function KindChips({ active, choices }: { active?: MediaKind; choices: Ki
     </nav>
   );
 }
-
-export function StorageCaption({
-  storage,
-  downloadedCount,
-}: {
-  storage?: { usage: number; quota: number } | null;
-  downloadedCount: number;
-}) {
-  if (downloadedCount === 0 || !storage || storage.quota <= 0) return null;
-  const pct = Math.min(100, Math.round((storage.usage / storage.quota) * 100));
-  return (
-    <p
-      className="text-micro text-ink-variant"
-      title={`${formatBytes(storage.usage)} used of ${formatBytes(storage.quota)} available on this device`}
-    >
-      {formatBytes(storage.usage)} offline &middot; {pct}% of device storage
-    </p>
-  );
-}
-
-function formatBytes(bytes: number): string {
-  if (bytes <= 0) return "0 B";
-  const units = ["B", "KB", "MB", "GB", "TB"];
-  const exponent = Math.min(Math.floor(Math.log(bytes) / Math.log(1024)), units.length - 1);
-  const value = bytes / 1024 ** exponent;
-  return `${exponent === 0 ? value : value.toFixed(value < 10 ? 1 : 0)} ${units[exponent]}`;
-}

@@ -91,12 +91,6 @@ export function ProfileSwitcher({ variant = "bar" }: { variant?: "rail" | "bar" 
           >
             Manage profiles
           </MenuItem>
-          <MenuItem
-            onClick={() => void navigate({ to: "/settings" })}
-            className="block w-full cursor-default px-3 py-2 text-left font-ui text-ui text-ink-variant outline-none data-highlighted:bg-paper-low data-highlighted:text-ink"
-          >
-            Account
-          </MenuItem>
         </MenuPopup>
       </Menu>
     </div>

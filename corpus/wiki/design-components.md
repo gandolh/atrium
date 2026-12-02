@@ -12,8 +12,10 @@ Split from [design.md](design.md), which holds the premise, colours, type, struc
   are neutral; only the current place takes `place-current`. The bar is four places, an icon over a label,
   the current one on a pill, fixed to the foot with the inset; the shell pads for it.
 - **Band and top bar:** a raised band at 1280 holds search at the left and the page's actions at the right
-  (Add, or New folder and New note). A phone gets a raised top bar (wordmark, profile, a theme button that
-  opens the guarded group in a popover) with search right under it; its actions become a matched 48 px pair
+  (Add, or New folder and New note), then the user button as its last item; the band shows on every shell
+  page. The user button is a secondary button (person icon and the username) that opens Signed in as, Settings
+  and Sign out. A phone gets a raised top bar (wordmark, profile, a theme button that
+  opens the guarded group in a popover, then the user button as an icon alone) with search right under it; its actions become a matched 48 px pair
   under the page title.
 - **Buttons — primary:** solid `ink-fill`, `on-ink-fill` text, 44 px, 12px radius (a plus and the word for Add).
 - **Buttons — secondary:** 1px `outline` edge on `paper-raised`. **Quiet:** no edge, `ink-variant`.

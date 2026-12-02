@@ -98,3 +98,46 @@ All settled. None of them is open.
 - Asked 2026-12-02 (owner): separate the note-writing code into its own folder for a possible library later. The folder
   name, the host and kit split, the hook-plus-components interface and the dependency-cruiser rules are the
   controller's calls.
+
+## Outcome
+
+Built 2026-12-02. The writing half lives in `apps/web/src/note-kit/`: `index.ts` (the one public file),
+`use-note-kit.ts`, `NoteToolbar.tsx`, `NibPicker.tsx`, `NoteSheet.tsx`, `TextBoxView.tsx`, `PageBackground.tsx`,
+`page-geometry.ts`, `render.ts`, `tools.ts`, `lib/` (copies of `cssToken`, `usePrefersReducedMotion` with
+`EASE_PAPER_CSS`, and `cn`) and `components/ui/` (the `Menu` and `RadioGroup` parts it uses). The interface:
+`useNoteKit({ pages, onPagesChange })` returns a `NoteKit` (current page and index, tool, nib, colour, thickness step,
+page actions, `beginChange`, `mutatePage`, `replacePages`, undo and redo with their flags); `NoteToolbar` and
+`NoteSheet` take `{ kit }`; plus `renderPageSvg`, `downloadPagePng` and `BLANK_PAGE`. `NoteEditor.tsx` went from 1,280 to
+366 lines. The exact types, the theming contract and the boundary are on `wiki/note-kit.md`; the glossary has "Note
+kit".
+
+Boundary: `note-kit-imports-nothing-of-the-app` and `note-kit-through-its-index` in `.dependency-cruiser.cjs`. Each made
+`npm run check:conventions` exit 1 on a deliberate bad import (`import "../lib/cn"` in the kit,
+`import "../note-kit/NoteSheet"` in the host) and 0 after it was removed. knip lists `src/note-kit/index.ts` as an
+entry.
+
+Checks: `npm run check` exit 0; `bash corpus/lint.sh` exit 0. Shots in `verify/2026-12-02-note-kit/` (a note with the
+three nibs, the highlighter, a text box and a ruled page; 1280x800 light, 390x844 dark, full page and nib menu open):
+before and after are byte-identical, and so are the sheet's and toolbar's DOM. The step-4 walk ran as a script in
+headless Chromium with a mouse at 1280 light, before and after: every nib, blue and thickest ink, the highlighter, the
+eraser, adding, typing, moving and deleting text boxes, two undos and a redo, the ruled background, adding a page, a
+stroke and the grid background on it, flipping pages, PNG and PDF export, a reload, and a recovered copy (the PATCH
+aborted across a reload, the banner, Restore, undo and redo of the restore). The saved page JSON after the reload and
+after the restore, and the exported PNG, are byte-identical before and after; the two PDFs differ only by the note's
+title, two pages each. Not exercised: sepia and a real touch pinch.
+
+Deviations:
+
+- `scripts/conventions.json`: the base-ui rule-5 inline-style record moved from `notes/NoteEditor.tsx` to the kit
+  folder, where the inline styles now are. The file is outside the brief's list.
+- `note-kit/lib/cn.ts` copies `cn()`, so the kit also imports `clsx` and `tailwind-merge`: the copied `Menu` wrapper
+  merges classes with it (base-ui skill rule 4).
+- `note-kit/use-note-kit.ts`: whether undo and redo are available is now state (`history`) set beside each stack change,
+  instead of a tick plus reading the refs during render. Same behaviour, two fewer `react-hooks/refs` warnings.
+- `TextBoxView` and `PageBackground` got their own files, so `NoteSheet.tsx` (287 lines) has room for briefs 22 to 24
+  under the 400-line structure warning.
+- `wiki/status.md`'s Notes line points to the new page.
+- knip now warns that `EASE_PAPER_CSS` in `lib/motion.ts` is unused (a warning, like the file's other unused exports);
+  the kit keeps its own copy.
+- `wiki/ai-tells.md` still cites `NoteEditor.tsx` line numbers for code that moved; briefs 22 to 24 find those rows by
+  their strings.

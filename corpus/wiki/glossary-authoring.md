@@ -1,6 +1,6 @@
 ---
-summary: Naming authority for authored content — Notes (note, page, stroke, text box) and LaTeX (project, draft, published document, version, typesetting engine, supported subset, diagnostic); the collected-media half lives in glossary.md.
-updated: 2026-11-02
+summary: Naming authority for authored content — Notes (note, page, stroke, text box, note kit) and LaTeX (project, draft, published document, version, typesetting engine, supported subset, diagnostic); the collected-media half lives in glossary.md.
+updated: 2026-12-02
 ---
 
 # Glossary — authored content
@@ -46,6 +46,11 @@ _Avoid_: notebook (that is a **note**), collection, tag, category
 **Text box**:
 A movable typed-text element placed on a note page.
 _Avoid_: label, annotation, caption, textarea
+
+**Note kit**:
+The folder `apps/web/src/note-kit/` holding the note editor's writing half (the sheet, the toolbar, tool state,
+undo and page rendering), used only through its `index.ts` (2026-12-02). See `wiki/note-kit.md`.
+_Avoid_: ink library, canvas module
 
 ## Authoring
 

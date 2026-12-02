@@ -3035,3 +3035,12 @@ in one header card, and the band holds none of them. `wiki/design-components.md`
 first); it no longer lifts them to the parent. The web app deletes an empty folder at once and otherwise asks in a
 `ConfirmDialog` that counts the notes and folders. The "Note folder" glossary entry follows. Shots in
 `verify/2026-12-02-folder-delete/`. See [briefs/done/20-deleting-a-note-folder-asks-first-and-deletes-whats-inside.md](briefs/done/20-deleting-a-note-folder-asks-first-and-deletes-whats-inside.md).
+
+## [2026-12-02] done | Brief 21: the note-writing code lives in the note kit, behind one entry file
+
+The sheet, the toolbar and nib picker, tool state, undo and redo, and SVG and PNG rendering moved from the 1,280-line
+`NoteEditor.tsx` into `apps/web/src/note-kit/`, used only through `note-kit/index.ts` (`useNoteKit`, `NoteToolbar`,
+`NoteSheet`, `renderPageSvg`, `downloadPagePng`, `BLANK_PAGE`). NoteEditor keeps loading, saving, the title, the stash,
+the PDF export and the header. Two dependency-cruiser rules keep the boundary. Before and after shots and a scripted walk
+match byte for byte. New page `wiki/note-kit.md` and the glossary's "Note kit". Shots in `verify/2026-12-02-note-kit/`.
+See [briefs/done/21-the-note-editor-lives-in-its-own-folder.md](briefs/done/21-the-note-editor-lives-in-its-own-folder.md).

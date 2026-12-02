@@ -1,0 +1,135 @@
+---
+summary: The note kit (apps/web/src/note-kit/, 2026-12-02) — the note editor's writing half behind one entry file; what is in it and what stays in NoteEditor, the useNoteKit / NoteToolbar / NoteSheet interface with exact types, the Tailwind tokens and CSS variables a host must provide, and the two dependency-cruiser rules that keep it extractable into a library.
+updated: 2026-12-02
+---
+
+# The note kit
+
+The note editor's **writing half** lives in [`apps/web/src/note-kit/`](../../apps/web/src/note-kit/index.ts), used only
+through `note-kit/index.ts`. The owner asked on 2026-12-02 to separate it, since another app (imbatranimOS, or another
+estate app) may reuse it, and to extract it into a library some day. It is a folder, not a package: no `package.json`,
+no workspace, no build of its own. Extraction is a later, separate decision.
+
+## What is in the kit, and what stays in the host
+
+| In the kit | Stays in `notes/NoteEditor.tsx` (the host) |
+|---|---|
+| Stroke rendering (`strokeLayers`, `outlineToPath`), the page background | Loading and saving (`useNote`, `useNoteAutosave`) |
+| `NoteSheet`: drawing, erasing, placing text, pinch zoom, the reset-zoom chip | The title field |
+| The text box (`TextBoxView`): typing, moving, deleting | The unsaved-copy stash and its recovered banner |
+| The nib picker (`NibSlot`, `NibSwatch`, `NibIcon`) | The PDF export through the API |
+| `NoteToolbar`: tools, inks, thickness, page background, page navigation, adding a page | The save status and the too-large alert |
+| Tool state, the page list's current page, undo and redo | The header: back link, undo and redo buttons, the export group |
+| Page rendering to SVG and PNG (`renderPageSvg`, `downloadPagePng`) | The session, the profile and the router |
+
+The host owns `pages` (its `useState`), so autosave and the stash see every change as before. The scroll area around
+the sheet (`bg-paper-low`, centred, `overflow-auto`) is the host's layout, not the kit's.
+
+## Files
+
+`index.ts` (the only public file) · `use-note-kit.ts` (the hook) · `NoteToolbar.tsx` · `NibPicker.tsx` ·
+`NoteSheet.tsx` · `TextBoxView.tsx` · `PageBackground.tsx` · `page-geometry.ts` (stroke outlines, rule lines) ·
+`render.ts` (SVG and PNG) · `tools.ts` (the tool type, the five inks, the three thickness steps, `BLANK_PAGE`) ·
+`lib/` (copies of `cssToken`, `usePrefersReducedMotion` with `EASE_PAPER_CSS`, and `cn`) · `components/ui/` (copies of
+the `Menu` and `RadioGroup` wrappers, only the parts the kit uses). `check-base-ui` accepts `components/ui/` there by
+its default `**/components/ui` glob.
+
+## The interface
+
+```ts
+export { useNoteKit, type NoteKit, type NoteKitOptions } from "./use-note-kit";
+export { NoteToolbar, type NoteToolbarProps } from "./NoteToolbar";
+export { NoteSheet, type NoteSheetProps } from "./NoteSheet";
+export { renderPageSvg, downloadPagePng } from "./render";
+export { BLANK_PAGE, type NoteKitTool } from "./tools";
+```
+
+```ts
+type NoteKitTool = NoteTool | "eraser" | "text"; // NoteTool from @ebook-reader/shared
+
+interface NoteKitOptions {
+  pages: NotePage[];
+  onPagesChange: Dispatch<SetStateAction<NotePage[]>>; // pass the host's setPages
+}
+
+interface NoteKit {
+  page: NotePage; // pages[pageIndex], or BLANK_PAGE
+  pageIndex: number;
+  pageCount: number;
+  tool: NoteKitTool;
+  setTool: (tool: NoteKitTool) => void;
+  nib: NoteNib;
+  setNib: (nib: NoteNib) => void;
+  color: string; // starts as --note-ink-default, resolved when the hook first runs
+  setColor: (color: string) => void;
+  thicknessIndex: number; // 0..2 into the kit's thickness steps; starts at 1
+  setThicknessIndex: (index: number) => void;
+  setPageTemplate: (template: PageTemplate) => void; // undoable, no-op when unchanged
+  prevPage: () => void;
+  nextPage: () => void;
+  addPage: () => void; // undoable; appends a blank page and shows it
+  beginChange: () => void; // pushes an undo step (the sheet calls it)
+  mutatePage: (fn: (page: NotePage) => NotePage) => void; // changes the current page
+  replacePages: (pages: NotePage[]) => void; // one undoable step, e.g. a recovered copy
+  undo: () => void;
+  redo: () => void;
+  canUndo: boolean;
+  canRedo: boolean;
+}
+
+function useNoteKit(options: NoteKitOptions): NoteKit;
+function NoteToolbar(props: { kit: NoteKit }): JSX.Element;
+function NoteSheet(props: { kit: NoteKit }): JSX.Element;
+function renderPageSvg(page: NotePage): string;
+function downloadPagePng(page: NotePage, filename: string): Promise<void>;
+const BLANK_PAGE: NotePage; // { strokes: [], texts: [], template: "blank" }
+```
+
+How the host uses it:
+
+```tsx
+const [pages, setPages] = useState<NotePage[]>([]);
+const kit = useNoteKit({ pages, onPagesChange: setPages }); // before any early return
+// header: kit.undo, kit.redo, kit.canUndo, kit.canRedo; PNG: downloadPagePng(kit.page, name)
+<NoteToolbar kit={kit} />
+<NoteSheet kit={kit} />
+```
+
+Rules the hook keeps from before the move: `onPagesChange` takes an updater function, since the sheet sends several
+changes per pointer event (coalesced erase points, a text box drag); the history holds 50 steps; undo clamps the page
+index to the restored page count, redo doesn't; seeding the pages from the server is not an undo step.
+
+## The theming contract
+
+The kit keeps Atrium's look. A host (or a future library's consumer) provides:
+
+- **CSS variables**: `--note-sheet`, `--note-sheet-rule`, `--note-sheet-ink`, the five inks `--note-ink-default`,
+  `--note-ink-blue`, `--note-ink-red`, `--note-ink-green`, `--note-ink-amber`, and `--font-ui`. `--dock-height` is
+  optional (the reset-zoom chip sits above it, `0px` when unset). The SVG and PNG export read the sheet, rule, ink
+  and font variables at export time, with fixed light fallbacks.
+- **Tailwind colour tokens**: `accent`, `danger`, `ink`, `ink-variant`, `paper`, `paper-low`, `paper-raised`,
+  `paper-container`, `line-soft`, `note-sheet-ink`.
+- **Other tokens**: radii `rounded-card`, `rounded-chip` (plus `rounded-sm`, `rounded-full`); shadows `shadow-l1`,
+  `shadow-float` (plus `shadow-sm`); z-index `z-chrome`, `z-popup`; the `font-ui` family and the `text-micro` size.
+  `text-white` and `ring-black/10` are Tailwind's own.
+- **Base UI** 1.9.0 (`@base-ui/react/menu`, `radio`, `radio-group`), `perfect-freehand`, `@use-gesture/react`, `clsx`
+  and `tailwind-merge`. `note-kit/lib/cn.ts` copies the app's `cn()` with its token lists: a token added to the app's
+  `cn()` that the kit uses goes into the kit's copy too.
+- **`@ebook-reader/shared`**: the notes contract (`NotePage`, `Stroke`, `TextBox`, the nib passes, `PAGE_ASPECT`,
+  `STROKE_VB`), which the API's PDF export also uses. An extraction takes it along.
+
+## The boundary
+
+Two rules in [`.dependency-cruiser.cjs`](../../.dependency-cruiser.cjs), run by `npm run check` (`check:conventions`):
+
+- **`note-kit-imports-nothing-of-the-app`**: no file under `apps/web/src/note-kit/` imports from `apps/web/src/`
+  outside it. The kit imports React, npm packages, `@ebook-reader/shared` and its own files.
+- **`note-kit-through-its-index`**: nothing outside the kit imports a kit file other than `note-kit/index.ts`.
+
+Both failed on a deliberate bad import when they were added (2026-12-02). knip lists `src/note-kit/index.ts` as an
+entry, so the public exports nobody calls yet (`renderPageSvg`, the types) are not reported. The inline-style record in
+`scripts/conventions.json` (base-ui rule 5) names the kit folder: the sheet's geometry and the ink swatches' colour.
+
+Briefs 22 to 24 build their editor features inside the kit: the pen picker, the New page banner, the colour wheel and
+page orientation. A feature that needs storage or the server (the custom colour's `localStorage`, Save) takes a prop or
+a callback from the host.

@@ -110,15 +110,18 @@ colour in `localStorage` under `atrium.note-custom-colour`, every read and write
 back as `customColor`. Without the props the swatch keeps the colour for the session only. No colour library: a
 native `<input type="color">` draws each OS's own picker (Android shows a palette), and the small libraries draw a square.
 
-Page orientation (2026-12-02) is per page. The sheet, its background, the SVG and the PNG take the page's height from
-`pageAspect(page)` in the shared package (`PAGE_ASPECT` portrait, `1 / PAGE_ASPECT` landscape); positions stay
-normalised to the page's width, so turning a page rewrites nothing but the field. The toolbar's "Page orientation"
-group (a portrait and a landscape page icon) sits after the page background. Landscape is disabled, with the reason as
-its title, when `fitsLandscape(page, textBoxLines)` is false: a stroke point within one stroke width of the landscape
-foot (`1 / PAGE_ASPECT`) or below it, or a text box with text whose measured lines end below it. Landscape to portrait
-is always allowed. The PNG stays 1400 px wide (1400 × 990 landscape). Zoomed in, the sheet's bottom margin grows by
-the scaled overhang (`y + (scale − 1) × height`, tweened with the reset), so the host's New page banner sits below the
-scaled sheet at every zoom; the pan re-clamps when the page's shape changes (a page flip, a switch, an undo).
+Since 2026-12-02 each page has its own page orientation. The sheet, its background, the SVG and the PNG read the
+page's height from `pageAspect(page)` in the shared package: `PAGE_ASPECT` for portrait, `1 / PAGE_ASPECT` for
+landscape. Positions stay normalised to the page's width, so turning a page changes only the field. The toolbar's
+"Page orientation" group, a portrait and a landscape page icon, sits after the page background. Landscape is disabled,
+with the reason as its title, while `fitsLandscape(page, textBoxLines)` is false. That happens when a stroke point lies
+below the landscape foot at `1 / PAGE_ASPECT` or less than one stroke width above it, or when a text box's measured
+lines end below the foot. Empty text boxes don't count. Landscape to portrait is always allowed. The PNG stays 1400 px
+wide, so a landscape page exports at 1400 × 990.
+
+Zoomed in, the sheet's bottom margin grows by its scaled overhang, `y + (scale − 1) × height`, and tweens with the
+reset. The host's New page banner sits below the scaled sheet at every zoom. The pan re-clamps whenever the page's
+shape changes: a page flip, a switch or an undo.
 
 Rules the hook keeps from before the move: `onPagesChange` takes an updater function, since the sheet sends several
 changes per pointer event (coalesced erase points, a text box drag); the history holds 50 steps; undo clamps the page

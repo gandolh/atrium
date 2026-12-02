@@ -3060,3 +3060,12 @@ field that accepts only `#rrggbb`. The pen draws in the picked colour at once; t
 The host keeps the last colour per browser in `localStorage`. The ink swatches got a 44 px phone hit area and the nib
 menu's strokes a sheet-coloured backing. `wiki/note-kit.md` follows. Shots in `verify/2026-12-02-ink-wheel/`.
 See [briefs/done/23-a-custom-ink-colour-from-a-colour-wheel.md](briefs/done/23-a-custom-ink-colour-from-a-colour-wheel.md).
+
+## [2026-12-02] done | Brief 24: a note page can be portrait or landscape, in the editor and in its exports
+
+Each note page stores `orientation`, portrait by default, so stored notes read unchanged. A "Page orientation" group
+beside the page background switches the current page in one undoable step, and new pages copy it. The sheet, the SVG
+and the PNG follow `pageAspect(page)`. The PDF draws each page at A4 in its own direction. Landscape is refused, with
+the reason as its title, while writing would cross the landscape page's foot. Zoomed in, the New page banner now sits
+below the scaled sheet. `wiki/note-kit.md` and the glossary's "Page orientation" follow. Shots in
+`verify/2026-12-02-page-orientation/`. See [briefs/done/24-a-note-page-can-be-portrait-or-landscape.md](briefs/done/24-a-note-page-can-be-portrait-or-landscape.md).

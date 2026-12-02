@@ -28,7 +28,8 @@ numbering restarted at 01 on 2026-11-02 (see [`../log.md`](../log.md),
 - **Notes** (2026-07-20, extended 2026-08-30). Per-profile paged notebooks with
   ink tools, folders and PDF export; an unsaved-notes stash survives an expired
   session (2026-10-21). The editor's writing half sits in the note kit behind one
-  entry file (2026-12-02, [note-kit.md](note-kit.md)).
+  entry file (2026-12-02, [note-kit.md](note-kit.md)). Each page is portrait or
+  landscape (2026-12-02); it needs `node cli.ts atrium all`.
 - **LaTeX** (2026-08-27). An editor with projects, drafts and published
   versions, on Atrium's own TypeScript typesetting engine (D38): a declared
   subset of LaTeX, figures, tables, bibliography and math (2026-08-26 to

@@ -87,3 +87,51 @@ All settled. None of them is open.
 
 - Asked 2026-12-02 (owner): options for landscape and portrait pages. Per-page orientation, the refusal instead of
   cutting or scaling, A4 in both directions and new pages copying the orientation are the controller's calls.
+
+## Outcome (2026-12-02)
+
+Built as specified, with the deviations below. `notePageSchema` has `orientation` after `template`, portrait by
+default. `pageAspect(page)` and `PAGE_ORIENTATIONS` come from the shared package, and a page without the field reads as
+portrait. The PDF export draws portrait pages at 595.28 × 841.89 pt and landscape pages at 841.89 × 595.28 pt, scaled
+by each page's own width. In the note kit, `useNoteKit` gained `setPageOrientation` (undoable, a no-op when unchanged
+or refused) and `canTurnLandscape`. `addPage` copies the orientation along with the background. The toolbar's "Page
+orientation" group sits after the page background, with two new SVG page icons. The sheet, `PageBackground`,
+`ruleLines`, the SVG and the PNG take the page's height from `pageAspect`. The PNG stays 1400 px wide, so a landscape
+page exports at 1400 × 990.
+
+Folded in from brief 22: zoomed in, the sheet's bottom margin grows by its scaled overhang, so the New page banner sits
+below the scaled sheet at every zoom. The margin tweens with the reset. The pan re-clamps when the page's shape
+changes, so a page zoomed at a portrait page's foot doesn't float above its box after a flip to a landscape page.
+
+Tests: `apps/api/test/note-pdf.test.ts` covers an old page parsing as portrait, a mixed note's MediaBoxes read with
+`pdf-lib`, and ink near a landscape page's right edge. That last test rasterises the page and finds the ink at
+`0.97 × 841.89` pt, past a portrait page's width. Through the routes, a note stored without the field opens and
+exports as portrait, and its stored JSON is byte-identical after both reads. A landscape page saves and reloads.
+`apps/web/src/note-kit/page-geometry.test.ts` covers the fit rule and the rule lines. `route-schemas.test.ts` now
+expects `orientation: "portrait"` on the pages it reads back.
+
+Walk (Chromium, scratch account). At 1280 light, landscape was enabled with ink in the top half, and the page drew at
+0.706. A stroke to x 0.985 saved, and a reload kept the page landscape. Back to portrait, undo, redo and undo gave
+1.41, 0.706, 1.41 and 0.706. The New page banner made a landscape page 2. On a portrait page with ink at y 1.1, the
+landscape option was `aria-disabled` with the reason as its title, and neither a click nor ArrowRight changed the page.
+The mixed note's PDF had pages of 841.89 × 595.28 and 595.28 × 841.89 pt, and its PNGs were 1400 × 990 and
+1400 × 1980. The banner sat 12 px below the sheet's visual foot at 1x, 126 % and 400 %, panned to the top and to the
+foot, and after the reset, in both orientations. At 390 × 844 dark with touch, a two-finger pinch reached 400 %, and
+the first and last points of a one-finger stroke saved exactly at `(client − rect.left) / rect.width`. Shots in
+`verify/2026-12-02-page-orientation/`: landscape at 1280 light, 390 dark and 360 sepia, the refused option, and the
+zoomed touch stroke. No sideways overflow at 390 or 360 px. Every target is 44 px or more at 390 and 360 px.
+
+Deviations:
+
+- The fit rule is stricter than the brief's literal `y > 1 / PAGE_ASPECT`, so that nothing is ever cut off. A stroke
+  point refuses when it lies less than one stroke width above the foot, since the pencil's grain reaches about that
+  far. A text box refuses when its measured lines end below the foot. A text box with no text doesn't count. See
+  `apps/web/src/note-kit/page-geometry.ts:61`.
+- Steps 1 and 2 share commit 564a368, so no commit on `main` has a failing test.
+- `apps/api/src/features/notes/mapper.ts:5` (the API's `BLANK_PAGE`) and `apps/api/test/route-schemas.test.ts:77,88`
+  are outside the brief's file list. Both follow from the new required field.
+- The portrait PDF page grew from 841.73 pt (595.28 × 1.414) to the true A4 height of 841.89 pt. Content stays
+  anchored to the top. A landscape page's content runs about 0.1 pt past its foot, which no ink reaches.
+
+Left for later: the refusal's reason is a `title`, which a touch screen never shows. The board ticket asks the owner
+whether to keep it.

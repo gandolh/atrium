@@ -17,8 +17,8 @@ no workspace, no build of its own. Extraction is a later, separate decision.
 | Stroke rendering (`strokeLayers`, `outlineToPath`), the page background | Loading and saving (`useNote`, `useNoteAutosave`) |
 | `NoteSheet`: drawing, erasing, placing text, pinch zoom, the reset-zoom chip | The title field |
 | The text box (`TextBoxView`): typing, moving, deleting | The unsaved-copy stash and its recovered banner |
-| The nib picker (`NibSlot`, `NibSwatch`, `NibIcon`) | The PDF export through the API |
-| `NoteToolbar`: tools, inks, thickness, page background, page navigation, adding a page | The save status and the too-large alert |
+| The nib picker (`NibSlot`: a split control, the pen button plus a chevron that opens the menu; `NibSwatch`, `NibIcon`) | The PDF export through the API |
+| `NoteToolbar`: tools, inks, thickness, page background, page navigation, adding a page (a plus icon) | The Save button (`notes/SaveButton.tsx`), its Ctrl+S, the save status and the too-large alert |
 | Tool state, the page list's current page, undo and redo | The header: back link, undo and redo buttons, the export group |
 | Page rendering to SVG and PNG (`renderPageSvg`, `downloadPagePng`) | The session, the profile and the router |
 
@@ -27,7 +27,7 @@ the sheet (`bg-paper-low`, centred, `overflow-auto`) is the host's layout, not t
 
 ## Files
 
-`index.ts` (the only public file) · `use-note-kit.ts` (the hook) · `NoteToolbar.tsx` · `NibPicker.tsx` ·
+`index.ts` (the only public file) · `use-note-kit.ts` (the hook) · `NoteToolbar.tsx` · `NibPicker.tsx` · `NewPageBanner.tsx` · `icons.tsx` (SVG icons, 24 px box, 1.75 stroke) ·
 `NoteSheet.tsx` · `TextBoxView.tsx` · `PageBackground.tsx` · `page-geometry.ts` (stroke outlines, rule lines) ·
 `render.ts` (SVG and PNG) · `tools.ts` (the tool type, the five inks, the three thickness steps, `BLANK_PAGE`) ·
 `lib/` (copies of `cssToken`, `usePrefersReducedMotion` with `EASE_PAPER_CSS`, and `cn`) · `components/ui/` (copies of
@@ -39,6 +39,7 @@ its default `**/components/ui` glob.
 ```ts
 export { useNoteKit, type NoteKit, type NoteKitOptions } from "./use-note-kit";
 export { NoteToolbar, type NoteToolbarProps } from "./NoteToolbar";
+export { NewPageBanner, type NewPageBannerProps } from "./NewPageBanner";
 export { NoteSheet, type NoteSheetProps } from "./NoteSheet";
 export { renderPageSvg, downloadPagePng } from "./render";
 export { BLANK_PAGE, type NoteKitTool } from "./tools";
@@ -67,7 +68,7 @@ interface NoteKit {
   setPageTemplate: (template: PageTemplate) => void; // undoable, no-op when unchanged
   prevPage: () => void;
   nextPage: () => void;
-  addPage: () => void; // undoable; appends a blank page and shows it
+  addPage: () => void; // undoable; inserts a page after the current one, same background, and shows it
   beginChange: () => void; // pushes an undo step (the sheet calls it)
   mutatePage: (fn: (page: NotePage) => NotePage) => void; // changes the current page
   replacePages: (pages: NotePage[]) => void; // one undoable step, e.g. a recovered copy
@@ -80,6 +81,7 @@ interface NoteKit {
 function useNoteKit(options: NoteKitOptions): NoteKit;
 function NoteToolbar(props: { kit: NoteKit }): JSX.Element;
 function NoteSheet(props: { kit: NoteKit }): JSX.Element;
+function NewPageBanner(props: { kit: NoteKit }): JSX.Element; // full-width "New page" button; the host puts it under the sheet
 function renderPageSvg(page: NotePage): string;
 function downloadPagePng(page: NotePage, filename: string): Promise<void>;
 const BLANK_PAGE: NotePage; // { strokes: [], texts: [], template: "blank" }
@@ -92,7 +94,9 @@ const [pages, setPages] = useState<NotePage[]>([]);
 const kit = useNoteKit({ pages, onPagesChange: setPages }); // before any early return
 // header: kit.undo, kit.redo, kit.canUndo, kit.canRedo; PNG: downloadPagePng(kit.page, name)
 <NoteToolbar kit={kit} />
+// a column wrapper as wide as the sheet (max-w-3xl), centred by the host:
 <NoteSheet kit={kit} />
+<NewPageBanner kit={kit} />
 ```
 
 Rules the hook keeps from before the move: `onPagesChange` takes an updater function, since the sheet sends several

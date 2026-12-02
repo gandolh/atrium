@@ -135,3 +135,12 @@ Deviations:
 
 Left for later: the refusal's reason is a `title`, which a touch screen never shows. The board ticket asks the owner
 whether to keep it.
+
+Follow-up 2026-12-02: the refusal's reason is now visible on every device. The refused Landscape option is
+`aria-disabled="true"` (faded, title kept for desktop hover) and no longer `disabled`, so it can be picked. Picking it leaves the orientation alone and shows the reason in a `role="status"` span beside the orientation
+group, in the kit's own tokens and with no app import. The line clears after 4 seconds or when the tool, ink,
+thickness, background, orientation or page changes. The pick logic lives in `apps/web/src/note-kit/orientation-refusal.ts`,
+with its test beside it. The repo has no DOM test runner, so the test covers the pick rule and the toolbar's server-rendered
+markup (`aria-disabled`, not `disabled`, and the status region); the tap, the timer and ArrowRight (which leaves the value alone and shows no line) were walked in
+Chromium with touch at 390 × 844 in dark, light and sepia. Shot: `verify/2026-12-02-page-orientation/after-refusal-touch-390-dark.png`.
+

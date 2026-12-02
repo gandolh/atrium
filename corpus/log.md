@@ -3069,3 +3069,7 @@ and the PNG follow `pageAspect(page)`. The PDF draws each page at A4 in its own 
 the reason as its title, while writing would cross the landscape page's foot. Zoomed in, the New page banner now sits
 below the scaled sheet. `wiki/note-kit.md` and the glossary's "Page orientation" follow. Shots in
 `verify/2026-12-02-page-orientation/`. See [briefs/done/24-a-note-page-can-be-portrait-or-landscape.md](briefs/done/24-a-note-page-can-be-portrait-or-landscape.md).
+
+## [2026-12-02] done | Brief 24 follow-up — the landscape refusal is visible on touch
+
+The refused Landscape option is `aria-disabled` and pickable, and a pick shows the reason in a `role="status"` line beside the orientation group for 4 seconds, leaving the orientation unchanged. Logic in `note-kit/orientation-refusal.ts`; shot `verify/2026-12-02-page-orientation/after-refusal-touch-390-dark.png`. See [briefs/done/24-a-note-page-can-be-portrait-or-landscape.md](briefs/done/24-a-note-page-can-be-portrait-or-landscape.md).

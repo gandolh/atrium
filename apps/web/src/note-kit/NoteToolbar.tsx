@@ -1,4 +1,4 @@
-import { useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import {
   NOTE_TOOL_LABELS,
   PAGE_ORIENTATIONS,
@@ -21,10 +21,9 @@ import {
 } from "./icons";
 import { CustomColorSwatch } from "./ColorPicker";
 import { NibSlot } from "./NibPicker";
+import { isRefused, LANDSCAPE_REFUSED, pickOrientation, REFUSAL_VISIBLE_MS } from "./orientation-refusal";
 import { INKS, THICKNESS, type NoteKitTool } from "./tools";
 import type { NoteKit } from "./use-note-kit";
-
-const LANDSCAPE_REFUSED = "Writing in the lower half would fall off a landscape page. Add a new page for landscape.";
 
 export interface NoteToolbarProps {
   kit: NoteKit;
@@ -34,6 +33,7 @@ export interface NoteToolbarProps {
 
 export function NoteToolbar({ kit, customColor, onCustomColorChange }: NoteToolbarProps) {
   const [ownCustom, setOwnCustom] = useState<string | null>(null);
+  const [refused, setRefused] = useState<{ reason: string; stamp: string } | null>(null);
   const custom = customColor === undefined ? ownCustom : customColor;
   const {
     tool,
@@ -55,6 +55,13 @@ export function NoteToolbar({ kit, customColor, onCustomColorChange }: NoteToolb
   } = kit;
   const template = kit.page.template;
   const orientation = kit.page.orientation;
+  const stamp = [tool, nib, color, thickness, template, orientation, pageIndex, pageCount].join("|");
+  const refusal = refused?.stamp === stamp ? refused.reason : null;
+  useEffect(() => {
+    if (!refusal) return;
+    const timer = setTimeout(() => setRefused(null), REFUSAL_VISIBLE_MS);
+    return () => clearTimeout(timer);
+  }, [refusal]);
   const tools: { value: NoteKitTool; label: string; icon: ReactNode }[] = [
     { value: "highlighter", label: NOTE_TOOL_LABELS.highlighter, icon: <HighlighterIcon /> },
     { value: "eraser", label: "Eraser", icon: <EraserIcon /> },
@@ -168,29 +175,38 @@ export function NoteToolbar({ kit, customColor, onCustomColorChange }: NoteToolb
         })}
       </RadioGroup>
 
-      <RadioGroup
-        label="Page orientation"
-        value={orientation}
-        onValueChange={setOrientation}
-        className="flex items-center gap-1 rounded-sm border border-line-soft/60 bg-paper-low p-0.5"
-      >
-        {PAGE_ORIENTATIONS.map((value: PageOrientation) => {
-          const { label, icon } = orientations[value];
-          const refused = value === "landscape" && orientation !== "landscape" && !canTurnLandscape;
-          return (
-            <RadioItem
-              key={value}
-              value={value}
-              disabled={refused}
-              aria-label={label}
-              title={refused ? LANDSCAPE_REFUSED : label}
-              className="grid h-11 w-11 place-items-center rounded-card text-ink-variant transition hover:not-data-checked:not-data-disabled:text-ink focus-visible:outline-2 focus-visible:outline-accent data-checked:bg-paper-raised data-checked:text-accent data-checked:shadow-sm data-disabled:cursor-not-allowed data-disabled:opacity-40 md:h-9 md:w-9"
-            >
-              {icon}
-            </RadioItem>
-          );
-        })}
-      </RadioGroup>
+      <div className="flex flex-wrap items-center gap-2">
+        <RadioGroup
+          label="Page orientation"
+          value={orientation}
+          onValueChange={(next) => {
+            const pick = pickOrientation(next, orientation, canTurnLandscape);
+            setRefused(pick.reason ? { reason: pick.reason, stamp } : null);
+            if (pick.apply) setOrientation(next);
+          }}
+          className="flex items-center gap-1 rounded-sm border border-line-soft/60 bg-paper-low p-0.5"
+        >
+          {PAGE_ORIENTATIONS.map((value: PageOrientation) => {
+            const { label, icon } = orientations[value];
+            const refused = isRefused(value, orientation, canTurnLandscape);
+            return (
+              <RadioItem
+                key={value}
+                value={value}
+                aria-disabled={refused ? "true" : undefined}
+                aria-label={label}
+                title={refused ? LANDSCAPE_REFUSED : label}
+                className="grid h-11 w-11 place-items-center rounded-card text-ink-variant transition hover:not-data-checked:not-aria-disabled:text-ink focus-visible:outline-2 focus-visible:outline-accent aria-disabled:cursor-not-allowed aria-disabled:opacity-40 data-checked:bg-paper-raised data-checked:text-accent data-checked:shadow-sm md:h-9 md:w-9"
+              >
+                {icon}
+              </RadioItem>
+            );
+          })}
+        </RadioGroup>
+        <span role="status" className="max-w-xs font-ui text-xs text-ink-variant">
+          {refusal}
+        </span>
+      </div>
 
       <div className="ml-auto flex items-center gap-0.5 rounded-chip bg-paper-low px-1.5 py-1 font-ui text-xs text-ink-variant">
         <button

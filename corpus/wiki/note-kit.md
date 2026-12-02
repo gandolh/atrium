@@ -113,10 +113,12 @@ native `<input type="color">` draws each OS's own picker (Android shows a palett
 Since 2026-12-02 each page has its own page orientation. The sheet, its background, the SVG and the PNG read the
 page's height from `pageAspect(page)` in the shared package: `PAGE_ASPECT` for portrait, `1 / PAGE_ASPECT` for
 landscape. Positions stay normalised to the page's width, so turning a page changes only the field. The toolbar's
-"Page orientation" group, a portrait and a landscape page icon, sits after the page background. Landscape is disabled,
-with the reason as its title, while `fitsLandscape(page, textBoxLines)` is false. That happens when a stroke point lies
+"Page orientation" group, a portrait and a landscape page icon, sits after the page background. Landscape is faded and
+`aria-disabled` while `fitsLandscape(page, textBoxLines)` is false. That happens when a stroke point lies
 below the landscape foot at `1 / PAGE_ASPECT` or less than one stroke width above it, or when a text box's measured
-lines end below the foot. Empty text boxes don't count. Landscape to portrait is always allowed. The PNG stays 1400 px
+lines end below the foot. Empty text boxes don't count. Picking the refused option changes nothing and shows the reason
+in a `role="status"` span beside the group, for 4 seconds or until the next toolbar change; the reason is also its title.
+The logic is `orientation-refusal.ts`. Landscape to portrait is always allowed. The PNG stays 1400 px
 wide, so a landscape page exports at 1400 × 990.
 
 Zoomed in, the sheet's bottom margin grows by its scaled overhang, `y + (scale − 1) × height`, and tweens with the

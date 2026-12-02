@@ -80,3 +80,22 @@ All settled. None of them is open.
 
 - Asked 2026-12-02 (owner): a colour wheel after the preset colours. The popover's contents, the hex output, keeping
   the colour per browser and drawing the wheel without a library are the controller's calls.
+
+## Outcome (2026-12-02)
+
+Built as specified. `note-kit/ColorPicker.tsx` holds the swatch (rainbow ring until a colour is chosen), the popover,
+the wheel (CSS conic + radial gradients, a pointer-draggable focusable handle, `aria-valuetext` such as "Hue 120
+degrees, saturation 65 percent"), the brightness slider and the hex field; `color.ts` converts HSV and hex. The kit's
+`Popover` and `Slider` copies are in `note-kit/components/ui/`. `NoteToolbar` takes `customColor` and
+`onCustomColorChange`; `NoteEditor.tsx` keeps the colour in `localStorage` (`atrium.note-custom-colour`). The wheel is
+hand-built: the native `<input type="color">` draws each OS's own picker and the small libraries draw a square.
+
+Walk (Chromium, scratch account): a pointer click, six Right presses plus Up and Down, and a typed `#8a2be2` dimmed by
+the slider gave `#a6ff4d`, `#59ff59` and `#6b21b0`; the saved note, the PNG and the PDF (rasterised) held exactly those
+three colours. Short hex, a named colour and the like show "Use six hex digits, like #2f5486." and change nothing.
+After a reload the swatch showed the last colour. A tap on the wheel at 390x844 with touch emulation moved the handle.
+The popover fits 1280, 390 and 360 px without sideways scrolling, in light, sepia and dark. `npm run check` exits 0.
+
+Folded in from brief 22: the five ink swatches have a 44 px hit area on a phone (a 24 px dot inside a 44 px button; no
+target under 44 px tall is left at 390 and 360 px), and the nib menu's strokes sit on a sheet-coloured chip with an edge,
+so the ink shows in dark. Shots in `verify/2026-12-02-ink-wheel/`.

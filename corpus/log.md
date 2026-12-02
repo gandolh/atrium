@@ -3052,3 +3052,11 @@ A Save button in the header (and Ctrl+S) forces a save and shows "Saved" with th
 selects the pen. The typed tool glyphs are SVG icons. A "New page" banner under the sheet, and the toolbar's plus icon,
 insert a page after the current one with its background. `wiki/note-kit.md` follows. Shots in
 `verify/2026-12-02-note-editor-chrome/`. See [briefs/done/22-the-note-editor-has-a-save-button-a-clearer-pen-picker-and-a-new-page-banner.md](briefs/done/22-the-note-editor-has-a-save-button-a-clearer-pen-picker-and-a-new-page-banner.md).
+
+## [2026-12-02] done | Brief 23: a colour wheel picks any ink colour after the five presets
+
+A sixth swatch opens a popover with a hand-built colour wheel (pointer, touch, keyboard), a brightness slider and a hex
+field that accepts only `#rrggbb`. The pen draws in the picked colour at once; the PDF and PNG show the same colours.
+The host keeps the last colour per browser in `localStorage`. The ink swatches got a 44 px phone hit area and the nib
+menu's strokes a sheet-coloured backing. `wiki/note-kit.md` follows. Shots in `verify/2026-12-02-ink-wheel/`.
+See [briefs/done/23-a-custom-ink-colour-from-a-colour-wheel.md](briefs/done/23-a-custom-ink-colour-from-a-colour-wheel.md).

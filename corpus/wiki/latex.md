@@ -1,5 +1,5 @@
 ---
-summary: The /latex destination — projects, the compile job, publishing into the library as versioned documents, where the sandbox actually lives now that the engine is pure, and the worker thread the engine is hosted on.
+summary: The /latex destination — projects, the compile job, publishing into the library as versioned documents, where the sandbox actually lives now that the engine is pure, the worker thread the engine is hosted on, and the editor's panes and its own PDF preview viewer.
 updated: 2026-12-02
 ---
 
@@ -97,7 +97,8 @@ The LaTeX editor (2026-08-27) was ten chunks, and — for the fifth build runnin
 defect spanned files owned by different chunks, and none tripped the gates**:
 
 - the compile preview mounts a second `PdfReader` against the **shared reader
-  store**, so scrolling it overwrote the last-read book's saved position;
+  store**, so scrolling it overwrote the last-read book's saved position (since
+  2026-12-02 the preview has its own viewer and never touches that store);
 - the editor's file-text cache was `staleTime: Infinity` and writes never
   updated it, so switching files and back reverted a saved edit;
 - `flush()` was fire-and-forget, so compile and publish could run against the
@@ -154,3 +155,19 @@ returns to 50. The share lives in `localStorage` (`atrium.latex.split`) and the 
 custom property. Phones keep the Files, Source and Preview tabs. The header's save state reads "Saved 2 Dec, 14:32"
 from the open file's `updatedAt` (the write's answer replaces the list entry), with the year when it is not the
 current one.
+
+## The preview
+
+Since 2026-12-02 the preview is its own viewer,
+[`latex/LatexPdfView.tsx`](../../apps/web/src/latex/LatexPdfView.tsx) on react-pdf, not the library's `PdfReader`. It
+never touches the reader store, so a book's progress, position and zoom don't move while you use it. The viewer has no
+contents panel and no in-PDF search; the browser's find reaches the text layer of the pages on screen. The pages
+scroll in one column. Fit width is the scroller's width less 16 px each side, and zoom is a multiple of it, 50 to 300
+percent. Each page keeps a fixed slot (the first page's aspect until its own is known), and only the pages in view and
+two on each side render. While a recompile loads, the old slots stay, and after it the view returns to the same page.
+Zoom, a split drag and a return to a hidden phone tab do the same. Dark inverts the pages, as the reader does.
+
+[`LatexPreviewPane.tsx`](../../apps/web/src/latex/LatexPreviewPane.tsx) holds the zoom and draws the header card above
+it: `paper-raised` with a 1 px `line` edge, always shown, also with no PDF. It carries "Preview", "Page N of M", zoom out,
+the percent, zoom in and Fit width. Its `headerEnd` prop puts a control at the right end, and the row wraps
+right-aligned in a narrow pane. `DiagnosticsPanel` still sits under the pages.

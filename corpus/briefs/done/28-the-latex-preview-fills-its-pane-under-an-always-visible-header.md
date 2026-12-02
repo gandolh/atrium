@@ -91,3 +91,44 @@ All settled. None of them is open.
 - Asked 2026-12-02 (owner): a preview that fills its space under a full-width, always-visible header with a card
   background. The preview's own viewer (and the reader features it drops), the header's contents and Fit width as the
   default are the controller's calls.
+
+## Outcome
+
+Built 2026-12-02. Code in `apps/web/src/latex/` (`LatexPdfView.tsx` new, `LatexPreviewPane.tsx`;
+`use-preview-reader-isolation.ts` removed, nothing imports it). Shots in `verify/2026-12-02-latex-preview/`: before
+and after at 1280x800 Light and 390x844 Dark; after also Sepia and Dark at 1280, the header with no PDF yet, the
+preview at 75 and 25 percent of the pair, and 150 percent zoom.
+
+- **The viewer.** `LatexPdfView` (lazy, react-pdf) scrolls every page in one column. Each page holds a slot of fixed
+  size: the first page's aspect, or a page's own once it has loaded. Only the pages in view and two on each side mount
+  a `Page`. The page most in view comes from the visible overlap, measured once per animation frame while scrolling.
+  A recompile keeps the old slots while the new PDF loads, so the scroll position never collapses. After a recompile, a
+  zoom, a split drag or a return to a hidden phone tab, the view goes back to the same page and the same place on it;
+  a document that shrank lands on its last page. Pages are `dark:invert dark:hue-rotate-180`, the reader's filter
+  keyed on the resolved theme, so only Dark inverts them.
+- **The header card.** `paper-raised` with a 1 px `line` bottom edge, 45 px high with or without a PDF. Left:
+  "Preview". Right: "Page 20 of 40" (tabular), zoom out, the percent (announced politely), zoom in, Fit width, then
+  `headerEnd`, an optional node for brief 31. The row wraps right-aligned, so the narrowest pane (260 px) gets two rows
+  and nothing overflows.
+- **Checked in the dev app** on a 40-page document at 1280x800: the indicator followed the wheel from 1 to 39 of 40,
+  with the rAF frame gaps at 16.7 ms p95. Zoom in and out kept page 20. Fit width put the page at the scroller's width
+  less 32 px at every split (473 of 505, 733 of 765, 213 of 245) and on the phone (343 of 375), with no sideways
+  scroll. A recompile kept page 20 (the PDF was fetched again). On the phone, a compile from the Source tab came back
+  to page 10. Shrinking the document to 18 pages from page 30 landed on page 18.
+- **The library reader.** No file in `reader/` changed. With a book's progress set to page 12 on the server, using the
+  preview (page 30, 125 percent) and then opening the book in the app showed page 12 at 100 percent, and the server's
+  progress stayed the same. No progress request was sent while the editor was open.
+- **Deviations.**
+  - Zoom is a multiple of Fit width, as in the reader, so Fit width reads 100%.
+  - The steps follow the browsers' ladder (50, 67, 75, 80, 90, 100, 110, 125, 150, 175, 200, 250, 300).
+  - A page's canvas is capped at 4096x4096 device pixels by lowering its pixel ratio, so 300 percent on a dense
+    screen doesn't hold hundreds of megabytes.
+  - The scroller has `scrollbar-gutter: stable`, so a document near one screen tall can't flip its scrollbar on and
+    off. It is Baseline Newly available (Safari 18.2) and does nothing where it is missing.
+  - The lazy chunk's fallback says "Loading the preview…".
+- **Found on the way, not changed (the reader is out of scope).** In the dev app, leaving the PDF reader with "Back to
+  library" sent a progress write that kept the fraction and set the locator back to the page the book was opened at.
+  The next visit therefore opened there. It happened in the same way in a run that never opened the LaTeX editor.
+- **Checks.** `npm run check` exit 0; `bash corpus/lint.sh` exit 0.
+
+**Owner steps:** `node cli.ts atrium deploy` from the vps-deploy checkout (web only; no API change).

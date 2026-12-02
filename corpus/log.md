@@ -3088,3 +3088,14 @@ code colours 5.7 to 8.3 to 1 or better in all three). A separator between source
 resets on a double click, within 25 to 75 percent, and is kept in `localStorage`. The save state reads "Saved" plus the
 file's `updatedAt`. Shots in `verify/2026-12-02-latex-split/`. See
 [briefs/done/27-the-latex-source-is-white-the-split-drags-and-saved-shows-its-date.md](briefs/done/27-the-latex-source-is-white-the-split-drags-and-saved-shows-its-date.md).
+
+## [2026-12-02] done | Brief 28: the LaTeX preview fills its pane under an always-visible header card
+
+The preview no longer mounts the library's `PdfReader`. `latex/LatexPdfView.tsx` (react-pdf) scrolls the pages at Fit
+width, the pane less 16 px each side, at any split and on the phone. It zooms from 50 to 300 percent of that and
+mounts only the pages near the view. It keeps the page through a recompile, a zoom or a split drag. In Dark it inverts
+the pages as the reader does. A `paper-raised` header card above it always shows "Preview", "Page N of M" and the zoom
+controls, with a `headerEnd` slot for brief 31. `use-preview-reader-isolation.ts` is gone: the preview no longer
+touches the reader store, and a library book's position and zoom stay the same after using it. Shots in
+`verify/2026-12-02-latex-preview/`. See
+[briefs/done/28-the-latex-preview-fills-its-pane-under-an-always-visible-header.md](briefs/done/28-the-latex-preview-fills-its-pane-under-an-always-visible-header.md).

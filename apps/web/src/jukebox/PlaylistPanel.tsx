@@ -49,9 +49,6 @@ export function PlaylistPanel({
           {upload.busy ? upload.busyLabel : "+ Add songs"}
         </button>
       </div>
-      <p className="font-ui text-sm text-ink-variant">
-        Every song in the library, in the order the bot plays them. Added songs join the library for everyone.
-      </p>
 
       <UploadZone variant="ambient" audioOnly onFiles={upload.add} busy={upload.busy} browseRef={browse} />
       {upload.failed.length > 0 && (
@@ -83,7 +80,7 @@ export function PlaylistPanel({
       ) : shown.length === 0 ? (
         <p className="px-1 py-3 font-ui text-sm text-ink-variant">No songs match “{filter.trim()}”.</p>
       ) : (
-        <ol className="flex flex-col divide-y divide-line-soft/70 rounded-card border border-line-soft bg-paper-raised">
+        <ol className="flex max-h-[60vh] flex-col divide-y divide-line-soft/70 overflow-y-auto rounded-card border border-line-soft bg-paper-raised">
           {shown.map((track) => (
             <PlaylistRow
               key={track.id}

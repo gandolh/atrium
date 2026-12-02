@@ -121,7 +121,7 @@ export function JukeboxPage() {
               then.
             </Notice>
           )}
-          <div className="grid grid-cols-[minmax(0,1fr)] gap-8 lg:grid-cols-2">
+          <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-8 lg:grid-cols-2">
             <NowPlaying
               player={player}
               book={player.track ? booksById.get(player.track.id) : undefined}

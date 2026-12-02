@@ -62,6 +62,7 @@ export function TrackArt({ book, className = "" }: { book: LibraryBook | undefin
         <img
           src={coverUrl(book.id, book.coverVersion)}
           alt=""
+          loading="lazy"
           onError={() => setFailed(true)}
           className="h-full w-full object-cover"
         />

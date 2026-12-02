@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { LibraryBook, Player } from "@ebook-reader/shared";
 
 import { ConfirmStep, RemoteButton, TrackArt, trackByline } from "./controls";
@@ -20,8 +20,22 @@ export function QueuePanel({
   onClear: () => void;
 }) {
   const [confirming, setConfirming] = useState(false);
+  const list = useRef<HTMLOListElement | null>(null);
+  const moved = useRef<number | null>(null);
   const queue = player.queue;
   const count = queue.length;
+
+  useEffect(() => {
+    const entryId = moved.current;
+    if (entryId === null) return;
+    moved.current = null;
+    list.current?.querySelector(`[data-entry="${entryId}"]`)?.scrollIntoView({ block: "nearest" });
+  }, [queue]);
+
+  function move(entryId: number, toIndex: number) {
+    moved.current = entryId;
+    onMove(entryId, toIndex);
+  }
 
   return (
     <section aria-label="Queue" className="flex flex-col gap-3">
@@ -57,9 +71,18 @@ export function QueuePanel({
           Nothing queued. Songs added here play before the playlist carries on.
         </p>
       ) : (
-        <ol className="flex flex-col divide-y divide-line-soft/70 rounded-card border border-line-soft bg-paper-raised">
+        <ol
+          ref={list}
+          className="flex max-h-[50vh] flex-col divide-y divide-line-soft/70 overflow-y-auto rounded-card border border-line-soft bg-paper-raised lg:max-h-[22rem]"
+        >
           {queue.map((entry, index) => (
-            <li key={entry.id} className="flex items-center gap-3 px-3 py-2.5">
+            <li key={entry.id} data-entry={entry.id} className="flex items-center gap-3 px-3 py-2.5">
+              <span
+                aria-hidden
+                className="w-7 shrink-0 text-right font-ui text-sm font-medium text-ink-variant tabular-nums"
+              >
+                {index + 1}.
+              </span>
               <TrackArt book={booksById.get(entry.track.id)} className="w-10" />
               <div className="min-w-0 flex-1">
                 <p className="font-ui text-sm font-semibold tracking-[-0.01em] wrap-anywhere text-ink">
@@ -76,7 +99,7 @@ export function QueuePanel({
                 <RemoteButton
                   size="sm"
                   label={`Move ${entry.track.title} up`}
-                  onClick={() => onMove(entry.id, index - 1)}
+                  onClick={() => move(entry.id, index - 1)}
                   disabled={index === 0}
                 >
                   <UpIcon className="h-4 w-4" />
@@ -84,7 +107,7 @@ export function QueuePanel({
                 <RemoteButton
                   size="sm"
                   label={`Move ${entry.track.title} down`}
-                  onClick={() => onMove(entry.id, index + 1)}
+                  onClick={() => move(entry.id, index + 1)}
                   disabled={index === count - 1}
                 >
                   <DownIcon className="h-4 w-4" />

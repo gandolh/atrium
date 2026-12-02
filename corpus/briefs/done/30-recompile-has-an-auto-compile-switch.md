@@ -73,3 +73,19 @@ All settled. None of them is open.
 - Asked 2026-12-02 (owner): auto compile, through a settings modal or Overleaf's compile-button menu. The controller
   picked the compile-button menu (decided before this brief was written); the 2-second pause, the single follow-up and
   Off by default are the controller's calls.
+
+## Outcome (2026-12-02)
+
+- **Split button.** `CompileButton.tsx`: the main part reads Compile, Recompile once a PDF exists, Cancel while one
+  runs. The chevron (`Compile options`, 44 px) opens the Auto compile menu with On and Off radio items (44 px rows
+  under 820 px). Both parts are now 44 px high, like Export; at 390 px Compile and Export still wrap to row 2.
+- **Auto compile.** The choice is in `localStorage` (`atrium.latex.autoCompile`), Off by default. `LatexEditor.tsx`:
+  a source edit idle for 2 s compiles after the flush; a compile already running queues one follow-up, started when it
+  ends; a 409 from the API is hidden and retried once after 5 s. Manual compile, cancel and turning it off clear the
+  queued follow-up and the retry.
+- **Walked in the dev app** against real compiles (a 7 s document): off by default, nothing compiled by itself and
+  Ctrl+Enter compiled once; On, one pause gave one compile; edits during a compile gave exactly one follow-up and no
+  409; a second tab holding the compile gave one 409 on the wire, one retry 5 s later and no error shown; On and Off
+  survive a reload; Cancel from the main part stops a compile; the spinner is still under reduced motion. Light,
+  sepia and dark shots in `verify/2026-12-02-auto-compile/`.
+- **Owner step:** `node cli.ts atrium deploy` (web only).

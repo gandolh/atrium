@@ -135,6 +135,14 @@ and keep the profile check of every draft route. The editor's header carries the
 `PublishDialog` (controlled by `open`/`onOpenChange`; the UI says "Save to gallery", the code says publish). Each list
 row carries its own ⋮ menu; the PDF item is disabled until a compile has succeeded.
 
+**Auto compile** (2026-12-02): the Compile button is a split button (`CompileButton.tsx`). The main part reads Compile,
+then Recompile once a PDF exists, and Cancel while one runs; a 44 px chevron (`Compile options`) opens an Auto compile
+menu with On and Off radio items. The choice lives in `localStorage` (`atrium.latex.autoCompile`), per browser, Off by
+default. When On, a source edit that stays idle for 2 s, once saved, compiles. If a compile is already running in the
+editor, one follow-up starts when it ends and never more than one waits, so the editor never causes its own 409. A 409
+from another tab is retried once after 5 s with no error shown. A failed compile leaves it On, and only source edits
+trigger it. Ctrl/Cmd+Enter still compiles by hand.
+
 ## The file tree
 
 Every file row ends in an always-visible ⋮ (36 px, 44 px under 820 px wide): Make main file (only a text file that

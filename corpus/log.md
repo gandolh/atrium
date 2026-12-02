@@ -3107,3 +3107,12 @@ The header's Download and Publish are one filled Export menu (`ExportMenu.tsx`: 
 gallery…), and "Publish" reads "Save to gallery" in the UI and in two API messages (plus one in `service.ts`); code
 names stay. No Settings item: auto compile goes on the Recompile button. Shots in `verify/2026-12-02-latex-menus/`. See
 [briefs/done/29-latex-file-rows-and-the-editors-actions-sit-in-menus.md](briefs/done/29-latex-file-rows-and-the-editors-actions-sit-in-menus.md).
+
+## [2026-12-02] done | Brief 30: Compile is a split button with an Auto compile switch
+
+The Compile button copies Overleaf's Recompile: the main part reads Compile, then Recompile once a PDF exists, and
+Cancel while one runs. A chevron part opens an Auto compile menu (On, Off), remembered per browser and Off by default.
+When On, a source edit idle for 2 s compiles once it is saved. Edits during a compile cause one follow-up after it, so
+the editor causes no 409. A 409 from another tab is retried once after 5 s, with no error shown. Checked in the dev
+app against real compiles, including a second tab holding the compile. Shots in `verify/2026-12-02-auto-compile/`. See
+[briefs/done/30-recompile-has-an-auto-compile-switch.md](briefs/done/30-recompile-has-an-auto-compile-switch.md).

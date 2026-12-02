@@ -93,7 +93,8 @@ numbering restarted at 01 on 2026-11-02 (see [`../log.md`](../log.md),
 - **just-a-bot's restated Jukebox shapes** lack `Player.failure` and the 409
   `NOT_IN_VOICE` that `/jukebox` can now get (its `jukebox/types.ts`).
 - **The bot's `jukebox` account** in production, then just-a-bot's own deploy
-  (its status page has the order).
+  (its status page has the order). On 2026-12-02 the Jukebox showed the bot offline because Atrium refuses the
+  bot's sign-in; the steps are in [jukebox.md](jukebox.md), "Why the bot showed offline".
 
 ## History
 

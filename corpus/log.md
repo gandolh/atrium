@@ -2994,3 +2994,12 @@ menus, one Export menu and "Publish" renamed "Save to gallery" (29); an Overleaf
 and warnings in a notifications centre (31). The Jukebox: diagnose why the bot shows offline, read only (32); a
 numbered, scrolling queue and playlist without the narrative line (33); research on a light embedded browser (34). Ten
 rows of `todos/unslop-the-ui.md` are marked promoted to briefs 22, 29 and 31. See `briefs/todo/`.
+
+## [2026-12-02] done | Brief 32: why the Jukebox said the bot was offline
+
+Read only. Atrium refuses the bot's sign-in with `401 invalid_credentials` at every boot since at least 2026-11-24
+19:19 UTC, and the link stays off until the bot restarts, so the Player stopped being seen. The container runs, the
+link is configured and Atrium answers. The fix is owner values, so no brief: a dedicated `jukebox` account seeded in the
+container, its name and password in just-a-bot's `.env`, then `node cli.ts just-a-bot server`. Evidence and steps are in
+`wiki/jukebox.md`, "Why the bot showed offline". Details:
+[briefs/done/32-diagnose-why-the-jukebox-says-the-bot-is-offline.md](briefs/done/32-diagnose-why-the-jukebox-says-the-bot-is-offline.md).

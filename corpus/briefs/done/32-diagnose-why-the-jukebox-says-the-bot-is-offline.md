@@ -107,3 +107,35 @@ All settled. None of them is open.
 
 - Asked 2026-12-02 (owner): investigate why the Jukebox says the bot is offline. The read-only limits, the hypothesis
   order and where each kind of fix goes are the controller's calls.
+
+## Outcome (2026-12-02)
+
+Diagnosed read only. Nothing outside `corpus/` changed, and nothing was written on the box. The record is the section
+"Why the bot showed offline (2026-12-02)" in [wiki/jukebox.md](../../wiki/jukebox.md).
+
+- **Cause.** Atrium refuses the bot's sign-in. At every boot since at least 2026-11-24 19:19 UTC the bot's
+  `POST /auth/login` gets `401 invalid_credentials`. The link keeps that failure until the bot restarts, so the bot
+  never polls and the Player's `last_seen_at` stopped. That is hypothesis 3, the sign-in side. Hypotheses 1, 2, 4 and 5
+  are ruled out, and the wiki section says why for each.
+- **Open within the cause.** The 401 is one answer for four states: no such account, no local password, a wrong
+  password, a disabled account. Only a production database read splits them, and this brief forbids exec. The name the
+  bot sends is the owner's own handle rather than a bot name. Which account holds that name, and its role, is unread,
+  so the fix makes a dedicated `jukebox` account. When the link last worked is in no retained log. The owner can read
+  `lastSeenAt` from `/atrium-api/jukebox/players`.
+- **Where the fix went.** Values only the owner can set, so no brief in any repo. The owner steps are below and in the
+  wiki section.
+- **Deviations.** The brief's `node cli.ts logs … --since 7d` fails, because docker rejects `7d`, so the logs were read
+  with `--since 168h` and `--tail all`. The closeout also updates the Jukebox account line in `wiki/status.md`, which the
+  brief's file list leaves out, because the build rules ask for it.
+
+**Owner steps**, from the vps-deploy checkout unless one says otherwise:
+
+1. `node cli.ts exec atrium -- node apps/api/dist/scripts/seed-user.js`. Answer a username that isn't your own
+   account's (for example `jukebox-bot`), the role `jukebox` and a new password. If the name already exists, run it
+   again with `--set-password` at the end and check that it prints `Its role (jukebox)`.
+2. On the laptop, put that username and password in just-a-bot's `bots/discord/.env` as `JUKEBOX_ATRIUM_USERNAME` and
+   `JUKEBOX_ATRIUM_PASSWORD`. Leave `JUKEBOX_ATRIUM_URL` as it is.
+3. `node cli.ts just-a-bot server`. If the bot's log shows no new `Logged in as` line, restart the bot with the line
+   in vps-deploy's `docs/migration-notes.md`.
+4. `node cli.ts logs just-a-bot --since 10m` shows `Jukebox link up`. `node cli.ts logs atrium --since 5m` shows
+   `GET /jukebox/bot/commands` answered 200 at least every 30 seconds. The page shows the Player online.

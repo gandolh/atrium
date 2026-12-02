@@ -15,5 +15,21 @@ module.exports = {
       from: { path: ["^packages/typeset/src/", "^apps/web/src/latex/"] },
       to: { circular: true },
     },
+    {
+      name: "note-kit-imports-nothing-of-the-app",
+      severity: "error",
+      comment:
+        "The note kit may become a library: its files import React, npm packages, @ebook-reader/shared and each other, never the rest of the web app.",
+      from: { path: "^apps/web/src/note-kit/" },
+      to: { path: "^apps/web/src/", pathNot: "^apps/web/src/note-kit/" },
+    },
+    {
+      name: "note-kit-through-its-index",
+      severity: "error",
+      comment:
+        "The app uses the note kit through note-kit/index.ts only, so the kit's insides can change or move into a library without breaking callers.",
+      from: { pathNot: "^apps/web/src/note-kit/" },
+      to: { path: "^apps/web/src/note-kit/", pathNot: "^apps/web/src/note-kit/index\\.ts$" },
+    },
   ],
 };

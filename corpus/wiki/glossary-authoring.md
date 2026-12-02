@@ -39,7 +39,8 @@ which are modes, not stored stroke kinds)
 
 **Note folder**:
 A per-profile container nesting notes and other folders. Root is `parent_id IS
-NULL`; deleting one lifts its contents to the parent rather than removing them.
+NULL`; deleting one deletes every folder and note inside it (the web app asks first when a note is
+inside, and counts what goes).
 _Avoid_: notebook (that is a **note**), collection, tag, category
 
 **Text box**:

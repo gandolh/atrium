@@ -5,6 +5,7 @@ import type { NoteFolder, NoteSummary } from "@ebook-reader/shared";
 import { useApplyTheme } from "../reader/chrome/use-apply-theme";
 import { AppHeader } from "../components/AppHeader";
 import { BUTTON, BUTTON_SOLID } from "../components/button-styles";
+import { ConfirmDialog } from "../components/ConfirmDialog";
 import { PAGE_FRAME, PAGE_TITLE } from "../components/page-frame";
 import { FolderPlusIcon, PlusIcon } from "../components/places";
 import { useActiveProfileId } from "../lib/auth";
@@ -194,6 +195,7 @@ export function NotesList() {
                   folder={row.folder}
                   depth={row.depth}
                   noteCount={row.noteCount}
+                  folderCount={row.folderCount}
                   open={!collapsed.has(row.folder.id)}
                   busy={busy}
                   options={options}
@@ -215,7 +217,16 @@ export function NotesList() {
                   }}
                   onRename={(name) => updateFolder.mutate({ id: row.folder.id, name })}
                   onMove={(parentId) => updateFolder.mutate({ id: row.folder.id, parentId })}
-                  onDelete={() => deleteFolder.mutate(row.folder.id)}
+                  onDelete={() =>
+                    deleteFolder.mutate(row.folder.id, {
+                      onSuccess: () => say(`Deleted \u201c${row.folder.name}\u201d.`),
+                    })
+                  }
+                  deleteError={
+                    deleteFolder.isError && deleteFolder.variables === row.folder.id
+                      ? "Couldn\u2019t delete the folder. Try again."
+                      : null
+                  }
                 />
               ) : (
                 <NoteRow
@@ -251,6 +262,7 @@ interface FolderNode {
   children: FolderNode[];
   notes: NoteSummary[];
   noteCount: number;
+  folderCount: number;
 }
 
 interface Tree {
@@ -290,6 +302,7 @@ function buildFolderTree(folders: NoteFolder[], notes: NoteSummary[]): Tree {
           children,
           notes: own,
           noteCount: own.length + children.reduce((sum, c) => sum + c.noteCount, 0),
+          folderCount: children.reduce((sum, c) => sum + 1 + c.folderCount, 0),
         };
       });
   }
@@ -298,14 +311,20 @@ function buildFolderTree(folders: NoteFolder[], notes: NoteSummary[]): Tree {
 }
 
 type Row =
-  | { kind: "folder"; depth: number; folder: NoteFolder; noteCount: number }
+  | { kind: "folder"; depth: number; folder: NoteFolder; noteCount: number; folderCount: number }
   | { kind: "note"; depth: number; note: NoteSummary };
 
 function flattenTree(tree: Tree, collapsed: ReadonlySet<string>): Row[] {
   const rows: Row[] = [];
   const walk = (nodes: FolderNode[], depth: number) => {
     for (const node of nodes) {
-      rows.push({ kind: "folder", depth, folder: node.folder, noteCount: node.noteCount });
+      rows.push({
+        kind: "folder",
+        depth,
+        folder: node.folder,
+        noteCount: node.noteCount,
+        folderCount: node.folderCount,
+      });
       if (collapsed.has(node.folder.id)) continue;
       walk(node.children, depth + 1);
       for (const note of node.notes) rows.push({ kind: "note", depth: depth + 1, note });
@@ -341,6 +360,7 @@ function FolderRow({
   folder,
   depth,
   noteCount,
+  folderCount,
   open,
   busy,
   options,
@@ -356,10 +376,12 @@ function FolderRow({
   onRename,
   onMove,
   onDelete,
+  deleteError,
 }: {
   folder: NoteFolder;
   depth: number;
   noteCount: number;
+  folderCount: number;
   open: boolean;
   busy: boolean;
   options: FolderOption[];
@@ -375,8 +397,10 @@ function FolderRow({
   onRename: (name: string) => void;
   onMove: (parentId: string | null) => void;
   onDelete: () => void;
+  deleteError: string | null;
 }) {
-  const [mode, setMode] = useState<"idle" | "renaming" | "confirming">("idle");
+  const [mode, setMode] = useState<"idle" | "renaming">("idle");
+  const [confirming, setConfirming] = useState(false);
 
   if (mode === "renaming") {
     return (
@@ -446,41 +470,38 @@ function FolderRow({
           </span>
         </button>
 
-        {mode === "confirming" ? (
-          <span className="flex shrink-0 items-center gap-1">
-            <button
-              type="button"
-              onClick={() => {
-                setMode("idle");
-                onDelete();
-              }}
-              className="h-11 rounded-card px-3 font-ui text-ui font-semibold text-danger transition hover:opacity-80 focus-visible:outline-2 focus-visible:outline-accent"
-            >
-              Delete folder?
-            </button>
-            <button
-              type="button"
-              onClick={() => setMode("idle")}
-              className="h-11 rounded-card px-3 font-ui text-ui text-ink-variant transition hover:text-ink focus-visible:outline-2 focus-visible:outline-accent"
-            >
-              No
-            </button>
-          </span>
-        ) : (
-          <RowMenu
-            name={folder.name}
-            currentId={folder.parentId}
-            options={destinations}
-            onMove={onMove}
-            items={[
-              { label: "New folder inside", onSelect: onStartCreate, disabled: busy },
-              { label: "Rename", onSelect: () => setMode("renaming"), disabled: busy },
-              { label: "Move to…", move: true, disabled: busy },
-              { label: "Delete", onSelect: () => setMode("confirming"), danger: true, disabled: busy },
-            ]}
-          />
-        )}
+        <RowMenu
+          name={folder.name}
+          currentId={folder.parentId}
+          options={destinations}
+          onMove={onMove}
+          items={[
+            { label: "New folder inside", onSelect: onStartCreate, disabled: busy },
+            { label: "Rename", onSelect: () => setMode("renaming"), disabled: busy },
+            { label: "Move to…", move: true, disabled: busy },
+            {
+              label: "Delete",
+              onSelect: () => (noteCount === 0 ? onDelete() : setConfirming(true)),
+              danger: true,
+              disabled: busy,
+            },
+          ]}
+        />
       </div>
+
+      <ConfirmDialog
+        open={confirming}
+        title={`Delete \u201c${folder.name}\u201d?`}
+        confirmLabel="Delete"
+        pendingLabel="Deleting…"
+        danger
+        pending={busy}
+        error={deleteError}
+        onCancel={() => setConfirming(false)}
+        onConfirm={onDelete}
+      >
+        {deleteSummary(noteCount, folderCount)} It can&rsquo;t be undone.
+      </ConfirmDialog>
 
       {creatingHere && (
         <NameInput
@@ -565,6 +586,12 @@ function NoteRow({
       />
     </div>
   );
+}
+
+function deleteSummary(notes: number, folders: number): string {
+  const noteText = `${notes} note${notes === 1 ? "" : "s"}`;
+  if (folders === 0) return `This deletes ${noteText} inside it.`;
+  return `This deletes ${noteText} and ${folders} folder${folders === 1 ? "" : "s"} inside it.`;
 }
 
 function indentFor(depth: number): { paddingLeft: string } {

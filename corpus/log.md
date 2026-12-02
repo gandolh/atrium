@@ -3134,3 +3134,19 @@ aligns to the top, so the bot card stays 380 px instead of stretching to the que
 the viewport under its filter, with lazy covers in both lists. Checked in all three themes at 1280x800 and 390x844. Shots in
 `verify/2026-12-02-jukebox-lists/`. See
 [briefs/done/33-the-jukebox-queue-is-numbered-and-scrolls.md](briefs/done/33-the-jukebox-queue-is-numbered-and-scrolls.md).
+
+## [2026-12-02] incident | Brief 35: leaving a book kept the page it was opened at, not the page you were on
+
+**Symptom.** A PDF opened at page 1 and read to page 5 stored `0.125|5`. "Back to library" or the browser's back then
+wrote `0.125|1`, and the next visit opened at page 1. An EPUB reopened in the same session went back to its start.
+**Cause.** Each reader's open effect set the store location back to `initialLocation` (`PdfReader.tsx:84-85`,
+`EpubReader.tsx:227-228` at 9b81c87) while the fraction kept the place read to. Leaving remounts the reader for one
+render, because `AppShell.tsx:13` changes shape when the router's location moves before its matches. The remounted
+sync then wrote the mismatched pair. d58c7ac had the same fault, so brief 28's viewer was not the cause. A second,
+older EPUB fault: the first display of a saved CFI landed one page early, on a full reload too.
+**Fix.** 7b3c992: `setLoadedBook`/`setLoadedFile` clear the live location, and the readers open at it
+(`openingLocation`). 4d0047f: the EPUB reader displays its opening CFI again once `settledLayout` says the layout is
+stable, unless the reader has moved. **Loop:** `apps/web/e2e/progress.spec.ts` on the dev app, PDF and EPUB, leaving
+by "Back to library" and by `page.goBack()`, then reopening and reloading. 4 failed before the fixes, 4 passed after,
+twice each. See
+[briefs/done/35-leaving-the-pdf-reader-keeps-the-page-you-were-on.md](briefs/done/35-leaving-the-pdf-reader-keeps-the-page-you-were-on.md).

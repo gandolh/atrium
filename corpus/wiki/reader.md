@@ -1,6 +1,6 @@
 ---
 summary: The reader experience — PDF + EPUB renderers sharing one Kindle-style frame: nav, TOC, search, themes, progress rail, resume, a paged⇄scroll mode toggle, and a shared running header.
-updated: 2026-11-30
+updated: 2026-12-02
 ---
 
 # Reader
@@ -114,10 +114,10 @@ current outline section. Per-format TOC differs intentionally (EPUB docked
 sidebar vs PDF overlay drawer). Enforced by design.md (D27).
 
 ## State (Zustand)
-Current page/location, theme, font settings, chrome visibility, and `pageMode`
-(`"paged"|"scroll"`, **persisted to localStorage**). Reading *position* resumes
-per-user from the library (D24); the old `layoutMode` field was dead and was
-removed (the reading-mode toggle of 2026-07-13/review).
+Current page/location, theme, font settings, chrome visibility, and `pageMode` (`"paged"|"scroll"`, **persisted to
+localStorage**). Position resumes per profile from the library (D24/D31). The live location belongs to the loaded file
+(`setLoadedBook` clears it), and a reader that mounts on that file again opens there (`openingLocation`). The EPUB
+reader displays its opening CFI again once the layout settles, because the first display can land a page early (2026-12-02).
 
 ## Styling
 Tailwind + Base UI (`@base-ui/react`) primitives: **Dialog** (TOC side-panel +

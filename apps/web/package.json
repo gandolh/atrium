@@ -28,6 +28,7 @@
     "clsx": "2.1.1",
     "epubjs": "0.3.93",
     "motion": "13.1.1",
+    "onnxruntime-web": "1.31.1",
     "pdfjs-dist": "5.4.296",
     "perfect-freehand": "1.2.3",
     "react": "19.2.7",

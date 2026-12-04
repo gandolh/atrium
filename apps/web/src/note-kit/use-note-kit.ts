@@ -11,6 +11,8 @@ const HISTORY_LIMIT = 50;
 export interface NoteKitOptions {
   pages: NotePage[];
   onPagesChange: Dispatch<SetStateAction<NotePage[]>>;
+  writingAssist?: boolean;
+  onWritingAssistChange?: (on: boolean) => void;
 }
 
 export interface NoteKit {
@@ -38,15 +40,35 @@ export interface NoteKit {
   redo: () => void;
   canUndo: boolean;
   canRedo: boolean;
+  writingAssist: boolean;
+  setWritingAssist: (on: boolean) => void;
+  assistStatus: string | null;
+  setAssistStatus: Dispatch<SetStateAction<string | null>>;
 }
 
-export function useNoteKit({ pages, onPagesChange }: NoteKitOptions): NoteKit {
+export function useNoteKit({
+  pages,
+  onPagesChange,
+  writingAssist: hostWritingAssist,
+  onWritingAssistChange,
+}: NoteKitOptions): NoteKit {
   const [pageIndex, setPageIndex] = useState(0);
 
   const [tool, setTool] = useState<NoteKitTool>("pen");
   const [nib, setNib] = useState<NoteNib>("pen");
   const [color, setColor] = useState<string>(() => cssToken(INKS[0].token));
   const [thicknessIndex, setThicknessIndex] = useState(1);
+  const [ownWritingAssist, setOwnWritingAssist] = useState(false);
+  const writingAssist = hostWritingAssist ?? ownWritingAssist;
+  const [assistStatus, setAssistStatus] = useState<string | null>(null);
+  const setWritingAssist = useCallback(
+    (on: boolean) => {
+      setOwnWritingAssist(on);
+      setAssistStatus(null);
+      onWritingAssistChange?.(on);
+    },
+    [onWritingAssistChange],
+  );
 
   const undoRef = useRef<NotePage[][]>([]);
   const redoRef = useRef<NotePage[][]>([]);
@@ -158,5 +180,9 @@ export function useNoteKit({ pages, onPagesChange }: NoteKitOptions): NoteKit {
     redo,
     canUndo: history.undo > 0,
     canRedo: history.redo > 0,
+    writingAssist,
+    setWritingAssist,
+    assistStatus,
+    setAssistStatus,
   };
 }

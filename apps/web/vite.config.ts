@@ -53,6 +53,8 @@ export default defineConfig(({ mode }) => {
     base,
     envDir: REPO_ROOT,
     server: { proxy: devProxy(env) },
+    optimizeDeps: { exclude: ["onnxruntime-web"] },
+    worker: { format: "es" },
     build: {
       rollupOptions: {
         output: { manualChunks: vendorChunk },

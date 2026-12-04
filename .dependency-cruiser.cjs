@@ -9,6 +9,17 @@ module.exports = {
       to: { circular: true },
     },
     {
+      name: "not-to-unresolvable",
+      severity: "error",
+      comment:
+        "The preset's rule, plus a Vite `?url` import of a subpath a package exports (onnxruntime-web's WebAssembly file): Vite resolves it through the exports map with the query, this resolver drops it.",
+      from: {},
+      to: {
+        couldNotResolve: true,
+        pathNot: ["^virtual:", "^astro:", "(^|/)\\+types/", "^onnxruntime-web/ort-wasm-simd-threaded\\.wasm\\?url$"],
+      },
+    },
+    {
       name: "no-circular-typeset-and-latex-editor",
       severity: "warn",
       comment: "The cycles that predate the rule, until they are broken.",

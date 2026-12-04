@@ -20,6 +20,7 @@ import { SaveButton } from "./SaveButton";
 import { useNote, useNoteAutosave } from "./use-notes";
 
 const CUSTOM_COLOR_KEY = "atrium.note-custom-colour";
+const WRITING_ASSIST_KEY = "atrium.note-writing-assist";
 
 function readCustomColor(): string | null {
   try {
@@ -27,6 +28,14 @@ function readCustomColor(): string | null {
     return stored && /^#[0-9a-f]{6}$/i.test(stored) ? stored.toLowerCase() : null;
   } catch {
     return null;
+  }
+}
+
+function readWritingAssist(): boolean {
+  try {
+    return localStorage.getItem(WRITING_ASSIST_KEY) === "on";
+  } catch {
+    return false;
   }
 }
 
@@ -87,7 +96,22 @@ export function NoteEditor({ id }: { id: string }) {
     }
   }, []);
 
-  const kit = useNoteKit({ pages, onPagesChange: setPages });
+  const [writingAssist, setWritingAssist] = useState(readWritingAssist);
+  const rememberWritingAssist = useCallback((on: boolean) => {
+    setWritingAssist(on);
+    try {
+      localStorage.setItem(WRITING_ASSIST_KEY, on ? "on" : "off");
+    } catch {
+      return;
+    }
+  }, []);
+
+  const kit = useNoteKit({
+    pages,
+    onPagesChange: setPages,
+    writingAssist,
+    onWritingAssistChange: rememberWritingAssist,
+  });
   const { page, pageIndex, replacePages } = kit;
 
   const [exporting, setExporting] = useState<null | "pdf" | "png">(null);

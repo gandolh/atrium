@@ -104,3 +104,12 @@ export function PlusIcon({ className = "h-5 w-5" }: { className?: string }) {
     </Icon>
   );
 }
+
+export function HandwritingIcon() {
+  return (
+    <Icon>
+      <path d="M2.5 15.5 C3.8 12.2 5.2 11.2 6 12.4 C6.8 13.6 5.4 16.6 7 16.6 C8.4 16.6 9.2 13.4 11 12.8" />
+      <path d="M13.5 6 H21 M13.5 6 V7.75 M21 6 V7.75 M17.25 6 V18.5 M15.5 18.5 H19" />
+    </Icon>
+  );
+}

@@ -16,6 +16,7 @@ import { strokeLayers } from "./page-geometry";
 import { TextBoxView } from "./TextBoxView";
 import { THICKNESS, isInkTool } from "./tools";
 import type { NoteKit } from "./use-note-kit";
+import { useHandwritingReader } from "./writing-assist/use-handwriting-reader";
 
 const ERASE_RADIUS = 0.02;
 
@@ -49,6 +50,7 @@ export function NoteSheet({ kit }: NoteSheetProps) {
   const gesturing = useRef(false);
   const [animating, setAnimating] = useState(false);
   const reducedMotion = usePrefersReducedMotion();
+  const reader = useHandwritingReader(kit);
 
   const clampPan = useCallback(
     (scale: number, x: number, y: number) => {
@@ -136,6 +138,7 @@ export function NoteSheet({ kit }: NoteSheetProps) {
   );
 
   function onPointerDown(e: ReactPointerEvent<HTMLDivElement>) {
+    reader.onPointerDown();
     if (gesturing.current) return;
     if (activePointer.current !== null) return;
 
@@ -188,17 +191,23 @@ export function NoteSheet({ kit }: NoteSheetProps) {
     const wasDrawing = drawing.current;
     drawing.current = false;
     activePointer.current = null;
-    if (!wasDrawing || tool === "eraser") return;
+    if (!wasDrawing || tool === "eraser") {
+      reader.onPointerUp(null);
+      return;
+    }
     const pts = pointsRef.current;
     pointsRef.current = [];
     setLive(null);
-    if (pts.length > 1) {
-      const inkTool: NoteTool = isInkTool(tool) ? tool : "pen";
-      const size = inkTool === "highlighter" ? thickness * HIGHLIGHTER_SCALE : thickness;
-      const stroke: Stroke = { tool: inkTool, color, size, points: pts };
-      onBeginChange();
-      onMutatePage((p) => ({ ...p, strokes: [...p.strokes, stroke] }));
+    if (pts.length < 2) {
+      reader.onPointerUp(null);
+      return;
     }
+    const inkTool: NoteTool = isInkTool(tool) ? tool : "pen";
+    const size = inkTool === "highlighter" ? thickness * HIGHLIGHTER_SCALE : thickness;
+    const stroke: Stroke = { tool: inkTool, color, size, points: pts };
+    onBeginChange();
+    onMutatePage((p) => ({ ...p, strokes: [...p.strokes, stroke] }));
+    reader.onPointerUp(stroke);
   }
 
   const height = width * aspect;

@@ -8,9 +8,11 @@ import {
 } from "@ebook-reader/shared";
 
 import { RadioGroup, RadioItem } from "./components/ui/RadioGroup";
+import { Toggle } from "./components/ui/Toggle";
 import { cssToken } from "./lib/tokens";
 import {
   EraserIcon,
+  HandwritingIcon,
   HighlighterIcon,
   PageBlankIcon,
   PageGridIcon,
@@ -106,6 +108,23 @@ export function NoteToolbar({ kit, customColor, onCustomColorChange }: NoteToolb
           </RadioItem>
         ))}
       </RadioGroup>
+
+      <div className="flex flex-wrap items-center gap-2">
+        <div className="flex items-center rounded-sm border border-line-soft/60 bg-paper-low p-0.5">
+          <Toggle
+            pressed={kit.writingAssist}
+            onPressedChange={kit.setWritingAssist}
+            aria-label="Handwriting to text"
+            title="Handwriting to text"
+            className="grid h-11 w-11 place-items-center rounded-card text-ink-variant transition hover:not-data-pressed:text-ink focus-visible:outline-2 focus-visible:outline-accent data-pressed:bg-paper-raised data-pressed:text-accent data-pressed:shadow-sm md:h-9 md:w-10"
+          >
+            <HandwritingIcon />
+          </Toggle>
+        </div>
+        <span role="status" className="max-w-xs font-ui text-xs text-ink-variant">
+          {kit.assistStatus}
+        </span>
+      </div>
 
       <div className="flex items-center md:gap-1.5">
         <RadioGroup label="Color" value={color} onValueChange={setColor} className="flex items-center md:gap-1.5">

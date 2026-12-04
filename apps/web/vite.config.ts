@@ -119,6 +119,15 @@ export default defineConfig(({ mode }) => {
                 cacheableResponse: { statuses: [0, 200] },
               },
             },
+            {
+              urlPattern: /\/assets\/(?:latin-rec|ort-wasm-simd-threaded)-[\w-]+\.(?:onnx|wasm)$/,
+              handler: "CacheFirst",
+              options: {
+                cacheName: "note-writing-assist",
+                expiration: { maxEntries: 4 },
+                cacheableResponse: { statuses: [200] },
+              },
+            },
           ],
         },
       }),

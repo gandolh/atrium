@@ -1,5 +1,5 @@
 ---
-summary: Research for brief 25 (2026-12-04) on the note editor's writing assist for Latin letters. Reading picked (handwriting to text, the controller's call). Every on-device option with Chrome-on-Android support, Romanian, download, memory, latency and licence; accuracy measured on real handwriting and real pen ink. The pick is PaddleOCR's PP-OCRv5 Latin line recognizer (8 MB, Apache-2.0) in a worker behind a toolbar switch, with a confidence gate. Also what was rejected and what would change the call. Read before touching handwriting recognition in the note kit.
+summary: Research for brief 25 (2026-12-04) on the note editor's writing assist for Latin letters. Reading picked (handwriting to text, the controller's call, which the owner confirmed on 2026-12-04). Every on-device option with Chrome-on-Android support, Romanian, download, memory, latency and licence; accuracy measured on real handwriting and real pen ink. The pick is PaddleOCR's PP-OCRv5 Latin line recognizer (8 MB, Apache-2.0) in a worker behind a toolbar switch, with a confidence gate. Also what was rejected and what would change the call. Read before touching handwriting recognition in the note kit.
 updated: 2026-12-04
 ---
 
@@ -7,12 +7,12 @@ updated: 2026-12-04
 
 The owner asked on 2026-12-02: "Research a text writting assist for latin letters which should be enabled by a button."
 This page answers [brief 25](../briefs/done/25-research-a-writing-assist-for-latin-letters.md). The build is
-[brief 36](../briefs/todo/36-handwriting-turns-into-text-when-its-toolbar-switch-is-on.md). Sources were read on
+[brief 36](../briefs/done/36-handwriting-turns-into-text-when-its-toolbar-switch-is-on.md). Sources were read on
 2026-12-04, and the measurements were taken that day.
 
 ## The answer
 
-- **Reading: handwriting to text.** Written lines turn into text boxes. **Controller's call (owner may overrule).**
+- **Reading: handwriting to text.** Written lines turn into text boxes. **Controller's call; the owner confirmed it on 2026-12-04.**
 - **Engine: PP-OCRv5 Latin mobile recognizer** (PaddlePaddle, Apache-2.0), an 8.0 MB ONNX line model whose alphabet
   has ă â î ș ț. It runs on `onnxruntime-web` (MIT, WebAssembly, one thread) in a worker. It loads on the switch's first
   press and costs the server nothing.
@@ -30,8 +30,8 @@ This page answers [brief 25](../briefs/done/25-research-a-writing-assist-for-lat
 | Letter-shape assist | iPadOS 18's Smart Script tidies handwriting "smoothing and straightening handwritten text in real time" | the request says "text"; shape tidying is script-free, so "Latin letters" would add nothing; Smart Script has no web equivalent |
 | Typing help for diacritics | the owner writes Romanian | a Romanian keyboard layout types ă â î ș ț on both screens already; the owner would have said "Romanian", and a keyboard aid needs no switch |
 
-The words lean towards handwriting to text, but they do not rule out letter-shape assist. So this is the controller's
-call, and the owner may overrule it.
+The words lean towards handwriting to text, but they do not rule out letter-shape assist. So this was the controller's
+call, and the owner confirmed it on 2026-12-04.
 
 ## What the editor hands a recognizer
 
@@ -107,7 +107,7 @@ lines. CER is character error rate: edits divided by reference characters.
 
 ## Recommendation
 
-Build handwriting to text on the PP-OCRv5 Latin recognizer, as [brief 36](../briefs/todo/36-handwriting-turns-into-text-when-its-toolbar-switch-is-on.md) sets out:
+Build handwriting to text on the PP-OCRv5 Latin recognizer, as [brief 36](../briefs/done/36-handwriting-turns-into-text-when-its-toolbar-switch-is-on.md) sets out:
 
 - **The button**: a "Handwriting to text" switch in the toolbar, after the Tool group. It is kept per browser by the host
   (as the custom colour is) and off by default.

@@ -1,6 +1,6 @@
 ---
-summary: The note kit (apps/web/src/note-kit/, 2026-12-02) — the note editor's writing half behind one entry file; what is in it and what stays in NoteEditor, the useNoteKit / NoteToolbar / NoteSheet interface with exact types, the Tailwind tokens and CSS variables a host must provide, and the two dependency-cruiser rules that keep it extractable into a library.
-updated: 2026-12-02
+summary: The note kit (apps/web/src/note-kit/, 2026-12-02) — the note editor's writing half behind one entry file; what is in it and what stays in NoteEditor, the useNoteKit / NoteToolbar / NoteSheet interface with exact types, where the "Handwriting to text" reader (writing-assist/, 2026-12-04) is described, the Tailwind tokens and CSS variables a host must provide, and the two dependency-cruiser rules that keep it extractable into a library.
+updated: 2026-12-04
 ---
 
 # The note kit
@@ -31,7 +31,8 @@ the sheet (`bg-paper-low`, centred, `overflow-auto`) is the host's layout, not t
 `NoteSheet.tsx` · `TextBoxView.tsx` · `PageBackground.tsx` · `page-geometry.ts` (stroke outlines, rule lines,
 `fitsLandscape`; its test `page-geometry.test.ts`) · `render.ts` (SVG and PNG, `textBoxLines`) · `tools.ts` (the tool type, the five inks, the three thickness steps, `BLANK_PAGE`) ·
 `lib/` (copies of `cssToken`, `usePrefersReducedMotion` with `EASE_PAPER_CSS`, and `cn`) · `components/ui/` (copies of
-the `Menu`, `Popover`, `RadioGroup` and `Slider` wrappers, only the parts the kit uses). `check-base-ui` accepts `components/ui/` there by
+the `Menu`, `Popover`, `RadioGroup`, `Slider` and `Toggle` wrappers, only the parts the kit uses) · `writing-assist/`
+(the handwriting reader, below). `check-base-ui` accepts `components/ui/` there by
 its default `**/components/ui` glob.
 
 ## The interface
@@ -51,6 +52,8 @@ type NoteKitTool = NoteTool | "eraser" | "text"; // NoteTool from @ebook-reader/
 interface NoteKitOptions {
   pages: NotePage[];
   onPagesChange: Dispatch<SetStateAction<NotePage[]>>; // pass the host's setPages
+  writingAssist?: boolean; // the "Handwriting to text" switch, when the host keeps it
+  onWritingAssistChange?: (on: boolean) => void;
 }
 
 interface NoteKit {
@@ -78,6 +81,10 @@ interface NoteKit {
   redo: () => void;
   canUndo: boolean;
   canRedo: boolean;
+  writingAssist: boolean; // the host's value, else the kit's own for the session (off at first)
+  setWritingAssist: (on: boolean) => void; // also clears assistStatus and calls onWritingAssistChange
+  assistStatus: string | null; // the reader's line, shown in the toolbar's own role="status" span
+  setAssistStatus: Dispatch<SetStateAction<string | null>>; // the sheet's reader writes it
 }
 
 function useNoteKit(options: NoteKitOptions): NoteKit;
@@ -129,6 +136,12 @@ Rules the hook keeps from before the move: `onPagesChange` takes an updater func
 changes per pointer event (coalesced erase points, a text box drag); the history holds 50 steps; undo clamps the page
 index to the restored page count, redo doesn't; seeding the pages from the server is not an undo step.
 
+## Handwriting to text
+
+`writing-assist/` reads written lines into text boxes behind a toolbar switch (2026-12-04). The kit's side of it is in
+the interface above (`writingAssist`, `setWritingAssist`, `assistStatus`, `setAssistStatus` and the two options); how
+it reads, loads, caches and what it costs is in [note-kit-writing-assist.md](note-kit-writing-assist.md).
+
 ## The theming contract
 
 The kit keeps Atrium's look. A host (or a future library's consumer) provides:
@@ -142,9 +155,10 @@ The kit keeps Atrium's look. A host (or a future library's consumer) provides:
 - **Other tokens**: radii `rounded-card`, `rounded-chip` (plus `rounded-sm`, `rounded-full`); shadows `shadow-l1`,
   `shadow-float` (plus `shadow-sm`); z-index `z-chrome`, `z-popup`; the `font-ui` and `font-code` families and the `text-micro` size.
   `text-white` and `ring-black/10` are Tailwind's own.
-- **Base UI** 1.9.0 (`@base-ui/react/menu`, `radio`, `radio-group`), `perfect-freehand`, `@use-gesture/react`, `clsx`
-  and `tailwind-merge`. `note-kit/lib/cn.ts` copies the app's `cn()` with its token lists: a token added to the app's
-  `cn()` that the kit uses goes into the kit's copy too.
+- **Base UI** 1.9.0 (`@base-ui/react/menu`, `radio`, `radio-group`, `toggle`), `perfect-freehand`, `@use-gesture/react`,
+  `clsx`, `tailwind-merge` and `onnxruntime-web` 1.31.1 (the handwriting reader). A host's bundler must emit the worker,
+  the `.onnx` and the `.wasm` as assets. `note-kit/lib/cn.ts` copies the app's `cn()` with its token lists: a token
+  added to the app's `cn()` that the kit uses goes into the kit's copy too.
 - **`@ebook-reader/shared`**: the notes contract (`NotePage`, `Stroke`, `TextBox`, the nib passes, `PAGE_ASPECT`,
   `pageAspect`, `PAGE_ORIENTATIONS`, `STROKE_VB`), which the API's PDF export also uses (each page at A4 in its own
   direction, 595.28 × 841.89 pt or 841.89 × 595.28 pt). An extraction takes it along.
@@ -160,6 +174,9 @@ Two rules in [`.dependency-cruiser.cjs`](../../.dependency-cruiser.cjs), run by 
 Both failed on a deliberate bad import when they were added (2026-12-02). knip lists `src/note-kit/index.ts` as an
 entry, so the public exports nobody calls yet (`renderPageSvg`, the types) are not reported. The inline-style record in
 `scripts/conventions.json` (base-ui rule 5) names the kit folder: the sheet's geometry and the ink swatches' colour.
+The same file overrides the preset's `not-to-unresolvable` rule by name to let one import through:
+`onnxruntime-web/ort-wasm-simd-threaded.wasm?url`, which Vite resolves through the package's exports map and the
+cruiser's resolver can't (2026-12-04).
 
 Briefs 22 to 24 build their editor features inside the kit: the pen picker, the New page banner, the colour wheel and
 page orientation. A feature that needs storage or the server (the custom colour's `localStorage`, Save) takes a prop or

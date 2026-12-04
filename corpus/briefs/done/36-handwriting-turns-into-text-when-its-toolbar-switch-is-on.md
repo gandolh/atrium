@@ -173,6 +173,99 @@ All settled. None of them is open.
 
 ## Owner decisions
 
-- Asked 2026-12-02 (owner): a writing assist for Latin letters, switched on by a button. The reading (handwriting to
-  text), the model, the 1.5 s pause, the 0.85 gate and the switch's place are the controller's calls; the owner may
-  overrule the reading.
+- Asked 2026-12-02 (owner): a writing assist for Latin letters, switched on by a button. The model, the 1.5 s pause,
+  the 0.85 gate and the switch's place are the controller's calls. The reading (handwriting to text) was the
+  controller's call too, and the owner confirmed it on 2026-12-04 (on atrium-25), as this brief builds it.
+
+## Outcome (2026-12-04)
+
+Built, with one Acceptance item unmet: memory while the switch is on (below). A "Handwriting to text" switch (a Base
+UI `Toggle` with a pen-and-T icon) sits after the Tool group, with the reader's status beside it. While it is on, 1.5 s
+after the last pen, fountain pen or pencil stroke, the strokes written since the last read are split into lines and
+read in a module worker. A line at 0.85 or above becomes a text box at its top-left. Any other line stays ink, with
+"Couldn't read that clearly; the ink stays.", and one Undo brings back every line of a read. The host keeps the switch
+under `atrium.note-writing-assist`. The model, its dictionary, its licence and `SOURCE.md` are in
+`apps/web/src/note-kit/writing-assist/`: 8,042,023 bytes, SHA-256
+`7888113072263cb471b93f66dd5e2ad70548dc526fa1ace760d0d973dd121498`, as the Decisions pin, both checked before the
+commit. [note-kit.md](../../wiki/note-kit.md) has the kit's new interface, and
+[note-kit-writing-assist.md](../../wiki/note-kit-writing-assist.md) the reader's rules.
+
+Commits: 976db8b (before shots), ef09729 (model, modules, worker, kit state, switch, host storage: steps 2 and 3),
+50ecbae (the service worker rule), 2edefdb (the test ink and the Playwright walk), 4bdf66e (after shots).
+
+### The 24 fixture lines through the browser pipeline
+
+From the committed spec in headless Chromium on the dev app, beside the research's figures for the build's scaling.
+The fixture holds 2 of the research's 12 writers, so the samples differ.
+
+| | English | Romanian |
+|---|---|---|
+| Browser, 768 px sheet (1280 window) | CER 1.0%; 11 of 12 lines at 0.85, CER 0.5% | CER 8.8%; 11 of 12 at 0.85, CER 8.7%; diacritics 21 of 50, 19 of 46 on the lines that passed |
+| Browser, 358 px sheet (390 window) | CER 2.7%; 12 of 12 at 0.85, CER 2.7% | CER 11.8%; 11 of 12 at 0.85, CER 11.3%; diacritics 16 of 50, 15 of 46 on the lines that passed |
+| Research, build scaling, 12 writers | CER 16.0%; 46 of 72 at 0.85, CER 2.9% | CER 20.6%; 34 of 72 at 0.85, CER 10.0%; 61 of 141 diacritics on the lines that passed |
+
+The exact-read line (`tst_UPV_W18` English 6) reads "Remember to water the plants" at 0.969 on the 768 px sheet and
+0.986 on the 358 px one.
+
+### Budget
+
+Production builds before and after, served by `vite preview` with the API on scratch data:
+
+- **Chunks.** The entry chunk went from 90,628 to 90,626 bytes gzip. The editor's route chunk went from 27,607 to
+  29,572 (+1,965).
+- **Downloads.** Opening the editor, with the switch off or on, fetches neither reader file. The first press fetches
+  `latin-rec-*.onnx` (8,042,023 bytes) and `ort-wasm-simd-threaded-*.wasm` (14,848,852 bytes) once each, 22,890,875
+  bytes in all. Neither is precached. The worker chunk (85,051 bytes) is, as one more precache entry.
+- **Offline.** With the service worker in control, a reload after the first press took both files from the
+  `note-writing-assist` cache, and a line converted with the network off. This ran in a scratch script on the
+  production build, since the dev app has no service worker. Not measured: on a first visit the service worker doesn't
+  control the page yet (prompt mode, no `clientsClaim`), so that visit's press isn't cached.
+- **Time.** The median per line after the model loaded was 74.1 ms over 48 reads (headless Chromium, the spec) and
+  85.1 ms over 24 reads in desktop Chrome 156.
+- **Memory: not met.** In desktop Chrome with the service worker active, the page's renderer (`ps` RSS) went from 233
+  MB to 432 MB once the model loaded (+199) and to 462 MB after three conversions (+229), over the 200 MB budget.
+  After switching off it read 371 MB at 1 to 3 s, 369 MB at 4 s and 242 MB at 5 s, so it does drop back within 5 s.
+  Turning ORT's CPU memory arena and memory pattern off didn't help (+216 MB at load), so the worker keeps ORT's
+  defaults. Lowering the load cost is left for a follow-up; the end move on atrium-36 asks the owner whether it is
+  worth one.
+
+### The look
+
+The switch is 44 × 44 px at 390 wide (40 × 36 on desktop, like the tools beside it). The status sits beside the switch
+or wraps under it, and nothing scrolls sideways at 360, 390 or 1280. Light, sepia and dark were checked, including the
+"didn't load" status after a blocked model download. The shots are in
+[verify/2026-12-04-writing-assist/](../../verify/2026-12-04-writing-assist/).
+
+### Deviations
+
+- **Lines** (`apps/web/src/note-kit/writing-assist/lines.ts:67`). The median band height counts each band once per
+  stroke in it. Counted per band, an i-dot, a breve or a ș comma that formed its own band pulled the median down to a
+  mark's height on short lines.
+- **The loader** (`reader.worker.ts:17`). Only the `.wasm` goes through `env.wasm.wasmPaths`. The 1.31.1 `/wasm`
+  entry's default build carries its loader inside the worker chunk, so there is no loader file to emit.
+- **Not in the brief.** A line more than 80 times as wide as it is tall isn't read (`reader.worker.ts:12`), so a long
+  stray stroke can't build a huge tensor. ORT logs at error level only (`reader.worker.ts:15`, `:30`). The dev server
+  leaves `onnxruntime-web` out of its pre-bundling, and workers build as ES modules (`apps/web/vite.config.ts:56-57`).
+- **The group empties when a read starts** (`use-handwriting-reader.ts:151`), not at a conversion, so a line left as
+  ink isn't read again with the next one.
+- **`NoteKit` also returns `setAssistStatus`** (`use-note-kit.ts:46`), which the sheet's reader uses to write the
+  status.
+- **Files outside the owned list.** `.dependency-cruiser.cjs:19` overrides the preset's `not-to-unresolvable` rule by
+  name for the `?url` import of the `.wasm`, which Vite resolves through the package's exports map and the cruiser
+  can't. `knip.config.js:10` lists the ink maker as an entry, because knip flagged the maker, not the worker.
+- **Steps 2 and 3 share one commit** (ef09729).
+- **A new wiki page.** The reader's section took `wiki/note-kit.md` past the corpus's 200 body lines, so it moved to
+  [note-kit-writing-assist.md](../../wiki/note-kit-writing-assist.md), and `index.md`'s generated catalog gained its
+  line. Neither file is in Files you OWN; the corpus rules ask for both.
+
+### Checks
+
+- `npm run check` exit 0 after the last code change (typecheck, lint, format, conventions, tests). A first run failed
+  only the API's Jukebox long-poll timing test (it waited 7,739 ms against a 7,000 ms ceiling) while the machine was
+  loaded; this brief doesn't touch the API, and the rerun passed.
+- `apps/web/e2e/writing-assist.spec.ts` on the dev app: 7 passed (1.8 min), after the last code change.
+- The memory, offline and screenshot walks ran in scratch scripts on the production build; the shots were taken on a
+  build that differed only in the arena setting, which doesn't change the page.
+- `bash corpus/lint.sh` exit 0 with this closeout.
+- Skipped: a real phone (the owner's step below), the rest of the e2e suite (not named), and memory profiling beyond
+  the `ps` check.

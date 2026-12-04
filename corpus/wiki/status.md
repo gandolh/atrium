@@ -30,8 +30,9 @@ numbering restarted at 01 on 2026-11-02 (see [`../log.md`](../log.md),
   session (2026-10-21). The editor's writing half sits in the note kit behind one
   entry file (2026-12-02, [note-kit.md](note-kit.md)). Each page is portrait or
   landscape (2026-12-02); it needs `node cli.ts atrium all`. A "Handwriting to text"
-  switch is researched and filed as brief 36, not built (2026-12-04,
-  [research-writing-assist.md](research-writing-assist.md)).
+  switch reads written lines into text boxes in the browser (2026-12-04, brief 36,
+  [note-kit-writing-assist.md](note-kit-writing-assist.md));
+  it needs `node cli.ts atrium deploy` and the owner's phone test.
 - **LaTeX** (2026-08-27). An editor with projects, drafts and published
   versions, on Atrium's own TypeScript typesetting engine (D38): a declared
   subset of LaTeX, figures, tables, bibliography and math (2026-08-26 to

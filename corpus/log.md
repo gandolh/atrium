@@ -3177,3 +3177,17 @@ brief 32's owner steps. Whether the Jukebox page should play in the visitor's ow
 D57, is a question on atrium-34. See
 [wiki/research-embedded-browser.md](wiki/research-embedded-browser.md) and
 [briefs/done/34-research-a-light-embedded-browser-for-the-jukebox.md](briefs/done/34-research-a-light-embedded-browser-for-the-jukebox.md).
+
+## [2026-12-04] done | Brief 36: handwriting turns into text when its toolbar switch is on
+
+A "Handwriting to text" switch after the note toolbar's Tool group, the reading the owner confirmed on atrium-25 that
+day. While it is on, 1.5 s after the last pen stroke the new strokes are split into lines and read in a module worker
+by the vendored PP-OCRv5 Latin recognizer on `onnxruntime-web` 1.31.1. A line read at 0.85 or above becomes a text box,
+the rest stays ink with a status line, and one Undo brings the ink back. The model and its runtime (22.9 MB) download
+on the first press only, and the service worker keeps them for offline use. On the 24 UJI test lines in the browser,
+English read at 1.0% CER on the desktop sheet and Romanian at 8.8%, keeping 21 of 50 diacritics; a line takes about
+75 to 85 ms. One Acceptance item is not met: Chrome's renderer grew 229 MB after three conversions against a 200 MB
+budget, though it dropped back within 5 s of switching off. Ready for deploy (`node cli.ts atrium deploy`), then the
+owner's phone test. See
+[briefs/done/36-handwriting-turns-into-text-when-its-toolbar-switch-is-on.md](briefs/done/36-handwriting-turns-into-text-when-its-toolbar-switch-is-on.md)
+and [wiki/note-kit-writing-assist.md](wiki/note-kit-writing-assist.md).

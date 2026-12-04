@@ -88,7 +88,7 @@ All settled. None of them is open.
 ## Outcome (2026-12-04)
 
 Research done; the page is [research-writing-assist.md](../../wiki/research-writing-assist.md), and the build is filed
-as [brief 36](../todo/36-handwriting-turns-into-text-when-its-toolbar-switch-is-on.md) (ticket atrium-36).
+as [brief 36](36-handwriting-turns-into-text-when-its-toolbar-switch-is-on.md) (ticket atrium-36).
 
 - **Reading: handwriting to text**, marked "Controller's call (owner may overrule)" in the page and in brief 36. The
   words lean that way ("text" as the output, "Latin letters" naming a script, a button that switches a mode on), but

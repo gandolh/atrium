@@ -48,7 +48,9 @@ numbering restarted at 01 on 2026-11-02 (see [`../log.md`](../log.md),
   refused). Profiles are keyed by the account id, so a rename cuts nothing off.
 - **The Jukebox** (2026-10-08 to 2026-10-09, fixes 2026-10-27). Atrium owns
   every Player and its Queue (D57); the Discord bot is a speaker limited to the
-  `jukebox` role (D55) ([jukebox.md](jukebox.md)).
+  `jukebox` role (D55) ([jukebox.md](jukebox.md)). A browser on the server to play the music, on
+  imbatranimOS's pattern, was researched on 2026-12-04 and doesn't fit the box
+  ([research-embedded-browser.md](research-embedded-browser.md)); nothing was filed.
 - **The API** (2026-08-30; the house code structure since 2026-11-12, D62). Features of
   routes, service and store over Knex and `better-sqlite3` (D47), zod schemas on every
   route through the type provider, a test harness since 2026-10-03

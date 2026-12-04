@@ -8,7 +8,7 @@ updated: 2026-12-04
 The owner asked on 2026-12-02, the day the Jukebox showed the bot offline: "Also can we use somehow the imbatranimOS or
 it's pattern to embed a browser (like we do with firefox, but something less resource intensive, which can be used to
 play the music?" This page answers
-[brief 34](../briefs/todo/34-research-a-light-embedded-browser-for-the-jukebox.md). Sources were read on 2026-12-04.
+[brief 34](../briefs/done/34-research-a-light-embedded-browser-for-the-jukebox.md). Sources were read on 2026-12-04.
 Nothing was installed, built or run, and nothing on the box changed. Other repos are named by name; their files are
 read only.
 

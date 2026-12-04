@@ -3163,3 +3163,16 @@ more than half the diacritics lost; scribbles stay ink. Brief 36 (atrium-36) bui
 switch on it, loading the model on the first press. See
 [wiki/research-writing-assist.md](wiki/research-writing-assist.md) and
 [briefs/done/25-research-a-writing-assist-for-latin-letters.md](briefs/done/25-research-a-writing-assist-for-latin-letters.md).
+
+## [2026-12-04] research | Brief 34: no light embedded browser for the Jukebox's music
+
+The owner's idea, a lighter browser on imbatranimOS's pattern to play the music, is read as a second way to play when
+the bot is offline. Under that pattern a browser in the OS container fetches the same MP3 the visitor's tab would,
+and the Wayland host encodes its sound again as Opus for the one tab that holds the session. That is a transcode on
+the box to reach a tab that can play the file itself. The lightest browser that plays sound at the OS's Nix pin,
+WebKitGTK, costs about 0.4 GiB per listener (estimated) and 1.2 GiB of disk. Servo there makes no sound, and WPE
+WebKit isn't in Nix's cache. No browser fits, so none is built and no brief is filed. The bot comes back through
+brief 32's owner steps. Whether the Jukebox page should play in the visitor's own browser, which in one shape reopens
+D57, is a question on atrium-34. See
+[wiki/research-embedded-browser.md](wiki/research-embedded-browser.md) and
+[briefs/done/34-research-a-light-embedded-browser-for-the-jukebox.md](briefs/done/34-research-a-light-embedded-browser-for-the-jukebox.md).

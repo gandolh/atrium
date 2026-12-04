@@ -1,6 +1,6 @@
 ---
 summary: Dated snapshot (2026-11-02) of Atrium, per area — the media library (books, music, video) and its readers, Notes, the LaTeX editor on its own typesetting engine, profiles, accounts (local plus "Sign in with Ward", in production since 2026-10-13), the Jukebox, the two improvement sweeps (done 2026-10-03 and 2026-10-27), the metadata lookup (2026-10-28); what is deployed, what the owner still owes, and where the older history lives. The web app wears the "Rail and reading table" redesign (D63, 2026-11-13): a rail and bottom bar shell, stronger tints, sentence-case labels; it needs the web deploy.
-updated: 2026-12-02
+updated: 2026-12-04
 ---
 
 # Status — 2026-11-02
@@ -29,7 +29,9 @@ numbering restarted at 01 on 2026-11-02 (see [`../log.md`](../log.md),
   ink tools, folders and PDF export; an unsaved-notes stash survives an expired
   session (2026-10-21). The editor's writing half sits in the note kit behind one
   entry file (2026-12-02, [note-kit.md](note-kit.md)). Each page is portrait or
-  landscape (2026-12-02); it needs `node cli.ts atrium all`.
+  landscape (2026-12-02); it needs `node cli.ts atrium all`. A "Handwriting to text"
+  switch is researched and filed as brief 36, not built (2026-12-04,
+  [research-writing-assist.md](research-writing-assist.md)).
 - **LaTeX** (2026-08-27). An editor with projects, drafts and published
   versions, on Atrium's own TypeScript typesetting engine (D38): a declared
   subset of LaTeX, figures, tables, bibliography and math (2026-08-26 to

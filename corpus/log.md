@@ -3150,3 +3150,16 @@ stable, unless the reader has moved. **Loop:** `apps/web/e2e/progress.spec.ts` o
 by "Back to library" and by `page.goBack()`, then reopening and reloading. 4 failed before the fixes, 4 passed after,
 twice each. See
 [briefs/done/35-leaving-the-pdf-reader-keeps-the-page-you-were-on.md](briefs/done/35-leaving-the-pdf-reader-keeps-the-page-you-were-on.md).
+
+## [2026-12-04] research | Brief 25: a writing assist for Latin letters, and brief 36 to build it
+
+The owner's "text writing assist for Latin letters, enabled by a button" is read as handwriting to text (the
+controller's call; the owner may overrule it, and the question is on atrium-25). No browser API reads handwriting in
+Chrome on Android: the Handwriting Recognition API is ChromeOS-only, ML Kit is native-only, and the Prompt API is
+desktop-only. The pick is PaddleOCR's PP-OCRv5 Latin line recognizer, 8.0 MB of ONNX (Apache-2.0) whose alphabet has
+ă â î ș ț, on `onnxruntime-web` in a worker. It was measured on IAM, RIMES, UJI pen ink and handwriting fonts against
+TrOCR and two more models. Past a 0.85 confidence gate, English pen ink reads at 2.9% CER and Romanian at 10%, with
+more than half the diacritics lost; scribbles stay ink. Brief 36 (atrium-36) builds a "Handwriting to text" toolbar
+switch on it, loading the model on the first press. See
+[wiki/research-writing-assist.md](wiki/research-writing-assist.md) and
+[briefs/done/25-research-a-writing-assist-for-latin-letters.md](briefs/done/25-research-a-writing-assist-for-latin-letters.md).

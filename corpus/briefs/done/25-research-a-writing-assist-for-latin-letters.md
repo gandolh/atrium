@@ -84,3 +84,30 @@ All settled. None of them is open.
 
 - Asked 2026-12-02 (owner): research a writing assist for Latin letters, switched on by a button. Which reading to build
   and which option to use are left to this research, as the controller's calls.
+
+## Outcome (2026-12-04)
+
+Research done; the page is [research-writing-assist.md](../../wiki/research-writing-assist.md), and the build is filed
+as [brief 36](../todo/36-handwriting-turns-into-text-when-its-toolbar-switch-is-on.md) (ticket atrium-36).
+
+- **Reading: handwriting to text**, marked "Controller's call (owner may overrule)" in the page and in brief 36. The
+  words lean that way ("text" as the output, "Latin letters" naming a script, a button that switches a mode on), but
+  they don't rule out letter-shape assist. The question is on ticket atrium-25 for the owner.
+- **No browser API reads handwriting on Android.** chromestatus lists the Handwriting Recognition API for desktop
+  Chrome 99 with no Android milestone, "only implemented / available on certain Chrome OS devices". Headless Chrome 150
+  on Linux exposes neither `createHandwritingRecognizer` nor `queryHandwritingRecognizer`. Android emulation was not
+  run, because it can't change what a desktop binary exposes. ML Kit Digital Ink (`ro-RO`, about 20 MB a language) is
+  native only. The Prompt API is desktop only.
+- **Pick: PaddleOCR's PP-OCRv5 Latin line recognizer.** An 8.0 MB ONNX model (Apache-2.0) whose alphabet has ă â î ș ț,
+  on `onnxruntime-web` 1.31.1 (one thread, 14.8 MB WASM), in a worker, loaded on the first press. In V8 WASM it starts in
+  0.4 s and reads a line in 91 ms (median), and memory grew by 146 MB; a phone should take an estimated 230 to 370 ms a
+  line. Past a 0.85 confidence gate, English pen ink reads at 2.9% CER and Romanian at 10% with 61 of 141 diacritics.
+  Scribbles score low and stay ink. TrOCR-small reads English best (6.2% on IAM) but no Romanian at all, at 3.6× the
+  download.
+- **Deviation:** the brief named "iPadOS's Scribble refinement". Apple's handwriting-tidying feature is Smart Script
+  (iPadOS 18); Scribble turns writing into typed text in text fields. The page uses Smart Script.
+- **Left to the controller:** committing the 8 MB model into git and putting about 23 MB of static files on the box
+  (brief 36 says why runtime fetching from Hugging Face was rejected). `corpus/index.md`'s generated wiki catalog gained
+  the new page's line, which is outside this brief's Files you OWN.
+
+Commits: d34bc0c (page and brief 36), b24e713 (corrections), then this closeout. `bash corpus/lint.sh` exits 0.

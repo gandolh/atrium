@@ -6,7 +6,7 @@ updated: 2026-12-04
 # A writing assist for Latin letters
 
 The owner asked on 2026-12-02: "Research a text writting assist for latin letters which should be enabled by a button."
-This page answers [brief 25](../briefs/todo/25-research-a-writing-assist-for-latin-letters.md). The build is
+This page answers [brief 25](../briefs/done/25-research-a-writing-assist-for-latin-letters.md). The build is
 [brief 36](../briefs/todo/36-handwriting-turns-into-text-when-its-toolbar-switch-is-on.md). Sources were read on
 2026-12-04, and the measurements were taken that day.
 

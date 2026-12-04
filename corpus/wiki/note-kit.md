@@ -1,5 +1,5 @@
 ---
-summary: The note kit (apps/web/src/note-kit/, 2026-12-02) — the note editor's writing half behind one entry file; what is in it and what stays in NoteEditor, the useNoteKit / NoteToolbar / NoteSheet interface with exact types, where the "Handwriting to text" reader (writing-assist/, 2026-12-04) is described, the Tailwind tokens and CSS variables a host must provide, and the two dependency-cruiser rules that keep it extractable into a library.
+summary: The note kit (apps/web/src/note-kit/, 2026-12-02) — the note editor's writing half behind one entry file; what is in it and what stays in NoteEditor, the useNoteKit / NoteToolbar / NoteSheet interface with exact types, the "Handwriting to text" fields (the reader itself is on note-kit-writing-assist.md), the Tailwind tokens and CSS variables a host must provide, and the two dependency-cruiser rules that keep it extractable into a library.
 updated: 2026-12-04
 ---
 
@@ -174,7 +174,7 @@ Two rules in [`.dependency-cruiser.cjs`](../../.dependency-cruiser.cjs), run by 
 Both failed on a deliberate bad import when they were added (2026-12-02). knip lists `src/note-kit/index.ts` as an
 entry, so the public exports nobody calls yet (`renderPageSvg`, the types) are not reported. The inline-style record in
 `scripts/conventions.json` (base-ui rule 5) names the kit folder: the sheet's geometry and the ink swatches' colour.
-The same file overrides the preset's `not-to-unresolvable` rule by name to let one import through:
+`.dependency-cruiser.cjs` also overrides the preset's `not-to-unresolvable` rule by name to let one import through:
 `onnxruntime-web/ort-wasm-simd-threaded.wasm?url`, which Vite resolves through the package's exports map and the
 cruiser's resolver can't (2026-12-04).
 

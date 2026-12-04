@@ -46,8 +46,9 @@ it. Any other line keeps its ink, and the status says "Couldn't read that clearl
   is precached with the app's JavaScript. Vite builds workers as ES modules (`worker.format: "es"`), and the dev
   server leaves `onnxruntime-web` out of its pre-bundling.
 - **Memory.** In desktop Chrome on the production build, the page's renderer grew 199 MB when the model loaded and
-  229 MB after three reads, over brief 36's 200 MB; 5 s after switching off it was 9 MB over the start. Turning ORT's
-  CPU memory arena and memory pattern off didn't lower it (216 MB at load), so the worker keeps ORT's defaults.
+  229 MB after three reads, over brief 36's 200 MB. After switching off it stayed about 140 MB up for 4 s and came back
+  at about 5 s (9 MB over the start in one run, still 141 MB in another). Turning ORT's CPU memory arena and memory
+  pattern off didn't lower it (216 MB at load), so the worker keeps ORT's defaults.
 - **Tests.** `lines.test.ts`, `tensor.test.ts` and `decode.test.ts` beside the modules;
   [`e2e/writing-assist.spec.ts`](../../apps/web/e2e/writing-assist.spec.ts) on the dev app with the UJI test ink in
   `e2e/writing-assist-ink.json` (made by `e2e/make-writing-assist-ink.mjs` from a UJI Pen Characters v2 download).

@@ -3187,7 +3187,7 @@ the rest stays ink with a status line, and one Undo brings the ink back. The mod
 on the first press only, and the service worker keeps them for offline use. On the 24 UJI test lines in the browser,
 English read at 1.0% CER on the desktop sheet and Romanian at 8.8%, keeping 21 of 50 diacritics; a line takes about
 75 to 85 ms. One Acceptance item is not met: Chrome's renderer grew 229 MB after three conversions against a 200 MB
-budget, though it dropped back within 5 s of switching off. Ready for deploy (`node cli.ts atrium deploy`), then the
+budget, and it came back only at about 5 s after switching off, in one of two runs. Ready for deploy (`node cli.ts atrium deploy`), then the
 owner's phone test. See
 [briefs/done/36-handwriting-turns-into-text-when-its-toolbar-switch-is-on.md](briefs/done/36-handwriting-turns-into-text-when-its-toolbar-switch-is-on.md)
 and [wiki/note-kit-writing-assist.md](wiki/note-kit-writing-assist.md).

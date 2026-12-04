@@ -224,7 +224,9 @@ Production builds before and after, served by `vite preview` with the API on scr
   85.1 ms over 24 reads in desktop Chrome 156.
 - **Memory: not met.** In desktop Chrome with the service worker active, the page's renderer (`ps` RSS) went from 233
   MB to 432 MB once the model loaded (+199) and to 462 MB after three conversions (+229), over the 200 MB budget.
-  After switching off it read 371 MB at 1 to 3 s, 369 MB at 4 s and 242 MB at 5 s, so it does drop back within 5 s.
+  After switching off it read 371 MB at 1 to 3 s, 369 MB at 4 s and 242 MB at the 5 s sample, which was taken a
+  little after 5 s. An earlier run on the same code was still 141 MB over its start at 5 s (its log wasn't kept). So
+  the memory comes back at about 5 s, sometimes just after: the drop-back half isn't a clean pass either.
   Turning ORT's CPU memory arena and memory pattern off didn't help (+216 MB at load), so the worker keeps ORT's
   defaults. Lowering the load cost is left for a follow-up; the end move on atrium-36 asks the owner whether it is
   worth one.

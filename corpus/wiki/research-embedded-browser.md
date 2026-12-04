@@ -1,5 +1,5 @@
 ---
-summary: Research for brief 34 (2026-12-04) on the owner's idea of a light browser embedded on imbatranimOS's pattern (a Linux app on the server, its sound streamed to a tab) to play the Jukebox's music. Reading picked (a second way to play when the bot is offline). One MP3 traced through the pattern against a plain audio element, what the OS's Wayland host and sound server would give and the library-style cut, each option's memory, disk at the OS's Nix pin, CPU and upkeep, and the fit on the box. Verdict, no browser fits and none is needed; nothing filed, one owner question on atrium-34. Read before proposing server-side playback or a browser on the box.
+summary: Research for brief 34 (2026-12-04) on the owner's idea of a light browser embedded on imbatranimOS's pattern (a Linux app on the server, its sound streamed to a tab) to play the Jukebox's music. Reading picked (a second way to play when the bot is offline). One MP3 traced through the pattern against a plain audio element, what the OS's Wayland host and sound server would give and the library-style cut, each option's memory, disk at the OS's Nix pin, CPU and upkeep, and the fit on the box. Verdict, one listener would fit inside the OS's 1 GiB cap and no more, as part of Atrium it would be a new container, and either way a tab can play the file itself; nothing filed, one owner question on atrium-34. Read before proposing server-side playback or a browser on the box.
 updated: 2026-12-04
 ---
 
@@ -15,10 +15,11 @@ read only.
 ## The answer
 
 - **Can it play the music?** Yes, but only into the one tab that holds the OS session, after the box decodes the MP3
-  and encodes it again as Opus. That tab could have played the MP3 itself. Servo at the pin has no sound at all, and WPE
+  and encodes it again as Opus. That tab could have played the MP3 itself. Servo's closure at the pin holds no sound library, and WPE
   WebKit isn't in Nix's binary cache.
-- **Does it fit the box?** No. The lightest browser that plays sound needs about 0.4 GiB per listener (an estimate) and
-  1.2 GiB of disk. On 2026-11-24 the box let Grafana go to save 250 MiB and 2.4 GB of disk.
+- **Does it fit the box?** One listener does, as a Linux app inside the OS's existing 1 GiB cap: WebKitGTK is about
+  0.4 GiB (estimated) and 1.2 GiB of disk. A second listener, or Firefox beside it, doesn't. As part of Atrium it would
+  be a new container, which the box's rules turn down. Either way it gives a tab nothing the tab can't do itself.
 - **What to do.** Build no browser. Bring the bot back with brief 32's owner steps. Whether the Jukebox page should play
   in your own browser is a question on atrium-34. No brief is filed.
 
@@ -76,16 +77,17 @@ written.
 ## The options
 
 Disk is each package's whole closure for x86_64 at the OS's pin (`nixos-26.05.13446.7dcdd87373d7`), summed from
-`cache.nixos.org` narinfo files the way the OS's research did: download and unpacked, in MiB. Inside the OS's `/nix`
+`cache.nixos.org` narinfo files the way the OS's research did: download and unpacked, in MiB. The method holds: Firefox
+without its onnxruntime reference sums to 431 / 1,353, near the OS's 446 / 1,402. Inside the OS's `/nix`
 volume, parts shared with the base profile or other apps count once, so these are upper bounds.
 
 | Option | Memory while playing | Disk at the pin | CPU | Upkeep |
 |---|---|---|---|---|
-| Firefox 159 under the host | 547 MiB PSS idle, 590 MiB anon; the container at 621 MiB playing a 480p WebM under the cap (OS, measured 2026-11-05 and 11-06) | 1.4 GiB in `/nix` measured by the OS on 2026-11-03. The cache now sums it to 4,050 / 9,190, because `firefox-unwrapped` references onnxruntime 1.24.4 built against ROCm's MIGraphX. That gap is the OS's to check | About 42 to 45% of a core with video. Audio alone not measured | Already in the OS. Moves with the pin |
+| Firefox 159 under the host | 547 MiB PSS idle, 590 MiB anon; the container at 621 MiB playing a 480p WebM under the cap (OS, measured 2026-11-05 and 11-06) | 1.4 GiB in `/nix` measured by the OS on 2026-11-03. `firefox-unwrapped` also references onnxruntime 1.24.4, built against ROCm's MIGraphX, which adds 3,619 / 7,837 for 4,050 / 9,190 in all. Why the OS's install came out smaller isn't explained here; that is the OS's to check | About 42 to 45% of a core with video. Audio alone not measured | Already in the OS. Moves with the pin |
 | Chromium 156 under the host (Ozone on Wayland, not headless) | No published figure for audio found. One idle comparison, Playwright on 2025-06-06, puts Chromium at 85% of Firefox, so about 0.45 GiB | 577 / 1,804 | Not measured | nixpkgs, moves with the pin |
 | WebKitGTK 2.54.1 (luakit 2.4.0, or Epiphany 50.6), GStreamer for sound | No published figure for audio found. The same comparison puts WebKit at 71% of Firefox, so about 0.4 GiB. A cog report saw its processes grow about 25 MB an hour | luakit 414 / 1,239, Epiphany 440 / 1,327 (mpg123 and pulse inside) | Not measured | nixpkgs, moves with the pin |
 | WPE WebKit with cog | Embedded reports only | Not in the cache. The pin's build list has `libwpe` and `wpebackend-fdo`, not `wpewebkit` or Igalia's cog, and the OS installs from the cache alone (`max-jobs = 0`) | Not measured | A source build on the box, every update |
-| Servo 0.7.0 | None found | 84 / 264 | Not measured | Its Nix closure has no GStreamer, PulseAudio or ALSA, so it makes no sound. Servo 0.0.5 (2026-02-28) played only OGG in an audio element. Pre-1.0 |
+| Servo 0.7.0 | None found | 84 / 264 | Not measured | Its Nix closure holds no GStreamer, PulseAudio or ALSA library. Servo 0.0.5 (2026-02-28) played only OGG in an audio element. Pre-1.0 |
 | Icecast 2.5.0 with ezstream 1.0.2 as source (MP3 passthrough, no encoding) | Icecast's 2005 load test: about 10.6 MB VSZ at rest, flat as listeners join | 23 / 69 and 20 / 63 | Small per listener in that test | A new container and a public mount, plus a way to follow the Player |
 | Liquidsoap 2.4.4 | Not looked up | 929 / 2,917 | Not measured | A new container, too big on disk alone |
 | Atrium's API pacing the current Track's MP3 to listeners | A file stream per listener in the 134 MiB API | 0 | Copying bytes | Code in Atrium. Needs Atrium to drive the Player without the bot (D57) |
@@ -111,8 +113,8 @@ The no-browser path costs nothing on the box. The tab fetches the file from the 
 
 ## Recommendation
 
-1. **No embedded browser.** Every browser option costs more memory than the box gave up with Grafana, and plays to a tab
-   that can play the file itself.
+1. **No embedded browser.** Firefox measures 547 MiB PSS, the lighter engines are estimated at 0.4 GiB or more, and each
+   plays to a tab that can play the file itself. Inside the OS's cap only one listener fits.
 2. **Bring the bot back first.** The cause was Atrium refusing the bot's sign-in, and the fix is brief 32's owner steps
    ([jukebox.md](jukebox.md), "Why the bot showed offline"). `node cli.ts history just-a-bot` shows a redeploy on
    2026-12-03. This brief reads no logs, so whether the link is up now is unverified.
@@ -130,7 +132,7 @@ The no-browser path costs nothing on the box. The tab fetches the file from the 
 - **Firefox, Chromium and WebKitGTK under the host.** 0.4 to 0.6 GiB per listener, 1.2 to 1.8 GiB of disk, a transcode
   on the box, and one listener per OS session.
 - **WPE WebKit and cog.** Not in the cache, and the OS won't build on the box.
-- **Servo.** No sound in the Nix build, and pre-1.0.
+- **Servo.** No sound library in its Nix closure, and pre-1.0.
 - **Icecast with ezstream, or Liquidsoap.** A new service and a public mount. Liquidsoap alone is 0.9 GB to download.
 - **A radio route in Atrium's API.** It fits the box, but it needs the same D57 change as Play here, and it serves
   several listeners at once, which nobody asked for.
@@ -156,5 +158,5 @@ Read 2026-12-04 unless dated otherwise.
   [WPE's architecture page](https://wpewebkit.org/about/architecture.html).
 - [Servo, January 2026](https://servo.org/blog/2026/02/28/january-in-servo/) (Servo 0.0.5).
 - [Icecast load test 2](https://icecast.org/loadtest/2/) (2005-11-12) and
-  [Icecast 2.5.0](https://icecast.org/news/icecast-release-2_5_0/).
+  [Icecast 2.5.0](https://icecast.org/news/icecast-release-2_5_0/) (2025-12-31).
 - [Discord Community Guidelines](https://discord.com/terms/guidelines), rule 14 (effective 2025-09-29).

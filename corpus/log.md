@@ -3170,8 +3170,9 @@ The owner's idea, a lighter browser on imbatranimOS's pattern to play the music,
 the bot is offline. Under that pattern a browser in the OS container fetches the same MP3 the visitor's tab would,
 and the Wayland host encodes its sound again as Opus for the one tab that holds the session. That is a transcode on
 the box to reach a tab that can play the file itself. The lightest browser that plays sound at the OS's Nix pin,
-WebKitGTK, costs about 0.4 GiB per listener (estimated) and 1.2 GiB of disk. Servo there makes no sound, and WPE
-WebKit isn't in Nix's cache. No browser fits, so none is built and no brief is filed. The bot comes back through
+WebKitGTK, costs about 0.4 GiB per listener (estimated) and 1.2 GiB of disk. Servo's closure there holds no sound
+library, and WPE WebKit isn't in Nix's cache. One listener would fit inside the OS's 1 GiB cap and no more, and as part
+of Atrium it would be a new container. None is built and no brief is filed. The bot comes back through
 brief 32's owner steps. Whether the Jukebox page should play in the visitor's own browser, which in one shape reopens
 D57, is a question on atrium-34. See
 [wiki/research-embedded-browser.md](wiki/research-embedded-browser.md) and

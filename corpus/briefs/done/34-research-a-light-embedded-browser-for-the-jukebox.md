@@ -113,17 +113,24 @@ Nothing was installed, built or run, and nothing on the box changed: the box was
   estimated from one published idle comparison, with no published figure for audio. Disk at the OS's pin: Chromium 577 /
   1,804 MiB, luakit 414 / 1,239 MiB. Servo 0.7.0 at the pin has no sound libraries. WPE WebKit and cog are not in Nix's
   cache, and the OS installs from the cache only. Icecast with ezstream is small, but it is a new service.
-- **The fit.** No browser option fits: 0.4 GiB or more per listener, inside the OS's 1 GiB cap, against a box that let
-  Grafana go for 250 MiB. The no-browser path, the tab playing Atrium's file, costs the box nothing.
+- **The fit.** As a Linux app inside the OS, one WebKitGTK listener fits the existing 1 GiB cap (about 0.4 GiB,
+  estimated); a second listener, or Firefox beside it, doesn't. As part of Atrium it would be a new container, which the
+  box's rules turn down. Either way it adds nothing a tab can't do. The no-browser path, the tab playing Atrium's file,
+  costs the box nothing.
 - **Recommendation.** No browser. Bring the bot back with brief 32's owner steps. The bot was redeployed on 2026-12-03.
   This brief reads no logs, so whether its link is up is unverified. Music outside Discord would play in the tab. Whether
   it should, and in which shape, is the owner's question on atrium-34: *listen along* keeps D57, and *play here* while
   the bot is offline makes the tab a second speaker and reopens D57.
 - **Filed.** No brief, because nothing that fits is decided: the useful shape depends on the owner's answer.
-- **Side finding for imbatranimOS** (not acted on). At the OS's pin, the cache's narinfo files sum Firefox 159's
-  closure to 4,050 MiB download and 9,190 MiB unpacked, because `firefox-unwrapped` references onnxruntime 1.24.4 built
-  against ROCm's MIGraphX. The OS recorded 1.4 GiB installed on 2026-11-03.
+- **What would change the call.** The owner reopening third-party sources in just-a-bot's `decisions-music.md` (a
+  browser then earns its place, but at 0.4 GiB or more per listener it waits for a stronger machine), a stronger
+  machine, or a yes to the question on atrium-34, which becomes an Atrium brief.
+- **Side finding for imbatranimOS** (not acted on). At the OS's pin, `firefox-unwrapped` references onnxruntime 1.24.4,
+  built against ROCm's MIGraphX. Summed from the cache's narinfo files, that reference adds 3,619 MiB download and
+  7,837 MiB unpacked, for 4,050 / 9,190 in all. Without it the sum is 431 / 1,353, near the OS's own 446 / 1,402, so
+  the method holds. The OS recorded 1.4 GiB installed on 2026-11-03; why its install came out smaller isn't explained.
 - **Deviations.** `corpus/index.md`'s generated catalog gained the page's line, and `wiki/status.md`'s Jukebox line
   points at the page. Neither file is in this brief's Files you OWN; the build rules ask for both.
 
-Commits: 58d6b2a (the page), then this closeout. `bash corpus/lint.sh` exits 0.
+Commits: 58d6b2a (the page), 469eb1d (the closeout), then a correction to the fit and the disk method. `bash corpus/lint.sh`
+exits 0.

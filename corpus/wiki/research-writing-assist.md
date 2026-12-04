@@ -17,9 +17,10 @@ This page answers [brief 25](../briefs/todo/25-research-a-writing-assist-for-lat
   has ă â î ș ț. It runs on `onnxruntime-web` (MIT, WebAssembly, one thread) in a worker. It loads on the switch's first
   press and costs the server nothing.
 - **What to expect:** print-style English reads well. On the lines it is sure of, about 3 characters in 100 come out
-  wrong. Romanian reads worse: about 9 in 100 on the lines it is sure of, and it drops about half the diacritics. Joined
-  cursive mostly falls under the confidence gate and stays ink. No on-device option reads Romanian handwriting well
-  today; this one is the best of what runs in Chrome on Android.
+  wrong. Romanian reads worse: about 10 in 100 on the lines it is sure of, and it drops more than half the diacritics.
+  On scanned joined-up writing, half the English lines pass the confidence gate, at about 7 wrong characters in 100;
+  the rest stay ink. No on-device option reads Romanian handwriting well today. This one is the best of what runs in
+  Chrome on Android.
 
 ## Which reading
 
@@ -46,19 +47,19 @@ live pointer events. The pick reads an image of the line, so it can read any sto
 
 | Option | Chrome on Android | Desktop | Romanian | Download, when | Memory | Latency | Licence, upkeep | Verdict |
 |---|---|---|---|---|---|---|---|---|
-| Handwriting Recognition API (`navigator.createHandwritingRecognizer`) | **no**: chromestatus lists no Android milestone; "only implemented / available on certain Chrome OS devices" | ChromeOS only. Headless Chrome 150 on Linux exposes neither method | the OS's | none | the OS's | the OS's | WICG draft; entry last updated 2022-08-16 | rejected: not on the owner's screens |
+| Handwriting Recognition API (`navigator.createHandwritingRecognizer`) | **no**: chromestatus lists no Android milestone; "only implemented / available on certain Chrome OS devices" | ChromeOS only. Headless Chrome 150 on Linux exposes neither method; Android emulation can't change what a desktop binary exposes, so Android was judged from chromestatus | the OS's | none | the OS's | the OS's | WICG draft; entry last updated 2022-08-16 | rejected: not on the owner's screens |
 | ML Kit Digital Ink | native SDK only; a web page cannot call it | no | `ro-RO` | about 20 MB per language, on demand | n/a | n/a | free, closed | rejected: needs a native wrapper |
-| Prompt API (Gemini Nano, image input) | **no**: "Prompt API on Android" is Proposed | Chrome 148 | general model | a browser-wide model of several GB | n/a | n/a | closed | rejected |
-| TrOCR-small handwritten (`transformers.js`) | yes (WASM) | yes | **no**: fine-tuned on English (IAM); 0 of 300 diacritics read | 63.2 MB int8 ONNX + 4.5 MB tokenizer + 14.8 MB WASM | +185 MB (native) | 612 ms a line (native, one thread) | MIT | rejected: best English, no Romanian, 4× the download |
-| **PP-OCRv5 Latin mobile rec** | **yes** | yes | alphabet has ă â î ș ț; reads about a third on real ink | **8.0 MB ONNX + 14.8 MB WASM**, on the first press | **+146 MB** (V8 WASM) | **91 ms** a line (V8 WASM, one thread) | Apache-2.0; two pinned static files | **chosen** |
-| PP-OCRv5 mobile rec (Chinese, English, Japanese) | yes | yes | no ș, ț or î in its alphabet | 16.5 MB + WASM | +113 MB (native) | 50 ms (native) | Apache-2.0 | rejected: can't write ș ț î |
+| Prompt API (Gemini Nano, image input) | **no**: "Prompt API on Android" is Proposed | Chrome 148 | general model | a model the browser downloads for every site | n/a | n/a | closed | rejected |
+| TrOCR-small handwritten (`transformers.js`) | yes (WASM) | yes | **no**: fine-tuned on English (IAM); 0 of 300 diacritics read | 63.2 MB int8 ONNX + 4.5 MB tokenizer + 14.8 MB WASM | +185 MB (native) | 612 ms a line (native, one thread) | MIT | rejected: best English, no Romanian, 3.6× the download |
+| **PP-OCRv5 Latin mobile rec** | **yes** | yes | alphabet has ă â î ș ț and capitals; on real ink it read ă 82 of 132 times, â 8 of 48, ș 10 of 36, ț and Î never | **8.0 MB ONNX + 14.8 MB WASM**, on the first press | **+146 MB** (V8 WASM) | **91 ms** a line (V8 WASM, one thread) | Apache-2.0; two pinned static files | **chosen** |
+| PP-OCRv5 mobile rec (Chinese, English, Japanese) | yes | yes | alphabet lacks î, Ă, Â, Î and Ț; on real ink it read only ă | 16.5 MB + WASM | +113 MB (native) | 50 ms (native) | Apache-2.0 | rejected: can't write î, twice the size, Romanian fonts 9.3% against 1.6%, and less clean past the gate (8.0% against 5.6% CER at 0.85) |
 | SimpleHTR (Xournal++ HTR) | yes | yes | ASCII only, single words | 13 MB | n/a | n/a | MIT | rejected |
 | gigapdf handwriting CRNN | yes | yes | not in its list | 13 MB | n/a | n/a | PolyForm Noncommercial | rejected: licence, no Romanian |
 | DE-HTR v2 | yes | yes | German only | 10.4 MB | n/a | n/a | Apache-2.0 | a reference: 8% CER once trained on its own language |
 | $P / $Q point-cloud recognizers | yes | yes | only with our own letter templates | a few kB | a few kB | ms | New BSD | rejected: one gesture against templates; no letter splitting, no words |
 | Tesseract.js | yes | yes | `ron` data | 2.9 MB WASM + 1.7 MB `ron` + 3.0 MB `eng` (gzip) | n/a | n/a | Apache-2.0 | rejected: Tesseract "is designed for printed text" |
 | Stroke fitting (Ramer-Douglas-Peucker, Chaikin, baseline fit) | yes | yes | n/a | 0 | 0 | ms | own code | shape reading only: RDP makes ink angular, Chaikin repeats `perfect-freehand`'s smoothing, a baseline fit levels a word but not its letters |
-| Keyboard handwriting (Gboard's layout) | works today, in a text box | n/a | n/a | n/a | n/a | n/a | n/a | not on the page, and no editor button; the web hooks for stylus writing (`touch-action: handwriting`) are only Proposed |
+| A keyboard's handwriting layout | writes into a focused text box, not on the page | n/a | n/a | n/a | n/a | n/a | n/a | not an editor button; the web's own hooks for stylus writing are not coming: `touch-action: handwriting` is Proposed, the `handwriting` attribute has no active development |
 
 Out from the start: MyScript iink (a paid licence) and cloud OCR (Google Cloud Vision, Azure Read). Both cost money,
 and both send the page off the device to a server.
@@ -81,16 +82,23 @@ lines. CER is character error rate: edits divided by reference characters.
 | Model | IAM, EN | Ink, EN | Ink, RO (diacritics read) | RIMES, FR (accents read) | Fonts RO / EN |
 |---|---|---|---|---|---|
 | PP-OCRv5 Latin | 22.8% | 9.8% | 16.4% (100 of 300) | 29.8% (8 of 58) | 1.6% / 0.0% |
-| PP-OCRv5 main | 19.9% | 7.8% | 16.0% (99 of 300, ă and â only) | 29.2% (10 of 58) | 9.3% / 0.0% |
+| PP-OCRv5 main | 19.9% | 7.8% | 16.0% (99 of 300, all of them ă) | 29.2% (10 of 58) | 9.3% / 0.0% |
 | TrOCR-small | 6.2% | 6.3% | 39.5% (0 of 300) | 35.4% (0 of 58) | 27.1% / 3.5% (looser crop) |
 
 - **Preprocessing decides a lot.** A crop margin of 5% of the line height against 20% moved Romanian ink from 16.4% to
   24.0%, and the font lines from 1.6% to 16.8%. A stroke 15% of the x-height read best (8%: 17.2%, 25%: 19.2%).
   Binarising the IAM scans made the Latin model worse, so scan noise doesn't explain the IAM figure.
-- **The confidence gate works.** Confidence is the mean top probability over the frames that aren't CTC blanks. On the
-  144 ink lines, good lines (CER 10% or less) had a median of 0.95 and bad ones (over 25%) 0.61, which separates them
-  almost perfectly (AUC 0.999). At **0.85**, English converts 56 of 72 lines at 3.2% CER. Romanian converts 40 of 72 at
-  9.3%, keeping 76 of its 163 diacritics. The rest stay ink.
+- **The editor can't know the x-height.** The table scales each line by its writer's x-height. The build scales by the
+  median height of the line's stroke boxes instead (40 px), with fixed letter gaps. Re-run that way, ink reads worse
+  overall (Romanian 20.6%, English 16.0%) but the same past the gate: English 46 of 72 lines at 2.9%, Romanian 34 of 72
+  at 10.0% with 61 of 141 diacritics. Scaling by the band's height did no better (96 px: 20.8% and 17.1%).
+- **The confidence gate works, with one blind spot.** Confidence is the mean top probability over the frames that
+  aren't CTC blanks. On the 144 ink lines, good lines (CER 10% or less) had a median of 0.95 and bad ones (over 25%)
+  0.61. Those two groups separate almost perfectly (AUC 0.999), but lines in between overlap. At **0.85**, English
+  converts 56 of 72 lines at 3.2% CER, and Romanian 40 of 72 at 9.3%, keeping 76 of 163 diacritics. On the scans, 14 of
+  30 IAM lines pass at 6.9%, and 6 of 30 RIMES lines at 12.1%. The blind spot: a Romanian line read without its
+  diacritics can pass the gate, since the model is sure of "a" where it should write "ă". With the build's scaling,
+  9 of 144 lines passed with CER over 15%. Scribbles stay ink: a spiral scored 0.28, loops 0.82.
 - **Browser cost:** session 0.4 s, then 91 ms a line (median; 164 ms slowest), and the process grew by 146 MB. A
   mid-range phone core is about 2.5 to 4 times slower: **an estimate, not a measurement**, of 230 to 370 ms a line and
   1 to 1.6 s to start.

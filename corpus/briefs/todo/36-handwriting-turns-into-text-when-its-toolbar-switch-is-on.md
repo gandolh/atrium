@@ -88,13 +88,30 @@ All settled. None of them is open.
   downloads at most 23 MB uncompressed, once. While the switch is on, memory grows by 200 MB at most. A line takes
   200 ms or less (median) in desktop Chrome after the model has loaded. The box gains about 23 MB of static files and
   no process.
-- **Test ink.** `apps/web/e2e/writing-assist-ink.json` holds 12 lines: research sentences 1 to 3 in Romanian and in
-  English, for UJI writers `trn_UJI_W01` and `tst_UPV_W18`. They are built from UJI Pen Characters v2 (CC BY 4.0; the
-  attribution goes in the file's `source` field) by the research's rule. Each letter is the writer's `-01` sample.
-  Letters are 0.15 × the writer's median width of a, e, n, o and s apart, words 0.75 × apart, and the breve, circumflex
-  and comma are added as strokes. Points are normalised to the page width with an x-height of 0.03.
-  `apps/web/e2e/make-writing-assist-ink.mjs` builds the file from a UJI download whose path it takes as an argument;
-  the download itself is not committed.
+- **Test ink.** `apps/web/e2e/writing-assist-ink.json` holds 24 lines, the research's 12 sentences for UJI writers
+  `trn_UJI_W06` and `tst_UPV_W18`. They are built from UJI Pen Characters v2 (CC BY 4.0; the attribution goes in the
+  file's `source` field), and `apps/web/e2e/make-writing-assist-ink.mjs` builds them from a UJI download whose path it
+  takes as an argument. The download itself is not committed. The rule, as the research measured it:
+  - The sentences. Romanian: "Mâine am ședință la birou la ora nouă", "Cumpără pâine, lapte și brânză", "Întâlnire cu
+    Ștefan despre buget", "Țara noastră are munți frumoși", "Să nu uit să plătesc factura", "Învățăm pentru examenul de
+    joi". English: "Call the dentist on Monday morning", "Buy milk, bread and two apples", "Review the draft before
+    Friday", "The quick brown fox jumps over the lazy dog", "Meeting notes: budget, hiring, travel", "Remember to water
+    the plants".
+  - Letters. Each letter is the writer's `-01` sample, keeping its y as written. The next letter's left edge goes
+    0.15 × `aw` after the previous right edge, and a space adds 0.6 × `aw` more. `aw` is the median width of the
+    writer's a, e, n, o and s; `xh` is the median height of their x and o.
+  - Marks, added as strokes, with the letter's box `(x0, y0, x1, y1)`, `cx` its centre and `w = max(x1 − x0, 0.5 × xh)`.
+    Breve (ă, Ă): 9 points on `x = cx + t × 0.25w`, `y = y0 − 0.38xh + (1 − t²) × 0.2xh` for `t` from −1 to 1.
+    Circumflex (â, Â, î, Î): `(cx − 0.25w, y0 − 0.1xh)`, `(cx, y0 − 0.38xh)`, `(cx + 0.25w, y0 − 0.1xh)`. Comma below
+    (ș, Ș, ț, Ț): `(cx, y1 + 0.12xh)`, `(cx − 0.02w, y1 + 0.25xh)`, `(cx − 0.12w, y1 + 0.38xh)`. For î, the i's
+    highest stroke (by mean y) is its dot: drop it when the i has more than one stroke, before the circumflex goes on.
+  - Points are normalised to the page width with `xh` at 0.03, and each line starts at x 0.05.
+- **Lines the research read exactly**, all at 0.85 or above through the Python pipeline: `trn_UJI_W06` English 1 to 6;
+  `tst_UPV_W18` English 1, 2, 4 and 6, and Romanian 5 ("Să nu uit să plătesc factura"). The exact-read check uses
+  `tst_UPV_W18` English 6, "Remember to water the plants" (0.979). If the browser pipeline reads it differently, use the
+  first line of this list that it reads exactly, and note the difference in the outcome.
+- **The scribble** for the "ink stays" check is one stroke: a spiral of about five turns, 0.15 of the page wide. The
+  research's spiral scored 0.28.
 
 ## Files you OWN
 
@@ -127,9 +144,9 @@ All settled. None of them is open.
 
 - [ ] Unit tests: two written lines with i-dots, a breve and a ș comma split into exactly two lines; decoding collapses
       repeats, drops blanks, gives the confidence and turns ş into ș; the tensor has the shape and edge values above.
-- [ ] Playwright on the dev app (1280x800, and 390x844 with touch emulation): with the switch on, one fixture line that
-      the model reads exactly becomes a text box with that text after 1.5 s. One Undo brings the ink back and removes the
-      box. A scribble stays ink and shows "Couldn't read that clearly; the ink stays."
+- [ ] Playwright on the dev app (1280x800, and 390x844 with touch emulation): with the switch on, the exact-read line
+      above, drawn with the pointer, becomes a text box with that text after 1.5 s. One Undo brings the ink back and
+      removes the box. The spiral stays ink and shows "Couldn't read that clearly; the ink stays."
 - [ ] The switch is off in a fresh browser, and its state survives a reload.
 - [ ] Opening the editor, with the switch off or on, fetches neither the model nor the WASM. The first press fetches
       each once. After a reload, a conversion fetches neither from the network. The entry chunk stays within ±1 kB,
@@ -137,7 +154,7 @@ All settled. None of them is open.
 - [ ] The Chromium renderer's RSS (`ps`) grows by 200 MB at most after three conversions, and drops back within 5 s of
       switching off.
 - [ ] The worker's logged median time per line is 200 ms or less in desktop Chrome.
-- [ ] The outcome records, for all 12 fixture lines through the browser pipeline, the CER, how many lines converted at
+- [ ] The outcome records, for all 24 fixture lines through the browser pipeline, the CER, how many lines converted at
       0.85, and how many diacritics survived, beside the research's figures.
 - [ ] The switch has a 44 px target on a phone, the status fits at 360 px without sideways scrolling, and light, sepia
       and dark are checked.

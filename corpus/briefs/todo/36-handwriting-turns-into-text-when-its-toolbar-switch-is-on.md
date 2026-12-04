@@ -105,11 +105,15 @@ All settled. None of them is open.
     Circumflex (â, Â, î, Î): `(cx − 0.25w, y0 − 0.1xh)`, `(cx, y0 − 0.38xh)`, `(cx + 0.25w, y0 − 0.1xh)`. Comma below
     (ș, Ș, ț, Ț): `(cx, y1 + 0.12xh)`, `(cx − 0.02w, y1 + 0.25xh)`, `(cx − 0.12w, y1 + 0.38xh)`. For î, the i's
     highest stroke (by mean y) is its dot: drop it when the i has more than one stroke, before the circumflex goes on.
-  - Points are normalised to the page width with `xh` at 0.03, and each line starts at x 0.05.
-- **Lines the research read exactly**, all at 0.85 or above through the Python pipeline: `trn_UJI_W06` English 1 to 6;
-  `tst_UPV_W18` English 1, 2, 4 and 6, and Romanian 5 ("Să nu uit să plătesc factura"). The exact-read check uses
-  `tst_UPV_W18` English 6, "Remember to water the plants" (0.979). If the browser pipeline reads it differently, use the
-  first line of this list that it reads exactly, and note the difference in the outcome.
+  - Each line is scaled to fit the page: it runs from x 0.05 to x 0.95, with its top at y 0.1, in page-width units.
+    The x-height then comes out between 0.017 and 0.031 of the page width. At a fixed 0.03 the lines would be 0.88 to
+    1.54 page widths long.
+- **Lines the research read exactly**, at 0.85 or above, through the Python pipeline with the points fitted as above
+  and rounded to whole pixels of a 768 px sheet (1280x800) and a 358 px one (390x844): `trn_UJI_W06` English 1 to 6,
+  and `tst_UPV_W18` English 2 and 6. The exact-read check uses `tst_UPV_W18` English 6, "Remember to water the plants"
+  (0.972 at 768 px, 0.988 at 358 px). If the browser pipeline reads it differently, use the first line of this list
+  that it reads exactly at both widths, and note the difference in the outcome. `tst_UPV_W18` Romanian 5 was exact at
+  full resolution, but at whole pixels it read "uit" as "ut".
 - **The scribble** for the "ink stays" check is one stroke: a spiral of about five turns, 0.15 of the page wide. The
   research's spiral scored 0.28.
 

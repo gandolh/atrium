@@ -4,12 +4,12 @@ How each image was made, so the next refresh is a re-run. Re-take an image when 
 
 | File | Shows | How to reach that state | Viewport | Data | Taken |
 |---|---|---|---|---|---|
-| hero.webp | Library home with the Continue card and covers | sign in, pick the profile, open a book once so Continue fills, return home | 1440×900 @2x | scratch library below | 2026-10-09 |
-| reader-desktop.webp | EPUB reader on Chapter I of Pride and Prejudice, bar showing | open the book, Contents, "Chapter I.", next page, move the mouse to the bottom | 1440×900 @2x | same | 2026-10-09 |
-| reader-flow.gif | Open from Continue, three page turns, theme Light → Sepia → Dark | nine screenshots of those steps, stitched (see below) | 1280×800, scaled to 960 | same | 2026-10-09 |
-| latex-editor.webp | LaTeX editor with a compiled made-up document | LaTeX, New project, paste the source below, title "Sundial notes", Compile, zoom the preview to 120% | 1440×900 @2x | made-up document | 2026-10-09 |
-| library-phone.webp | Library home on a phone | same state as the hero | iPhone 14 emulation | same | 2026-10-09 |
-| reader-phone.webp | Reader on a phone, Chapter I | same as reader-desktop | iPhone 14 emulation | same | 2026-10-09 |
+| hero.webp | Library home with the Continue card and covers | sign in, pick the profile, open a book once so Continue fills, return home | 1440×900 @2x | scratch library below | 2026-12-06 |
+| reader-desktop.webp | EPUB reader on the illustrated opening page of Chapter I of Pride and Prejudice, bar showing | open the book, Show contents, "Chapter I.", close the contents, move the mouse to the bottom | 1440×900 @2x | same | 2026-12-06 |
+| reader-flow.gif | Open from Continue, three page turns, theme Light → Sepia → Dark | eight screenshots of those steps, stitched (see below) | 1280×800, scaled to 960 | same | 2026-12-06 |
+| latex-editor.webp | LaTeX editor with a compiled made-up document | LaTeX, New project, title "Sundial notes", paste the source below, Compile, then Fit width (100% in this pane; the zoom steps skip 120%) | 1440×900 @2x | made-up document | 2026-12-06 |
+| library-phone.webp | Library home on a phone | same state as the hero | iPhone 14 emulation, scaled to 780 px wide | same | 2026-12-06 |
+| reader-phone.webp | Reader on a phone, first page of Chapter I | open the book where its saved place is Chapter I's first page, tap the middle to show the bar (see below) | iPhone 14 emulation, scaled to 780 px wide | same | 2026-12-06 |
 
 ## Demo data
 
@@ -19,6 +19,11 @@ The owner's real library never appears. The screenshots use a throwaway library 
 2. Start the dev servers on scratch storage roots, as in [getting-started.md](../getting-started.md#run-against-a-scratch-library). Check the `API ready` log line: all five roots must be under the scratch folder.
 3. Sign in with a test account (never the owner's) and keep the profile called "Default". Upload the EPUBs with the library's Upload files button.
 4. Reader settings must be Light, Newsreader, 18px when you finish; the GIF changes the theme.
+
+The API needs the full set of settings in `.env.example`, so copy `.env.example` to `.env` (it is gitignored) and
+keep the five storage roots on the command line, which wins over `.env`. On 2026-12-06 the account came from
+`npm run seed:user -w @ebook-reader/api` with `SEED_USERNAME`/`SEED_PASSWORD` set and stdin closed, and the books went
+in through `POST /atrium-api/library` (multipart, one file each) after `POST /atrium-api/auth/login`.
 
 The LaTeX document is made up:
 
@@ -52,7 +57,19 @@ Hour & Angle from noon \\
 
 ## Capture
 
-Screenshots: `agent-browser --session atrium set viewport 1440 900 2` (or `set device "iPhone 14"`), then `screenshot <absolute path>.png`, then `ffmpeg -i shot.png -c:v libwebp -quality 82 shot.webp`.
+On 2026-12-06: Playwright scripts outside the repo with the preinstalled Chromium, service workers blocked, signed in the
+way `apps/web/e2e/fixtures.ts` does (log in through the API, set the profile's theme to `light`, put the profile id in
+`localStorage`). Then `ffmpeg -i shot.png -c:v libwebp -quality 82 shot.webp`, with `-vf scale=780:-1:flags=lanczos`
+for the phone shots. Traps in the reader:
+
+- On a phone a layer sits over the bottom bar, so its buttons take a DOM `click()`, not a pointer click; the phone
+  reader has no Next page button, so a page turn there is a tap or the right-arrow key.
+- The contents panel stays open or shut from one visit to the next, so check for Show contents before pressing it.
+- On a phone, the contents entry "Chapter I." lands in the list of illustrations, and that place is saved as the
+  reading position. To get the phone onto Chapter I, search the book for "truth universally acknowledged", open the
+  result, then open the book again from the library so the search highlight is gone, and tap the middle of the page
+  to show the bar.
+- The reader themes are Light, Sepia and Dark; the app's own theme switch says Light, Warm, Dark and System.
 
 The GIF is stitched from screenshots, not recorded. `agent-browser record start` opens a fresh browser context, which drops the chosen profile and the cached book, so the recording showed the profile picker and a download bar. Take one screenshot per step at 1280×800, list them with a hold time each in an ffmpeg concat file (`file '01.png'` / `duration 1.8`, and so on), then:
 

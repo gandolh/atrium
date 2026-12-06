@@ -3,17 +3,17 @@
 A private library and reading room for one household: your own books, music and video on your own server, read and played in the browser, with notebooks and LaTeX documents in the same place.
 
 <p align="center">
-  <img src="docs/images/hero.webp" width="100%" alt="Atrium's library page: a Continue card for Pride and Prejudice with the time left, filter chips for Books, Music and Video, and a grid of public-domain book covers">
+  <img src="docs/images/hero.webp" width="100%" alt="Atrium's library page: a rail with Library, Notes, LaTeX, Jukebox and Browse catalogs, the profile and the Light, Warm, Dark and System theme switch; a search box and an Add button; a Continue card for Pride and Prejudice with the time left; filter chips for All, Books, Music and Video; and a grid of public-domain book covers on tinted tiles">
 </p>
 
-**Status:** Personal project, built and used by its owner. Deployed on the production site at `/atrium/`, behind the estate's sign-in, with no public sign-up. The newest part, the Jukebox (a remote for a Discord music bot), is built but waits on a deploy.
+**Status:** Personal project, built and used by its owner. Deployed on the production site at `/atrium/` since 2026-10-13, behind the estate's sign-in, with no public sign-up. What came after that deploy is built on `main` and waits on the next one: the Jukebox (a remote for a Discord music bot), the "Rail and reading table" redesign of 2026-11-13 and the Gutenberg catalog among them. The images show `main` on 2026-12-06.
 
 ## What it does
 
 - Keeps books (EPUB, PDF), music (MP3) and video (MP4, WebM) in one library on your server. Covers come out of the files, and free classics can be imported from Project Gutenberg.
 - Opens EPUB and PDF in the browser, with page turns, contents, search, three themes, two typefaces, and adjustable size, spacing and margins.
 - Gives each person in the household a profile with their own reading position and settings. Switching profiles takes one tap and no password.
-- Installs as an app and keeps downloaded books readable offline.
+- Installs as an app and keeps downloaded books readable offline. The app itself has a Light, Warm, Dark or System theme, chosen per profile.
 - Converts a book between EPUB and PDF with Calibre and keeps both copies linked.
 - Looks up a wrong or missing title and cover on request: songs in MusicBrainz and the Cover Art Archive, books in Open Library. Nothing is looked up on upload.
 - Holds paged notebooks (pen strokes and text boxes) and LaTeX projects. LaTeX compiles with Atrium's own TypeScript engine, so no TeX install is needed, and a compiled document can be published into the library.
@@ -26,15 +26,15 @@ It is deliberately smaller than a media server such as Jellyfin. It takes files 
   <img src="docs/images/reader-flow.gif" width="100%" alt="Opening Pride and Prejudice from the Continue card, turning three pages, then switching the reader from the light theme to sepia and dark in the reader settings">
 </p>
 
-In the clip, Pride and Prejudice opens from the Continue card, three pages turn, and the reader settings (the "Aa" button) switch the theme from Light to Sepia to Dark.
+In the clip, Pride and Prejudice opens from the Continue card, three pages turn, and the reader settings (the "Aa" button) switch the reader's theme from Light to Sepia to Dark.
 
 | The reader, with its bar showing | LaTeX: source, compiled preview and log |
 |---|---|
-| ![The EPUB reader on the first page of Chapter I of Pride and Prejudice, with the bottom bar: home, contents, search, reader settings, page 33 of 643](docs/images/reader-desktop.webp) | ![The LaTeX editor: a short made-up document about a sundial in the source pane and its compiled PDF, with a section heading, an equation and a table, in the preview pane](docs/images/latex-editor.webp) |
+| ![The EPUB reader on the illustrated opening page of Chapter I of Pride and Prejudice, with the bottom bar: home, contents, search, reader settings, the download and scroll-view toggles, and page 33 of 654](docs/images/reader-desktop.webp) | ![The LaTeX editor: a short made-up document about a sundial in the source pane and its compiled PDF, with a section heading, an equation and a table, in the preview pane](docs/images/latex-editor.webp) |
 
 | Library on a phone | Reader on a phone |
 |---|---|
-| <img src="docs/images/library-phone.webp" width="300" alt="The library on a phone: header, the Continue card and the first two covers"> | <img src="docs/images/reader-phone.webp" width="300" alt="The reader on a phone, on the first page of Chapter I of Pride and Prejudice, with the bottom bar"> |
+| <img src="docs/images/library-phone.webp" width="300" alt="The library on a phone: the header with the profile, theme and account buttons, the search box, the Continue card, Browse catalogs and Add, the filter chips, and the bottom bar with Library, Notes, LaTeX and Jukebox"> | <img src="docs/images/reader-phone.webp" width="300" alt="The reader on a phone, on the first page of Chapter I of Pride and Prejudice, with the bottom bar and page 60 of 1349"> |
 
 ## How it works
 

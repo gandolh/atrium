@@ -23,13 +23,13 @@ let routes: Record<string, Handler> = {};
 let sent: Sent[] = [];
 
 function installFakeNetwork(): void {
-  globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) => {
+  globalThis.fetch = async (input: string | URL | Request, init?: RequestInit) => {
     const url = new URL(typeof input === "string" ? input : input instanceof URL ? input.href : input.url);
     sent.push({ url, userAgent: new Headers(init?.headers).get("user-agent"), at: Date.now() });
     const handler = routes[url.hostname];
     if (!handler) throw new Error(`No network in tests: ${url.hostname} was not stubbed`);
     return handler(url, init);
-  }) as typeof fetch;
+  };
 }
 
 const json = (body: unknown, status = 200) =>
@@ -236,6 +236,7 @@ describe("Look up", () => {
 
     assert.equal(sent.length, 1);
     const [request] = sent;
+    assert.ok(request);
     assert.equal(request.url.pathname, "/ws/2/recording");
     assert.equal(
       request.url.searchParams.get("query"),
@@ -250,7 +251,7 @@ describe("Look up", () => {
     const res = await search("song");
     assert.equal(res.statusCode, 200, res.body);
     assert.equal(
-      sent[0].url.searchParams.get("query"),
+      sent[0]?.url.searchParams.get("query"),
       'recording:"Say \\"Hi\\" \\\\o/" AND artist:"Unknown Artist" AND status:official',
     );
     await knex("books").where({ id: "song" }).update({ title: "Track 01" });
@@ -262,10 +263,12 @@ describe("Look up", () => {
     const res = await search("song", "?title=get%20lucky&author=");
     assert.equal(res.statusCode, 200, res.body);
     assert.equal(sent.length, 2);
-    assert.equal(sent[1].url.searchParams.get("query"), 'recording:"get lucky"');
+    const [firstSent, secondSent] = sent;
+    assert.ok(firstSent && secondSent);
+    assert.equal(secondSent.url.searchParams.get("query"), 'recording:"get lucky"');
     assert.ok(
-      sent[1].at - sent[0].at >= 990,
-      `MusicBrainz is held to one request a second (${sent[1].at - sent[0].at}ms)`,
+      secondSent.at - firstSent.at >= 990,
+      `MusicBrainz is held to one request a second (${secondSent.at - firstSent.at}ms)`,
     );
     assert.ok(res.json().candidates.length > 0);
   });
@@ -276,7 +279,9 @@ describe("Look up", () => {
     assert.equal(a.statusCode, 200);
     assert.equal(b.statusCode, 200);
     assert.equal(sent.length, 2);
-    assert.ok(Math.abs(sent[1].at - sent[0].at) >= 990, `${sent[1].at - sent[0].at}ms apart`);
+    const [firstSent, secondSent] = sent;
+    assert.ok(firstSent && secondSent);
+    assert.ok(Math.abs(secondSent.at - firstSent.at) >= 990, `${secondSent.at - firstSent.at}ms apart`);
   });
 
   it("answers a repeat search from the cache", async () => {
@@ -290,8 +295,8 @@ describe("Look up", () => {
     routes["openlibrary.org"] = () => json(OL_DOCS);
     const res = await search("book");
     assert.equal(res.statusCode, 200, res.body);
-    assert.equal(sent[0].url.searchParams.get("q"), "the hobbit tolkien");
-    assert.match(sent[0].userAgent ?? "", /^Atrium\//);
+    assert.equal(sent[0]?.url.searchParams.get("q"), "the hobbit tolkien");
+    assert.match(sent[0]?.userAgent ?? "", /^Atrium\//);
     const [first, second] = res.json().candidates;
     assert.deepEqual(first, {
       source: "openlibrary",

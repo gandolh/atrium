@@ -89,7 +89,6 @@ export async function listCommandRowsAfter(db: Knex, after: number): Promise<Com
 }
 
 export async function commandSequence(db: Knex): Promise<number> {
-  const row = (await db("sqlite_sequence").where("name", "jukebox_commands").first("seq")) as
-    { seq: number } | undefined;
+  const row: { seq: number } | undefined = await db("sqlite_sequence").where("name", "jukebox_commands").first("seq");
   return row ? Number(row.seq) : 0;
 }

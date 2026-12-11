@@ -134,7 +134,7 @@ function measureColumns(table: TableBlock, ctx: TableContext): ColumnLayout[] {
       const span = Math.max(1, Math.min(cell.span, layout.length - col));
       if (cell.override === null) {
         const entry = layout[col];
-        if (entry.align !== "paragraph") {
+        if (entry !== undefined && entry.align !== "paragraph") {
           const hlist = ctx.setInlines(cell.content, ctx.bodySize.size, cell.loc);
           const width = measure(hlist, "h").natural;
           if (width > entry.contentWidth) entry.contentWidth = width;
@@ -235,20 +235,23 @@ function buildRow(table: TableBlock, row: TableRow, layout: readonly ColumnLayou
     let slotWidth = 0;
     for (let k = col; k < col + span; k++) {
       const c = layout[k];
+      if (c === undefined) continue;
       slotWidth += TAB_COL_SEP * 2 + c.contentWidth;
       if (k > col) slotWidth += c.leftRuleWidth;
     }
 
     const override = cell.override;
-    const align: TableColumnAlign = override !== null ? override.align : layout[col].align;
-    const leftRuleWidth = override !== null ? ruleGroupWidth(override.rulesBefore) : layout[col].leftRuleWidth;
+    const startColumn = layout[col];
+    if (startColumn === undefined) throw new Error(`table column ${col} has no layout`);
+    const align: TableColumnAlign = override !== null ? override.align : startColumn.align;
+    const leftRuleWidth = override !== null ? ruleGroupWidth(override.rulesBefore) : startColumn.leftRuleWidth;
     const rightOverrideWidth = override !== null ? ruleGroupWidth(cell.overrideRulesAfter) : null;
 
     const box =
       align === "paragraph"
         ? buildParagraphCell(
             cell.content,
-            override !== null ? resolveDocumentLength(override.width ?? ZERO_LENGTH, ctx) : layout[col].contentWidth,
+            override !== null ? resolveDocumentLength(override.width ?? ZERO_LENGTH, ctx) : startColumn.contentWidth,
             cell.loc,
             ctx,
           )
@@ -261,6 +264,7 @@ function buildRow(table: TableBlock, row: TableRow, layout: readonly ColumnLayou
   for (; col < layout.length; col++) {
     if (!spend(ctx.budget)) break;
     const c = layout[col];
+    if (c === undefined) break;
     const box =
       c.align === "paragraph"
         ? buildParagraphCell([], c.contentWidth, row.loc, ctx)
@@ -302,13 +306,17 @@ function buildRuleRow(table: TableBlock, rule: TableRule, layout: readonly Colum
   let offset = 0;
   for (let k = 0; k < from - 1; k++) {
     const col = layout[k];
+    if (col === undefined) continue;
     offset += col.leftRuleWidth + TAB_COL_SEP * 2 + col.contentWidth;
   }
-  offset += layout[from - 1].leftRuleWidth;
+  const firstColumn = layout[from - 1];
+  if (firstColumn === undefined) throw new Error("a column rule was asked for on a table with no columns");
+  offset += firstColumn.leftRuleWidth;
 
   let width = 0;
   for (let k = from - 1; k < to; k++) {
     const col = layout[k];
+    if (col === undefined) continue;
     width += TAB_COL_SEP * 2 + col.contentWidth;
     if (k > from - 1) width += col.leftRuleWidth;
   }

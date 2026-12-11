@@ -32,6 +32,7 @@ export async function signIn(page: Page, baseURL: string, theme: ThemePick = "li
   expect(login.ok(), "the scratch account signs in").toBe(true);
   const profiles = (await (await request.get(`${apiBase(baseURL)}/profiles`)).json()) as { id: string; name: string }[];
   const profile = profiles.find((p) => p.name === "Default") ?? profiles[0];
+  if (profile === undefined) throw new Error("the scratch account has no profile");
   const saved = await request.patch(`${apiBase(baseURL)}/profiles/${profile.id}/preferences`, {
     headers,
     data: { theme },

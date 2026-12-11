@@ -38,20 +38,23 @@ export function buildFileTree(files: LatexFile[]): TreeNode[] {
 
   for (const file of [...files].sort((a, b) => a.path.localeCompare(b.path))) {
     const segments = file.path.split("/").filter(Boolean);
-    if (segments.length === 0) continue;
+    const fileName = segments.at(-1);
+    if (fileName === undefined) continue;
 
     let level = root;
     let prefix = "";
     for (let i = 0; i < segments.length - 1; i++) {
-      prefix = prefix ? `${prefix}/${segments[i]}` : segments[i];
-      let dir = level.find((n): n is Extract<TreeNode, { kind: "dir" }> => n.kind === "dir" && n.name === segments[i]);
+      const segment = segments[i];
+      if (segment === undefined) continue;
+      prefix = prefix ? `${prefix}/${segment}` : segment;
+      let dir = level.find((n): n is Extract<TreeNode, { kind: "dir" }> => n.kind === "dir" && n.name === segment);
       if (!dir) {
-        dir = { kind: "dir", name: segments[i], path: prefix, children: [] };
+        dir = { kind: "dir", name: segment, path: prefix, children: [] };
         level.push(dir);
       }
       level = dir.children;
     }
-    level.push({ kind: "file", name: segments[segments.length - 1], path: file.path, file });
+    level.push({ kind: "file", name: fileName, path: file.path, file });
   }
 
   const sort = (nodes: TreeNode[]): TreeNode[] => {

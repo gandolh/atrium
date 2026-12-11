@@ -13,9 +13,7 @@ export interface NoteFolderRow {
 const MAX_FOLDER_DEPTH = 64;
 
 export async function listNoteFolders(profileId: string): Promise<NoteFolderRow[]> {
-  return (await knex("note_folders")
-    .where({ profile_id: profileId })
-    .orderByRaw("name COLLATE NOCASE")) as NoteFolderRow[];
+  return await knex("note_folders").where({ profile_id: profileId }).orderByRaw("name COLLATE NOCASE");
 }
 
 export async function getNoteFolder(profileId: string, id: string): Promise<NoteFolderRow | undefined> {
@@ -78,10 +76,9 @@ export async function updateNoteFolder(
 export async function deleteNoteFolder(profileId: string, id: string): Promise<boolean> {
   return knex.transaction(async (trx): Promise<boolean> => {
     if (!(await folderOn(trx, profileId, id))) return false;
-    const rows = (await trx("note_folders").where({ profile_id: profileId }).select("id", "parent_id")) as Pick<
-      NoteFolderRow,
-      "id" | "parent_id"
-    >[];
+    const rows: Pick<NoteFolderRow, "id" | "parent_id">[] = await trx("note_folders")
+      .where({ profile_id: profileId })
+      .select("id", "parent_id");
     const children = new Map<string, string[]>();
     for (const row of rows) {
       if (row.parent_id === null) continue;

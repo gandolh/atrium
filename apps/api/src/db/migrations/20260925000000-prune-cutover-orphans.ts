@@ -47,11 +47,11 @@ export async function up(knex: Knex): Promise<void> {
     await knex.transaction(async (trx) => {
       const counts: Record<string, number> = {};
       for (const table of SCOPED) {
-        const [{ n }] = (await trx.raw(`SELECT COUNT(*) AS n FROM ${table} WHERE ${ORPHAN}`)) as { n: number }[];
-        counts[table] = Number(n);
+        const [row]: { n: number }[] = await trx.raw(`SELECT COUNT(*) AS n FROM ${table} WHERE ${ORPHAN}`);
+        counts[table] = Number(row?.n ?? 0);
       }
 
-      const projects = (await trx.raw(`SELECT id FROM latex_projects WHERE ${ORPHAN}`)) as { id: string }[];
+      const projects: { id: string }[] = await trx.raw(`SELECT id FROM latex_projects WHERE ${ORPHAN}`);
       if (projects.length > 0) {
         console.warn(
           `[migration prune-cutover-orphans] ${projects.length} orphaned LaTeX project(s) pruned; ` +

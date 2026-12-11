@@ -15,12 +15,12 @@ const RULE_STEP = STROKE_VB / 24;
 function outlineToPath(outline: number[][]): string {
   if (!outline.length) return "";
   const d = outline.reduce(
-    (acc, [x0, y0], i, arr) => {
-      const [x1, y1] = arr[(i + 1) % arr.length];
+    (acc, [x0 = 0, y0 = 0], i, arr) => {
+      const [x1 = x0, y1 = y0] = arr[(i + 1) % arr.length] ?? [];
       acc.push(x0, y0, (x0 + x1) / 2, (y0 + y1) / 2);
       return acc;
     },
-    ["M", ...outline[0], "Q"] as (string | number)[],
+    ["M", ...(outline[0] ?? []), "Q"] as (string | number)[],
   );
   d.push("Z");
   return d.join(" ");

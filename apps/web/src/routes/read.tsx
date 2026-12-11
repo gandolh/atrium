@@ -2,7 +2,7 @@ import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { getRouteApi, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { motion } from "motion/react";
-import { kindForFormat, type FileType, type LibraryBook, type MediaKind } from "@ebook-reader/shared";
+import { kindForFormat, type LibraryBook, type MediaKind } from "@ebook-reader/shared";
 
 import { useReaderStore } from "../store/reader-store";
 import { coverUrl, fetchBookById, fetchLibrary, updateProgress } from "../lib/library-api";
@@ -28,7 +28,7 @@ const VideoPlayer = lazy(() => import("../player/VideoPlayer").then((m) => ({ de
 export function Read() {
   const search = routeApi.useSearch();
   const loadedFormat = useReaderStore((s) => s.loadedFormat);
-  const effectiveFormat = (search.format ?? loadedFormat ?? null) as FileType | null;
+  const effectiveFormat = search.format ?? loadedFormat ?? null;
   const kind: MediaKind = effectiveFormat ? kindForFormat(effectiveFormat) : "book";
 
   if (kind === "audio" || kind === "video") {

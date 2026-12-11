@@ -161,6 +161,7 @@ describe("the Jukebox API", () => {
     });
     assert.equal(mine.status, 200);
     const entry = (mine.body as Player).queue[0];
+    assert.ok(entry);
     assert.deepEqual(entry.addedBy, { kind: "profile", name: "Default" });
     assert.equal(entry.track.id, "t1");
 
@@ -170,7 +171,7 @@ describe("the Jukebox API", () => {
       addedBy: { name: "Discord Dana" },
     });
     assert.equal(theirs.status, 200);
-    assert.deepEqual((theirs.body as Player).queue[1].addedBy, { kind: "discord", name: "Discord Dana" });
+    assert.deepEqual((theirs.body as Player).queue[1]?.addedBy, { kind: "discord", name: "Discord Dana" });
 
     const unnamed = await send(bot, "POST", `/jukebox/players/${GUILD.basics}/queue`, { bookId: "t2", at: "end" });
     assert.equal(unnamed.status, 400);
@@ -185,6 +186,7 @@ describe("the Jukebox API", () => {
   it("moves, removes and clears Queue entries", async () => {
     let p = await player(GUILD.basics);
     const [first, second] = p.queue;
+    assert.ok(first && second);
     p = (await send(person, "POST", `/jukebox/players/${GUILD.basics}/queue/${second.id}/move`, { toIndex: 0 }))
       .body as Player;
     assert.deepEqual(
@@ -219,12 +221,12 @@ describe("the Jukebox API", () => {
     const res = await waiting;
     const elapsed = Date.now() - sent;
     assert.ok(elapsed < 1000, `answered after ${elapsed} ms`);
-    const body = res.json() as BotCommandsResponse;
+    const body = res.json<BotCommandsResponse>();
     const play = body.commands.find((command) => command.kind === "play");
     assert.ok(play && play.kind === "play");
     assert.equal(play.guildId, GUILD.poll);
     assert.equal(play.track.id, "t3");
-    assert.equal(body.cursor, body.commands[body.commands.length - 1].id);
+    assert.equal(body.cursor, body.commands[body.commands.length - 1]?.id);
 
     const quiet = Date.now();
     const empty = (await send(bot, "GET", `/jukebox/bot/commands?after=${body.cursor}&wait=5`))
@@ -341,7 +343,7 @@ describe("the Jukebox API", () => {
     assert.ok(!first.includes("t1"), "the current Track is not picked again at once");
     const p = await control(g, { action: "next" });
     assert.equal(p.track?.id, first[0]);
-    assert.equal(p.upcoming[0].id, first[1], "the second pick moves up");
+    assert.equal(p.upcoming[0]?.id, first[1], "the second pick moves up");
   });
 
   it("a person cannot call the bot routes", async () => {

@@ -37,7 +37,7 @@ export function authMessage(error: AuthError): string {
       ? `Too many attempts. Try again in ${minutes} minutes.`
       : `Too many attempts. Try again in ${wait} seconds.`;
   }
-  return MESSAGES[error.code] ?? MESSAGES.unknown;
+  return MESSAGES[error.code] ?? MESSAGES.unknown ?? "";
 }
 
 export function sessionReasonMessage(reason: string | undefined): string | null {

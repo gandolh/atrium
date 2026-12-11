@@ -109,12 +109,12 @@ export function detectFileType(name: string, mime?: string): FileType | null {
   const normalizedMime = mime?.toLowerCase();
 
   for (const { format, extensions } of FORMAT_SIGNALS) {
-    if ((extensions as readonly string[]).includes(ext)) return format;
+    if (extensions.includes(ext)) return format;
   }
 
   if (normalizedMime) {
     for (const { format, mimeTypes } of FORMAT_SIGNALS) {
-      if ((mimeTypes as readonly string[]).includes(normalizedMime)) return format;
+      if (mimeTypes.includes(normalizedMime)) return format;
     }
   }
 

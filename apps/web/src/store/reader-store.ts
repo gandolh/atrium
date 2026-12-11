@@ -84,12 +84,12 @@ const bootProfileId = activeProfileId();
 const bootPrefs = getBootPreferences(bootProfileId);
 
 const initialState = {
-  theme: bootPrefs.theme ?? ("light" as Theme),
+  theme: bootPrefs.theme ?? "light",
   fontSettings: { ...DEFAULT_FONT_SETTINGS, ...bootPrefs.fontSettings },
   currentLocation: null as ReaderLocation,
   chromeVisible: true,
   chromeHoldCount: 0,
-  pageMode: bootPrefs.pageMode ?? ("paged" as PageMode),
+  pageMode: bootPrefs.pageMode ?? "paged",
   tocSidebarOpen: bootPrefs.tocSidebarOpen ?? false,
   loadedFile: null as File | null,
   loadedFormat: null as Format | null,

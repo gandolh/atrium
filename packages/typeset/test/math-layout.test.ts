@@ -29,7 +29,7 @@ function runWithoutMath(body: string): CompileResult {
 type PlacedMathItem = Extract<PlacedItem, { kind: "math" }>;
 
 function mathItems(result: CompileResult): PlacedMathItem[] {
-  return result.pages.flatMap((page) => (page as Page).items.filter((i): i is PlacedMathItem => i.kind === "math"));
+  return result.pages.flatMap((page) => page.items.filter((i): i is PlacedMathItem => i.kind === "math"));
 }
 
 function glyphRuns(page: Page): GlyphRun[] {
@@ -37,7 +37,7 @@ function glyphRuns(page: Page): GlyphRun[] {
 }
 
 function pageText(result: CompileResult): string {
-  return result.pages.flatMap((p) => glyphRuns(p as Page).map((g) => g.text)).join(" ");
+  return result.pages.flatMap((p) => glyphRuns(p).map((g) => g.text)).join(" ");
 }
 
 function r(x: number): number {
@@ -92,7 +92,7 @@ test("inline math sits on the baseline of the line it is in, across a whole para
   assert.equal(placed.length, 8, `expected 8 inline formulas, got ${placed.length}`);
   assert.ok(result.pages.length >= 1);
 
-  for (const page of result.pages as Page[]) {
+  for (const page of result.pages) {
     const runs = glyphRuns(page);
     const baselines = [...new Set(runs.map((g) => r(g.y)))];
     const onThisPage = page.items.filter((i): i is PlacedMathItem => i.kind === "math");

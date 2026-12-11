@@ -47,7 +47,7 @@ describe("the notes list never loads the ink", () => {
     if (process.env.NOTES_LIST_DUMP) writeFileSync(process.env.NOTES_LIST_DUMP, res.body);
 
     const counts = Object.fromEntries(
-      (res.json() as { title: string; pageCount: number }[]).map((n) => [n.title, n.pageCount]),
+      res.json<{ title: string; pageCount: number }[]>().map((n) => [n.title, n.pageCount]),
     );
     assert.deepEqual(counts, { "Three pages": 3, "One page": 1, Malformed: 0, Object: 0 });
 

@@ -25,7 +25,7 @@ export function ToggleGroup<Value extends string>({
       value={[value]}
       onValueChange={(next) => {
         const chosen = next[0];
-        if (chosen !== undefined && chosen !== value) onValueChange(chosen as Value);
+        if (chosen !== undefined && chosen !== value) onValueChange(chosen);
       }}
       className={className}
     >

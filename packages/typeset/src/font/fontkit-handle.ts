@@ -89,6 +89,8 @@ class FontkitHandle implements FontHandle {
     for (let i = 0; i < run.glyphs.length; i++) {
       const glyph = run.glyphs[i];
       const position = run.positions[i];
+      if (glyph === undefined || position === undefined)
+        throw new Error(`the shaper returned no glyph or position for index ${i}`);
       const advance = scaleToPoints(position.xAdvance, size, upem);
       const yOffset = scaleToPoints(position.yOffset, size, upem);
 
@@ -97,7 +99,7 @@ class FontkitHandle implements FontHandle {
         advance,
         xOffset: scaleToPoints(position.xOffset, size, upem),
         yOffset,
-        cluster: clusters[i],
+        cluster: clusters[i] ?? 0,
       });
 
       width += advance;
@@ -138,7 +140,9 @@ function clustersFor(text: string, glyphs: readonly FontkitGlyph[]): number[] | 
 
   for (const glyph of glyphs) {
     if (consumed >= starts.length) return null;
-    clusters.push(starts[consumed]);
+    const start = starts[consumed];
+    if (start === undefined) return null;
+    clusters.push(start);
     consumed += Math.max(1, glyph.codePoints.length);
   }
 
@@ -159,7 +163,7 @@ function spreadClusters(text: string, count: number): number[] {
   if (starts.length === 0 || count === 0) return new Array<number>(count).fill(0);
   return Array.from(
     { length: count },
-    (_, i) => starts[Math.min(starts.length - 1, Math.floor((i * starts.length) / count))],
+    (_, i) => starts[Math.min(starts.length - 1, Math.floor((i * starts.length) / count))] ?? 0,
   );
 }
 

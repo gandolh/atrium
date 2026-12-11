@@ -8,7 +8,7 @@ interface ProfileErrorBody {
 
 function bodyOf(err: unknown): ProfileErrorBody | undefined {
   if (err instanceof ApiError && err.body && typeof err.body === "object") {
-    return err.body as ProfileErrorBody;
+    return err.body;
   }
   return undefined;
 }

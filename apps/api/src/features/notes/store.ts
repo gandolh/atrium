@@ -27,8 +27,8 @@ export async function listNotes(profileId: string): Promise<NoteSummaryRow[]> {
 }
 
 export async function countNotes(profileId: string): Promise<number> {
-  const [{ n }] = (await knex("notes").where({ profile_id: profileId }).count({ n: "*" })) as { n: number }[];
-  return Number(n);
+  const [row]: { n: number }[] = await knex("notes").where({ profile_id: profileId }).count({ n: "*" });
+  return Number(row?.n ?? 0);
 }
 
 export async function getNote(profileId: string, id: string): Promise<NoteRow | undefined> {

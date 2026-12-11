@@ -48,7 +48,7 @@ describe("EPUB extraction refuses to inflate past its own ceilings", () => {
     assert.equal(meta.title, "file-name");
     assert.equal(meta.cover, null);
     assert.equal(refused.length, 1);
-    assert.match(refused[0], /META-INF\/container\.xml.*declares 67108864 bytes/);
+    assert.match(refused[0] ?? "", /META-INF\/container\.xml.*declares 67108864 bytes/);
   });
 
   it("an OPF over 8 MB is refused the same way", async () => {

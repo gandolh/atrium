@@ -48,7 +48,7 @@ async function renderPage(bytes: Uint8Array, pageNumber: number) {
       height: info.height,
       isRed: (x: number, y: number) => {
         const i = (Math.round(y) * info.width + Math.round(x)) * 3;
-        return data[i] > 150 && data[i + 1] < 90 && data[i + 2] < 90;
+        return (data[i] ?? 0) > 150 && (data[i + 1] ?? 255) < 90 && (data[i + 2] ?? 255) < 90;
       },
     };
   } finally {

@@ -19,10 +19,9 @@ describe("check-and-write races", () => {
   };
   const parents = async () =>
     Object.fromEntries(
-      ((await inject("GET", "/note-folders")).json() as { id: string; parentId: string | null }[]).map((f) => [
-        f.id,
-        f.parentId,
-      ]),
+      (await inject("GET", "/note-folders"))
+        .json<{ id: string; parentId: string | null }[]>()
+        .map((f) => [f.id, f.parentId]),
     );
 
   before(async () => {
@@ -76,7 +75,7 @@ describe("check-and-write races", () => {
 
     const refusedWithRename = await inject("PATCH", `/note-folders/${top}`, { name: "Nope", parentId: child });
     assert.equal(refusedWithRename.statusCode, 400);
-    const names = (await inject("GET", "/note-folders")).json() as { id: string; name: string }[];
+    const names = (await inject("GET", "/note-folders")).json<{ id: string; name: string }[]>();
     assert.equal(names.find((f) => f.id === top)!.name, "Top", "a refused move renames nothing either");
 
     const toRoot = await inject("PATCH", `/note-folders/${child}`, { parentId: null });

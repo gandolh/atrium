@@ -12,7 +12,7 @@ const options = { migrationSource, tableName: "knex_migrations", disableTransact
 const now = new Date().toISOString();
 const scoped = ["reading_progress", "notes", "note_folders", "latex_projects"];
 
-const count = async (table: string) => Number((await knex(table).count({ n: "*" }))[0].n);
+const count = async (table: string) => Number((await knex(table).count({ n: "*" }))[0]?.n ?? 0);
 
 describe("the cutover's orphans are pruned", () => {
   const warnings: string[] = [];

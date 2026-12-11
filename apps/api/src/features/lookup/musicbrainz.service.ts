@@ -88,7 +88,7 @@ function compareKeys(a: [number, number, number, string], b: [number, number, nu
 function bestRelease(recording: Recording): Release | null {
   const releases = recording.releases ?? [];
   if (releases.length === 0) return null;
-  return [...releases].sort((a, b) => compareKeys(releaseKey(a), releaseKey(b)))[0];
+  return [...releases].sort((a, b) => compareKeys(releaseKey(a), releaseKey(b)))[0] ?? null;
 }
 
 function artistCredit(recording: Recording): string | null {

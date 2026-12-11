@@ -115,7 +115,7 @@ function unread(s: Stream, node: LatexNode): void {
 }
 
 function pushBack(s: Stream, nodes: readonly LatexNode[]): void {
-  for (let i = nodes.length - 1; i >= 0; i--) s.stack.push(nodes[i]);
+  for (const node of nodes.slice().reverse()) s.stack.push(node);
 }
 
 function remaining(s: Stream): number {
@@ -137,7 +137,7 @@ function takeLogged(s: Stream, log: LatexNode[]): LatexNode | undefined {
 }
 
 function restore(s: Stream, log: readonly LatexNode[]): void {
-  for (let i = log.length - 1; i >= 0; i--) s.stack.push(log[i]);
+  for (const node of log.slice().reverse()) s.stack.push(node);
 }
 
 function expandChildren(node: LatexNode, ctx: ExpandContext, depth: number): LatexNode {
@@ -184,7 +184,9 @@ function readDefinition(cmd: CommandNode, ctx: ExpandContext): void {
   const at = cmd.loc.start;
   const braces = cmd.args.filter((a) => a.bracket === "{");
   const brackets = cmd.args.filter((a) => a.bracket === "[");
-  if (braces.length < 2) {
+  const nameArg = braces[0];
+  const bodyArg = braces.at(-1);
+  if (braces.length < 2 || nameArg === undefined || bodyArg === undefined) {
     ctx.diagnostics.push(
       error(
         "syntax",
@@ -195,8 +197,6 @@ function readDefinition(cmd: CommandNode, ctx: ExpandContext): void {
     );
     return;
   }
-  const nameArg = braces[0];
-  const bodyArg = braces[braces.length - 1];
 
   const named = nameArg.content.find((n) => n.type === "command");
   if (named === undefined || named.type !== "command") {
@@ -213,8 +213,9 @@ function readDefinition(cmd: CommandNode, ctx: ExpandContext): void {
   const name = named.name;
 
   let paramCount = 0;
-  if (brackets.length > 0) {
-    const raw = plainText(brackets[0].content).trim();
+  const [countArg, defaultArg] = brackets;
+  if (countArg !== undefined) {
+    const raw = plainText(countArg.content).trim();
     const parsed = /^[0-9]$/.test(raw) ? Number(raw) : NaN;
     if (Number.isNaN(parsed)) {
       ctx.diagnostics.push(
@@ -224,7 +225,7 @@ function readDefinition(cmd: CommandNode, ctx: ExpandContext): void {
     }
     paramCount = parsed;
   }
-  const optionalDefault = brackets.length > 1 ? brackets[1].content : null;
+  const optionalDefault = defaultArg?.content ?? null;
   if (optionalDefault !== null && paramCount === 0) {
     ctx.diagnostics.push(
       error("syntax", at, `\\${cmd.name}{\\${name}}: a default value needs at least one parameter`, `\\${cmd.name}`),
@@ -277,8 +278,9 @@ function gatherArguments(cmd: CommandNode, stream: Stream, def: MacroDefinition,
 
   if (def.optionalDefault !== null) {
     required -= 1;
-    if (taken < attached.length && attached[taken].bracket === "[") {
-      args.push(attached[taken].content);
+    const first = attached[taken];
+    if (first?.bracket === "[") {
+      args.push(first.content);
       taken++;
     } else {
       const optional = scanOptional(stream);
@@ -287,8 +289,9 @@ function gatherArguments(cmd: CommandNode, stream: Stream, def: MacroDefinition,
   }
 
   for (let k = 0; k < required; k++) {
-    if (taken < attached.length) {
-      args.push(attached[taken].content);
+    const next = attached[taken];
+    if (next !== undefined) {
+      args.push(next.content);
       taken++;
       continue;
     }

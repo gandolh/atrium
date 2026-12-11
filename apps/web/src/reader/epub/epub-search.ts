@@ -33,7 +33,7 @@ function buildHrefLabels(toc: NavItem[]): Map<string, string> {
 
 function labelForHref(hrefLabels: Map<string, string>, href: string | undefined): string | undefined {
   if (!href) return undefined;
-  const base = href.split("#")[0];
+  const [base = ""] = href.split("#");
   return hrefLabels.get(base) ?? hrefLabels.get(base.split("/").pop() ?? "");
 }
 

@@ -280,12 +280,12 @@ function decodeEntities(raw: string): string {
   });
 }
 
-function isNameStart(ch: string): boolean {
-  return /[A-Za-z_:]/.test(ch);
+function isNameStart(ch: string | undefined): boolean {
+  return ch !== undefined && /[A-Za-z_:]/.test(ch);
 }
 
-function isNameChar(ch: string): boolean {
-  return /[A-Za-z0-9_:.-]/.test(ch);
+function isNameChar(ch: string | undefined): boolean {
+  return ch !== undefined && /[A-Za-z0-9_:.-]/.test(ch);
 }
 
 function parseMarkup(source: string, at: SourceRef): { roots: SvgElement[]; diagnostics: Diagnostic[] } {
@@ -393,7 +393,7 @@ function parseMarkup(source: string, at: SourceRef): { roots: SvgElement[]; diag
   }
 
   if (stack.length > 0) {
-    return fail(`\`<${stack[stack.length - 1].name}>\` was never closed`);
+    return fail(`\`<${stack[stack.length - 1]?.name ?? ""}>\` was never closed`);
   }
   return { roots, diagnostics };
 }
@@ -508,7 +508,7 @@ function parsePreserveAspectRatio(raw: string | undefined): AspectRatio | null {
     .filter((p) => p !== "");
   if (parts.length === 0 || parts.length > 2) return null;
   const align = parts[0];
-  if (!ALIGN_VALUES.includes(align)) return null;
+  if (align === undefined || !ALIGN_VALUES.includes(align)) return null;
   const meetOrSlice = parts[1];
   if (meetOrSlice === undefined) return { align, slice: false };
   if (meetOrSlice === "meet") return { align, slice: false };
@@ -588,7 +588,7 @@ export function parseTransform(raw: string, at: SourceRef): { matrix: SvgMatrix 
     skipSeparator(s);
     if (s.i >= s.text.length) break;
     const nameStart = s.i;
-    while (s.i < s.text.length && /[A-Za-z]/.test(s.text[s.i])) s.i++;
+    while (s.i < s.text.length && /[A-Za-z]/.test(s.text.charAt(s.i))) s.i++;
     const name = s.text.slice(nameStart, s.i);
     if (name === "") return bad("a transform function name was expected");
     skipWsp(s);
@@ -607,18 +607,19 @@ export function parseTransform(raw: string, at: SourceRef): { matrix: SvgMatrix 
     if (s.text.charCodeAt(s.i) !== 0x29) return bad(`\`${name}\` is unterminated`);
     s.i++;
 
+    const [g0 = 0, g1 = 0, g2 = 0, g3 = 0, g4 = 0, g5 = 0] = args;
     let step: SvgMatrix;
     if (name === "translate") {
-      if (args.length === 1) step = [1, 0, 0, 1, args[0], 0];
-      else if (args.length === 2) step = [1, 0, 0, 1, args[0], args[1]];
+      if (args.length === 1) step = [1, 0, 0, 1, g0, 0];
+      else if (args.length === 2) step = [1, 0, 0, 1, g0, g1];
       else return bad("`translate` takes one or two arguments");
     } else if (name === "scale") {
-      if (args.length === 1) step = [args[0], 0, 0, args[0], 0, 0];
-      else if (args.length === 2) step = [args[0], 0, 0, args[1], 0, 0];
+      if (args.length === 1) step = [g0, 0, 0, g0, 0, 0];
+      else if (args.length === 2) step = [g0, 0, 0, g1, 0, 0];
       else return bad("`scale` takes one or two arguments");
     } else if (name === "matrix") {
       if (args.length !== 6) return bad("`matrix` takes six arguments");
-      step = [args[0], args[1], args[2], args[3], args[4], args[5]];
+      step = [g0, g1, g2, g3, g4, g5];
     } else if (name === "rotate" || name === "skewX" || name === "skewY") {
       diagnostics.push(
         unsupported(
@@ -694,7 +695,7 @@ function emitPathData(d: string, sink: PathSink, at: SourceRef): Diagnostic[] {
     skipWsp(s);
     if (s.i >= s.text.length) break;
 
-    const ch = s.text[s.i];
+    const ch = s.text.charAt(s.i);
     if (/[A-Za-z]/.test(ch)) {
       command = ch;
       s.i++;
@@ -741,8 +742,9 @@ function emitPathData(d: string, sink: PathSink, at: SourceRef): Diagnostic[] {
     if (upper === "M") {
       const a = need(2, command);
       if (a === null) return diagnostics;
-      cx = ox + a[0];
-      cy = oy + a[1];
+      const [a0 = 0, a1 = 0] = a;
+      cx = ox + a0;
+      cy = oy + a1;
       startX = cx;
       startY = cy;
       sink.out.push(`${emitPoint(sink, cx, cy)} m`);
@@ -760,18 +762,21 @@ function emitPathData(d: string, sink: PathSink, at: SourceRef): Diagnostic[] {
       if (upper === "L") {
         const a = need(2, command);
         if (a === null) return diagnostics;
-        nx = ox + a[0];
-        ny = oy + a[1];
+        const [a0 = 0, a1 = 0] = a;
+        nx = ox + a0;
+        ny = oy + a1;
       } else if (upper === "H") {
         const a = need(1, command);
         if (a === null) return diagnostics;
-        nx = ox + a[0];
+        const [a0 = 0] = a;
+        nx = ox + a0;
         ny = cy;
       } else {
         const a = need(1, command);
         if (a === null) return diagnostics;
+        const [a0 = 0] = a;
         nx = cx;
-        ny = oy + a[0];
+        ny = oy + a0;
       }
       cx = nx;
       cy = ny;
@@ -794,21 +799,23 @@ function emitPathData(d: string, sink: PathSink, at: SourceRef): Diagnostic[] {
       if (upper === "C") {
         const a = need(6, command);
         if (a === null) return diagnostics;
-        x1 = ox + a[0];
-        y1 = oy + a[1];
-        x2 = ox + a[2];
-        y2 = oy + a[3];
-        x = ox + a[4];
-        y = oy + a[5];
+        const [a0 = 0, a1 = 0, a2 = 0, a3 = 0, a4 = 0, a5 = 0] = a;
+        x1 = ox + a0;
+        y1 = oy + a1;
+        x2 = ox + a2;
+        y2 = oy + a3;
+        x = ox + a4;
+        y = oy + a5;
       } else {
         const a = need(4, command);
         if (a === null) return diagnostics;
+        const [a0 = 0, a1 = 0, a2 = 0, a3 = 0] = a;
         x1 = lastCubicX === null ? cx : 2 * cx - lastCubicX;
         y1 = lastCubicY === null ? cy : 2 * cy - lastCubicY;
-        x2 = ox + a[0];
-        y2 = oy + a[1];
-        x = ox + a[2];
-        y = oy + a[3];
+        x2 = ox + a0;
+        y2 = oy + a1;
+        x = ox + a2;
+        y = oy + a3;
       }
       sink.out.push(`${emitPoint(sink, x1, y1)} ${emitPoint(sink, x2, y2)} ${emitPoint(sink, x, y)} c`);
       sink.drew = true;
@@ -829,17 +836,19 @@ function emitPathData(d: string, sink: PathSink, at: SourceRef): Diagnostic[] {
       if (upper === "Q") {
         const a = need(4, command);
         if (a === null) return diagnostics;
-        qx = ox + a[0];
-        qy = oy + a[1];
-        x = ox + a[2];
-        y = oy + a[3];
+        const [a0 = 0, a1 = 0, a2 = 0, a3 = 0] = a;
+        qx = ox + a0;
+        qy = oy + a1;
+        x = ox + a2;
+        y = oy + a3;
       } else {
         const a = need(2, command);
         if (a === null) return diagnostics;
+        const [a0 = 0, a1 = 0] = a;
         qx = lastQuadX === null ? cx : 2 * cx - lastQuadX;
         qy = lastQuadY === null ? cy : 2 * cy - lastQuadY;
-        x = ox + a[0];
-        y = oy + a[1];
+        x = ox + a0;
+        y = oy + a1;
       }
       const x1 = cx + (2 / 3) * (qx - cx);
       const y1 = cy + (2 / 3) * (qy - cy);
@@ -896,7 +905,11 @@ function parseColor(raw: string): [number, number, number] | null {
   const match = RGB_HEX.exec(raw.trim());
   if (match === null) return null;
   const body = match[1];
-  const expanded = body.length === 3 ? `${body[0]}${body[0]}${body[1]}${body[1]}${body[2]}${body[2]}` : body;
+  if (body === undefined) return null;
+  const expanded =
+    body.length === 3
+      ? `${body.charAt(0)}${body.charAt(0)}${body.charAt(1)}${body.charAt(1)}${body.charAt(2)}${body.charAt(2)}`
+      : body;
   return [
     Number.parseInt(expanded.slice(0, 2), 16) / 255,
     Number.parseInt(expanded.slice(2, 4), 16) / 255,
@@ -1085,8 +1098,8 @@ function walk(element: SvgElement, ctm: SvgMatrix, inherited: Paint, state: Walk
       }
       numbers[key] = parsed.value;
     }
-    const w = numbers["width"];
-    const h = numbers["height"];
+    const w = numbers["width"] ?? 0;
+    const h = numbers["height"] ?? 0;
     if (w < 0 || h < 0) {
       refuse(state, error("internal", state.at, `an SVG \`<rect>\` has a negative extent (${w} × ${h})`));
       return;
@@ -1095,8 +1108,8 @@ function walk(element: SvgElement, ctm: SvgMatrix, inherited: Paint, state: Walk
     // nothing on purpose" case as `fill="none"`.
     if (w > 0 && h > 0) {
       const sink: PathSink = { ctm: local, out: [], drew: true };
-      const x0 = numbers["x"];
-      const y0 = numbers["y"];
+      const x0 = numbers["x"] ?? 0;
+      const y0 = numbers["y"] ?? 0;
       sink.out.push(`${emitPoint(sink, x0, y0)} m`);
       sink.out.push(`${emitPoint(sink, x0 + w, y0)} l`);
       sink.out.push(`${emitPoint(sink, x0 + w, y0 + h)} l`);

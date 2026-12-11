@@ -54,7 +54,7 @@ test("a hyphenated word becomes fragments joined by discretionaries", () => {
 
   for (const node of list) {
     if (node.kind !== "disc") continue;
-    const disc = node as Discretionary;
+    const disc = node;
     assert.equal(disc.pre.length, 1);
     assert.equal((disc.pre[0] as GlyphNode).text, "-");
     assert.deepEqual(disc.post, []);
@@ -68,7 +68,7 @@ test("the unbroken word keeps every glyph and every advance it had", () => {
     const whole = word(text);
     const pieces = hyphenateHList([whole], { shaper, hyphenator });
 
-    const rejoined = pieces.filter((n) => n.kind === "glyphs").flatMap((n) => (n as GlyphNode).glyphs);
+    const rejoined = pieces.filter((n) => n.kind === "glyphs").flatMap((n) => n.glyphs);
     assert.deepEqual(
       rejoined.map((g) => [g.id, g.advance]),
       whole.glyphs.map((g) => [g.id, g.advance]),

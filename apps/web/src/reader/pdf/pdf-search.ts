@@ -1,5 +1,4 @@
 import type { PDFDocumentProxy } from "pdfjs-dist";
-import type { TextItem } from "pdfjs-dist/types/src/display/api";
 
 import type { SearchMatch, SearchProvider } from "../chrome";
 
@@ -17,7 +16,7 @@ export function createPdfSearchProvider(doc: PDFDocumentProxy): SearchProvider {
         try {
           page = await doc.getPage(pageNum);
           const content = await page.getTextContent();
-          const text = content.items.map((item) => ("str" in item ? (item as TextItem).str : "")).join(" ");
+          const text = content.items.map((item) => ("str" in item ? item.str : "")).join(" ");
           const haystack = text.toLowerCase();
 
           let from = 0;

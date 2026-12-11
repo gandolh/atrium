@@ -80,8 +80,8 @@ function pageMapKey(
 
 function hrefMatches(target: unknown, href: string): boolean {
   if (typeof target !== "string") return false;
-  const t = target.split("#")[0];
-  const h = href.split("#")[0];
+  const [t = ""] = target.split("#");
+  const [h = ""] = href.split("#");
   return t === h || h.endsWith(`/${t}`) || t.endsWith(`/${h}`);
 }
 
@@ -464,7 +464,7 @@ export function EpubReader({ file, book }: { file: File; book?: LibraryBook | nu
     const onTap = (e: MouseEvent) => {
       const target = e.target as HTMLElement | null;
       if (target?.closest?.("a")) return;
-      const view = e.view as (Window & { frameElement: Element | null }) | null;
+      const view = e.view;
       if (view?.getSelection?.()?.toString()) return;
       if (pageMode === "scroll") {
         toggleChrome();
@@ -572,6 +572,7 @@ export function EpubReader({ file, book }: { file: File; book?: LibraryBook | nu
       let idx = 0;
       for (let i = 0; i < map.offsets.length; i++) {
         const start = map.offsets[i];
+        if (start === undefined) continue;
         const count = map.counts[i] ?? 0;
         if (count > 0 && target > start && target <= start + count) {
           idx = i;

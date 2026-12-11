@@ -163,7 +163,7 @@ test("a table wider than the measure is an overfull-box warning and is still set
   const result = run("\\begin{tabular}{p{10in}}\nstill set\n\\end{tabular}");
   const overfull = result.diagnostics.find((d) => d.code === "overfull-box" && d.construct === "tabular");
   assert.ok(overfull !== undefined, `no overfull-box diagnostic: ${JSON.stringify(result.diagnostics)}`);
-  assert.equal(overfull!.severity, "warning");
+  assert.equal(overfull.severity, "warning");
   const page = result.pages[0] as Page;
   assert.ok(
     glyphRuns(page).some((g) => g.text === "still"),

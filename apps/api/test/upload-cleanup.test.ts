@@ -127,11 +127,11 @@ describe("an upload that does not finish leaves nothing behind", () => {
     const epubUrl = "https://gutenberg.pglaf.org/cache/epub/99999/pg99999-images-3.epub";
 
     before(() => {
-      globalThis.fetch = (async (input: string | URL | Request) => {
+      globalThis.fetch = async (input: string | URL | Request) => {
         const url = String(input instanceof Request ? input.url : input);
         if (url === epubUrl) return new Response(Buffer.from("not really an epub"));
         return realFetch(input);
-      }) as typeof fetch;
+      };
     });
     after(() => {
       globalThis.fetch = realFetch;

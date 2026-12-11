@@ -11,7 +11,7 @@ const LatexPdfView = lazy(() => import("./LatexPdfView").then((m) => ({ default:
 const ZOOM_STEPS = [0.5, 0.67, 0.75, 0.8, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2, 2.5, 3] as const;
 const FIT_WIDTH = 1;
 const MIN_ZOOM = ZOOM_STEPS[0];
-const MAX_ZOOM = ZOOM_STEPS[ZOOM_STEPS.length - 1];
+const MAX_ZOOM = ZOOM_STEPS.at(-1) ?? FIT_WIDTH;
 
 function zoomIn(zoom: number): number {
   return ZOOM_STEPS.find((step) => step > zoom + 0.001) ?? MAX_ZOOM;

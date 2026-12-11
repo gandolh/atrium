@@ -29,7 +29,7 @@ describe("a re-published document and a replaced cover are never served stale", 
   const publish = async () => {
     const res = await inject("POST", `/latex/${project}/publish`);
     assert.ok([200, 201].includes(res.statusCode), res.body);
-    return res.json() as { book: { id: string }; version: { id: string } };
+    return res.json<{ book: { id: string }; version: { id: string } }>();
   };
 
   const coverVersion = async () => {

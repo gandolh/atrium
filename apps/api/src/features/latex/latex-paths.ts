@@ -95,7 +95,9 @@ export async function confinePathUnder(rootDir: string, untrustedPath: string): 
 
   let cursor = rootReal;
   for (let i = 0; i < segments.length; i++) {
-    const next = join(cursor, segments[i]);
+    const segment = segments[i];
+    if (segment === undefined) break;
+    const next = join(cursor, segment);
     let info;
     try {
       info = await lstat(next);

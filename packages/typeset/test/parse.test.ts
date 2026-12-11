@@ -62,7 +62,7 @@ test("\\newcommand carries its name, arg count and body as arguments", () => {
   assert.equal((bracketArgs[0]!.content[0] as { value: string }).value, "1");
   const nameArg = braceArgs.find((a) => a.content[0]?.type === "command");
   assert.ok(nameArg, 'the {\\x} slot maps its content as a CommandNode named "x"');
-  assert.equal((nameArg!.content[0] as CommandNode).name, "x");
+  assert.equal((nameArg.content[0] as CommandNode).name, "x");
   const bodyArg = braceArgs.find((a) => a.content.some((n) => n.type === "text" && n.value === "val"));
   assert.ok(bodyArg, "the {val: #1} slot is present with its literal text");
 });
@@ -118,7 +118,7 @@ test("an environment nested inside \\item's gathered content is still there, jus
   const gatheredArg = item.args.find((a) => a.content.length > 0)!;
   const nested = gatheredArg.content.find((n): n is EnvironmentNode => n.type === "environment");
   assert.ok(nested, "the nested environment is inside \\item's gathered argument content");
-  assert.equal(nested!.name, "itemize");
+  assert.equal(nested.name, "itemize");
 });
 
 test("a brace group that is not an argument maps to a GroupNode", () => {

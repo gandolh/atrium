@@ -62,6 +62,7 @@ function clusterTexts(run: GlyphRun): string[] {
   const texts: string[] = [];
   for (let i = 0; i < run.glyphs.length; i++) {
     const glyph = run.glyphs[i];
+    if (glyph === undefined) continue;
     const previous = i > 0 ? run.glyphs[i - 1] : undefined;
     if (previous !== undefined && previous.cluster === glyph.cluster) {
       texts.push("");
@@ -71,7 +72,7 @@ function clusterTexts(run: GlyphRun): string[] {
     let end = run.text.length;
     for (let j = i + 1; j < run.glyphs.length; j++) {
       const next = run.glyphs[j];
-      if (next.cluster !== glyph.cluster) {
+      if (next !== undefined && next.cluster !== glyph.cluster) {
         end = next.cluster;
         break;
       }
@@ -146,6 +147,7 @@ function emitRun(run: GlyphRun, page: Page, font: FontSubset, out: string[]): vo
 
   for (let i = 0; i < run.glyphs.length; i++) {
     const glyph = run.glyphs[i];
+    if (glyph === undefined) continue;
 
     if (glyph.yOffset !== rise) {
       flushArray();
@@ -165,7 +167,7 @@ function emitRun(run: GlyphRun, page: Page, font: FontSubset, out: string[]): vo
     }
 
     const code = subsetCodeFor(font, glyph.id);
-    recordUnicode(font, code, texts[i]);
+    recordUnicode(font, code, texts[i] ?? "");
     pending += hexCode(code);
 
     viewerX += (toGlyphSpace(run.font.advanceWidth(glyph.id), upem) / 1000) * run.size;

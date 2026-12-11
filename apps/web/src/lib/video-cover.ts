@@ -286,7 +286,7 @@ function lumaVariance(data: Uint8ClampedArray): number {
   let sum = 0;
   let sumSquares = 0;
   for (let i = 0; i + 2 < data.length; i += 16) {
-    const luma = 0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2];
+    const luma = 0.299 * (data[i] ?? 0) + 0.587 * (data[i + 1] ?? 0) + 0.114 * (data[i + 2] ?? 0);
     sum += luma;
     sumSquares += luma * luma;
     count += 1;

@@ -102,6 +102,7 @@ export async function buildPageMapDetached(
     let maxIndex = 0;
     for (let i = 0; i < items.length; i++) {
       const section = items[i];
+      if (section === undefined) continue;
       const idx = typeof section.index === "number" ? section.index : i;
       maxIndex = Math.max(maxIndex, idx);
 

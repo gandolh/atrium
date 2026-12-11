@@ -94,7 +94,8 @@ function findMetaText(source: string, matches: (tagText: string) => boolean): st
     if (m[0].trimEnd().endsWith("/>")) return null;
     const rest = source.slice((m.index ?? 0) + m[0].length);
     const close = /^([\s\S]*?)<\/meta>/.exec(rest);
-    return close ? decodeXmlText(close[1]) : null;
+    const body = close?.[1];
+    return body === undefined ? null : decodeXmlText(body);
   }
   return null;
 }

@@ -490,19 +490,19 @@ async function dropLegacyPathColumns(knex: Knex): Promise<void> {
   // they disagree. `console.warn` because migrations run before Fastify's
   // logger exists — the same reason `config.ts` reports startup failures on the
   // console directly.
-  const legacy = (await knex("books").select(
-    "id",
-    "format",
-    "converted_from",
-    knex.raw(hadFilePath ? "file_path" : "NULL AS file_path"),
-    knex.raw(hadCoverPath ? "cover_path" : "NULL AS cover_path"),
-  )) as {
+  const legacy: {
     id: string;
     format: FileType;
     converted_from: string | null;
     file_path: string | null;
     cover_path: string | null;
-  }[];
+  }[] = await knex("books").select(
+    "id",
+    "format",
+    "converted_from",
+    knex.raw(hadFilePath ? "file_path" : "NULL AS file_path"),
+    knex.raw(hadCoverPath ? "cover_path" : "NULL AS cover_path"),
+  );
 
   const drifted: string[] = [];
   for (const row of legacy) {

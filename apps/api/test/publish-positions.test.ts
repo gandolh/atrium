@@ -19,7 +19,7 @@ describe("publishing releases positions on the version it supersedes", () => {
     });
     const res = await inject("POST", `/latex/${project}/publish`);
     assert.ok([200, 201].includes(res.statusCode), res.body);
-    return res.json() as { book: { id: string }; version: { id: string } };
+    return res.json<{ book: { id: string }; version: { id: string } }>();
   };
   const readAt = (versionId: string, page: string) =>
     inject("PATCH", `/library/${book}/progress`, { payload: { progress: 0.5, locator: page, versionId } });
@@ -51,7 +51,8 @@ describe("publishing releases positions on the version it supersedes", () => {
 
   it("a reader who explicitly opened an older version stays on it", async () => {
     const versions = (await inject("GET", `/library/${book}/versions`)).json().versions as { id: string }[];
-    const oldest = versions[versions.length - 1].id;
+    const oldest = versions[versions.length - 1]?.id;
+    assert.ok(oldest);
     assert.equal((await readAt(oldest, "2")).statusCode, 200);
 
     await publish("Four.");

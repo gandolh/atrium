@@ -21,21 +21,19 @@ const indexRoute = createRoute({
   component: LibraryHome,
 });
 
-const AREA_REDIRECTS = [
-  { path: "/books", kind: "book" },
-  { path: "/music", kind: "audio" },
-  { path: "/videos", kind: "video" },
-] as const;
-
-const [booksRoute, musicRoute, videosRoute] = AREA_REDIRECTS.map((area) =>
-  createRoute({
+function areaRedirect<const Path extends string>(path: Path, kind: "book" | "audio" | "video") {
+  return createRoute({
     getParentRoute: () => rootRoute,
-    path: area.path,
+    path,
     beforeLoad: () => {
-      throw redirect({ to: "/", search: { kind: area.kind } });
+      throw redirect({ to: "/", search: { kind } });
     },
-  }),
-);
+  });
+}
+
+const booksRoute = areaRedirect("/books", "book");
+const musicRoute = areaRedirect("/music", "audio");
+const videosRoute = areaRedirect("/videos", "video");
 
 const notesSearchSchema = z.object({
   note: z.string().optional(),

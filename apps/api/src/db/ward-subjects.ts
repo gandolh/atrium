@@ -6,7 +6,7 @@ export const MIGRATED_ROLE = "member";
 
 export async function linkWardSubjects(accounts: Accounts, db: Knex = knex): Promise<string[]> {
   const identities = createWardIdentities({ accounts });
-  const rows = (await db("profiles").distinct("subject")) as { subject: string }[];
+  const rows: { subject: string }[] = await db("profiles").distinct("subject");
   const created: string[] = [];
 
   for (const { subject } of rows) {

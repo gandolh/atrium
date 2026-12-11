@@ -338,8 +338,9 @@ test("an empty paragraph is one empty line rather than nothing at all", () => {
 test("a paragraph indent is carried into the first line and only the first", () => {
   const list: HList = [paragraphIndent(15), ...textToHList(GRIMM, style, { shaper })];
   const result = breakParagraph(list, 200, { shaper });
-  assert.equal(result.lines[0]?.content[0]?.kind, "hbox");
-  assert.equal((result.lines[0]?.content[0] as HBox).width, 15);
+  const indent = result.lines[0]?.content[0];
+  assert.ok(indent?.kind === "hbox");
+  assert.equal(indent.width, 15);
   for (const line of result.lines.slice(1)) assert.notEqual(line.content[0]?.kind, "hbox");
 });
 

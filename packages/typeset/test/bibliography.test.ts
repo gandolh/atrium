@@ -39,7 +39,7 @@ function textOf(nodes: readonly Inline[]): string {
 function bibBlock(result: BuildResult): BibliographyBlock {
   const block = result.document.blocks.find((b) => b.kind === "bibliography");
   assert.ok(block !== undefined, "no bibliography block was produced");
-  return block as BibliographyBlock;
+  return block;
 }
 
 function entryTexts(block: BibliographyBlock): string[] {
@@ -158,7 +158,7 @@ test("an unknown citation key is an undefined-reference diagnostic and renders a
   const result = build("See \\cite{missing}.", { "refs.bib": "@misc{present,title={P}}" }, "\\bibliography{refs}\n");
   const undefined_ = result.diagnostics.find((d) => d.code === "undefined-reference" && /missing/.test(d.message));
   assert.ok(undefined_ !== undefined, "expected an undefined-reference diagnostic naming the key");
-  assert.equal(undefined_!.severity, "error");
+  assert.equal(undefined_.severity, "error");
   const paragraph = result.document.blocks[0] as ParagraphBlock;
   assert.match(textOf(paragraph.content), /\[\?\]/);
   assert.equal(result.citations[0]!.text, "[?]");
@@ -277,7 +277,7 @@ test("a missing .bib file is a missing-file diagnostic naming it, and prints no 
   const result = build("\\cite{k}", {}, "\\bibliography{nosuchfile}\n");
   const hit = result.diagnostics.find((d) => d.code === "missing-file");
   assert.ok(hit !== undefined);
-  assert.match(hit!.message, /nosuchfile/);
+  assert.match(hit.message, /nosuchfile/);
   assert.deepEqual(bibBlock(result).content, []);
   assert.equal(result.citations[0]!.text, "[?]");
 });

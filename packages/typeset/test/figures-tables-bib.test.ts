@@ -238,7 +238,7 @@ function imageOf(body: string): ImageInline {
   const paragraph = result.document.blocks[0] as ParagraphBlock;
   const image = paragraph.content.find((inline) => inline.kind === "image");
   assert.ok(image !== undefined, "no image inline was produced");
-  return image as ImageInline;
+  return image;
 }
 
 test("\\includegraphics becomes an image inline carrying the file name", () => {
@@ -304,7 +304,7 @@ function tableOf(body: string, allow: readonly string[] = ["tabular"]): TableBlo
   const blocks = blocksOf(build(body), allow);
   const table = blocks.find((block) => block.kind === "table");
   assert.ok(table !== undefined, "no table block was produced");
-  return table as TableBlock;
+  return table;
 }
 
 test("a column specification becomes columns plus the rules between them", () => {

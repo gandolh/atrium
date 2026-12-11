@@ -42,6 +42,7 @@ test("interword glue matches TeX's fontdimen 2, 3 and 4 for the face", () => {
 
   const list = textToHList("one two", style, { shaper });
   const g = list[1];
+  assert.ok(g);
   assert.equal(g.kind, "glue");
   assert.equal(g.natural, spacing.space);
   assert.equal(g.stretch, spacing.stretch);
@@ -61,20 +62,24 @@ test("a sentence gets TeX's extra space, and an initialism does not", () => {
   const spacing = fontSpacing(style, shaper);
 
   const sentence = textToHList("end. Next", style, { shaper })[1];
+  assert.ok(sentence);
   assert.equal(sentence.kind, "glue");
   assert.equal(sentence.natural, spacing.space + spacing.extraSpace);
   assert.equal(sentence.stretch, (spacing.stretch * 3000) / 1000);
   assert.equal(sentence.shrink, (spacing.shrink * 1000) / 3000);
 
   const initialism = textToHList("U.S.A. next", style, { shaper })[1];
+  assert.ok(initialism);
   assert.equal(initialism.kind, "glue");
   assert.equal(initialism.natural, spacing.space);
 
   const throughParen = textToHList("(ibid.) Next", style, { shaper })[1];
+  assert.ok(throughParen);
   assert.equal(throughParen.kind, "glue");
   assert.equal(throughParen.natural, spacing.space + spacing.extraSpace);
 
   const french = textToHList("end. Next", style, { shaper, frenchSpacing: true })[1];
+  assert.ok(french);
   assert.equal(french.kind, "glue");
   assert.equal(french.natural, spacing.space);
 });
@@ -82,6 +87,7 @@ test("a sentence gets TeX's extra space, and an initialism does not", () => {
 test("a comma widens the space less than a full stop does", () => {
   const spacing = fontSpacing(style, shaper);
   const comma = textToHList("one, two", style, { shaper })[1];
+  assert.ok(comma);
   assert.equal(comma.kind, "glue");
   assert.equal(comma.natural, spacing.space);
   assert.equal(comma.stretch, (spacing.stretch * 1250) / 1000);
@@ -119,10 +125,12 @@ test("finishing a paragraph drops the trailing space and adds parfillskip", () =
   assert.equal(kinds(finished), "glyphs,glue,glyphs,penalty,glue");
 
   const stop = finished[3];
+  assert.ok(stop);
   assert.equal(stop.kind, "penalty");
   assert.equal(stop.penalty, INFINITE_PENALTY);
 
   const fill = finished[4];
+  assert.ok(fill);
   assert.equal(fill.kind, "glue");
   assert.equal(fill.natural, 0);
   assert.equal(fill.stretchOrder, 1, "parfillskip is 0pt plus 1fil");
@@ -136,6 +144,7 @@ test("finishing a paragraph drops the trailing space and adds parfillskip", () =
 test("a custom parfillskip is honoured — this is how a flush last line is set", () => {
   const finished = finishParagraph(textToHList("one two", style, { shaper }), glue(0));
   const fill = finished[finished.length - 1];
+  assert.ok(fill);
   assert.equal(fill.kind, "glue");
   assert.equal(fill.stretch, 0);
 });

@@ -7,7 +7,14 @@ import { cn } from "../lib/cn";
 import { Popover, PopoverPopup, PopoverTrigger } from "./ui/Popover";
 import { ToggleGroup, ToggleItem } from "./ui/ToggleGroup";
 
-const THEMES: { value: Theme; label: string; name: string; glyph: ReactNode }[] = [
+interface ThemeOption {
+  value: Theme;
+  label: string;
+  name: string;
+  glyph: ReactNode;
+}
+
+const THEMES: [ThemeOption, ...ThemeOption[]] = [
   { value: "light", label: "Light theme", name: "Light", glyph: <SunGlyph /> },
   { value: "sepia", label: "Warm theme", name: "Warm", glyph: <ContrastGlyph /> },
   { value: "dark", label: "Dark theme", name: "Dark", glyph: <MoonGlyph /> },

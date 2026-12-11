@@ -75,12 +75,13 @@ export function buildDocument(files: SourceFiles, entrypoint: string, options: B
   const budget = createBudget(options.stepBudget ?? DEFAULT_STEP_BUDGET, options.signal ?? null);
   const st = createBuildState(entrypoint, diagnostics, budget);
 
-  if (!Object.prototype.hasOwnProperty.call(files, entrypoint)) {
+  const entrySource = files[entrypoint];
+  if (entrySource === undefined || !Object.prototype.hasOwnProperty.call(files, entrypoint)) {
     diagnostics.push(error("missing-file", wholeFile(entrypoint), `\`${entrypoint}\` is not in the project`));
     return emptyResult(diagnostics, budget);
   }
 
-  const parsed = parseLatex(files[entrypoint], entrypoint);
+  const parsed = parseLatex(entrySource, entrypoint);
   for (const d of parsed.diagnostics) diagnostics.push(d);
   const included = resolveInputs(parsed.root, files, [entrypoint], st, 0);
 
@@ -235,7 +236,9 @@ function expandInput(
     );
     return [];
   }
-  const parsed = parseLatex(files[resolved], resolved);
+  const resolvedSource = files[resolved];
+  if (resolvedSource === undefined) throw new Error(`\`${resolved}\` was resolved but is not in the project`);
+  const parsed = parseLatex(resolvedSource, resolved);
   for (const d of parsed.diagnostics) st.diagnostics.push(d);
   const inner = resolveInputs(parsed.root, files, [...stack, resolved], st, depth + 1);
   if (cmd.name !== "include") return inner;
@@ -258,7 +261,7 @@ function splitDocument(nodes: readonly LatexNode[]): {
 } {
   for (let i = 0; i < nodes.length; i++) {
     const node = nodes[i];
-    if (node.type === "environment" && node.name === "document") {
+    if (node?.type === "environment" && node.name === "document") {
       return { preamble: nodes.slice(0, i), body: node.body, hasDocumentEnvironment: true };
     }
   }

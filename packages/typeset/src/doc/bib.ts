@@ -161,8 +161,10 @@ function formatBibfile(request: BibliographyBlock, ctx: BibContext, table: Map<s
       );
       continue;
     }
+    const text = ctx.files[resolved];
+    if (text === undefined) throw new Error(`the bibliography file ${resolved} was resolved but has no text`);
     anyFileFound = true;
-    parseBibText(ctx.files[resolved], resolved, ctx, strings, entries, order);
+    parseBibText(text, resolved, ctx, strings, entries, order);
   }
   if (!anyFileFound) return [];
 
@@ -345,11 +347,12 @@ function shortAuthor(author: string | undefined): string | null {
     const comma = name.indexOf(",");
     if (comma >= 0) return name.slice(0, comma).trim();
     const parts = name.split(/\s+/).filter((p) => p.length > 0);
-    return parts.length > 0 ? parts[parts.length - 1] : name;
+    return parts.at(-1) ?? name;
   };
-  if (people.length === 1) return last(people[0]);
-  if (people.length === 2) return `${last(people[0])} and ${last(people[1])}`;
-  return `${last(people[0])} et al.`;
+  const [first = "", second = ""] = people;
+  if (people.length === 1) return last(first);
+  if (people.length === 2) return `${last(first)} and ${last(second)}`;
+  return `${last(first)} et al.`;
 }
 
 const ITALIC: TextStyle = { font: { family: "serif", weight: "regular", slant: "italic" }, underline: false };
@@ -421,6 +424,7 @@ function entryParagraph(entry: BibEntry): Block[] {
   const content: Inline[] = [];
   for (let i = 0; i < pieces.length; i++) {
     const piece = pieces[i];
+    if (piece === undefined) continue;
     content.push(textInline(piece.text, entry.loc, piece.italic ? ITALIC : DEFAULT_TEXT_STYLE));
     if (!/[.?!]$/.test(piece.text)) content.push(textInline(".", entry.loc));
     if (i < pieces.length - 1) content.push({ kind: "space", style: cloneStyle(DEFAULT_TEXT_STYLE), loc: entry.loc });
@@ -464,8 +468,8 @@ function builtinStrings(): Map<string, string> {
     "December",
   ];
   const table = new Map<string, string>();
-  for (let i = 0; i < months.length; i++) {
-    table.set(months[i].slice(0, 3).toLowerCase(), months[i]);
+  for (const month of months) {
+    table.set(month.slice(0, 3).toLowerCase(), month);
   }
   return table;
 }
@@ -509,7 +513,7 @@ function eof(s: Scanner): boolean {
 }
 
 function peek(s: Scanner): string {
-  return s.i < s.text.length ? s.text[s.i] : "";
+  return s.text.charAt(s.i);
 }
 
 function here(s: Scanner): SourceRef {
@@ -517,7 +521,7 @@ function here(s: Scanner): SourceRef {
 }
 
 function advance(s: Scanner): string {
-  const c = s.text[s.i];
+  const c = s.text.charAt(s.i);
   s.i++;
   if (c === "\n") {
     s.line++;

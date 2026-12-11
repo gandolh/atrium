@@ -37,7 +37,7 @@ export interface NoteSheetProps {
 
 export function NoteSheet({ kit }: NoteSheetProps) {
   const { page, tool, color, beginChange: onBeginChange, mutatePage: onMutatePage } = kit;
-  const thickness = THICKNESS[kit.thicknessIndex];
+  const thickness = THICKNESS[kit.thicknessIndex] ?? THICKNESS[0];
   const ref = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(800);
   const [live, setLive] = useState<StrokePoint[] | null>(null);
@@ -113,7 +113,9 @@ export function NoteSheet({ kit }: NoteSheetProps) {
   useLayoutEffect(() => {
     const el = ref.current;
     if (!el) return;
-    const ro = new ResizeObserver(([entry]) => setWidth(entry.contentRect.width));
+    const ro = new ResizeObserver(([entry]) => {
+      if (entry) setWidth(entry.contentRect.width);
+    });
     ro.observe(el);
     setWidth(el.getBoundingClientRect().width);
     return () => ro.disconnect();

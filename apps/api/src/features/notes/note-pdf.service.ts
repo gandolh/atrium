@@ -48,8 +48,8 @@ export function parseInkColor(css: string): RGB {
   const text = css.trim();
   const hex = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(text);
   if (hex) {
-    const h = hex[1];
-    const full = h.length === 3 ? h[0] + h[0] + h[1] + h[1] + h[2] + h[2] : h;
+    const h = hex[1] ?? "";
+    const full = h.length === 3 ? h.charAt(0) + h.charAt(0) + h.charAt(1) + h.charAt(1) + h.charAt(2) + h.charAt(2) : h;
     return rgb(
       parseInt(full.slice(0, 2), 16) / 255,
       parseInt(full.slice(2, 4), 16) / 255,
@@ -59,14 +59,16 @@ export function parseInkColor(css: string): RGB {
   const fn = /^rgba?\(\s*([\d.]+)[\s,]+([\d.]+)[\s,]+([\d.]+)/i.exec(text);
   if (fn) {
     const clamp = (v: string) => Math.min(1, Math.max(0, Number(v) / 255));
-    return rgb(clamp(fn[1]), clamp(fn[2]), clamp(fn[3]));
+    const [, red = "0", green = "0", blue = "0"] = fn;
+    return rgb(clamp(red), clamp(green), clamp(blue));
   }
   return SHEET_INK_COLOR;
 }
 
 function outlineToPath(outline: number[][]): string {
-  if (!outline.length) return "";
-  const parts: string[] = ["M", num(outline[0][0]), num(outline[0][1]), "Q"];
+  const first = outline[0];
+  if (first === undefined) return "";
+  const parts: string[] = ["M", num(first[0] ?? 0), num(first[1] ?? 0), "Q"];
   for (let i = 0; i < outline.length; i++) {
     const [x0, y0] = outline[i] as [number, number];
     const [x1, y1] = outline[(i + 1) % outline.length] as [number, number];

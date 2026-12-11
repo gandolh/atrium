@@ -115,7 +115,7 @@ describe("download", () => {
   });
 
   it("?download=1 saves the same bytes as an attachment named from the title and the author", async () => {
-    const book = (await get(owner, `/library/${bookId}`)).json() as { title: string; author: string | null };
+    const book = (await get(owner, `/library/${bookId}`)).json<{ title: string; author: string | null }>();
     const res = await get(owner, `/library/${bookId}/file?download=1`);
     assert.equal(res.statusCode, 200);
     assert.deepEqual(res.rawPayload, pdf);

@@ -136,7 +136,7 @@ describe("route schemas", () => {
       const voice = { id: "200000000000000042", name: "General" };
       const status = { guildId: "100000000000000042", guildName: "Guild", voiceChannel: voice, voiceChannels: [voice] };
       await inject(bot, "POST", "/jukebox/bot/status", { ...status, playId: 0, state: "idle", positionMs: 0 });
-      const first = (await inject(bot, "GET", "/jukebox/bot/commands")).json() as { cursor: number };
+      const first = (await inject(bot, "GET", "/jukebox/bot/commands")).json<{ cursor: number }>();
       await knex("jukebox_commands").insert({
         guild_id: "100000000000000042",
         body: JSON.stringify({ kind: "join", channelId: "200000000000000042", debug: "server-side note" }),

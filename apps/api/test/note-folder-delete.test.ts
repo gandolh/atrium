@@ -17,8 +17,14 @@ describe("deleting a note folder deletes everything inside it", () => {
     if (folderId) await knex("notes").where({ id }).update({ folder_id: folderId });
     return id;
   };
-  const noteIds = async () => ((await knex("notes").select("id")) as { id: string }[]).map((n) => n.id);
-  const folderIds = async () => ((await knex("note_folders").select("id")) as { id: string }[]).map((f) => f.id);
+  const noteIds = async () => {
+    const rows: { id: string }[] = await knex("notes").select("id");
+    return rows.map((n) => n.id);
+  };
+  const folderIds = async () => {
+    const rows: { id: string }[] = await knex("note_folders").select("id");
+    return rows.map((f) => f.id);
+  };
 
   before(async () => {
     t = await buildTestApp();
@@ -52,7 +58,7 @@ describe("deleting a note folder deletes everything inside it", () => {
     const folders = await folderIds();
     for (const gone of [top, mid, leaf]) assert.ok(!folders.includes(gone));
     for (const kept of [sibling, theirs, theirsChild]) assert.ok(folders.includes(kept));
-    const root = (await knex("notes").whereNull("folder_id").select("id")) as { id: string }[];
+    const root: { id: string }[] = await knex("notes").whereNull("folder_id").select("id");
     assert.deepEqual(root.map((n) => n.id).sort(), [atRoot].sort());
     assert.equal((await knex("notes").where({ id: inSibling }).first()).folder_id, sibling);
   });

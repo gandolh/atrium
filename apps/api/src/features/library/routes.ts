@@ -46,8 +46,7 @@ function parseRange(header: string | undefined, size: number): RangeResult {
   if (!header) return null;
   const match = /^bytes=(\d*)-(\d*)$/.exec(header.trim());
   if (!match) return null;
-  const startRaw = match[1];
-  const endRaw = match[2];
+  const [, startRaw = "", endRaw = ""] = match;
   if (startRaw === "" && endRaw === "") return null;
 
   let start: number;

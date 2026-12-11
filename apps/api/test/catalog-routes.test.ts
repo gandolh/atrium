@@ -21,11 +21,11 @@ const calls: string[] = [];
 before(async () => {
   t = await buildTestApp();
   cookie = await t.signIn("reader");
-  globalThis.fetch = (async (input: string | URL | Request) => {
+  globalThis.fetch = async (input: string | URL | Request) => {
     const url = String(input instanceof Request ? input.url : input);
     calls.push(url);
     return routes[url]?.() ?? new Response("not found", { status: 404 });
-  }) as typeof fetch;
+  };
 });
 after(async () => {
   globalThis.fetch = realFetch;

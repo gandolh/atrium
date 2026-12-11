@@ -119,7 +119,9 @@ async function ensurePicks(op: Op): Promise<string[]> {
       let pool = all.filter((id) => !avoid.has(id) && !picks.includes(id));
       if (pool.length === 0) pool = all.filter((id) => !picks.includes(id));
       if (pool.length === 0) pool = all;
-      picks.push(pool[randomInt(pool.length)]);
+      const pick = pool[randomInt(pool.length)];
+      if (pick === undefined) throw new Error("the jukebox has no tracks to pick from");
+      picks.push(pick);
     }
   }
 
@@ -134,8 +136,8 @@ function playlistAfterCursor(op: Op, wrap: boolean): Track | null {
   if (tracks.length === 0) return null;
   const cursor = op.row.playlist_cursor_book_id;
   const index = cursor === null ? -1 : tracks.findIndex((track) => track.id === cursor);
-  if (index + 1 < tracks.length) return tracks[index + 1];
-  return wrap ? tracks[0] : null;
+  if (index + 1 < tracks.length) return tracks[index + 1] ?? null;
+  return wrap ? (tracks[0] ?? null) : null;
 }
 
 async function computeUpcoming(op: Op, count = UPCOMING_LENGTH): Promise<Track[]> {
@@ -161,7 +163,9 @@ async function computeUpcoming(op: Op, count = UPCOMING_LENGTH): Promise<Track[]
       if (op.row.repeat !== "all") break;
       index = 0;
     }
-    upcoming.push(tracks[index]);
+    const track = tracks[index];
+    if (track === undefined) break;
+    upcoming.push(track);
   }
   return upcoming;
 }
@@ -440,12 +444,14 @@ export async function addToQueue(guildId: string, request: QueueAddRequest, adde
   return withPlayer(guildId, async (op) => {
     if (!op.playlist.byId.has(request.bookId)) throw new JukeboxError(400, "NOT_A_TRACK");
     const entries = await listQueueRows(op.trx, op.row.guild_id);
+    const firstEntry = entries[0];
+    const lastEntry = entries.at(-1);
     const sortKey =
-      entries.length === 0
+      firstEntry === undefined || lastEntry === undefined
         ? 0
         : request.at === "next"
-          ? entries[0].sort_key - 1
-          : entries[entries.length - 1].sort_key + 1;
+          ? firstEntry.sort_key - 1
+          : lastEntry.sort_key + 1;
     await insertQueueRow(op.trx, {
       guild_id: op.row.guild_id,
       book_id: request.bookId,
@@ -475,6 +481,7 @@ export async function moveInQueue(guildId: string, entryId: number, toIndex: num
     const from = entries.findIndex((entry) => entry.id === entryId);
     if (from === -1) throw new JukeboxError(404, "ENTRY_NOT_FOUND");
     const [moved] = entries.splice(from, 1);
+    if (moved === undefined) throw new JukeboxError(404, "ENTRY_NOT_FOUND");
     entries.splice(Math.min(toIndex, entries.length), 0, moved);
     for (const [index, entry] of entries.entries()) {
       if (entry.sort_key !== index) await setQueueSortKey(op.trx, entry.id, index);
@@ -502,7 +509,7 @@ export async function deleteTrack(bookId: string, deleteRow: (trx: Knex.Transact
     if (rows.length > 0) {
       const full = await loadPlaylist(trx);
       const index = full.tracks.findIndex((track) => track.id === bookId);
-      const before = index > 0 ? full.tracks[index - 1].id : null;
+      const before = index > 0 ? (full.tracks[index - 1]?.id ?? null) : null;
       const tracks = full.tracks.filter((track) => track.id !== bookId);
       const playlist: Playlist = { tracks, byId: new Map(tracks.map((track) => [track.id, track])) };
 
@@ -666,7 +673,7 @@ export async function pollCommands(
   }
   await touchAllPlayers(knex, new Date().toISOString());
   return {
-    cursor: rows.length > 0 ? rows[rows.length - 1].id : after,
+    cursor: rows.at(-1)?.id ?? after,
     commands: rows.map(toCommand),
   };
 }

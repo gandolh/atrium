@@ -76,6 +76,7 @@ export function CoverCard({
   const tintClass = TINT_CLASS[kind];
   const formatLabel = book.format.toUpperCase();
   const discordPlayers = kind === "audio" ? (discord?.players ?? []) : [];
+  const soleDiscordPlayer = discordPlayers.length === 1 ? discordPlayers[0] : undefined;
 
   function addToDiscord(guildId: string, guildName: string) {
     discord
@@ -182,9 +183,9 @@ export function CoverCard({
             >
               {lookupDisabled ? "Download (requires connection)" : "Download"}
             </MenuItem>
-            {discordPlayers.length === 1 && (
+            {soleDiscordPlayer !== undefined && (
               <MenuItem
-                onClick={() => addToDiscord(discordPlayers[0].guildId, discordPlayers[0].guildName)}
+                onClick={() => addToDiscord(soleDiscordPlayer.guildId, soleDiscordPlayer.guildName)}
                 className="block w-full cursor-default px-3 py-2 text-left text-sm text-ink outline-none data-[highlighted]:bg-paper-low"
               >
                 Add to Discord queue

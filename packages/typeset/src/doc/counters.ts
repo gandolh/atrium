@@ -115,7 +115,7 @@ const ROMAN: readonly (readonly [number, string])[] = [
 ];
 
 export function alph(n: number): string {
-  return n >= 1 && n <= 26 ? LOWER_ALPHA[n - 1] : String(n);
+  return n >= 1 && n <= 26 ? (LOWER_ALPHA[n - 1] ?? String(n)) : String(n);
 }
 
 export function Alph(n: number): string {
@@ -139,7 +139,7 @@ export const ENUM_COUNTERS: readonly CounterName[] = ["enumi", "enumii", "enumii
 
 /** The counter for an `enumerate` at `depth` (1-based). Depth past 4 reuses the last. */
 export function enumCounter(depth: number): CounterName {
-  return ENUM_COUNTERS[Math.min(Math.max(depth, 1), ENUM_COUNTERS.length) - 1];
+  return ENUM_COUNTERS[Math.min(Math.max(depth, 1), ENUM_COUNTERS.length) - 1] ?? "enumiv";
 }
 
 /** `\theenumN` — the counter's own value, without the parent chain. */

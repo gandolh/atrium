@@ -22,7 +22,7 @@ export function ReaderToolbar({
     <div
       onFocusCapture={() => setFocusWithin(true)}
       onBlurCapture={(e) => {
-        if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setFocusWithin(false);
+        if (!e.currentTarget.contains(e.relatedTarget)) setFocusWithin(false);
       }}
       className={`pointer-events-none relative z-chrome w-full shrink-0 transition-opacity ease-paper motion-reduce:transition-none ${
         visible ? "opacity-100" : "opacity-0"

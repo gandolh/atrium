@@ -66,7 +66,7 @@ describe("library round trip", () => {
   it("lists it", async () => {
     const res = await t.app.inject({ method: "GET", url: "/library", headers: { cookie } });
     assert.equal(res.statusCode, 200);
-    const ids = (res.json() as { id: string }[]).map((b) => b.id);
+    const ids = res.json<{ id: string }[]>().map((b) => b.id);
     assert.ok(ids.includes(id));
   });
 

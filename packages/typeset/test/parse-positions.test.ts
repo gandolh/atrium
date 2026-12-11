@@ -6,7 +6,7 @@ import type { CommandNode, EnvironmentNode, LatexNode } from "../src/parse/index
 function find<T extends LatexNode>(nodes: LatexNode[], pred: (n: LatexNode) => n is T): T {
   const found = nodes.find(pred);
   assert.ok(found, "expected node not found");
-  return found as T;
+  return found;
 }
 
 function findDeep<T extends LatexNode>(nodes: LatexNode[], pred: (n: LatexNode) => n is T): T | undefined {
@@ -63,10 +63,10 @@ test("a command deep inside nested environments still gets its real line, not th
   const outer = root[0] as EnvironmentNode;
   const inner = findDeep(outer.body, (n): n is EnvironmentNode => n.type === "environment");
   assert.ok(inner, "the nested \\begin{itemize} is somewhere under the outer environment");
-  const innerItem = findDeep(inner!.body, (n): n is CommandNode => n.type === "command" && n.name === "item");
+  const innerItem = findDeep(inner.body, (n): n is CommandNode => n.type === "command" && n.name === "item");
   assert.ok(innerItem);
-  assert.equal(innerItem!.loc.start.line, 4);
-  assert.equal(innerItem!.loc.start.column, 1);
+  assert.equal(innerItem.loc.start.line, 4);
+  assert.equal(innerItem.loc.start.column, 1);
 });
 
 test("a CRLF line ending is whitespace, not a spurious paragraph break", () => {

@@ -47,10 +47,6 @@ export default [
     },
   },
   {
-    name: "atrium/no-unnecessary-type-assertion-off",
-    rules: { "@typescript-eslint/no-unnecessary-type-assertion": "off" },
-  },
-  {
     name: "atrium/react-compiler-rules-warn",
     files: ["apps/web/src/**/*.{ts,tsx}"],
     rules: {

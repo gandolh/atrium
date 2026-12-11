@@ -55,7 +55,7 @@ export async function fetchSource(url: string, options: SourceOptions = {}): Pro
 
 export function bodyOf(response: Response): AsyncIterable<Uint8Array> {
   if (response.body === null) throw new Error(`${response.url || "a source"} sent no body`);
-  return response.body as unknown as AsyncIterable<Uint8Array>;
+  return response.body;
 }
 
 export async function fromSources<T>(

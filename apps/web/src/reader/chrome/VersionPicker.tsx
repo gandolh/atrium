@@ -54,9 +54,10 @@ export function VersionPicker({ book }: { book: LibraryBook }) {
     if (!data || data.versions.length <= 1) return;
     if (loadedBookId !== book.id || loadedVersionId !== null) return;
     const defaultId = pickDefaultVersion(data);
+    if (defaultId === null) return;
     const keepLocation = data.currentVersionId !== null && defaultId === data.currentVersionId;
 
-    if (defaultId !== data.versions[0].id) {
+    if (defaultId !== data.versions[0]?.id) {
       void switchToVersion(defaultId, keepLocation);
       return;
     }
@@ -103,7 +104,7 @@ export function VersionPicker({ book }: { book: LibraryBook }) {
         const refreshed = await versionsQuery.refetch();
         if (refreshed.data) {
           const nextId = pickDefaultVersion(refreshed.data);
-          void switchToVersion(nextId, nextId === refreshed.data.currentVersionId);
+          if (nextId !== null) void switchToVersion(nextId, nextId === refreshed.data.currentVersionId);
         }
       }
     } catch (err) {
@@ -167,9 +168,9 @@ export function VersionPicker({ book }: { book: LibraryBook }) {
   );
 }
 
-function pickDefaultVersion(data: LibraryVersionsResult): string {
+function pickDefaultVersion(data: LibraryVersionsResult): string | null {
   const stillPresent = data.currentVersionId !== null && data.versions.some((v) => v.id === data.currentVersionId);
-  return stillPresent ? (data.currentVersionId as string) : data.versions[0].id;
+  return stillPresent ? data.currentVersionId : (data.versions[0]?.id ?? null);
 }
 
 function pageFromLocator(locator: string | null): number | null {

@@ -100,9 +100,9 @@ test("the ToC bolds section entries but not subsection or subsubsection entries,
   const two = toc.find((g) => g.text === "Two");
   const three = toc.find((g) => g.text === "Three");
   assert.ok(one && two && three, "all three ToC entries should be on the first page");
-  assert.match(one!.font.id, /bold/, "\\l@section is \\bfseries");
-  assert.doesNotMatch(two!.font.id, /bold/, "\\l@subsection goes through \\@dottedtocline, which is \\normalfont");
-  assert.doesNotMatch(three!.font.id, /bold/, "\\l@subsubsection is the same \\@dottedtocline, still \\normalfont");
+  assert.match(one.font.id, /bold/, "\\l@section is \\bfseries");
+  assert.doesNotMatch(two.font.id, /bold/, "\\l@subsection goes through \\@dottedtocline, which is \\normalfont");
+  assert.doesNotMatch(three.font.id, /bold/, "\\l@subsubsection is the same \\@dottedtocline, still \\normalfont");
 });
 
 test("the ToC draws dotted leaders for subsection and below, but none for section", () => {
@@ -125,10 +125,10 @@ test("\\paragraph runs its bold title into the very next paragraph's first line,
   const title = page.find((g) => g.text === "Intro");
   const body = page.find((g) => g.text === "Body");
   assert.ok(title && body, "both the title and the first body word should be on the page");
-  assert.equal(title!.y, body!.y, "the bold title and the body text should share one baseline");
-  assert.match(title!.font.id, /bold/);
-  assert.doesNotMatch(body!.font.id, /bold/);
-  assert.ok(title!.x < body!.x, "the title should sit to the left of the body text that runs into it");
+  assert.equal(title.y, body.y, "the bold title and the body text should share one baseline");
+  assert.match(title.font.id, /bold/);
+  assert.doesNotMatch(body.font.id, /bold/);
+  assert.ok(title.x < body.x, "the title should sit to the left of the body text that runs into it");
 });
 
 test("\\paragraph with nothing following it to run into falls back to its own line", () => {

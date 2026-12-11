@@ -4,7 +4,7 @@ import { kindForFormat } from "@ebook-reader/shared";
 import { knex } from "./knex.js";
 import type { BookRow, NewBookRow } from "./library-types.js";
 
-function selectBooks(db: Knex = knex): Knex.QueryBuilder {
+function selectBooks(db: Knex = knex): Knex.QueryBuilder<BookRow, BookRow[]> {
   return db({ b: "books" }).select(
     "b.*",
     db.raw("(SELECT c.id FROM books c WHERE c.converted_from = b.id) AS converted_to"),
@@ -18,22 +18,22 @@ export async function insertBook(row: NewBookRow): Promise<void> {
 }
 
 export async function getBook(id: string): Promise<BookRow | undefined> {
-  return (await selectBooks().where("b.id", id).first()) as BookRow | undefined;
+  return await selectBooks().where("b.id", id).first();
 }
 
 export async function listBooks(sort: LibrarySort): Promise<BookRow[]> {
   const query = selectBooks().whereRaw(NOT_CONVERTED);
   if (sort === "title") {
-    return (await query.orderByRaw("b.title COLLATE NOCASE ASC")) as BookRow[];
+    return await query.orderByRaw("b.title COLLATE NOCASE ASC");
   }
   if (sort === "author") {
-    return (await query.orderByRaw("b.author COLLATE NOCASE ASC, b.title COLLATE NOCASE ASC")) as BookRow[];
+    return await query.orderByRaw("b.author COLLATE NOCASE ASC, b.title COLLATE NOCASE ASC");
   }
-  return (await query.orderByRaw(`COALESCE(
+  return await query.orderByRaw(`COALESCE(
       (SELECT MAX(x.last_opened_at) FROM books x
         WHERE x.id = b.id OR x.converted_from = b.id),
       b.last_opened_at, b.created_at
-    ) DESC`)) as BookRow[];
+    ) DESC`);
 }
 
 export async function touchOpened(id: string, now: string): Promise<void> {
@@ -45,7 +45,7 @@ export async function deleteBook(id: string, db: Knex = knex): Promise<void> {
 }
 
 export async function listBooksNeedingMetadata(): Promise<BookRow[]> {
-  return (await selectBooks().whereNull("b.subjects")) as BookRow[];
+  return await selectBooks().whereNull("b.subjects");
 }
 
 export async function updateBookMetadata(
@@ -80,7 +80,7 @@ export async function updatePublishedBook(id: string, title: string, sizeBytes: 
 }
 
 export async function getConvertedBook(sourceBookId: string): Promise<BookRow | undefined> {
-  return (await selectBooks().where("b.converted_from", sourceBookId).first()) as BookRow | undefined;
+  return await selectBooks().where("b.converted_from", sourceBookId).first();
 }
 
 export async function getLinkedBook(row: BookRow): Promise<BookRow | undefined> {
@@ -137,6 +137,5 @@ export async function resetConvert(id: string): Promise<void> {
 }
 
 export async function getRunningConvert(): Promise<BookRow | undefined> {
-  return (await selectBooks().where("b.convert_status", "running").orderBy("b.convert_started_at", "asc").first()) as
-    BookRow | undefined;
+  return await selectBooks().where("b.convert_status", "running").orderBy("b.convert_started_at", "asc").first();
 }

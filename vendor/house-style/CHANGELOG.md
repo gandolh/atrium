@@ -4,6 +4,105 @@ house-style's versions, newest first. Each section is the upgrade note for a
 repo moving to that version: what changed, and what to fix before syncing it.
 Tags are `house-style-v<version>`.
 
+## 1.7.0 (2026-12-11)
+
+No rule, pin, `houseStyle()` default or `tsconfig.base.json` flag changed. A dependency's install script now runs only
+when the repo approves it. The house's `.npmrc` gains `strict-allow-scripts=true`, and a repo adds the same line to its
+own: npm 11.19.1 then fails `npm ci` with `ESTRICTALLOWSCRIPTS` on any dependency with an install script that the root
+`package.json`'s `allowScripts` doesn't name, and skips the scripts of those it names `false`. The repo's own scripts
+(`prepare`, `pretest`, a root `postinstall`) still run. On Linux, three of the estate's packages need their script:
+`better-sqlite3` up to 12.x, `node-pty` and `electron`. The library's corpus page `wiki/install-scripts-2026-12.md`
+has the count and the reasons.
+
+To move a repo from 1.6.0:
+
+1. `npm run house-style:sync -- house-style-v1.7.0`.
+2. Add `strict-allow-scripts=true` to the `.npmrc` beside each `package-lock.json`: npm reads it from the folder of
+   the nearest `package.json` only, so a subfolder project needs its own line.
+3. `npm ci --ignore-scripts`, then `npm install-scripts ls`: the packages with an install script.
+4. `npm install-scripts approve <name>` for each one that needs its script (the house-style skill's adoption reference
+   lists them), then `npm install-scripts deny --all`. Both write `allowScripts` in the root `package.json`.
+5. `npm ci`, then `npm run check`. Commit `.npmrc` and `package.json` together.
+
+An approval is pinned to the version (`better-sqlite3@12.11.1`), so a bump fails the next `npm ci` until it is
+reviewed: install the new version with `--ignore-scripts`, run `npm install-scripts approve <name>`, then `npm ci`.
+
+## 1.6.0 (2026-12-01)
+
+No rule, pin, `houseStyle()` default or `tsconfig.base.json` flag changed. The shipped files lose their comments under
+the house style's new rule 24 (no comments, from pstack's no-comments rule): `eslint.config.js` no longer carries each
+rule's reason (the skill's rule table does), and the checkers in `bin/` and the dependency-cruiser and Prettier configs
+lose their narration. A lowered rule or a tsconfig flag left off now gets a corpus todo instead of a dated comment.
+
+To move a repo from 1.5.0:
+
+1. `npm run house-style:sync -- house-style-v1.6.0`.
+2. `npm run check`. Nothing should change; the copy only loses comments.
+
+## 1.5.0 (2026-11-25)
+
+One new error, from the owner's report that picking Dark in one app turned the others dark. Apps served under a path of
+the shared domain share one `localStorage`, and seven of them kept the colour mode under the same bare key, `theme`,
+copied from the base-ui skill's `theme.md`: brief-board, Mercatus (comercial-website), Gazette, Lantern, ro-housing,
+Wicket and Solstice (3D-sandbox). Satchel and Ward are on their own hosts, so nothing collides there, but Satchel keeps
+the bare key and Ward may; the rule is one for every app, so both rename. No pin, `houseStyle()` default,
+`tsconfig.base.json` flag or preset rule changed.
+
+- **`check-base-ui` rule 14, as an error.** A bare `"theme"` storage key in source: `localStorage.getItem` or
+  `setItem` called with the literal `"theme"` (single, double or backtick quotes), or a constant whose name ends in
+  `KEY` set to it. The message is `rule 14: a bare "theme" storage key is shared by every app on the domain; use
+  "<app>.theme"`. Test files are skipped, as for the other rules.
+- **The legacy read passes.** The literal is allowed inside a function or constant whose name contains `legacy`
+  (`readLegacyTheme`, `LEGACY_THEME_KEY`, `LEGACY_KEY`), which is the one-time carry-over from the bare key. A read
+  through a constant (`getItem(LEGACY_KEY)`) never carries the literal. The check reads only code files (`.ts`, `.tsx`, `.js`,
+  `.jsx` and the module variants) under the web roots, so the boot script in `index.html` is not scanned.
+- **The base-ui skill's rule 14 and `references/theme.md`** now say the key is `<app>.theme`, with the carry-over in the
+  boot script and the store.
+
+To move a repo from 1.4.0:
+
+1. `npm run house-style:sync -- house-style-v1.5.0`.
+2. `npm run check:conventions`. A repo with a rule 14 error renames its key in the same change: `<app>.theme`, where
+   `<app>` is the app's path name on the shared domain (the app's name on its own host), with the carry-over from the
+   bare key shown in `skills/base-ui/references/theme.md`.
+3. A repo that keeps a bare key on purpose lists it as a `conventions.json` exception with its reason.
+
+An app does not need 1.5.0 to do its own rename: the rename passes the check on 1.4.0 and on 1.5.0. Syncing first only
+makes the error appear, so an unrenamed app that syncs first fails `check:conventions` until it renames.
+
+## 1.4.0 (2026-11-25)
+
+Ships the one-pass gate runner and the two cache flags that 24 repos already run from their own copies, so the next
+sync or adoption doesn't undo them. No pin, rule, `houseStyle()` default or `tsconfig.base.json` flag changed, so a
+sync adds no findings and `sync --check` has no base-flag change to miss.
+
+- **`bin/check.mjs`, the gate runner** (new). It runs the npm scripts it is given one after another, keeps going after
+  a failure, prints a line per step with its time, then the last 40 lines of each failure, and keeps the whole output
+  in `node_modules/.cache/check/last.log`, one block per step. Exit 0 when every step passed, 1 when one failed, 2
+  for an unknown or missing step name. Each step runs in its own process group, so a timeout or Ctrl-C stops the
+  whole step. Steps joined by `+` run side by side and the groups one after another (`typecheck+lint test`); a repo
+  that never writes `+` gets what the old per-repo copies did. It is imbatranimOS's variant, the superset of the
+  other 23 copies.
+- **Prettier's cache, in its own folder.** `format:check` is
+  `prettier --check . --cache --cache-location node_modules/.cache/prettier-check/.prettier-cache`. Prettier's
+  default cache dies on every save, because the formatter hook runs Prettier without `--cache`, which deletes it.
+- **dependency-cruiser's cache.** `depcruise <roots> --cache node_modules/.cache/dependency-cruiser` in
+  `check:conventions`. It invalidates when the files, arguments or filters change.
+- **The docs** (the skill's scripts table, `references/adoption.md` §3 and §7, this folder's README) now give
+  `check`, `format:check` and `check:conventions` as the repos run them, not as an `&&` chain and a bare
+  `prettier --check .`.
+
+To move a repo from 1.3.0:
+
+1. `npm run house-style:sync -- house-style-v1.4.0` (from the app's folder in a multi-project repo).
+2. Point `check` at the vendored runner with the repo's own step list, for example
+   `node vendor/house-style/bin/check.mjs typecheck lint format:check check:conventions test`.
+3. Delete the repo's own `scripts/check.mjs` (`tools/check.mjs` in imbatranim-apps).
+4. Add the two cache flags where they are missing, keeping the repo's own globs and roots: `--cache --cache-location
+   node_modules/.cache/prettier-check/.prettier-cache` on `prettier --check`, and
+   `--cache node_modules/.cache/dependency-cruiser` on `depcruise`.
+5. `npm run check`, and read `node_modules/.cache/check/last.log` if it fails.
+
 ## 1.3.0 (2026-11-13)
 
 The owner's `domain/` root (2026-11-13) and the findings of the server and UI
@@ -64,11 +163,12 @@ below names.
   `cache.get(key, fallback)`. A quoted string that isn't a path, and a class or
   token (NestJS's `app.get(ConfigService<Env, true>)`), are no route. The
   message names the expression: `GET routes.x.path declares no schema: …`.
-  **May fire:** wzd_auth's `api/src/oidc/interaction.ts:115, 182 and 197`,
-  three GET routes on `` `${INTERACTION_INTERNAL_PREFIX}/…` `` with no schema;
-  they hand the uid to `uidParams.safeParse` on purpose, so wzd_auth adds an
-  exception per route with the message's start as `match`, or declares
-  `params`. imbatranim-apps' WebSocket route was already excepted.
+  **May fire:** wzd_auth's `api/src/oidc/interaction.ts`, four GET routes on
+  `` `${INTERACTION_INTERNAL_PREFIX}/…` `` with no schema (`/:uid`,
+  `/:uid/continue`, `/:uid/client` and `/:uid/abort`; this note first said
+  three, and wzd_auth's sync on 2026-11-19 found the fourth); they hand the uid
+  to `uidParams.safeParse` on purpose, so wzd_auth adds an exception per route
+  with the message's start as `match`, or declares `params`. imbatranim-apps' WebSocket route was already excepted.
 - **`check-structure` rule 6, a helper given validated input** (atrium 04,
   wzd_auth 06). A `parse…` or `validate…` helper of the route's own given a
   property of the input (`parseRange(request.headers.range, size)`) is no
@@ -117,7 +217,7 @@ To move a repo from 1.2.0:
    multi-project repo), and commit the copy with steps 2 and 3, so no commit is
    red.
 2. `npm run check:conventions`, then answer each new finding the list above
-   names for the repo: wzd_auth's three interaction routes, imbatranim-apps'
+   names for the repo: wzd_auth's four interaction routes, imbatranim-apps'
    three `app.ts` imports.
 3. Delete what the list says the repo can: wzd_auth's own
    `app-through-feature-index`, atrium's `parseRange(` exception, an exception

@@ -1,14 +1,3 @@
-/**
- * The house dependency-cruiser preset: what knip and the compiler cannot see about
- * imports. A repo's own `.dependency-cruiser.cjs` extends it and names its tsconfig:
- *
- *   module.exports = {
- *     extends: "./vendor/house-style/.dependency-cruiser.cjs",
- *     options: { tsConfig: { fileName: "tsconfig.json" } },
- *   };
- *
- * Unused files and undeclared packages are knip's; this preset leaves them to it.
- */
 /** @type {import("dependency-cruiser").IConfiguration} */
 module.exports = {
   forbidden: [
@@ -65,11 +54,8 @@ module.exports = {
     },
   ],
   options: {
-    // Packages are leaves: their own imports are not the repo's structure.
     doNotFollow: { path: "(^|/)node_modules/" },
-    // Generated and vendored code is not the repo's structure either.
     exclude: { path: "(^|/)(vendor|dist|coverage)/" },
-    // A type-only import still couples two modules, so it counts.
     tsPreCompilationDeps: true,
     enhancedResolveOptions: {
       exportsFields: ["exports"],

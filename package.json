@@ -53,5 +53,13 @@
   },
   "engines": {
     "node": ">=24"
+  },
+  "allowScripts": {
+    "better-sqlite3@12.11.1": true,
+    "@swc/core": false,
+    "core-js": false,
+    "es5-ext": false,
+    "esbuild": false,
+    "protobufjs": false
   }
 }

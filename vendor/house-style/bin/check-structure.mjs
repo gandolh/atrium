@@ -1,37 +1,4 @@
 #!/usr/bin/env node
-/**
- * check-structure: the code-structure rules a script can see, numbered as the
- * code-structure skill numbers them.
- *
- *   node vendor/house-style/bin/check-structure.mjs [--warn-only] [repo-root]
- *
- * It reads the server, web and shared roots from the repo's conventions.json (see
- * the house-style README; without one it says so and checks the default roots):
- *
- *   rule 1   listen( in a server root anywhere but server.ts (tests excepted: a
- *            fake upstream or a real-socket test isn't the app's entry)
- *   rule 2   a server root whose app.ts exports no buildApp, or that has no app.ts
- *   rule 3   process.env outside the config.ts at the top of a server or shared root
- *            (or the files conventions.json's "env" names), and any read of NODE_ENV,
- *            in server and shared roots (tests excepted). A string that only
- *            mentions NODE_ENV is not a read; one that is the name alone is
- *   rule 5   a feature reached past its index, from another feature or from app.ts:
- *            house-style's .dependency-cruiser.cjs (feature-through-index,
- *            app-through-feature-index), not this script
- *   rule 6   request input parsed by hand (schema.parse(request.body), a parse
- *            helper given the whole request.query), and a route registered with
- *            no schema, its path a literal or, on a Fastify-looking receiver,
- *            computed; a heuristic, tests excepted
- *   rule 7   domain/ importing a feature, and Fastify imported under lib/: the
- *            dependency-cruiser preset (domain-not-to-features, lib-without-fastify),
- *            not this script. Code under domain/ is otherwise server code like any other
- *   rule 11  a file over 400 lines, in any root, test files aside (a warning)
- *
- * Each finding prints as `file:line rule-N severity: message`. Warnings never fail
- * the run; an error exits 1, and --warn-only shows errors as warnings. A finding a
- * conventions.json exception covers is dropped. Exit 2 is a usage error or a
- * malformed conventions.json. Zero dependencies: plain Node (>= 22).
- */
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import {
@@ -53,7 +20,6 @@ import {
 const NAME = "check-structure";
 const USAGE = "usage: node vendor/house-style/bin/check-structure.mjs [--warn-only] [repo-root]";
 const RULES = [1, 2, 3, 6, 11];
-/** Past this many lines a file is split by sub-domain before it grows (rule 11). */
 const MAX_LINES = 400;
 
 const ENTRY = /(?:^|\/)server\.[cm]?[jt]s$/;
@@ -124,15 +90,13 @@ function main() {
   return report.finish();
 }
 
-// ── rule 1: only server.ts listens ───────────────────────────────────────────
-
 function checkListen(file, { bare }, lineOf, report) {
   if (ENTRY.test(file)) return;
   for (const match of bare.matchAll(/(?<![\w$])listen\s*\(/g)) {
     const before = bare.slice(Math.max(0, match.index - 20), match.index);
-    if (/\bfunction\s*$|\basync\s*$/.test(before)) continue; // a definition, not a call
+    if (/\bfunction\s*$|\basync\s*$/.test(before)) continue;
     const close = closingBracket(bare, match.index + match[0].length - 1);
-    if (close !== -1 && /^\s*(?:\{|:)/.test(bare.slice(close, close + 40))) continue; // a method or a signature
+    if (close !== -1 && /^\s*(?:\{|:)/.test(bare.slice(close, close + 40))) continue;
     report.add({
       file,
       line: lineOf(match.index),
@@ -142,8 +106,6 @@ function checkListen(file, { bare }, lineOf, report) {
     });
   }
 }
-
-// ── rule 2: app.ts exports buildApp ──────────────────────────────────────────
 
 function checkBuildApp(file, { bare }, report) {
   const exported =
@@ -160,14 +122,6 @@ function checkBuildApp(file, { bare }, report) {
   }
 }
 
-// ── rule 3: config.ts reads the environment ──────────────────────────────────
-
-/**
- * Which files may read process.env, and the name the message gives them: by default the
- * config.ts at the top of each server or shared root (one reader per root; a config.ts
- * further down is a finding of its own), or exactly the globs of conventions.json's "env",
- * which replace it (as ESLint's `env` option replaces its default).
- */
 function envReaderTest(env, roots) {
   if (env === null) {
     const rootOf = (file) => roots.find((root) => root === "." || file.startsWith(`${root}/`)) ?? null;
@@ -176,7 +130,6 @@ function envReaderTest(env, roots) {
     return {
       test: atTop,
       name: "config.ts",
-      // A config.ts below the root reads the environment past the one reader.
       below: (file) => {
         const root = CONFIG.test(file) ? rootOf(file) : null;
         return root === null ? null : root === "." ? "config.ts" : `${root}/config.ts`;
@@ -193,9 +146,6 @@ function envReaderTest(env, roots) {
 
 function checkEnvironment(file, { code, bare }, lineOf, envReader, report) {
   const byLine = new Map();
-  // NODE_ENV as a name in code, or a string that is the name alone (process.env["NODE_ENV"],
-  // env("NODE_ENV")); a message that mentions it, quoted or not, is not a read. A string's own
-  // quotes survive in `bare` and its contents don't, so quotes still there are the delimiters.
   const named = [...code.matchAll(/(["'`])NODE_ENV\1/g)].filter(
     (match) => bare[match.index] === match[1] && bare[match.index + match[0].length - 1] === match[1],
   );
@@ -218,19 +168,12 @@ function checkEnvironment(file, { code, bare }, lineOf, envReader, report) {
   for (const [line, message] of byLine) report.add({ file, line, rule: 3, message });
 }
 
-// ── rule 6: schemas on the route, not parsing in the handler ─────────────────
-
 const REQUEST_INPUT = /\b(?:request|req)\s*\.\s*(?:body|query|params|headers)\b/g;
 const METHODS = "get|post|put|patch|delete|head|options|all";
-/** A schema's own parse, or a bare parse, safeParse or validate: any request input given to it is parsed by hand. */
 const SCHEMA_CALL = /^(?:(?:safe)?[Pp]arse|[Vv]alidate)(?:Async)?$/;
-/** The names a Fastify instance usually goes by, for a route whose path isn't a literal. */
 const ROUTE_RECEIVERS = ["app", "fastify", "instance", "server", "scope", "router"];
 
 function checkSchemas(file, { code, bare }, lineOf, report) {
-  // Parsing request input by hand: schema.parse(request.body), parse(schema, request.query, reply).
-  // A helper of the route's own (parseRange, validateRedirect) given a property of validated
-  // input, request.headers.range, is not; given the whole request.body, it is.
   for (const match of bare.matchAll(/(?<![\w$])(?:([\w$]+)\s*\.\s*)?((?:safe)?[Pp]arse\w*|[Vv]alidate\w*)\s*\(/g)) {
     const [, owner, callee] = match;
     if (owner === "JSON" || /^parse(?:Int|Float)$/.test(callee)) continue;
@@ -251,7 +194,6 @@ function checkSchemas(file, { code, bare }, lineOf, report) {
     });
   }
 
-  // A route registered with no schema: app.get("/x", handler), or app.route({ … }) without one.
   const shorthand = new RegExp(`(?<![\\w$])([A-Za-z_$][\\w$]*)\\s*\\.\\s*(${METHODS})\\s*(?=[<(])`, "g");
   const calls = [];
   for (const match of bare.matchAll(shorthand)) {
@@ -264,8 +206,6 @@ function checkSchemas(file, { code, bare }, lineOf, report) {
     const literal = /^\(\s*(["'`])([/*][^"'`]*)\1/.exec(code.slice(open, open + 300));
     calls.push({ match, open, path: literal ? literal[2] : null });
   }
-  // A computed path is read only on a receiver that looks like Fastify: one of the usual names,
-  // or one this file registers a literal route on. cache.get(key, fallback) is not a route.
   const receivers = new Set([...ROUTE_RECEIVERS, ...calls.filter((c) => c.path !== null).map((c) => c.match[1])]);
   for (const { match, open, path: literalPath } of calls) {
     if (literalPath === null && !receivers.has(match[1])) continue;
@@ -276,14 +216,11 @@ function checkSchemas(file, { code, bare }, lineOf, report) {
     let path = literalPath;
     if (path === null) {
       const first = code.slice(...args[0]).trim();
-      // A string that isn't a path (a header name, a key) is no route; a template with `${` is computed.
       if (/^["']/.test(first) || (first.startsWith("`") && !first.includes("${"))) continue;
-      // A class or a token, as NestJS resolves a provider with app.get(ConfigService<Env, true>), is no path.
       if (/^[A-Z][a-z0-9][\w$]*\s*(?:<|$)/.test(first)) continue;
       path = first.replace(/\s+/g, " ");
       if (path.length > 60) path = `${path.slice(0, 57)}...`;
     }
-    // app.get(path, handler), app.get(path, options, handler), or app.get(path, { ..., handler }).
     const options = bare.slice(...args[1]).trim();
     if (args.length >= 3 && !options.startsWith("{")) continue;
     if (options.startsWith("{") && hasSchemaKey(options)) continue;
@@ -311,7 +248,6 @@ function checkSchemas(file, { code, bare }, lineOf, report) {
   }
 }
 
-/** Whether an options object (masked text) names a schema at its top level. */
 function hasSchemaKey(object) {
   let depth = 0;
   let top = "";
@@ -324,7 +260,6 @@ function hasSchemaKey(object) {
   return /(?:^|[,\s])schema\s*(?::|,|$)|\.\.\./.test(top.trim());
 }
 
-/** The offset after the `>` that closes type arguments opened at `open`. */
 function skipTypeArguments(bare, open) {
   let depth = 0;
   for (let i = open; i < bare.length; i++) {

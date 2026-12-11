@@ -1,49 +1,26 @@
-/**
- * The half the two convention checkers share: reading and validating the repo's
- * conventions.json, finding the roots, walking them, masking comments and strings
- * out of source text, and reporting findings as `file:line rule-N severity: message`.
- *
- * It is not run on its own; check-base-ui.mjs and check-structure.mjs import it.
- * conventions.schema.json describes the same file for editors, and a test keeps the
- * two in step. Zero dependencies: plain Node (>= 22).
- */
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative, resolve, sep } from "node:path";
 
-/** Where a repo may keep its conventions.json, from its root, in the order they are looked for. */
 export const CONVENTIONS_SPOTS = ["conventions.json", "scripts/conventions.json", "tools/conventions.json"];
 
-/** The roots a repo gets when it has no conventions.json, or leaves a key out. A default root that doesn't exist is skipped. */
 export const DEFAULT_ROOTS = { web: ["web/src"], server: ["server/src"], shared: ["shared/src"] };
 
-/** The folders, under each web root, where Base UI may be imported (base-ui rule 3). */
 export const DEFAULT_UI = ["**/components/ui", "**/features/*/ui"];
 
-/** The one stylesheet, from each web root (base-ui rule 5). */
 export const DEFAULT_STYLESHEET = "styles/index.css";
 
-/** The checks an exception can name, with their highest rule number. house-style's are records for review only. */
 export const CHECKS = { "base-ui": 17, structure: 11, "house-style": 25 };
 
 export const TOP_LEVEL_KEYS = ["$schema", "web", "server", "shared", "ui", "stylesheet", "env", "exceptions"];
 export const EXCEPTION_KEYS = ["check", "rule", "path", "match", "reason"];
 
-/** Folders never walked: dependencies, builds, generated and vendored code, and dot-folders. */
 const SKIPPED_DIRS = new Set(["node_modules", "dist", "build", "coverage", "vendor", "out"]);
 
-/** Source files the checkers read; `.d.ts` files are declarations, not code, and are skipped. */
 export const CODE_FILE = /\.(ts|tsx|mts|cts|js|jsx|mjs|cjs)$/;
 const DECLARATION_FILE = /\.d\.[cm]?ts$/;
 
-/** A malformed conventions.json, a root that isn't there, or a bad flag: the run can't check anything. */
 export class ConfigError extends Error {}
 
-// ── the command line ─────────────────────────────────────────────────────────
-
-/**
- * Reads `[--warn-only] [--version <v>] [repo-root]`; `takesVersion` says whether
- * `--version` is one of this checker's flags.
- */
 export function parseArgs(argv, { usage, takesVersion = false, defaultVersion }) {
   const out = { warnOnly: false, version: defaultVersion, repo: process.cwd() };
   const positional = [];
@@ -71,12 +48,6 @@ export function parseArgs(argv, { usage, takesVersion = false, defaultVersion })
   return out;
 }
 
-// ── conventions.json ─────────────────────────────────────────────────────────
-
-/**
- * The repo's conventions, with every root resolved to the folders it names.
- * Throws ConfigError when the file is malformed or names a root that isn't there.
- */
 export function loadConventions(repo) {
   const found = CONVENTIONS_SPOTS.filter((spot) => existsSync(join(repo, spot)));
   if (found.length > 1) {
@@ -131,16 +102,11 @@ export function loadConventions(repo) {
     rootSource,
     ui: (data.ui ?? DEFAULT_UI).map(clean),
     stylesheet: clean(data.stylesheet ?? DEFAULT_STYLESHEET),
-    // The env readers, as globs from the repo root; null keeps the default, any config.ts or config.js.
     env: data.env === undefined ? null : data.env.map(clean),
     exceptions,
   };
 }
 
-/**
- * Every way the parsed file differs from the format, as `:line problem` strings
- * (the line when it is an exception's). The schema says the same for editors.
- */
 export function validateConventions(data, exceptionLines = []) {
   const problems = [];
   const at = (line, text) => problems.push(`${line ? `:${line}` : ""}: ${text}`);
@@ -218,7 +184,6 @@ export function validateConventions(data, exceptionLines = []) {
   return problems;
 }
 
-/** What is wrong with a path from conventions.json, or null. */
 function pathProblem(value, { globs }) {
   if (typeof value !== "string" || value.trim() === "") return "is a path from the repo root";
   if (value.startsWith("/") || /^[A-Za-z]:/.test(value) || value.includes("\\"))
@@ -231,12 +196,10 @@ function pathProblem(value, { globs }) {
   return null;
 }
 
-/** "./web/src/" and "web/src" are the same root. */
 function clean(path) {
   return path.replace(/^(\.\/)+/, "").replace(/\/+$/, "") || ".";
 }
 
-/** The 1-based line where each element of the top-level "exceptions" array starts, from the raw text. */
 function exceptionStartLines(text) {
   const lines = [];
   let depth = 0;
@@ -260,15 +223,12 @@ function exceptionStartLines(text) {
       depth--;
       if (depth === 1) inExceptions = false;
     } else if (inExceptions && depth === 2 && !/[\s,]/.test(c)) {
-      // A scalar where an exception object belongs still gets its line.
       lines.push(line);
       while (i + 1 < text.length && !/[\s,\]]/.test(text[i + 1])) i++;
     }
   }
   return lines;
 }
-
-// ── roots and walking ────────────────────────────────────────────────────────
 
 function isDir(path) {
   try {
@@ -278,7 +238,6 @@ function isDir(path) {
   }
 }
 
-/** The folders a root names; `*` matches within one folder name. */
 function expandRoot(repo, pattern) {
   const segments = pattern === "." ? [] : pattern.split("/");
   let current = [""];
@@ -307,7 +266,6 @@ function expandRoot(repo, pattern) {
   return current.map((dir) => dir || ".");
 }
 
-/** Every file under a root, as repo-relative paths with forward slashes, sorted. */
 export function walk(repo, root) {
   const out = [];
   const visit = (dir) => {
@@ -331,7 +289,6 @@ export function walk(repo, root) {
   return out.sort();
 }
 
-/** Code files under the roots, once each, without declaration files. */
 export function codeFiles(repo, roots) {
   const files = new Set();
   for (const root of roots) {
@@ -340,14 +297,8 @@ export function codeFiles(repo, roots) {
   return [...files].sort();
 }
 
-/** The folders whose files are tests or helpers only tests load. */
 export const TEST_FOLDERS = ["test", "tests", "__tests__", "testing", "e2e"];
 
-/**
- * A test, or a helper only tests load: `*.test.*`, `*.spec.*`, jest's `*-spec.*` (NestJS's
- * `app.e2e-spec.ts`), or a file in a test folder. house-style's ESLint config gives the same
- * files its test relaxations, and a test keeps the two in step.
- */
 export function isTestFile(file) {
   const parts = file.split("/");
   const name = parts.at(-1) ?? "";
@@ -355,12 +306,10 @@ export function isTestFile(file) {
   return parts.slice(0, -1).some((part) => TEST_FOLDERS.includes(part));
 }
 
-/** The path inside the root, for root-relative rules. */
 export function insideRoot(root, file) {
   return root === "." ? file : file.slice(root.length + 1);
 }
 
-/** A glob from conventions.json as a regex: `*` within a folder name, `**` any depth, and a plain path also matches what is under it. */
 export function globRegex(glob) {
   let source = "";
   for (let i = 0; i < glob.length; i++) {
@@ -379,8 +328,6 @@ export function globRegex(glob) {
 function escapeRegex(text) {
   return text.replace(/[.+^${}()|[\]\\*?]/g, "\\$&");
 }
-
-// ── source text ──────────────────────────────────────────────────────────────
 
 const REGEX_AFTER = new Set([
   "(",
@@ -420,26 +367,19 @@ const REGEX_AFTER_WORDS = new Set([
   "await",
 ]);
 
-/**
- * The source with comments blanked (`code`), and with string, template and regex
- * contents blanked too (`bare`). Both keep every offset and newline, so a match in
- * either is a match at the same line of the file.
- */
 export function maskSource(text) {
-  // UTF-16 units, so offsets agree with the string's own indexes.
   const code = text.split("");
   const bare = text.split("");
   const n = text.length;
   const blank = (arrays, from, to) => {
     for (const array of arrays) for (let k = from; k < to; k++) if (text[k] !== "\n") array[k] = " ";
   };
-  const templates = []; // the brace depth at which each open `${` began
+  const templates = [];
   let depth = 0;
-  let prev = ""; // the last significant character outside comments
-  let word = ""; // the last identifier or keyword
+  let prev = "";
+  let word = "";
   let i = 0;
 
-  /** Scans template text from `start` up to its end or a `${`, and returns where code resumes. */
   const template = (start) => {
     let j = start;
     while (j < n) {
@@ -472,7 +412,6 @@ export function maskSource(text) {
       blank([code, bare], i, stop);
       i = stop;
     } else if (c === '"' || c === "'") {
-      // A quoted string ends at its quote, or (JSX text such as "don't") at the line's end.
       let j = i + 1;
       while (j < n && text[j] !== c && text[j] !== "\n") j += text[j] === "\\" ? 2 : 1;
       blank([bare], i + 1, Math.min(j, n));
@@ -484,7 +423,6 @@ export function maskSource(text) {
       prev = "`";
       word = "";
     } else if (c === "/" && text[i - 1] !== "<" && (REGEX_AFTER.has(prev) || REGEX_AFTER_WORDS.has(word))) {
-      // A regex literal, if it closes on this line; otherwise a plain slash.
       let j = i + 1;
       let inClass = false;
       while (j < n && text[j] !== "\n") {
@@ -533,7 +471,6 @@ export function maskSource(text) {
   return { code: code.join(""), bare: bare.join("") };
 }
 
-/** Maps an offset in a file's text to its 1-based line. */
 export function lineIndex(text) {
   const starts = [0];
   for (let i = 0; i < text.length; i++) if (text[i] === "\n") starts.push(i + 1);
@@ -549,7 +486,6 @@ export function lineIndex(text) {
   };
 }
 
-/** The offset just past the bracket that closes the one at `open`, in masked text, or -1. */
 export function closingBracket(text, open) {
   const pairs = { "(": ")", "{": "}", "[": "]" };
   const stack = [];
@@ -564,7 +500,6 @@ export function closingBracket(text, open) {
   return -1;
 }
 
-/** The top-level arguments between the brackets at `open` and `close - 1`, as [start, end) ranges. */
 export function splitArguments(text, open, close) {
   const ranges = [];
   let depth = 0;
@@ -582,13 +517,6 @@ export function splitArguments(text, open, close) {
   return ranges;
 }
 
-// ── the report ───────────────────────────────────────────────────────────────
-
-/**
- * Collects findings, drops the ones an exception covers, and prints the rest as
- * `file:line rule-N severity: message`, then a summary. An exception whose path
- * names nothing in the repo is a warning of its own.
- */
 export function createReport({ name, check, repo, conventions, warnOnly }) {
   const findings = [];
   const lines = new Map();
@@ -624,11 +552,7 @@ export function createReport({ name, check, repo, conventions, warnOnly }) {
       findings.push({ key, file, line, rule, severity, message });
     },
 
-    /** Prints everything and returns the exit code: 1 when an error is left, else 0. */
     finish() {
-      // An exception may record a case this checker can't see (an inline style, a test
-      // helper's name), so one that covered no finding is fine; one whose path names
-      // nothing in the repo is stale or a typo.
       let files = null;
       for (const entry of exceptions) {
         if (entry.used > 0) continue;
@@ -676,7 +600,6 @@ export function createReport({ name, check, repo, conventions, warnOnly }) {
   };
 }
 
-/** Says where the roots came from, before the findings. */
 export function describeRoots(name, conventions, kinds) {
   const where = conventions.file ?? null;
   if (where === null) {
@@ -692,7 +615,6 @@ export function describeRoots(name, conventions, kinds) {
   console.log(`${name}: ${parts.join("; ")}${where ? `, from ${where}` : ""}`);
 }
 
-/** Runs a checker's main and turns its outcome into the exit code: 2 for a usage or conventions.json error. */
 export function run(name, main) {
   try {
     process.exitCode = main();

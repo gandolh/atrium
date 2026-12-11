@@ -1,26 +1,4 @@
 #!/usr/bin/env node
-/**
- * house-style:sync: copies house-style into this repo's vendor/house-style/.
- *
- *   npm run house-style:sync -- <ref>           copy house-style at <ref>
- *   npm run house-style:sync -- <ref> --check   compare only, write nothing
- *   npm run house-style:sync -- --check         compare against the commit in the header
- *
- * It copies into the folder of the nearest package.json at or above the working
- * directory, without going above the git toplevel (so an app in a subfolder of a
- * multi-project repo takes the copy in its own folder), and the first sync can run
- * the library checkout's copy of this script before vendor/house-style/ exists. <ref> is a tag
- * (`house-style-v1.0.0`) or a commit of the checkout named CHECKOUT, which is
- * looked up in the projects folder (PROJECTS_DIR, else ~/projects), directly or
- * one group folder down. Only that checkout's git objects are read, never its
- * working tree, so the copy is exactly what the commit holds.
- *
- * The files that ship are the `files` list of house-style's package.json at
- * <ref>, plus that package.json. The copy's README.md is a generated header.
- * Exit codes: 0 done or matching, 1 a difference or an error, 2 a usage error.
- *
- * Zero dependencies: plain Node (>= 22.6) and git.
- */
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import {
@@ -38,18 +16,12 @@ import { homedir, tmpdir } from "node:os";
 import { dirname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
-/** The checkout that holds house-style, found by name in the projects folder. */
 const CHECKOUT = "my-personal-skills";
-/** The folder of that checkout that is house-style. */
 const SUBTREE = "house-style";
-/** Where the copy lives in the repo being synced, from its root. */
 const VENDOR_DIR = "vendor/house-style";
-/** The generated header, which takes the place of house-style's own README. */
 const HEADER = "README.md";
-/** Set in the hand-over run, so a sync never hands over twice. */
 const HANDOVER_ENV = "HOUSE_STYLE_SYNC_HANDOVER";
 
-/** What each shipped file is, for the header's table. */
 const DESCRIPTIONS = {
   "package.json": 'house-style\'s version, its pinned dependencies, and `"type": "module"` for the configs',
   "eslint.config.js": "`houseStyle(options)`, the ESLint flat config as a function of the repo's folders",
@@ -57,6 +29,8 @@ const DESCRIPTIONS = {
   "tsconfig.base.json": "The compiler flags every package's tsconfig extends",
   "knip.json": "The knip preset: unused files and dependencies are errors, unused exports warnings",
   ".dependency-cruiser.cjs": "The dependency-cruiser preset: cycles, unresolvable imports, feature boundaries",
+  "bin/check.mjs":
+    "The one-pass gate runner: each repo's `check` script calls it (`node vendor/house-style/bin/check.mjs <steps>`)",
   "bin/sync.mjs": "This sync (`npm run house-style:sync`)",
   "bin/check-base-ui.mjs": "The Base UI and Tailwind checker, run by `check:conventions`",
   "bin/check-structure.mjs": "The code-structure checker, run by `check:conventions`",
@@ -96,8 +70,6 @@ function main() {
     throw new Error(`this is the ${CHECKOUT} checkout itself: run the sync from the repo that takes the copy`);
   const commit = resolveCommit(checkout, ref);
 
-  // The version being installed writes its own copy and header, so a newer header
-  // format never shows up as a difference against an older sync script.
   const ownScript = readFileSync(fileURLToPath(import.meta.url));
   const targetScript = readBlob(checkout, `${commit}:${SUBTREE}/bin/sync.mjs`);
   if (!ownScript.equals(targetScript) && process.env[HANDOVER_ENV] !== "1") {
@@ -130,16 +102,6 @@ function main() {
   return 0;
 }
 
-// ── the repo and the checkout ────────────────────────────────────────────────
-
-/**
- * The project taking the copy: the folder of the nearest package.json at or above
- * the working directory, without going above the git toplevel. A repo with its
- * package.json at the root gets the copy at its root; an app in a subfolder of a
- * multi-project repo gets it in that folder. With no package.json on the way (the
- * first sync of a bare repo) it is the git toplevel, and outside git it is the
- * nearest package.json at any height.
- */
 function findRepoRoot(cwd) {
   const run = spawnSync("git", ["rev-parse", "--show-toplevel"], { cwd, encoding: "utf8" });
   const top = run.status === 0 && run.stdout.trim() !== "" ? resolve(run.stdout.trim()) : null;
@@ -151,14 +113,12 @@ function findRepoRoot(cwd) {
   throw new Error("no git work tree and no package.json up from the working directory: run the sync inside the repo");
 }
 
-/** The folder holding the project checkouts: PROJECTS_DIR, else ~/projects. */
 function projectsDir() {
   const raw = process.env.PROJECTS_DIR?.trim() || "~/projects";
   if (raw === "~") return homedir();
   return resolve(raw.startsWith("~/") ? join(homedir(), raw.slice(2)) : raw);
 }
 
-/** The one CHECKOUT at <projects>/<name> or <projects>/<group>/<name>. */
 function findCheckout() {
   const root = projectsDir();
   const spots = [join(root, CHECKOUT)];
@@ -182,8 +142,6 @@ function findCheckout() {
   }
   return found[0];
 }
-
-// ── git, objects only ────────────────────────────────────────────────────────
 
 function git(checkout, args) {
   const run = spawnSync("git", ["-C", checkout, ...args], {
@@ -216,7 +174,6 @@ function readBlob(checkout, spec) {
   }
 }
 
-/** The id git gives these bytes as a blob (what `git hash-object` prints). */
 function blobId(bytes, idLength) {
   return createHash(idLength === 64 ? "sha256" : "sha1")
     .update(`blob ${bytes.length}\0`)
@@ -224,10 +181,6 @@ function blobId(bytes, idLength) {
     .digest("hex");
 }
 
-/**
- * The shipped files at the commit, keyed by their path inside house-style: the
- * `files` list of house-style's package.json, plus that package.json.
- */
 function readShipped(checkout, commit) {
   const pkgBytes = readBlob(checkout, `${commit}:${SUBTREE}/package.json`);
   const pkg = JSON.parse(pkgBytes.toString("utf8"));
@@ -268,8 +221,6 @@ function readShipped(checkout, commit) {
   return new Map([...files.entries()].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)));
 }
 
-// ── the header ───────────────────────────────────────────────────────────────
-
 function formatHeader({ version, commit, paths }) {
   return [
     `# house-style ${version} (vendored)`,
@@ -294,15 +245,12 @@ function formatHeader({ version, commit, paths }) {
   ].join("\n");
 }
 
-/** The commit the header names, or null when there is no header or no commit in it. */
 function headerCommit(vendor) {
   const path = join(vendor, HEADER);
   if (!existsSync(path)) return null;
   const match = /^- \*\*Commit:\*\* `([0-9a-f]{40}(?:[0-9a-f]{24})?)`$/m.exec(readFileSync(path, "utf8"));
   return match ? match[1] : null;
 }
-
-// ── the copy ─────────────────────────────────────────────────────────────────
 
 function listFiles(dir) {
   if (!existsSync(dir)) return [];
@@ -318,7 +266,6 @@ function listFiles(dir) {
   return out.sort();
 }
 
-/** Every way the copy on disk differs from the commit. */
 function compare(vendor, files, header, ref) {
   const differences = [];
   for (const path of listFiles(vendor)) {
@@ -335,7 +282,6 @@ function compare(vendor, files, header, ref) {
   return differences;
 }
 
-/** A clean replace, so files the commit dropped disappear, then a read-back by hash. */
 function write(vendor, files, header) {
   rmSync(vendor, { recursive: true, force: true });
   for (const [path, file] of files) {
@@ -355,7 +301,6 @@ function write(vendor, files, header) {
   }
 }
 
-/** Runs the sync script of the target commit in this process's place. */
 function handOver(script, args) {
   const dir = mkdtempSync(join(tmpdir(), "house-style-sync-"));
   try {
@@ -372,14 +317,8 @@ function handOver(script, args) {
   }
 }
 
-// ── the pins ─────────────────────────────────────────────────────────────────
-
 const SKIPPED_DIRS = new Set(["node_modules", "vendor", "dist", "coverage"]);
 
-/**
- * The repo's package.json files: the root, each npm workspace, and (in a repo
- * without workspaces) each first-level folder that holds its own npm project.
- */
 function manifests(repo) {
   const rootPath = join(repo, "package.json");
   const root = existsSync(rootPath) ? JSON.parse(readFileSync(rootPath, "utf8")) : {};
@@ -403,7 +342,6 @@ function manifests(repo) {
   return out;
 }
 
-/** The folders a workspace pattern names; `*` matches within one segment, `**` any depth. */
 function expand(repo, segments, prefix = "") {
   if (segments.length === 0) return [prefix];
   const [head, ...rest] = segments;
@@ -429,10 +367,6 @@ function expand(repo, segments, prefix = "") {
   return names.filter((name) => pattern.test(name)).flatMap((name) => expand(repo, rest, join2(name)));
 }
 
-/**
- * Reports, without changing anything or the exit code, where the repo's pins
- * differ from the exact versions house-style lists (its peerDependencies).
- */
 function reportPins(repo, pkg) {
   const wanted = Object.entries(pkg.peerDependencies ?? {});
   if (wanted.length === 0) return;

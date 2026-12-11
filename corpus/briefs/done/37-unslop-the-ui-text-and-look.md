@@ -64,3 +64,18 @@ All settled, none open.
 ## Owner steps
 
 - `node cli.ts atrium all` from the vps-deploy checkout: the API text changed as well as the web client.
+
+## Outcome (2026-12-11)
+
+Built as written. Every unpromoted word row of the todo changed (including the three `convert.service.ts` messages and
+the manifest description), and the look rows: the playlist row's stripe, the dropzone's icon tile (both places; the
+glyph is now `h-8 w-8`), the skeleton pulses of the library, Notes, LaTeX, Discover and Jukebox blocks, and the plus in
+"Add songs" is now `PlusIcon`. The five owner calls took the page's recommendation (keep). Left alone: pulses on text
+status lines and the reader's skeletons (not in the todo). Shots in the run folder, before and after, at 1280x800 light
+and 390x844 dark (the theme forced with `data-theme`): the empty library has the bare accent glyph, "Add to library",
+a "Browse catalogs" button and a comma in the sentence above; the loading blocks look the same as a still (a pulse is
+not visible in a still); the Jukebox playlist's two rows keep their dividers and the button shows the plus icon beside
+"Add songs". The current-track row was not shown (no Discord player in the scratch setup).
+
+One commit for words and look, not two (the files overlap). `npm run check` exits 0 (typecheck, lint, format, conventions, test).
+Ready for deploy: `node cli.ts atrium all`.

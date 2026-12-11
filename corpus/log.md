@@ -3191,3 +3191,10 @@ budget, and it came back only at about 5 s after switching off, in one of two ru
 owner's phone test. See
 [briefs/done/36-handwriting-turns-into-text-when-its-toolbar-switch-is-on.md](briefs/done/36-handwriting-turns-into-text-when-its-toolbar-switch-is-on.md)
 and [wiki/note-kit-writing-assist.md](wiki/note-kit-writing-assist.md).
+
+## [2026-12-11] done | Brief 37: Unslop Atrium's UI text and look
+
+The todo's open word and look rows applied: em-dash joins became sentences, "Please" and capital letters fixed, the
+playlist stripe, the dropzone's icon tile and the skeleton pulses removed, "Add songs" got the plus icon. The five owner
+calls kept today's wording. The API's conversion messages changed too, so the deploy is `all`. See
+[briefs/done/37-unslop-the-ui-text-and-look.md](briefs/done/37-unslop-the-ui-text-and-look.md).

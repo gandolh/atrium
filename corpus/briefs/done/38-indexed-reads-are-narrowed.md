@@ -72,3 +72,16 @@ All settled, none open. These are the controller's calls, 2026-12-11.
 ## Owner steps
 
 - `node cli.ts atrium all` from the vps-deploy checkout (web and API source both change).
+
+## Outcome (2026-12-11)
+
+Built in `38d1773`. `noUncheckedIndexedAccess` is on in `tsconfig.base.json` and the `atrium/no-unnecessary-type-assertion-off`
+block is gone. About 450 compiler errors (packages/typeset source 184 and one test file 47, api 36 source and 32 test,
+web 35 after the router fix) are narrowed: 8 guards throw an `Error` with a plain message (or the existing
+`JukeboxError` 404 for a missing queue entry), about 66 are guards or early exits, about 78 are defaults, `?.`/`??`
+or `charAt`/`.at()`. No new `!`. The web router's three area redirects now come from one `areaRedirect` function:
+destructuring `.map()` output had made the route tree lose its types and caused 80 of the web errors. The re-enabled
+rule removed about 40 unnecessary `!` and casts (by its autofix, diff read), and 23 `as T` on knex and `res.json()`
+calls became typed declarations or `json<T>()`. The todo's counts were old: typeset's source, not only its tests,
+needed fixes. The test files changed only where their own indexed reads needed narrowing, plus one `assert.ok` added
+before reads that an `assert.equal` used to narrow.

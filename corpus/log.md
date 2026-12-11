@@ -3198,3 +3198,10 @@ The todo's open word and look rows applied: em-dash joins became sentences, "Ple
 playlist stripe, the dropzone's icon tile and the skeleton pulses removed, "Add songs" got the plus icon. The five owner
 calls kept today's wording. The API's conversion messages changed too, so the deploy is `all`. See
 [briefs/done/37-unslop-the-ui-text-and-look.md](briefs/done/37-unslop-the-ui-text-and-look.md).
+
+## [2026-12-11] done | Brief 38: Indexed reads are narrowed
+
+`noUncheckedIndexedAccess` is on in the base tsconfig and the eslint block that turned `no-unnecessary-type-assertion`
+off is gone. About 450 indexed reads in typeset, the API and the web app are narrowed with guards and defaults, no new
+`!`. The todo's two items are closed; its react-hooks and import-cycle items stay. Ready for deploy
+(`node cli.ts atrium all`). See [briefs/done/38-indexed-reads-are-narrowed.md](briefs/done/38-indexed-reads-are-narrowed.md).

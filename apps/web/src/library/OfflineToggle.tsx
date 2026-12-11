@@ -38,7 +38,7 @@ export function OfflineToggle({
         type="button"
         onClick={onRemove}
         aria-label={`Remove ${bookTitle} from offline downloads`}
-        title="Downloaded for offline reading — tap to remove"
+        title="Downloaded for offline reading. Tap to remove"
         className={`${base} text-accent transition hover:bg-paper-low focus-visible:outline-2 focus-visible:outline-accent`}
       >
         <CheckGlyph className="h-[18px] w-[18px]" />
@@ -53,9 +53,9 @@ export function OfflineToggle({
         disabled={!canDownload}
         onClick={onDownload}
         aria-label={
-          canDownload ? `Retry offline download for ${bookTitle}` : "Offline download failed — requires connection"
+          canDownload ? `Retry offline download for ${bookTitle}` : "Offline download failed. Requires connection"
         }
-        title={canDownload ? "Download failed — tap to retry" : "Download failed — requires connection"}
+        title={canDownload ? "Download failed. Tap to retry" : "Download failed. Requires connection"}
         className={`${base} text-danger transition hover:bg-paper-low focus-visible:outline-2 focus-visible:outline-accent disabled:opacity-50`}
       >
         <RetryGlyph className="h-[18px] w-[18px]" />
@@ -69,7 +69,7 @@ export function OfflineToggle({
       disabled={!canDownload}
       onClick={onDownload}
       aria-label={
-        canDownload ? `Save ${bookTitle} for offline reading` : "Save for offline reading — requires connection"
+        canDownload ? `Save ${bookTitle} for offline reading` : "Save for offline reading. Requires connection"
       }
       title={canDownload ? "Save for offline reading" : "Requires connection"}
       className={`${base} transition hover:bg-paper-low focus-visible:outline-2 focus-visible:outline-accent disabled:opacity-50`}

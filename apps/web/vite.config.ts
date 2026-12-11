@@ -78,7 +78,7 @@ export default defineConfig(({ mode }) => {
         manifest: {
           name: "Atrium",
           short_name: "Atrium",
-          description: "Your personal library of books, music, and video — open and enjoy anywhere.",
+          description: "Your personal library of books, music, and video, open anywhere.",
           display: "standalone",
           scope: base,
           start_url: base,

@@ -53,10 +53,10 @@ export function LatexList() {
           >
             {Array.from({ length: 4 }).map((_, i) => (
               <div key={i} className="flex items-center gap-3 px-4 py-3">
-                <div className="h-9 w-9 shrink-0 rounded-cover bg-paper-container motion-safe:animate-pulse" />
+                <div className="h-9 w-9 shrink-0 rounded-cover bg-paper-container" />
                 <div className="flex flex-1 flex-col gap-1.5">
-                  <div className="h-3.5 w-1/3 rounded-card bg-paper-container motion-safe:animate-pulse" />
-                  <div className="h-3 w-1/4 rounded-card bg-paper-container motion-safe:animate-pulse" />
+                  <div className="h-3.5 w-1/3 rounded-card bg-paper-container" />
+                  <div className="h-3 w-1/4 rounded-card bg-paper-container" />
                 </div>
               </div>
             ))}

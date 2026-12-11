@@ -62,7 +62,7 @@ export function jukeboxErrorMessage(error: unknown): string {
     if (code === "ENTRY_NOT_FOUND") return "That song already left the queue.";
     if (code === "PLAYER_NOT_FOUND") return "The bot no longer knows this server.";
   }
-  return "Couldn't reach atrium. Try again.";
+  return "Couldn't reach Atrium. Try again.";
 }
 
 export function usePlaylist(): { tracks: LibraryBook[]; isLoading: boolean; isError: boolean } {

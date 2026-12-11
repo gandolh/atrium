@@ -114,7 +114,7 @@ export function SearchPanel({
         <div className="flex-1 overflow-y-auto px-2 py-2">
           {!searching && results === null && (
             <p className="px-2 py-4 text-sm text-reader-fg/80">
-              Search the whole book — results are grouped by chapter.
+              Search the whole book. Results are grouped by chapter.
             </p>
           )}
           {searching && (

@@ -5,6 +5,7 @@ import { UploadZone, type UploadZoneHandle } from "../library/UploadZone";
 import { formatTime } from "../player/format-time";
 import { PlayIcon } from "../player/transport";
 import { ConfirmStep, RemoteButton, TrackArt, trackByline } from "./controls";
+import { PlusIcon } from "../components/places";
 import { QueueAddIcon, QueueNextIcon, SpeakerIcon, TrashIcon } from "./icons";
 import { SECTION_HEAD } from "./QueuePanel";
 
@@ -44,9 +45,16 @@ export function PlaylistPanel({
           type="button"
           onClick={() => browse.current?.browse()}
           disabled={upload.busy}
-          className="rounded-card bg-ink-fill px-4 py-2 font-ui text-sm font-semibold text-on-ink-fill tabular-nums transition hover:opacity-90 disabled:bg-paper-container disabled:text-ink-variant"
+          className="flex items-center gap-2 rounded-card bg-ink-fill px-4 py-2 font-ui text-sm font-semibold text-on-ink-fill tabular-nums transition hover:opacity-90 disabled:bg-paper-container disabled:text-ink-variant"
         >
-          {upload.busy ? upload.busyLabel : "+ Add songs"}
+          {upload.busy ? (
+            upload.busyLabel
+          ) : (
+            <>
+              <PlusIcon size={16} />
+              Add songs
+            </>
+          )}
         </button>
       </div>
 
@@ -119,9 +127,7 @@ function PlaylistRow({
   return (
     <li
       aria-current={current ? "true" : undefined}
-      className={`flex flex-wrap items-center gap-x-3 gap-y-1 border-l-2 py-2 pr-2 pl-2.5 ${
-        current ? "border-accent" : "border-transparent"
-      }`}
+      className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2 pr-2 pl-3"
     >
       <TrackArt book={track} className="w-10" />
       <div className="min-w-0 flex-1">
@@ -141,7 +147,7 @@ function PlaylistRow({
       </div>
       {confirming ? (
         <ConfirmStep
-          prompt="Delete from atrium for everyone?"
+          prompt="Delete from Atrium for everyone?"
           confirmLabel="Delete"
           danger
           onConfirm={() => {

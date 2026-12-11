@@ -220,8 +220,8 @@ export function LibraryHome() {
           className="rounded-card border border-danger bg-danger-soft px-4 py-2.5 text-ui font-normal text-danger"
         >
           {uploads.failed.length === 1
-            ? `Upload failed: ${uploads.failed[0]}. Is the API running? Please try again.`
-            : `Couldn't add ${uploads.failed.length} files: ${uploads.failed.join(", ")}. Is the API running? Please try again.`}
+            ? `Upload failed: ${uploads.failed[0]}. Is the API running? Try again.`
+            : `Couldn't add ${uploads.failed.length} files: ${uploads.failed.join(", ")}. Is the API running? Try again.`}
         </p>
       )}
 
@@ -279,7 +279,7 @@ export function LibraryHome() {
             <div className="flex flex-col gap-1.5">
               <p className="font-display text-display-phone font-medium text-ink">Nothing here yet</p>
               <p className="max-w-md text-ink-variant">
-                Add a book, a track or a video and it shows up here as a cover — or import a free classic from Project
+                Add a book, a track or a video and it shows up here as a cover, or import a free classic from Project
                 Gutenberg.
               </p>
             </div>
@@ -294,7 +294,7 @@ export function LibraryHome() {
               />
             </div>
             <Link to="/discover" className={BUTTON}>
-              Browse Gutenberg
+              Browse catalogs
             </Link>
           </div>
         ) : !hasItems ? (
@@ -354,9 +354,9 @@ function GallerySkeleton() {
     <div className={GRID} aria-hidden>
       {Array.from({ length: 6 }).map((_, i) => (
         <div key={i} className="flex flex-col gap-3">
-          <div className="aspect-[2/3] w-full rounded-cover bg-paper-container motion-safe:animate-pulse" />
-          <div className="h-4 w-3/4 rounded-sm bg-paper-container motion-safe:animate-pulse" />
-          <div className="h-3 w-1/2 rounded-sm bg-paper-container motion-safe:animate-pulse" />
+          <div className="aspect-[2/3] w-full rounded-cover bg-paper-container" />
+          <div className="h-4 w-3/4 rounded-sm bg-paper-container" />
+          <div className="h-3 w-1/2 rounded-sm bg-paper-container" />
         </div>
       ))}
     </div>

@@ -156,7 +156,7 @@ export async function startConvert(source: BookRow): Promise<StartConvertResult>
   if (firstActive) {
     return {
       kind: "busy",
-      message: `“${firstActive.source.title}” is still finishing. Only one conversion runs at a time — try again in a moment.`,
+      message: `“${firstActive.source.title}” is still finishing. Only one conversion runs at a time. Try again in a moment.`,
       runningBook: firstActive.source,
     };
   }
@@ -177,8 +177,8 @@ export async function startConvert(source: BookRow): Promise<StartConvertResult>
     return {
       kind: "busy",
       message: running
-        ? `“${running.title}” is being converted right now. Only one conversion runs at a time — try again when it finishes, or cancel it.`
-        : "Another conversion is running. Only one conversion runs at a time — try again in a moment.",
+        ? `“${running.title}” is being converted right now. Only one conversion runs at a time. Try again when it finishes, or cancel it.`
+        : "Another conversion is running. Only one conversion runs at a time. Try again in a moment.",
       runningBook: running ?? source,
     };
   }

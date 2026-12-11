@@ -93,10 +93,7 @@ export function JukeboxPage() {
       </div>
 
       {players.isLoading ? (
-        <div
-          className="h-64 rounded-card border border-line-soft bg-paper-container/40 motion-safe:animate-pulse"
-          aria-hidden
-        />
+        <div className="h-64 rounded-card border border-line-soft bg-paper-container/40" aria-hidden />
       ) : players.isError && !players.data ? (
         <Notice title="Couldn't load the Jukebox">
           The API may be offline.{" "}

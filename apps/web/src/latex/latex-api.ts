@@ -154,7 +154,7 @@ export function latexPublishCompileFailure(error: unknown): LatexCompileResult |
   return parsed.success ? parsed.data : null;
 }
 
-export function latexErrorMessage(error: unknown, fallback = "Something went wrong."): string {
+export function latexErrorMessage(error: unknown, fallback = "Something went wrong. Try again."): string {
   if (!(error instanceof ApiError)) return fallback;
   const body = error.body as { error?: string; message?: string } | undefined;
   if (typeof body?.message === "string" && body.message.trim()) return body.message;
@@ -178,9 +178,9 @@ export function latexErrorMessage(error: unknown, fallback = "Something went wro
 
   switch (error.status) {
     case 404:
-      return "Not found — it may have been deleted or renamed.";
+      return "Not found. It may have been deleted or renamed.";
     case 413:
-      return "Too large — this project has hit its size limit.";
+      return "Too large. This project has hit its size limit.";
     case 415:
       return "The server refused that request. Reload and try again.";
     default:

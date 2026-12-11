@@ -123,10 +123,10 @@ export function NotesList() {
           >
             {Array.from({ length: 4 }).map((_, i) => (
               <div key={i} className="flex items-center gap-3 px-4 py-3">
-                <div className="h-10 w-10 shrink-0 rounded-cover bg-paper-container motion-safe:animate-pulse" />
+                <div className="h-10 w-10 shrink-0 rounded-cover bg-paper-container" />
                 <div className="flex flex-1 flex-col gap-1.5">
-                  <div className="h-3.5 w-1/3 rounded-sm bg-paper-container motion-safe:animate-pulse" />
-                  <div className="h-3 w-1/4 rounded-sm bg-paper-container motion-safe:animate-pulse" />
+                  <div className="h-3.5 w-1/3 rounded-sm bg-paper-container" />
+                  <div className="h-3 w-1/4 rounded-sm bg-paper-container" />
                 </div>
               </div>
             ))}
@@ -144,7 +144,7 @@ export function NotesList() {
         ) : !hasAnything && creatingUnder === undefined ? (
           <EmptyState
             title="No notes yet"
-            body="Create your first note to draw, sketch, and write — with a pen, highlighter, and text."
+            body="Create your first note to draw, sketch, and write, with a pen, highlighter, and text."
             action={
               <button type="button" onClick={newNote} className={BUTTON}>
                 New note

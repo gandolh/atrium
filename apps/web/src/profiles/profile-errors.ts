@@ -31,9 +31,9 @@ export function profileErrorMessage(err: unknown, fallback: string): string {
     case "LAST_PROFILE":
       return "The last profile in an account can't be deleted.";
     case "DEFAULT_PROFILE":
-      return "The default profile can't be deleted — rename or recolour it instead.";
+      return "The default profile can't be deleted. Rename or recolour it instead.";
     case "INVALID_REQUEST":
-      return "Names must be 1–24 characters.";
+      return "Names must be 1 to 24 characters.";
     default:
       return fallback;
   }

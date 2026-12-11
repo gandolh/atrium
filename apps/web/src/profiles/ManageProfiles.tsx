@@ -171,7 +171,7 @@ function ProfileRow({
       <ColorSwatch color={profile.color} large />
       <div className="min-w-0 flex-1">
         <p className="font-ui text-sm font-semibold wrap-anywhere text-ink">{profile.name}</p>
-        {profile.isDefault && <p className="font-ui text-xs text-ink-variant">Default — can&rsquo;t be deleted</p>}
+        {profile.isDefault && <p className="font-ui text-xs text-ink-variant">Default. Can&rsquo;t be deleted</p>}
       </div>
       <div className="flex shrink-0 items-center gap-1">
         <button

@@ -252,9 +252,9 @@ function CatalogSkeleton() {
     <div className="grid grid-cols-2 gap-x-6 gap-y-8 sm:grid-cols-3 lg:grid-cols-5" aria-hidden>
       {Array.from({ length: 10 }).map((_, i) => (
         <div key={i} className="flex flex-col gap-3">
-          <div className="aspect-[2/3] w-full rounded-(--radius-cover) bg-paper-container motion-safe:animate-pulse" />
-          <div className="h-4 w-3/4 rounded-sm bg-paper-container motion-safe:animate-pulse" />
-          <div className="h-3 w-1/2 rounded-sm bg-paper-container motion-safe:animate-pulse" />
+          <div className="aspect-[2/3] w-full rounded-(--radius-cover) bg-paper-container" />
+          <div className="h-4 w-3/4 rounded-sm bg-paper-container" />
+          <div className="h-3 w-1/2 rounded-sm bg-paper-container" />
         </div>
       ))}
     </div>

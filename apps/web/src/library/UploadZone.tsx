@@ -28,8 +28,7 @@ const ACCEPT = [
 
 const ACCEPT_AUDIO = [...MP3_EXTENSIONS, ...MP3_MIME_TYPES].join(",");
 
-const INVALID_TYPE_MESSAGE =
-  "Unsupported file type. Please upload a book (PDF/EPUB), music (MP3), or video (MP4/WebM) file.";
+const INVALID_TYPE_MESSAGE = "Unsupported file type. Upload a book (PDF/EPUB), music (MP3), or video (MP4/WebM) file.";
 const INVALID_AUDIO_MESSAGE = "Unsupported file type. Only MP3 songs can be added here.";
 
 function rejectionMessage(rejected: File[], total: number, audioOnly: boolean): string {
@@ -150,9 +149,7 @@ export function UploadZone({
     <div aria-hidden className="pointer-events-none fixed inset-0 z-popup bg-paper/90 p-6 backdrop-blur-sm">
       <div className="grid h-full w-full place-items-center rounded-card border-2 border-dashed border-accent">
         <div className="flex flex-col items-center gap-3 text-center">
-          <span className="grid h-14 w-14 place-items-center rounded-card bg-paper-container">
-            <UploadGlyph className="h-6 w-6 text-accent" />
-          </span>
+          <UploadGlyph className="h-8 w-8 text-accent" />
           <p className="font-display text-2xl font-semibold text-ink">
             {audioOnly ? "Drop to add songs" : "Drop to add to your library"}
           </p>
@@ -201,12 +198,10 @@ export function UploadZone({
               : "border-line-soft bg-paper-low/40"
         }`}
       >
-        <span className="grid h-14 w-14 place-items-center rounded-card bg-paper-container">
-          <UploadGlyph className="h-6 w-6 text-accent" />
-        </span>
+        <UploadGlyph className="h-8 w-8 text-accent" />
 
         <div className="flex flex-col gap-1">
-          <h2 className="font-display text-3xl font-medium text-ink">{audioOnly ? "Add songs" : "Add to Library"}</h2>
+          <h2 className="font-display text-3xl font-medium text-ink">{audioOnly ? "Add songs" : "Add to library"}</h2>
           <p className="text-ink-variant">
             {disabled
               ? "Uploading requires a connection."

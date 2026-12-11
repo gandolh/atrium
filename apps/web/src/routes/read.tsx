@@ -145,7 +145,7 @@ function BookReader() {
       book={hydrate.book}
       bookId={book}
       onRetry={retry}
-      detail="Couldn't load the reader — the app may have updated. Reload to try again."
+      detail="Couldn't load the reader. The app may have updated. Reload to try again."
     />
   );
 
@@ -194,7 +194,7 @@ function MediaRoute({ bookId, kind }: { bookId: string | undefined; kind: MediaK
     <OpeningErrorState
       book={hydrate.book}
       onRetry={retry}
-      detail="Couldn't load the player — the app may have updated. Reload to try again."
+      detail="Couldn't load the player. The app may have updated. Reload to try again."
     />
   );
 
@@ -214,8 +214,8 @@ function NoFileState({ format, notFound }: { format: string | null; notFound?: b
       <h1 className="font-display text-2xl font-semibold">No book open</h1>
       <p className="text-reader-fg/80">
         {notFound
-          ? "That book isn't in your library anymore — it may have been removed."
-          : `Nothing to read yet. The open file lives only in memory, so a direct visit or refresh has nothing to show${format ? ` for “${format}”` : ""}. Your books are saved though — reopen one from your library.`}
+          ? "That book isn't in your library anymore. It may have been removed."
+          : `Nothing to read yet. The open file lives only in memory, so a direct visit or refresh has nothing to show${format ? ` for “${format}”` : ""}. Your books are saved though. Reopen one from your library.`}
       </p>
       <Link
         to="/"
@@ -275,7 +275,7 @@ function OpeningErrorState({
   book,
   bookId,
   onRetry,
-  detail = "The download didn't finish — the connection may have dropped.",
+  detail = "The download didn't finish. The connection may have dropped.",
 }: {
   book: LibraryBook | null;
   bookId?: string;

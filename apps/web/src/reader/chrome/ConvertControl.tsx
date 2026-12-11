@@ -39,7 +39,7 @@ function ConvertedBookSwitch({ book, sourceId }: { book: LibraryBook; sourceId: 
       }
     >
       <p className="text-sm text-reader-fg/80">
-        You're reading the converted {labelFor(book.format)} — the original {labelFor(sourceFormat)} is one tap away.
+        You're reading the converted {labelFor(book.format)}. The original {labelFor(sourceFormat)} is one tap away.
       </p>
       <button
         type="button"
@@ -99,7 +99,7 @@ function triggerLabel(status: LibraryBook["convertStatus"], target: FileType): s
     case "poor":
       return `Switch to ${labelFor(target)} (looks scanned)`;
     case "failed":
-      return "Conversion failed — retry";
+      return "Conversion failed. Retry";
   }
 }
 
@@ -158,7 +158,7 @@ function SourceBookControl({ book }: { book: LibraryBook }) {
         <>
           <p className="text-sm text-reader-fg/80">
             {targetFormat === "epub"
-              ? "A reflowable EPUB reads better on a phone — no pinch-zoom, no side-scroll. The PDF stays exactly as it is."
+              ? "A reflowable EPUB reads better on a phone. No pinch-zoom, no side-scroll. The PDF stays exactly as it is."
               : `Convert to a ${labelFor(targetFormat)} you can read here. The ${labelFor(current.format)} stays exactly as it is.`}
           </p>
           <button
@@ -180,7 +180,7 @@ function SourceBookControl({ book }: { book: LibraryBook }) {
       {current.convertStatus === "running" && (
         <>
           <p className="text-sm text-reader-fg/80 motion-safe:animate-pulse">
-            Converting to {labelFor(targetFormat)}… this can take a while — Calibre works through it in the background.
+            Converting to {labelFor(targetFormat)}… this can take a while. Calibre works through it in the background.
             Come back anytime; the button keeps checking on its own.
           </p>
           <button
@@ -193,7 +193,7 @@ function SourceBookControl({ book }: { book: LibraryBook }) {
           </button>
           {cancel.isError && (
             <p role="alert" className="text-xs text-danger">
-              {messageFor(cancel.error, "Couldn't cancel — try again.")}
+              {messageFor(cancel.error, "Couldn't cancel. Try again.")}
             </p>
           )}
         </>
@@ -203,7 +203,7 @@ function SourceBookControl({ book }: { book: LibraryBook }) {
         <>
           {current.convertStatus === "poor" && poorNoteVisible && (
             <p className="text-sm text-danger">
-              This looks scanned — expect little or no text in the {labelFor(targetFormat)}.
+              This looks scanned. Expect little or no text in the {labelFor(targetFormat)}.
             </p>
           )}
           <p className="text-sm text-reader-fg/80">Ready to read as {labelFor(targetFormat)}.</p>

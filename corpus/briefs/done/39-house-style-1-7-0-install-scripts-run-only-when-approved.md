@@ -41,3 +41,14 @@ The image (`infrastructure/Dockerfile`) does not copy `.npmrc`, so it reads only
 - [ ] `npm run check` at the root: each passes.
 - [ ] `vendor/house-style/` at 1.7.0.
 - [ ] The outcome names each image's npm version; the controller's image build passes.
+
+## Outcome (2026-12-11)
+
+Built in 8354815. `vendor/house-style/` is at 1.7.0. Each folder with a lockfile has
+`strict-allow-scripts=true`:
+
+- root: approved `better-sqlite3@12.11.1`; denied `@swc/core`, `core-js`, `es5-ext`, `esbuild`, `protobufjs`
+
+The image's npm stages (`deps`, `proddeps`) build with the change; its npm is 11.19.1, so the setting holds there. No lockfile moved.
+
+**Checks run:** `npm ci` in each folder and `npm run check` (exit 0). **Owner steps:** none; the next image build or install picks it up.

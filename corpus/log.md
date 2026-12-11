@@ -3205,3 +3205,7 @@ calls kept today's wording. The API's conversion messages changed too, so the de
 off is gone. About 450 indexed reads in typeset, the API and the web app are narrowed with guards and defaults, no new
 `!`. The todo's two items are closed; its react-hooks and import-cycle items stay. Ready for deploy
 (`node cli.ts atrium all`). See [briefs/done/38-indexed-reads-are-narrowed.md](briefs/done/38-indexed-reads-are-narrowed.md).
+
+## [2026-12-11] done | Brief 39: dependency install scripts run only when approved
+
+8354815. house-style 1.7.0: `npm ci` fails on an install script `package.json` has not reviewed. root: approved `better-sqlite3@12.11.1`; denied `@swc/core`, `core-js`, `es5-ext`, `esbuild`, `protobufjs`. See [the brief](briefs/done/39-house-style-1-7-0-install-scripts-run-only-when-approved.md).

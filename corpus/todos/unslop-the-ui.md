@@ -1,8 +1,10 @@
 ---
 title: Unslop Atrium's UI text and look
 created: 2026-12-01
-status: open
+status: promoted
 ---
+
+Promoted to [brief 37](../briefs/todo/37-unslop-the-ui-text-and-look.md) on 2026-12-11.
 
 The findings and the reasons are in [the wiki page](../wiki/ai-tells.md). This todo waits for the owner's go on it and
 on its owner calls. No brief is filed yet. Quoted strings keep the source's apostrophes: straight in code strings,

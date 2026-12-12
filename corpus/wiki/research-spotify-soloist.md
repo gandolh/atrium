@@ -1,5 +1,5 @@
 ---
-summary: Research (2026-12-12) on the owner's ask to "connect with Spotify" and play Spotify through the Jukebox, starting from Spotify Soloist. Soloist is a headless Spotify Connect speaker that plays out of its host's sound card, with a local WebSocket for control; it has no stream output, no OAuth and no search. Spotify's Developer Policy forbids playing one source to several listeners, so Spotify can't go through the Discord bot. Three allowed shapes are compared (Soloist as a speaker on the box with the Jukebox page as its remote, the Web Playback SDK in each person's tab, a Web API remote for each person's own device), with Premium, user caps, branding rules, the box's audio facts and the unknowns a spike must settle. Read before adding any Spotify feature or a second music source to the Jukebox.
+summary: Research (2026-12-12) on the owner's ask to "connect with Spotify" and play Spotify through the Jukebox, starting from Spotify Soloist. Soloist is a headless Spotify Connect speaker that plays out of its host's sound card, with a local WebSocket for control; it has no stream output, no OAuth and no search. Spotify's Developer Policy forbids playing one source to several listeners, so Spotify can't go through the Discord bot. Three allowed shapes are compared (Soloist as a speaker on the box with the Jukebox page as its remote, the Web Playback SDK in each person's tab, a Web API remote for each person's own device), with Premium, user caps, branding rules, the box's audio facts and the unknowns a spike must settle. The owner dropped the idea on 2026-12-12 and kept this page. Read before adding any Spotify feature or a second music source to the Jukebox.
 updated: 2026-12-12
 ---
 
@@ -9,6 +9,11 @@ The owner asked on 2026-12-12: "Can you research how to integrate
 https://developer.spotify.com/documentation/soloist to atrium so that we can do something like connect with spotify and
 then play music from spotify through the jukebox?" Sources were read on 2026-12-12 and are listed at the end. Nothing
 was installed or run. The box was only read: its CPU and sound hardware.
+
+## Outcome
+
+The owner dropped the idea on 2026-12-12, because the point was Discord, and asked to keep this page. No brief is
+filed. If it comes back, shape A below is the one that uses Soloist and fits the Jukebox's shared remote.
 
 ## The answer
 

@@ -3228,5 +3228,5 @@ The owner asked how to "connect with spotify and then play music from spotify th
 Spotify Soloist. Soloist is a headless Spotify Connect speaker with a local WebSocket for control, not a browser player.
 Spotify's Developer Policy III.4 forbids playing one source to several listeners, so Spotify can't go through the
 Discord bot. The allowed shapes are Soloist as a speaker on the box with the Jukebox page as its remote, the Web
-Playback SDK in each person's tab, and a Web API remote. Each needs Premium. No brief yet: where Spotify should be heard
-is the owner's call. See [wiki/research-spotify-soloist.md](wiki/research-spotify-soloist.md).
+Playback SDK in each person's tab, and a Web API remote. Each needs Premium. The owner dropped the idea, since Discord
+was the point, and kept the page. No brief. See [wiki/research-spotify-soloist.md](wiki/research-spotify-soloist.md).

@@ -3213,3 +3213,7 @@ off is gone. About 450 indexed reads in typeset, the API and the web app are nar
 ## [2026-12-12] todo | Briefs 40 to 44 filed: the lowered rules, and three focus rings
 
 From a grill with the owner on the backlog. They chose to pay the lint debt in full: [40](briefs/todo/40-the-typesetting-engine-and-the-latex-editor-lose-their-import-cycles.md) breaks the 27 import cycles of the typesetting engine and the LaTeX editor, [41](briefs/todo/41-the-latex-editors-react-warnings.md), [42](briefs/todo/42-the-readers-react-warnings.md), [43](briefs/todo/43-the-last-react-warnings-and-the-rules-are-errors-again.md) fix the 48 React compiler warnings by area, a test before each fix, and the rules become errors again. [44](briefs/todo/44-three-controls-show-their-focus-ring.md) brings back three focus rings; the fix the todo named doesn't work, so the brief has the one that does.
+
+## [2026-12-12] todo | Brief 45 filed: security updates: Debian 13 with calibre 8.5, Node 24.24.0 and SQLite
+
+The owner asked for an audit of every dependency, not only npm's, with upgrades where there is a known fault, the end of support or a fix we need. Atrium's image installs calibre from Debian 12, which left regular support on 2026-07-11, and calibre opens book files people upload. [Brief 45](briefs/todo/45-security-updates-debian-13-with-calibre-8-5-node-24-24-0-and-sqlite.md) has the versions, the reasons and the checks. The new versions were only resolved in a copy of the lockfile; nothing was installed or changed here.

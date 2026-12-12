@@ -1,10 +1,12 @@
 ---
 title: Some focus rings never show
 created: 2026-12-11
-status: open
+status: promoted
 ---
 
 # Some focus rings never show
+
+**Promoted on 2026-12-12 to [brief 44](../briefs/todo/44-three-controls-show-their-focus-ring.md).** The fix named below was wrong: compiled with Tailwind 4.3, `outline-hidden` sets the same variable to `none`. Deleting `outline-none` is what works.
 
 Tailwind 4's `outline-none` sets `--tw-outline-style: none` as well as `outline-style: none`, and
 `focus-visible:outline-2` draws with `var(--tw-outline-style)`, so a control that writes

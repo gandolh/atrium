@@ -3209,3 +3209,7 @@ off is gone. About 450 indexed reads in typeset, the API and the web app are nar
 ## [2026-12-11] done | Brief 39: dependency install scripts run only when approved
 
 8354815. house-style 1.7.0: `npm ci` fails on an install script `package.json` has not reviewed. root: approved `better-sqlite3@12.11.1`; denied `@swc/core`, `core-js`, `es5-ext`, `esbuild`, `protobufjs`. See [the brief](briefs/done/39-house-style-1-7-0-install-scripts-run-only-when-approved.md).
+
+## [2026-12-12] todo | Briefs 40 to 44 filed: the lowered rules, and three focus rings
+
+From a grill with the owner on the backlog. They chose to pay the lint debt in full: [40](briefs/todo/40-the-typesetting-engine-and-the-latex-editor-lose-their-import-cycles.md) breaks the 27 import cycles of the typesetting engine and the LaTeX editor, [41](briefs/todo/41-the-latex-editors-react-warnings.md), [42](briefs/todo/42-the-readers-react-warnings.md), [43](briefs/todo/43-the-last-react-warnings-and-the-rules-are-errors-again.md) fix the 48 React compiler warnings by area, a test before each fix, and the rules become errors again. [44](briefs/todo/44-three-controls-show-their-focus-ring.md) brings back three focus rings; the fix the todo named doesn't work, so the brief has the one that does.

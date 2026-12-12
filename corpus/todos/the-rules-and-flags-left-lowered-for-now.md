@@ -1,11 +1,13 @@
 ---
 title: The rules and flags left lowered for now
 created: 2026-12-01
-status: open
+status: promoted
 tags: [house-style]
 ---
 
 # The rules and flags left lowered for now
+
+**Promoted on 2026-12-12 to [brief 40](../briefs/todo/40-the-typesetting-engine-and-the-latex-editor-lose-their-import-cycles.md), [brief 41](../briefs/todo/41-the-latex-editors-react-warnings.md), [brief 42](../briefs/todo/42-the-readers-react-warnings.md), [brief 43](../briefs/todo/43-the-last-react-warnings-and-the-rules-are-errors-again.md).**
 
 Until 2026-12-01 each of these sat in its config as a dated comment. The no-comments pass (house style rule 24) took
 the comments out, and a lowered rule or a flag left off now keeps its "what turns it back" here. Close an item when the

@@ -1,4 +1,5 @@
 import type { Diagnostic } from "@ebook-reader/shared";
+import type { AbortLike } from "./abort.ts";
 import type { FontProvider } from "./font/handle.ts";
 import type { MathRenderer } from "./math/index.ts";
 import type { Page } from "./layout/page.ts";
@@ -14,16 +15,6 @@ import type { Budget } from "./macro/budget.ts";
 import { budgetDiagnostic, createBudget } from "./macro/budget.ts";
 import { renderPdf } from "./pdf/index.ts";
 import { error, hasErrors, internalError, warning, wholeFile } from "./diagnostics.ts";
-
-/**
- * `AbortSignal` without the DOM or Node type libraries. The engine is
- * synchronous, so it only ever *polls* `aborted` between steps — it never
- * subscribes, and it never needs `addEventListener`. A real `AbortSignal`
- * satisfies this structurally.
- */
-export interface AbortLike {
-  readonly aborted: boolean;
-}
 
 export interface CompileOptions {
   /**

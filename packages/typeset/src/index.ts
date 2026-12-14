@@ -17,8 +17,8 @@
  */
 
 export { compile, decodeUtf8, resolveCompileOptions, DEFAULT_COMPILE_OPTIONS } from "./compile.ts";
+export type { AbortLike } from "./abort.ts";
 export type {
-  AbortLike,
   CompileFn,
   CompileOptions,
   CompileResult,

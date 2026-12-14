@@ -8,7 +8,7 @@
 
 ## Context
 
-The second of three briefs that fix React's compiler warnings in Atrium's web app ([41](41-the-latex-editors-react-warnings.md) has the why). This one is the reader: the EPUB and PDF views, the bars around them and the route that opens a book. It is the part used most, and where a stale value shows as a wrong page or a search that answers the last question.
+The second of three briefs that fix React's compiler warnings in Atrium's web app ([41](../done/41-the-latex-editors-react-warnings.md) has the why). This one is the reader: the EPUB and PDF views, the bars around them and the route that opens a book. It is the part used most, and where a stale value shows as a wrong page or a search that answers the last question.
 
 ## The 19 places (read 2026-12-12)
 

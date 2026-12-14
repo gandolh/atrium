@@ -8,7 +8,7 @@
 
 ## Context
 
-The last of three briefs on React's compiler warnings in Atrium's web app ([41](41-the-latex-editors-react-warnings.md) has the why). It covers notes, the note kit, the jukebox, the shared hooks and Discover. Then the four rules become errors again, so no new one can come in.
+The last of three briefs on React's compiler warnings in Atrium's web app ([41](../done/41-the-latex-editors-react-warnings.md) has the why). It covers notes, the note kit, the jukebox, the shared hooks and Discover. Then the four rules become errors again, so no new one can come in.
 
 ## The 16 places (read 2026-12-12)
 

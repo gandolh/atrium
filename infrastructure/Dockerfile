@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1.20.0
 
-FROM node:26.15.0-trixie-slim AS deps
+FROM node:26.15.0-bookworm-slim AS deps
 # better-sqlite3 and sharp are native. Both ship prebuilds for linux-x64, so
 # this is the fallback path rather than the normal one.
 RUN apt-get update \
@@ -26,7 +26,7 @@ RUN npm run build -w @ebook-reader/shared \
  && npm run build -w @ebook-reader/typeset \
  && npm run build -w @ebook-reader/api
 
-FROM node:26.15.0-trixie-slim AS proddeps
+FROM node:26.15.0-bookworm-slim AS proddeps
 RUN apt-get update \
  && apt-get install -y --no-install-recommends python3 make g++ ca-certificates \
  && rm -rf /var/lib/apt/lists/*
@@ -47,7 +47,7 @@ RUN cd node_modules \
  && find . -type d -name prebuilds -exec sh -c \
       'rm -f "$1"/darwin-*.node "$1"/win32-*.node "$1"/android-*.node' _ {} \;
 
-FROM node:26.15.0-trixie-slim AS prod
+FROM node:26.15.0-bookworm-slim AS prod
 LABEL org.opencontainers.image.title="Atrium API"
 RUN apt-get update && apt-get install -y --no-install-recommends \
       calibre wget ca-certificates \

@@ -37,7 +37,7 @@
     "pdf-lib": "1.17.1"
   },
   "devDependencies": {
-    "@types/node": "24.19.1",
+    "@types/node": "26.6.12",
     "typescript": "6.0.3"
   }
 }

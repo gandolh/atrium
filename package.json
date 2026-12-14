@@ -57,7 +57,8 @@
     }
   },
   "engines": {
-    "node": ">=24"
+    "node": ">=26",
+    "npm": ">=11.21.3"
   },
   "allowScripts": {
     "@swc/core": false,

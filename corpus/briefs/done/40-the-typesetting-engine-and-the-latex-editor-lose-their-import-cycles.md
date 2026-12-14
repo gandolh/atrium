@@ -51,3 +51,16 @@ All settled. None is open.
 
 - The depcruise command above reports no `no-circular*` line, and the second rule is gone from the config.
 - `npm run check` passes, with the same number of typeset tests as before and no golden file changed.
+
+## Outcome (2026-12-14)
+
+Built in 4c51f67, 520fe1f, 1c63157 (the engine, one knot each) and c88be92 (the editor and the config).
+
+- `AbortLike` moved to `packages/typeset/src/abort.ts`. That one type import put `macro/budget.ts` and `doc/index.ts` in a loop with `compile.ts`, and every stage that spends budget with them, so it took 17 of the 27 cycles, the whole `layout/` knot among them. Nothing in `layout/` had to move.
+- `font/handle.ts` dropped its re-exports. The package index takes `createFontHandle` from `fontkit-handle.ts` and the Latin Modern names from `latin-modern.ts`; four tests import `createLatinModernProvider` from `latin-modern.ts`.
+- Two knots the brief listed under `layout/` were separate: `DecodedImage` and `ImageFormat` moved to `image/decoded.ts`, and `MathRequest`, `MathRun`, `MathResult` and `MathRenderer` to `math/renderer.ts`. `image/index.ts` and `math/index.ts` still export them.
+- `LatexJumpTarget` moved to `apps/web/src/latex/jump-target.ts`.
+- No two functions called each other once the types moved, so nothing is passed in as an argument. The package exports the same names from the same entry points.
+- `.dependency-cruiser.cjs` lost the lowered rule and also its own copy of `no-circular`: without the `pathNot` it was the house preset's rule word for word. A cycle planted in the editor then fails as `error no-circular`.
+
+**Checks run:** the depcruise command reports no `no-circular*` line; its one line left is `not-to-unresolvable` in `apps/docs`, which was there before and is outside every check. `npm run check` passed: 647 typeset tests as before, API 216 (2 skipped), web 18; no golden file changed. brief-board was not available in this session, so the board was not updated. **Owner steps:** none.

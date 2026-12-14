@@ -3212,7 +3212,7 @@ off is gone. About 450 indexed reads in typeset, the API and the web app are nar
 
 ## [2026-12-12] todo | Briefs 40 to 44 filed: the lowered rules, and three focus rings
 
-From a grill with the owner on the backlog. They chose to pay the lint debt in full: [40](briefs/todo/40-the-typesetting-engine-and-the-latex-editor-lose-their-import-cycles.md) breaks the 27 import cycles of the typesetting engine and the LaTeX editor, [41](briefs/todo/41-the-latex-editors-react-warnings.md), [42](briefs/todo/42-the-readers-react-warnings.md), [43](briefs/todo/43-the-last-react-warnings-and-the-rules-are-errors-again.md) fix the 48 React compiler warnings by area, a test before each fix, and the rules become errors again. [44](briefs/todo/44-three-controls-show-their-focus-ring.md) brings back three focus rings; the fix the todo named doesn't work, so the brief has the one that does.
+From a grill with the owner on the backlog. They chose to pay the lint debt in full: [40](briefs/done/40-the-typesetting-engine-and-the-latex-editor-lose-their-import-cycles.md) breaks the 27 import cycles of the typesetting engine and the LaTeX editor, [41](briefs/todo/41-the-latex-editors-react-warnings.md), [42](briefs/todo/42-the-readers-react-warnings.md), [43](briefs/todo/43-the-last-react-warnings-and-the-rules-are-errors-again.md) fix the 48 React compiler warnings by area, a test before each fix, and the rules become errors again. [44](briefs/todo/44-three-controls-show-their-focus-ring.md) brings back three focus rings; the fix the todo named doesn't work, so the brief has the one that does.
 
 ## [2026-12-12] todo | Brief 45 filed: security updates: Debian 13 with calibre 8.5, Node 24.24.0 and SQLite
 
@@ -3230,3 +3230,7 @@ Spotify's Developer Policy III.4 forbids playing one source to several listeners
 Discord bot. The allowed shapes are Soloist as a speaker on the box with the Jukebox page as its remote, the Web
 Playback SDK in each person's tab, and a Web API remote. Each needs Premium. The owner dropped the idea, since Discord
 was the point, and kept the page. No brief. See [wiki/research-spotify-soloist.md](wiki/research-spotify-soloist.md).
+
+## [2026-12-14] done | Brief 40: the typesetting engine and the LaTeX editor lose their import cycles
+
+4c51f67, 520fe1f, 1c63157, c88be92. Four types moved to leaf files (`AbortLike`, `DecodedImage`, the math renderer's types, `LatexJumpTarget`) and `font/handle.ts` stopped re-exporting the files that import it. The 27 cycles are gone, and `no-circular` is the house preset's error for the whole repo. Typeset tests 647 as before, no golden file changed. The todo's `.dependency-cruiser.cjs` item is closed. brief-board was not available. No deploy needed. See [briefs/done/40-the-typesetting-engine-and-the-latex-editor-lose-their-import-cycles.md](briefs/done/40-the-typesetting-engine-and-the-latex-editor-lose-their-import-cycles.md).

@@ -3,7 +3,7 @@ import type { LatexCompileResult } from "@ebook-reader/shared";
 
 import { Popover, PopoverPopup, PopoverTrigger } from "../components/ui/Popover";
 import { DiagnosticsList } from "./DiagnosticsList";
-import type { LatexJumpTarget } from "./LatexEditor";
+import type { LatexJumpTarget } from "./jump-target";
 
 function plural(n: number, word: string): string {
   return `${n} ${n === 1 ? word : `${word}s`}`;

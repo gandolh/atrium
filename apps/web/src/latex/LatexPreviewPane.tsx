@@ -2,7 +2,7 @@ import { Suspense, lazy, useState, type ReactNode } from "react";
 import type { LatexCompileResult } from "@ebook-reader/shared";
 
 import { ReaderChunkErrorBoundary } from "../reader/ReaderChunkErrorBoundary";
-import type { LatexJumpTarget } from "./LatexEditor";
+import type { LatexJumpTarget } from "./jump-target";
 import { LatexNotifications } from "./LatexNotifications";
 import type { PdfViewStatus } from "./LatexPdfView";
 

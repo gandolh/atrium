@@ -4,7 +4,7 @@ import { Link } from "@tanstack/react-router";
 import { Dialog, DialogPopup, DialogTitle } from "../components/ui/Dialog";
 import { DiagnosticsList } from "./DiagnosticsList";
 import { latexErrorMessage, latexPublishCompileFailure } from "./latex-api";
-import type { LatexJumpTarget } from "./LatexEditor";
+import type { LatexJumpTarget } from "./jump-target";
 import { usePublishLatexProject } from "./use-latex";
 
 export function PublishDialog({

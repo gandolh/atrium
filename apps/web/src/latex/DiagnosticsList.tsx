@@ -1,7 +1,7 @@
 import { useState } from "react";
 import type { Diagnostic, DiagnosticCode, LatexCompileResult } from "@ebook-reader/shared";
 
-import type { LatexJumpTarget } from "./LatexEditor";
+import type { LatexJumpTarget } from "./jump-target";
 
 interface DiagnosticsListProps {
   result: LatexCompileResult | null | undefined;

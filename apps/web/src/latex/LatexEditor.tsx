@@ -24,6 +24,7 @@ import { useApplyTheme, useResolvedTheme, type ResolvedTheme } from "../reader/c
 import { CompileButton, useAutoCompile } from "./CompileButton";
 import { ExportMenu } from "./ExportMenu";
 import { latexErrorMessage } from "./latex-api";
+import type { LatexJumpTarget } from "./jump-target";
 import { LatexFileTree } from "./LatexFileTree";
 import { basename, formatBytes, isTextPath } from "./latex-paths";
 import { LatexPreviewPane } from "./LatexPreviewPane";
@@ -53,12 +54,6 @@ const AUTO_COMPILE_IDLE_MS = 2000;
 const AUTO_COMPILE_RETRY_MS = 5000;
 
 type Pane = "files" | "source" | "preview";
-
-export interface LatexJumpTarget {
-  file: string;
-  line: number;
-  column?: number;
-}
 
 export function LatexEditor({ id }: { id: string }) {
   useApplyTheme();

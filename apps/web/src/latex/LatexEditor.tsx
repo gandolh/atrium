@@ -54,6 +54,8 @@ const AUTO_COMPILE_IDLE_MS = 2000;
 const AUTO_COMPILE_RETRY_MS = 5000;
 
 type Pane = "files" | "source" | "preview";
+type Draft = { path: string; text: string };
+type Recovered = { path: string } & StashedSource;
 
 export function LatexEditor({ id }: { id: string }) {
   useApplyTheme();
@@ -81,13 +83,15 @@ export function LatexEditor({ id }: { id: string }) {
   const editable = openPath !== null && isTextPath(openPath);
   const text = useLatexFileText(id, editable ? openPath : null);
 
-  const [draft, setDraft] = useState<{ path: string; text: string } | null>(null);
-  const [dirty, setDirty] = useState(false);
+  const [draft, setDraftState] = useState<Draft | null>(null);
   const draftRef = useRef(draft);
-  draftRef.current = draft;
+  const setDraft = useCallback((next: Draft | null) => {
+    draftRef.current = next;
+    setDraftState(next);
+  }, []);
+  const [dirty, setDirty] = useState(false);
   const dirtyRef = useRef(false);
-  const writeRef = useRef(write);
-  writeRef.current = write;
+  const { mutateAsync: writeFile } = write;
 
   const session = useSession();
   const accountId = session.status === "signed_in" ? session.user.id : null;
@@ -97,10 +101,15 @@ export function LatexEditor({ id }: { id: string }) {
     [accountId, profileId, id],
   );
   const ownerRef = useRef(owner);
-  ownerRef.current = owner;
-  const [recovered, setRecovered] = useState<({ path: string } & StashedSource) | null>(null);
+  useEffect(() => {
+    ownerRef.current = owner;
+  }, [owner]);
+  const [recovered, setRecoveredState] = useState<Recovered | null>(null);
   const recoveredRef = useRef(recovered);
-  recoveredRef.current = recovered;
+  const setRecovered = useCallback((next: Recovered | null) => {
+    recoveredRef.current = next;
+    setRecoveredState(next);
+  }, []);
 
   const writeQueueRef = useRef<Promise<boolean>>(Promise.resolve(true));
   const queuedRef = useRef<{ path: string; text: string } | null>(null);
@@ -111,7 +120,7 @@ export function LatexEditor({ id }: { id: string }) {
     setDraft({ path: openPath, text: text.data });
     dirtyRef.current = false;
     setDirty(false);
-  }, [editable, openPath, text.data]);
+  }, [editable, openPath, text.data, setDraft]);
 
   const draftPath = draft?.path ?? null;
   const checkedRef = useRef<string | null>(null);
@@ -123,7 +132,7 @@ export function LatexEditor({ id }: { id: string }) {
     const stashed = readStash(owner, draftPath);
     if (stashed && stashed.text === text.data) clearStash(owner, draftPath);
     setRecovered(stashed && stashed.text !== text.data ? { path: draftPath, ...stashed } : null);
-  }, [owner, draftPath, openPath, text.data]);
+  }, [owner, draftPath, openPath, text.data, setRecovered]);
 
   useEffect(() => {
     if (!dirty || !draft || !owner) return;
@@ -141,7 +150,7 @@ export function LatexEditor({ id }: { id: string }) {
     }
     queuedRef.current = { path, text: content };
     const run = (): Promise<boolean> =>
-      writeRef.current.mutateAsync({ path, content }).then(
+      writeFile({ path, content }).then(
         () => {
           queuedRef.current = null;
           const current = draftRef.current;
@@ -161,15 +170,19 @@ export function LatexEditor({ id }: { id: string }) {
     const next = writeQueueRef.current.then(run, run);
     writeQueueRef.current = next;
     return next;
-  }, []);
+  }, [writeFile]);
 
   const sourceEditedRef = useRef(false);
-  const onSourceChange = useCallback((next: string) => {
-    sourceEditedRef.current = true;
-    setDraft((prev) => (prev ? { ...prev, text: next } : prev));
-    dirtyRef.current = true;
-    setDirty(true);
-  }, []);
+  const onSourceChange = useCallback(
+    (next: string) => {
+      sourceEditedRef.current = true;
+      const prev = draftRef.current;
+      if (prev) setDraft({ ...prev, text: next });
+      dirtyRef.current = true;
+      setDirty(true);
+    },
+    [setDraft],
+  );
 
   const restoreRecovered = useCallback(() => {
     const copy = recoveredRef.current;
@@ -180,14 +193,14 @@ export function LatexEditor({ id }: { id: string }) {
       setDirty(true);
     }
     setRecovered(null);
-  }, []);
+  }, [setDraft, setRecovered]);
 
   const discardRecovered = useCallback(() => {
     const copy = recoveredRef.current;
     const who = ownerRef.current;
     if (copy && who) clearStash(who, copy.path);
     setRecovered(null);
-  }, []);
+  }, [setRecovered]);
 
   useEffect(() => {
     if (!dirty) return;
@@ -236,9 +249,7 @@ export function LatexEditor({ id }: { id: string }) {
   const [autoCompile, setAutoCompile] = useAutoCompile();
   const compiling = latexCompileRunning(project.data) || compile.isPending;
   const compilingRef = useRef(compiling);
-  compilingRef.current = compiling;
-  const compileRef = useRef(compile);
-  compileRef.current = compile;
+  const { mutate: runCompile, reset: resetCompile } = compile;
   const [autoRun, setAutoRun] = useState(false);
   const [notificationsOpenSignal, setNotificationsOpenSignal] = useState(0);
   const followUpRef = useRef(false);
@@ -249,27 +260,29 @@ export function LatexEditor({ id }: { id: string }) {
     retryTimerRef.current = null;
   }, []);
 
-  const startAutoRef = useRef<(isRetry: boolean) => void>(() => undefined);
-  startAutoRef.current = (isRetry: boolean) => {
-    if (compilingRef.current) {
-      followUpRef.current = true;
-      return;
-    }
-    setAutoRun(true);
-    sourceEditedRef.current = false;
-    void flush().then((saved) => {
-      if (!saved) return;
-      compileRef.current.mutate(undefined, {
-        onError: (error) => {
-          if (!(error instanceof ApiError) || error.status !== 409) return;
-          compileRef.current.reset();
-          if (isRetry) return;
-          clearAutoRetry();
-          retryTimerRef.current = setTimeout(() => startAutoRef.current(true), AUTO_COMPILE_RETRY_MS);
-        },
+  const startAuto = useCallback(
+    function start(isRetry: boolean) {
+      if (compilingRef.current) {
+        followUpRef.current = true;
+        return;
+      }
+      setAutoRun(true);
+      sourceEditedRef.current = false;
+      void flush().then((saved) => {
+        if (!saved) return;
+        runCompile(undefined, {
+          onError: (error) => {
+            if (!(error instanceof ApiError) || error.status !== 409) return;
+            resetCompile();
+            if (isRetry) return;
+            clearAutoRetry();
+            retryTimerRef.current = setTimeout(() => start(true), AUTO_COMPILE_RETRY_MS);
+          },
+        });
       });
-    });
-  };
+    },
+    [flush, runCompile, resetCompile, clearAutoRetry],
+  );
 
   useEffect(() => {
     if (!autoCompile) {
@@ -281,22 +294,21 @@ export function LatexEditor({ id }: { id: string }) {
     const timer = setTimeout(() => {
       if (!sourceEditedRef.current) return;
       sourceEditedRef.current = false;
-      startAutoRef.current(false);
+      startAuto(false);
     }, AUTO_COMPILE_IDLE_MS);
     return () => clearTimeout(timer);
-  }, [draft, autoCompile, clearAutoRetry]);
+  }, [draft, autoCompile, clearAutoRetry, startAuto]);
 
   useEffect(() => clearAutoRetry, [clearAutoRetry]);
 
-  const wasCompilingRef = useRef(compiling);
   useEffect(() => {
-    const ended = wasCompilingRef.current && !compiling;
-    wasCompilingRef.current = compiling;
+    const ended = compilingRef.current && !compiling;
+    compilingRef.current = compiling;
     if (ended && followUpRef.current) {
       followUpRef.current = false;
-      startAutoRef.current(false);
+      startAuto(false);
     }
-  }, [compiling]);
+  }, [compiling, startAuto]);
 
   const onCompile = useCallback(() => {
     followUpRef.current = false;
@@ -327,34 +339,19 @@ export function LatexEditor({ id }: { id: string }) {
         ?.path ?? null,
     [entrypoint],
   );
-  const listRef = useRef(fileList);
-  listRef.current = fileList;
-  const pickRef = useRef(pickDefault);
-  pickRef.current = pickDefault;
+  if (openPath === null && fileList && fileList.length > 0) setOpenPath(pickDefault(fileList));
 
+  const [editedTitle, setTitle] = useState<string | null>(null);
+  const savedTitle = project.data?.title;
+  const title = editedTitle ?? savedTitle ?? "";
+  const { mutate: saveProject } = updateProject;
   useEffect(() => {
-    if (openPath !== null || !fileList || fileList.length === 0) return;
-    setOpenPath(pickDefault(fileList));
-  }, [openPath, fileList, pickDefault]);
-
-  const [title, setTitle] = useState("");
-  const [titleLoaded, setTitleLoaded] = useState(false);
-  useEffect(() => {
-    if (project.data && !titleLoaded) {
-      setTitle(project.data.title);
-      setTitleLoaded(true);
-    }
-  }, [project.data, titleLoaded]);
-
-  const updateRef = useRef(updateProject);
-  updateRef.current = updateProject;
-  useEffect(() => {
-    if (!titleLoaded || !project.data) return;
-    const next = title.trim() || "Untitled project";
-    if (next === project.data.title) return;
-    const timer = setTimeout(() => updateRef.current.mutate({ title: next }), AUTOSAVE_MS);
+    if (editedTitle === null || savedTitle === undefined) return;
+    const next = editedTitle.trim() || "Untitled project";
+    if (next === savedTitle) return;
+    const timer = setTimeout(() => saveProject({ title: next }), AUTOSAVE_MS);
     return () => clearTimeout(timer);
-  }, [title, titleLoaded, project.data]);
+  }, [editedTitle, savedTitle, saveProject]);
 
   const treeBusy = renameFile.isPending || deleteFile.isPending;
 
@@ -383,14 +380,15 @@ export function LatexEditor({ id }: { id: string }) {
             onSuccess: (file) => {
               const who = ownerRef.current;
               if (who) clearStash(who, from);
-              setDraft((prev) => (prev?.path === from ? { ...prev, path: file.path } : prev));
-              setOpenPath((prev) => (prev === from ? file.path : prev));
+              const prev = draftRef.current;
+              if (prev?.path === from) setDraft({ ...prev, path: file.path });
+              setOpenPath((open) => (open === from ? file.path : open));
             },
           },
         );
       });
     },
-    [flush, renameFile],
+    [flush, renameFile, setDraft],
   );
 
   const onDelete = useCallback(
@@ -410,14 +408,14 @@ export function LatexEditor({ id }: { id: string }) {
               setDirty(false);
               setDraft(null);
             }
-            setOpenPath((prev) =>
-              prev === path ? pickRef.current((listRef.current ?? []).filter((f) => f.path !== path)) : prev,
+            setOpenPath((open) =>
+              open === path ? pickDefault((fileList ?? []).filter((f) => f.path !== path)) : open,
             );
           },
         });
       });
     },
-    [deleteFile],
+    [deleteFile, fileList, pickDefault, setDraft],
   );
 
   const onSetEntrypoint = useCallback((path: string) => updateProject.mutate({ entrypoint: path }), [updateProject]);

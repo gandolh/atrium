@@ -195,6 +195,41 @@ test.describe("the LaTeX editor", () => {
     await expect(source(page, "main.tex")).toContainText("% typed then left");
   });
 
+  test("deleting the open file opens the main file", async ({ page, baseURL }) => {
+    project = await makeProject(page, baseURL ?? "", MAIN);
+    await open(page, project);
+    await fileRow(page, "chapter.tex").click();
+    await expect(source(page, "chapter.tex")).toBeVisible();
+
+    await page.getByRole("button", { name: "More actions for chapter.tex" }).click();
+    await page.getByRole("menuitem", { name: "Delete" }).click();
+    await page.getByRole("dialog", { name: "Delete “chapter.tex”?" }).getByRole("button", { name: "Delete" }).click();
+
+    await expect(fileRow(page, "chapter.tex")).toBeHidden();
+    await expect(source(page, "main.tex")).toContainText("The first paragraph.");
+  });
+
+  test("a title renamed elsewhere is not written back over", async ({ page, baseURL }) => {
+    project = await makeProject(page, baseURL ?? "", MAIN);
+    await open(page, project);
+    const title = page.getByRole("textbox", { name: "Project title" });
+    await expect(title).toHaveValue("Editor walk");
+
+    const renamed = await page.context().request.patch(api(baseURL ?? "", `/latex/${project.id}`), {
+      headers: origin(baseURL ?? ""),
+      data: { title: "Renamed in another tab" },
+    });
+    expect(renamed.ok()).toBe(true);
+    await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+    await page.getByRole("button", { name: "Compile", exact: true }).click();
+    await expect(page.getByRole("region", { name: "Compiled PDF" })).toBeVisible({ timeout: 30_000 });
+
+    await expect(title).toHaveValue("Renamed in another tab");
+    await page.waitForTimeout(1500);
+    const stored = await page.context().request.get(api(baseURL ?? "", `/latex/${project.id}`));
+    expect(((await stored.json()) as Project).title).toBe("Renamed in another tab");
+  });
+
   test("a title edit is saved", async ({ page, baseURL }) => {
     project = await makeProject(page, baseURL ?? "", MAIN);
     await open(page, project);

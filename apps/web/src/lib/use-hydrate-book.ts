@@ -43,10 +43,15 @@ export function useHydrateBook(bookId: string | undefined, kind: MediaKind = "bo
   const loadedFile = useReaderStore((s) => s.loadedFile);
   const loadedBookId = useReaderStore((s) => s.loadedBookId);
   const setLoadedBook = useReaderStore((s) => s.setLoadedBook);
-  const [status, setStatus] = useState<HydrateStatus>("idle");
+  const [settled, setSettled] = useState<{ run: string; status: HydrateStatus } | null>(null);
   const [progress, setProgress] = useState<number | null>(null);
   const [attempt, setAttempt] = useState(0);
   const [offlineBook, setOfflineBook] = useState<LibraryBook | null>(null);
+  const [offlineFor, setOfflineFor] = useState(bookId);
+  if (offlineFor !== bookId) {
+    setOfflineFor(bookId);
+    setOfflineBook(null);
+  }
 
   useLayoutEffect(() => {
     const state = useReaderStore.getState();
@@ -73,10 +78,6 @@ export function useHydrateBook(bookId: string | undefined, kind: MediaKind = "bo
     retry: false,
   });
 
-  useEffect(() => {
-    setOfflineBook(null);
-  }, [bookId]);
-
   const book = useMemo(() => {
     const live = library.data?.find((b) => b.id === bookId);
     if (live) return live;
@@ -86,27 +87,23 @@ export function useHydrateBook(bookId: string | undefined, kind: MediaKind = "bo
     return null;
   }, [library.data, bookId, offlineBook, queryClient, profileId, directBook.data]);
 
+  // A book's status comes from the open that is running; a new book, profile or retry starts it again at "loading".
+  const run = `${bookId ?? ""}|${profileId ?? ""}|${attempt}`;
+  let status: HydrateStatus;
+  if (!needsHydrate || !bookId) status = "idle";
+  else if (isMedia) {
+    if (library.isPending) status = "loading";
+    else if (library.isError) status = "error";
+    else status = library.data?.some((b) => b.id === bookId) ? "idle" : "not-found";
+  } else status = settled?.run === run ? settled.status : "loading";
+
   useEffect(() => {
-    if (!needsHydrate || !bookId) {
-      setStatus("idle");
-      return;
-    }
+    if (!needsHydrate || !bookId || isMedia) return;
 
     let cancelled = false;
-
-    if (isMedia) {
-      if (library.isPending) {
-        setStatus("loading");
-        return;
-      }
-      if (library.isError) {
-        setStatus("error");
-        return;
-      }
-      const found = library.data?.find((b) => b.id === bookId);
-      setStatus(found ? "idle" : "not-found");
-      return;
-    }
+    const settle = (next: HydrateStatus) => {
+      if (!cancelled) setSettled({ run, status: next });
+    };
 
     async function openFromOfflineStore(id: string): Promise<boolean> {
       const record = await getOfflineBook(id);
@@ -118,11 +115,9 @@ export function useHydrateBook(bookId: string | undefined, kind: MediaKind = "bo
       const initialLocation = resumeLocation(wireLocator, record.format);
       setLoadedBook(offlineRecordToFile(record), record.format as Format, record.id, initialLocation);
       setProgress(1);
-      setStatus("idle");
+      settle("idle");
       return true;
     }
-
-    setStatus("loading");
 
     void (async () => {
       try {
@@ -133,17 +128,17 @@ export function useHydrateBook(bookId: string | undefined, kind: MediaKind = "bo
       if (cancelled) return;
 
       if (library.isPending) {
-        setStatus("loading");
+        settle("loading");
         return;
       }
       if (library.isError) {
-        setStatus("error");
+        settle("error");
         return;
       }
       let found = library.data?.find((b) => b.id === bookId);
       if (!found && needsDirectFetch) {
         if (directBook.isPending || directBook.isFetching) {
-          setStatus("loading");
+          settle("loading");
           return;
         }
         if (directBook.data && directBook.data.id === bookId) {
@@ -151,15 +146,16 @@ export function useHydrateBook(bookId: string | undefined, kind: MediaKind = "bo
         }
       }
       if (!found) {
-        setStatus("not-found");
+        settle("not-found");
         return;
       }
 
       if (found.kind !== "book") {
-        setStatus("idle");
+        settle("idle");
         return;
       }
 
+      settle("loading");
       setProgress(found.sizeBytes > 0 ? 0 : null);
       let own: LibraryBook = found;
       try {
@@ -177,7 +173,7 @@ export function useHydrateBook(bookId: string | undefined, kind: MediaKind = "bo
       } catch {
         if (!cancelled) {
           setProgress(null);
-          setStatus("error");
+          settle("error");
         }
       }
     })();
@@ -193,7 +189,7 @@ export function useHydrateBook(bookId: string | undefined, kind: MediaKind = "bo
     library.isError,
     library.data,
     setLoadedBook,
-    attempt,
+    run,
     profileId,
     needsDirectFetch,
     directBook.data,

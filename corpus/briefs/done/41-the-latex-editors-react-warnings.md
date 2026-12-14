@@ -8,7 +8,7 @@
 
 ## Context
 
-React's compiler rules find 48 places in Atrium's web app where a component reads a ref while it renders or sets state straight from an effect. Such code can show an old value or draw twice. The rules have been warnings since 2026-11-11 because each fix can change behaviour. The owner asked for all of them on 2026-12-12, in three briefs by area: the LaTeX editor here, the reader in [42](../todo/42-the-readers-react-warnings.md), the rest in [43](../todo/43-the-last-react-warnings-and-the-rules-are-errors-again.md).
+React's compiler rules find 48 places in Atrium's web app where a component reads a ref while it renders or sets state straight from an effect. Such code can show an old value or draw twice. The rules have been warnings since 2026-11-11 because each fix can change behaviour. The owner asked for all of them on 2026-12-12, in three briefs by area: the LaTeX editor here, the reader in [42](../done/42-the-readers-react-warnings.md), the rest in [43](../todo/43-the-last-react-warnings-and-the-rules-are-errors-again.md).
 
 ## The 13 places (read 2026-12-12)
 

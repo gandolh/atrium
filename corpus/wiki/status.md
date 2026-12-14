@@ -64,7 +64,7 @@ numbering restarted at 01 on 2026-11-02 (see [`../log.md`](../log.md),
 - **The house style** (2026-11-11, D60). Prettier at 120, the vendored `house-style` 1.1.0 ESLint
   config with typed rules, knip, dependency-cruiser, and `npm run check` /
   `npm run check:fast` as the gate. Zero lint errors; warnings stay for the
-  react-hooks compiler rules (33 since the LaTeX editor's 13 were fixed on 2026-12-14). Since 2026-12-14 the repo has no import cycle and
+  react-hooks compiler rules (16 since the LaTeX editor's 13 and the reader's 19 were fixed on 2026-12-14). Since 2026-12-14 the repo has no import cycle and
   `no-circular` is the house preset's error everywhere, the typeset package and the
   LaTeX editor included. `check-structure` runs strict since 2026-11-12. TypeScript is 6.0.3.
 - **Base UI by the conventions, and a System theme** (2026-11-11, D61). Every Base

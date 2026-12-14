@@ -3212,7 +3212,7 @@ off is gone. About 450 indexed reads in typeset, the API and the web app are nar
 
 ## [2026-12-12] todo | Briefs 40 to 44 filed: the lowered rules, and three focus rings
 
-From a grill with the owner on the backlog. They chose to pay the lint debt in full: [40](briefs/done/40-the-typesetting-engine-and-the-latex-editor-lose-their-import-cycles.md) breaks the 27 import cycles of the typesetting engine and the LaTeX editor, [41](briefs/done/41-the-latex-editors-react-warnings.md), [42](briefs/todo/42-the-readers-react-warnings.md), [43](briefs/todo/43-the-last-react-warnings-and-the-rules-are-errors-again.md) fix the 48 React compiler warnings by area, a test before each fix, and the rules become errors again. [44](briefs/todo/44-three-controls-show-their-focus-ring.md) brings back three focus rings; the fix the todo named doesn't work, so the brief has the one that does.
+From a grill with the owner on the backlog. They chose to pay the lint debt in full: [40](briefs/done/40-the-typesetting-engine-and-the-latex-editor-lose-their-import-cycles.md) breaks the 27 import cycles of the typesetting engine and the LaTeX editor, [41](briefs/done/41-the-latex-editors-react-warnings.md), [42](briefs/done/42-the-readers-react-warnings.md), [43](briefs/todo/43-the-last-react-warnings-and-the-rules-are-errors-again.md) fix the 48 React compiler warnings by area, a test before each fix, and the rules become errors again. [44](briefs/todo/44-three-controls-show-their-focus-ring.md) brings back three focus rings; the fix the todo named doesn't work, so the brief has the one that does.
 
 ## [2026-12-12] todo | Brief 45 filed: security updates: Debian 13 with calibre 8.5, Node 24.24.0 and SQLite
 
@@ -3238,3 +3238,7 @@ was the point, and kept the page. No brief. See [wiki/research-spotify-soloist.m
 ## [2026-12-14] done | Brief 41: the LaTeX editor's React warnings, 13 fixed
 
 cd55b32, 64758e2. A Playwright walk of the editor (`apps/web/e2e/latex.spec.ts`) came first and passed on the old code; then no ref is touched while rendering and no state is set from an effect, and `SourceEditor` uses `useEffectEvent`. One warning was a real bug: a project renamed in another tab got its old title written back after a refetch. It is fixed and has a spec case. Needs the web deploy. See [briefs/done/41-the-latex-editors-react-warnings.md](briefs/done/41-the-latex-editors-react-warnings.md).
+
+## [2026-12-14] done | Brief 42: the reader's React warnings, 19 fixed
+
+e22039b, 6fad783, ed4d1db, abe0798. A Playwright walk of the reader (`apps/web/e2e/reader-state.spec.ts`) came first and passed on the old code; the progress spec ran after each commit. The bars, the PDF view, search, the version picker, the EPUB view (now keyed on its file) and the read route read no ref while rendering and set no state from an effect. 16 warnings are left, brief 43's. Two older bugs turned up and are written in the brief, not fixed: a converted copy read last does not reopen, and switching versions on the same page does not save the version. brief-board was not available. Needs the web deploy. See [briefs/done/42-the-readers-react-warnings.md](briefs/done/42-the-readers-react-warnings.md).

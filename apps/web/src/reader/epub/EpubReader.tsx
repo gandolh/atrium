@@ -85,7 +85,24 @@ function hrefMatches(target: unknown, href: string): boolean {
   return t === h || h.endsWith(`/${t}`) || t.endsWith(`/${h}`);
 }
 
+const fileKeys = new WeakMap<File, number>();
+let lastFileKey = 0;
+
+function keyFor(file: File): number {
+  let key = fileKeys.get(file);
+  if (key === undefined) {
+    lastFileKey += 1;
+    key = lastFileKey;
+    fileKeys.set(file, key);
+  }
+  return key;
+}
+
 export function EpubReader({ file, book }: { file: File; book?: LibraryBook | null }) {
+  return <EpubReaderView key={keyFor(file)} file={file} book={book} />;
+}
+
+function EpubReaderView({ file, book }: { file: File; book?: LibraryBook | null }) {
   const setCurrentLocation = useReaderStore((s) => s.setCurrentLocation);
   const currentLocation = useReaderStore((s) => s.currentLocation);
   const chromeVisible = useReaderStore((s) => s.chromeVisible);
@@ -104,13 +121,11 @@ export function EpubReader({ file, book }: { file: File; book?: LibraryBook | nu
   const [pageMap, setPageMap] = useState<EpubPageMap | null>(null);
   const pageMapRef = useRef<EpubPageMap | null>(null);
   const [bookPage, setBookPage] = useState<number | null>(null);
-  const [pageMapStatus, setPageMapStatus] = useState<"idle" | "computing" | "ready" | "failed">("idle");
   const [recomputeToken, setRecomputeToken] = useState(0);
   const settingsSettledRef = useRef(false);
   const [bookTitle, setBookTitle] = useState<string | null>(null);
   const [currentTocId, setCurrentTocId] = useState<string | null>(null);
   const [chapterLabel, setChapterLabel] = useState<string | null>(null);
-  const [railTicks, setRailTicks] = useState<RailTick[]>([]);
   const [locationsReady, setLocationsReady] = useState(false);
   const jumpSteppingRef = useRef(false);
   const openingCfiRef = useRef<string | null>(null);
@@ -122,14 +137,24 @@ export function EpubReader({ file, book }: { file: File; book?: LibraryBook | nu
   const revealChrome = useAutoHideChrome();
   useEpubTheme(rendition);
 
-  useEffect(() => {
-    if (!rendition || !data) return;
-    if (pageMode === "scroll") {
-      setPageMapStatus("idle");
-      return;
+  const refreshProgress = useCallback((r: Rendition) => {
+    try {
+      const current = r.currentLocation() as unknown as {
+        start?: { percentage?: number };
+      };
+      const p = current?.start?.percentage;
+      if (typeof p === "number" && p >= 0) {
+        setPercent(Math.round(p * 100));
+        useReaderStore.getState().setProgressFraction(Math.min(Math.max(p, 0), 1));
+      }
+    } catch {
+      /* progress readout is best-effort */
     }
+  }, []);
+
+  useEffect(() => {
+    if (!rendition || !data || pageMode === "scroll") return;
     let cancelled = false;
-    setPageMapStatus("computing");
 
     const { theme: picked, fontSettings } = useReaderStore.getState();
     const theme = resolveTheme(picked);
@@ -144,7 +169,6 @@ export function EpubReader({ file, book }: { file: File; book?: LibraryBook | nu
     const applyMap = (map: EpubPageMap) => {
       pageMapRef.current = map;
       setPageMap(map);
-      setPageMapStatus("ready");
       const loc = rendition.currentLocation() as unknown as LocationLike;
       setBookPage(bookPageFromLocation(loc, map));
       refreshProgress(rendition);
@@ -164,7 +188,6 @@ export function EpubReader({ file, book }: { file: File; book?: LibraryBook | nu
       try {
         bytes = await file.arrayBuffer();
       } catch {
-        if (!cancelled) setPageMapStatus("failed");
         return;
       }
       if (cancelled) return;
@@ -174,15 +197,14 @@ export function EpubReader({ file, book }: { file: File; book?: LibraryBook | nu
         cacheSet(pageMapCache, key, map);
         applyMap(map);
       } catch {
-        if (!cancelled) setPageMapStatus("failed");
+        /* the page numbers stay off; a resize or a settings change tries again */
       }
     })();
 
     return () => {
       cancelled = true;
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [rendition, data, recomputeToken, pageMode, file]);
+  }, [rendition, data, recomputeToken, pageMode, file, refreshProgress]);
 
   useEffect(() => {
     if (!settingsSettledRef.current) {
@@ -193,8 +215,9 @@ export function EpubReader({ file, book }: { file: File; book?: LibraryBook | nu
     return () => clearTimeout(id);
   }, [fontSettings.size, fontSettings.family, fontSettings.lineSpacing, fontSettings.margins]);
 
+  const pageMapActive = rendition !== null && data !== null && pageMode !== "scroll";
   useEffect(() => {
-    if (pageMapStatus === "idle") return;
+    if (!pageMapActive) return;
     let id: ReturnType<typeof setTimeout>;
     const onResize = () => {
       clearTimeout(id);
@@ -205,26 +228,11 @@ export function EpubReader({ file, book }: { file: File; book?: LibraryBook | nu
       clearTimeout(id);
       window.removeEventListener("resize", onResize);
     };
-  }, [pageMapStatus]);
+  }, [pageMapActive]);
 
   useEffect(() => {
     let cancelled = false;
-    setData(null);
-    setRendition(null);
-    setToc([]);
-    setPercent(null);
-    setPageMap(null);
-    pageMapRef.current = null;
-    setBookPage(null);
-    setPageMapStatus("idle");
-    setRecomputeToken(0);
     settingsSettledRef.current = false;
-    setBookTitle(null);
-    setCurrentTocId(null);
-    setChapterLabel(null);
-    setRailTicks([]);
-    setLocationsReady(false);
-    jumpSteppingRef.current = false;
     const saved = openingLocation(useReaderStore.getState());
     openingCfiRef.current = typeof saved === "string" ? saved : null;
     setCurrentLocation(openingCfiRef.current);
@@ -236,21 +244,6 @@ export function EpubReader({ file, book }: { file: File; book?: LibraryBook | nu
       cancelled = true;
     };
   }, [file, setCurrentLocation]);
-
-  const refreshProgress = useCallback((r: Rendition) => {
-    try {
-      const current = r.currentLocation() as unknown as {
-        start?: { percentage?: number };
-      };
-      const p = current?.start?.percentage;
-      if (typeof p === "number" && p >= 0) {
-        setPercent(Math.round(p * 100));
-        useReaderStore.getState().setProgressFraction(Math.min(Math.max(p, 0), 1));
-      }
-    } catch {
-      /* progress readout is best-effort */
-    }
-  }, []);
 
   const onLocationChanged = useCallback(
     (loc: string) => {
@@ -335,8 +328,8 @@ export function EpubReader({ file, book }: { file: File; book?: LibraryBook | nu
     return () => rendition.off("relocated", onRelocated);
   }, [rendition, tocEntries]);
 
-  useEffect(() => {
-    if (!rendition || !locationsReady || tocEntries.length === 0) return;
+  const railTicks = useMemo((): RailTick[] => {
+    if (!rendition || !locationsReady || tocEntries.length === 0) return [];
     const book = rendition.book;
     try {
       const locations = book.locations as unknown as {
@@ -344,7 +337,7 @@ export function EpubReader({ file, book }: { file: File; book?: LibraryBook | nu
         cfiFromLocation(loc: number): string;
       };
       const total = locations.length();
-      if (!total) return;
+      if (!total) return [];
 
       const firstLocBySpine = new Map<number, number>();
       for (let i = 0; i < total; i++) {
@@ -372,9 +365,9 @@ export function EpubReader({ file, book }: { file: File; book?: LibraryBook | nu
         if (loc == null) continue;
         ticks.push({ pct: (loc / total) * 100, label: entry.label });
       }
-      setRailTicks(ticks);
+      return ticks;
     } catch {
-      setRailTicks([]);
+      return [];
     }
   }, [rendition, locationsReady, tocEntries]);
 

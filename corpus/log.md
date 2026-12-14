@@ -3220,7 +3220,7 @@ The owner asked for an audit of every dependency, not only npm's, with upgrades 
 
 ## [2026-12-12] todo | Brief 46 filed: Node 26.15.0 and npm 11.21.3
 
-The owner asked to move every repo to Node 26, and npm with it. [Brief 46](briefs/todo/46-node-26-15-0-and-npm-11-21-3-in-the-image-and-locally.md) has the files and the versions; it comes after Brief 45. npm 11.21.3 comes with Node 26, and npm 12 waits for Node 27. A trial run in a container passed. No code or version changed here.
+The owner asked to move every repo to Node 26, and npm with it. [Brief 46](briefs/done/46-node-26-15-0-and-npm-11-21-3-in-the-image-and-locally.md) has the files and the versions; it comes after Brief 45. npm 11.21.3 comes with Node 26, and npm 12 waits for Node 27. A trial run in a container passed. No code or version changed here.
 
 ## [2026-12-12] research | Spotify through the Jukebox, starting from Soloist
 
@@ -3254,3 +3254,7 @@ fa14be2. `outline-none` left the colour wheel's handle, the note brightness slid
 ## [2026-12-14] done | Brief 45: security updates, Node 24.24.0, Debian 13 and SQLite 3.54.1
 
 2a56e0e, 7894d2e, 5dec6ce. House-style 1.9.0 (synced from its release commit, since no tag was pushed) with eslint 10.17.0 and typescript-eslint 8.75.0; better-sqlite3 13.2.0 with its install script denied; the overrides for the docs' and service worker's build tools; Node 24.24.0 and Debian 13 in the image. `npm audit` went from 52 findings to 2 moderate: the `typedoc` override to minimatch 11 broke the docs build, so that one is accepted in [wiki/dependency-audit.md](wiki/dependency-audit.md) with [a todo](todos/typedoc-keeps-minimatch-10.md). The gate passed on Node 24.22.1 and 24.24.0, the docs build has no broken link, and a saved book opened offline under the built service worker. The image build and the calibre 8.5 comparison wait for the image build after Brief 46; this session's network refuses `deb.debian.org`. brief-board was not available. See [briefs/done/45-security-updates-debian-13-with-calibre-8-5-node-24-24-0-and-sqlite.md](briefs/done/45-security-updates-debian-13-with-calibre-8-5-node-24-24-0-and-sqlite.md).
+
+## [2026-12-14] done | Brief 46: Node 26.15.0 and npm 11.21.3, and the image stays on Debian 12
+
+e553fd5, 6d13043, 372e9b7. `.nvmrc`, `engines` (Node >=26, npm >=11.21.3), `@types/node` 26.6.12 and the image on Node 26.15.0; house-style re-synced to my-personal-skills' latest commit for the same `@types/node`. The gate, the docs build and the web build pass on 26.15.0 with the same tests. The image build for briefs 45 and 46 ran side by side with the old one: calibre 8.5 (Debian 13) converts EPUB to PDF as well as 6.13 but loses chapters turning a PDF into an EPUB (Pride and Prejudice XXVII and XXVIII, four of Nuvele's five story titles), so by Brief 45's rule the image is `node:26.15.0-bookworm-slim`, with [a todo](todos/calibre-8-5-loses-chapters-from-pdf.md) and `debian@12` accepted in [wiki/dependency-audit.md](wiki/dependency-audit.md). The final image is healthy, runs v26.15.0 and converted a Romanian EPUB to PDF through the API. brief-board was not available. Owner: deploy `atrium` once for both. See [briefs/done/46-node-26-15-0-and-npm-11-21-3-in-the-image-and-locally.md](briefs/done/46-node-26-15-0-and-npm-11-21-3-in-the-image-and-locally.md).

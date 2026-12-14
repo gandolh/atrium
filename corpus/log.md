@@ -3216,7 +3216,7 @@ From a grill with the owner on the backlog. They chose to pay the lint debt in f
 
 ## [2026-12-12] todo | Brief 45 filed: security updates: Debian 13 with calibre 8.5, Node 24.24.0 and SQLite
 
-The owner asked for an audit of every dependency, not only npm's, with upgrades where there is a known fault, the end of support or a fix we need. Atrium's image installs calibre from Debian 12, which left regular support on 2026-07-11, and calibre opens book files people upload. [Brief 45](briefs/todo/45-security-updates-debian-13-with-calibre-8-5-node-24-24-0-and-sqlite.md) has the versions, the reasons and the checks. The new versions were only resolved in a copy of the lockfile; nothing was installed or changed here.
+The owner asked for an audit of every dependency, not only npm's, with upgrades where there is a known fault, the end of support or a fix we need. Atrium's image installs calibre from Debian 12, which left regular support on 2026-07-11, and calibre opens book files people upload. [Brief 45](briefs/done/45-security-updates-debian-13-with-calibre-8-5-node-24-24-0-and-sqlite.md) has the versions, the reasons and the checks. The new versions were only resolved in a copy of the lockfile; nothing was installed or changed here.
 
 ## [2026-12-12] todo | Brief 46 filed: Node 26.15.0 and npm 11.21.3
 
@@ -3250,3 +3250,7 @@ e22039b, 6fad783, ed4d1db, abe0798. A Playwright walk of the reader (`apps/web/e
 ## [2026-12-14] done | Brief 44: three controls show their focus ring
 
 fa14be2. `outline-none` left the colour wheel's handle, the note brightness slider and the Move to choices; the slider's thumb also needed `has-focus-visible:`, because the focus lands on the range input inside it. Measured in light, dark and sepia: Tab shows a solid 2 px accent ring, a click shows none. The app's own slider wrapper has the same blind spot in the EPUB settings, written in the brief and not fixed. brief-board was not available. Needs the web deploy. See [briefs/done/44-three-controls-show-their-focus-ring.md](briefs/done/44-three-controls-show-their-focus-ring.md).
+
+## [2026-12-14] done | Brief 45: security updates, Node 24.24.0, Debian 13 and SQLite 3.54.1
+
+2a56e0e, 7894d2e, 5dec6ce. House-style 1.9.0 (synced from its release commit, since no tag was pushed) with eslint 10.17.0 and typescript-eslint 8.75.0; better-sqlite3 13.2.0 with its install script denied; the overrides for the docs' and service worker's build tools; Node 24.24.0 and Debian 13 in the image. `npm audit` went from 52 findings to 2 moderate: the `typedoc` override to minimatch 11 broke the docs build, so that one is accepted in [wiki/dependency-audit.md](wiki/dependency-audit.md) with [a todo](todos/typedoc-keeps-minimatch-10.md). The gate passed on Node 24.22.1 and 24.24.0, the docs build has no broken link, and a saved book opened offline under the built service worker. The image build and the calibre 8.5 comparison wait for the image build after Brief 46; this session's network refuses `deb.debian.org`. brief-board was not available. See [briefs/done/45-security-updates-debian-13-with-calibre-8-5-node-24-24-0-and-sqlite.md](briefs/done/45-security-updates-debian-13-with-calibre-8-5-node-24-24-0-and-sqlite.md).

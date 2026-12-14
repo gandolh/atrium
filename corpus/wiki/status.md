@@ -92,6 +92,10 @@ numbering restarted at 01 on 2026-11-02 (see [`../log.md`](../log.md),
   `base-ui`, `motion` and `zod` are their own chunks, and the entry chunk is 291 kB (was 1,080 kB). Needs the web deploy
   (`node cli.ts atrium deploy`); the API is unchanged ([performance.md](performance.md)).
 - **Docs site** (2026-10-19). Docusaurus at `/atrium/docs`, same URLs.
+- **Dependencies and the image** (2026-12-14, brief 45). better-sqlite3 13.2.0 (SQLite 3.54.1), Node 24.24.0, and the
+  image on Debian 13 with calibre 8.5; `npm audit` reports 2 moderate findings, accepted
+  ([dependency-audit.md](dependency-audit.md)). The image is not built yet: its build and the calibre
+  comparison wait for brief 46.
 - **AI tells in the UI text and look** (2026-12-01, brief 16, research only). 63 word findings (41 Change, 5 Owner, 17 Keep) and 15 look findings (8 Change, 7 Keep); the Change rows wait in [the todo](../todos/unslop-the-ui.md) for the owner's go ([ai-tells.md](ai-tells.md)).
 
 ## Next (owner)

@@ -99,3 +99,17 @@ All settled. None is open.
 - The controller's image build passes, its container answers its health check, and `node --version` in it says v24.24.0.
 - The outcome names the owner step: deploy `atrium` and its docs.
 - `bash corpus/lint.sh` is clean.
+
+## Outcome (2026-12-14)
+
+Built in 2a56e0e (house-style), 7894d2e (the dependencies and install scripts) and 5dec6ce (the image). No app source changed: the newer lint found nothing new, still 0 errors and the same 298 `no-non-null-assertion` warnings.
+
+- **House-style 1.9.0, synced from its release commit.** my-personal-skills has no `house-style-v1.9.0` tag (its tags stop at 1.6.0), so the sync took the release commit, `918e804d33f500692e05f343bd3ebdfba64bc9a4`; `house-style:sync -- --check` says the copy matches. It reports one pin and leaves it: `apps/docs` keeps TypeScript 5.9.3, as D60 says.
+- **One override left out: `typedoc`'s `minimatch`.** With minimatch 11 the docs build fails (`TypeError: mini.matchOne is not a function`): typedoc 0.28.20, the newest, calls `matchOne`, which minimatch 11 made private. typedoc keeps minimatch 10.2.6, and `npm audit` reports 2 moderate findings (52 before), both that one. They are not reachable (typedoc reads only our own entry points, while the docs build), so they are accepted with the reason in [the dependency audit](../../wiki/dependency-audit.md), and [a todo](../../todos/typedoc-keeps-minimatch-10.md) holds the way out. The other overrides and every version in the brief's lists are in, and `npm audit fix --force` was never run.
+- **Install scripts.** `npm install-scripts deny better-sqlite3` replaced the `better-sqlite3@12.11.1` approval; `npm install-scripts ls` reports none unreviewed. `npm ci` passes with `strict-allow-scripts=true` on Node 24.22.1 (npm 11.19.1) and on 24.24.0 (npm 11.21.3), and better-sqlite3 loads SQLite 3.54.1 from its prebuilt binding with no script run.
+- **The image commit** moves all three stages to `node:24.24.0-trixie-slim`, with `.nvmrc` and `docs/getting-started.md`. The grep found `24.22.1` only in `docs/getting-started.md`; `bookworm` is left in `wiki/conversion.md` (the dated 2026-11-24 tarball spike) and in D23 (dated).
+- **The service worker**, built by `npm run build` (55 precache entries) and served by `vite preview`: a throwaway Playwright probe with service workers allowed saw it register at `/atrium/` and control the page after a reload. A book saved for offline reading then opened in the reader with the network cut and showed its first chapter's text.
+
+**Not done: the controller's part.** The image build, its health check, `node --version` in it, and calibre 8.5 against 6.13 on the three books both ways wait for the one image build after Brief 46. They are blocked here: this session's network refuses `deb.debian.org` (the proxy answers 403), so neither image can install calibre, and Docker was not running. If 8.5 converts worse, revert the Debian half of 5dec6ce.
+
+**Checks run:** `npm run check` passed on Node 24.22.1 and 24.24.0 (typeset 647, API 216 with 2 skipped, web 18), and `npm run docs` in `apps/docs` exited 0 with no broken link (`onBrokenLinks: "throw"`). brief-board was not available in this session. **Owner steps:** once the image build and the conversion check pass, deploy `atrium` (the image and the web app) and its docs site.

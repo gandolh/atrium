@@ -3,7 +3,7 @@ import { error } from "../diagnostics.ts";
 import { classifyTexError, findMathmlErrors } from "./errors.ts";
 import { findUnresolvedSvgReferences, readMathGeometry } from "./geometry.ts";
 import { checkMathSubset } from "./subset.ts";
-import type { MathRenderer, MathRequest, MathResult } from "./index.ts";
+import type { MathRenderer, MathRequest, MathResult } from "./renderer.ts";
 
 const LOADED_COMPONENTS = ["input/tex", "output/svg", "[tex]/boldsymbol"] as const;
 

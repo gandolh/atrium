@@ -4,6 +4,7 @@ import type { ImageInline, ImageSizing } from "../doc/model.ts";
 import type { LengthContext } from "../layout/design.ts";
 import { resolveDocumentLength } from "../layout/design.ts";
 import type { HBox, ImageNode } from "../layout/model.ts";
+import type { DecodedImage, ImageFormat } from "./decoded.ts";
 
 /**
  * `\includegraphics`: PNG and JPEG bytes to an intrinsic size, the sizing keys
@@ -71,29 +72,10 @@ import type { HBox, ImageNode } from "../layout/model.ts";
  * `unsupported` diagnostic, so "why is my figure missing" always has an answer.
  */
 
+export type { DecodedImage, ImageFormat } from "./decoded.ts";
+
 /** The project as `compile()` received it: project-relative path → raw bytes. */
 export type ImageFiles = Readonly<Record<string, Uint8Array>>;
-
-/** The formats the figures, tables and bibliography work implements. Anything else is a diagnostic naming it. */
-export type ImageFormat = "png" | "jpeg";
-
-/**
- * An image's own size, as its bytes declare it — before any sizing key is
- * applied. `width`/`height` are in PDF points: a raster image has pixels and a
- * resolution, and turning that into points is decode's job so nothing
- * downstream has to think about DPI.
- */
-export interface DecodedImage {
-  format: ImageFormat;
-  /** Intrinsic width in points. */
-  width: number;
-  /** Intrinsic height in points. */
-  height: number;
-  pixelWidth: number;
-  pixelHeight: number;
-  /** The bytes, unchanged, ready for `pdf/render.ts` to embed as an `XObject`. */
-  bytes: Uint8Array;
-}
 
 /**
  * What `placeImage` needs beyond the node itself.

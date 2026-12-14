@@ -18,13 +18,7 @@
 
 export { compile, decodeUtf8, resolveCompileOptions, DEFAULT_COMPILE_OPTIONS } from "./compile.ts";
 export type { AbortLike } from "./abort.ts";
-export type {
-  CompileFn,
-  CompileOptions,
-  CompileResult,
-  CompileStats,
-  ResolvedCompileOptions,
-} from "./compile.ts";
+export type { CompileFn, CompileOptions, CompileResult, CompileStats, ResolvedCompileOptions } from "./compile.ts";
 
 export { diagnostic, error, warning, info, unsupported, internalError, hasErrors, wholeFile } from "./diagnostics.ts";
 export type { Diagnostic, DiagnosticCode, DiagnosticSeverity, SourceRef } from "./diagnostics.ts";

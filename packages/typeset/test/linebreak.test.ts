@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { createLatinModernProvider } from "../src/font/handle.ts";
+import { createLatinModernProvider } from "../src/font/latin-modern.ts";
 import { loadLatinModernBytes } from "../node/fonts.ts";
 import {
   DEFAULT_LINE_BREAK_PARAMS,

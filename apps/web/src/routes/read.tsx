@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { getRouteApi, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { motion } from "motion/react";
@@ -65,41 +65,25 @@ function BookReader() {
     enabled: Boolean(partnerId),
   });
 
-  const resolvedIdRef = useRef<{ requested: string; resolved: string } | null>(null);
-  const resolvedBookId = useMemo(() => {
-    if (!book) return book;
-    if (resolvedIdRef.current?.requested === book) return resolvedIdRef.current.resolved;
-
+  // Which of the pair opens is settled once per requested id: a later refetch that moves lastReadAt must not swap
+  // the open book out from under the reader.
+  const [settled, setSettled] = useState<{ requested: string; resolved: string } | null>(null);
+  let candidate: string | undefined;
+  if (book) {
     if (!libraryQuery.data) {
-      if (!libraryQuery.isError && !libraryQuery.isPaused) return undefined;
-      resolvedIdRef.current = { requested: book, resolved: book };
-      return book;
+      candidate = libraryQuery.isError || libraryQuery.isPaused ? book : undefined;
+    } else if (!partnerId) {
+      candidate = book;
+    } else if (partnerRowQuery.data?.id === partnerId) {
+      const isExplicitSwitch = loadedBookId === partnerId;
+      const partnerIsNewer = isNewer(partnerRowQuery.data.lastReadAt, sourceRow?.lastReadAt ?? null);
+      candidate = !isExplicitSwitch && partnerIsNewer ? partnerId : book;
     }
-
-    if (!partnerId) {
-      resolvedIdRef.current = { requested: book, resolved: book };
-      return book;
-    }
-    if (!partnerRowQuery.data || partnerRowQuery.data.id !== partnerId) return undefined;
-
-    const isExplicitSwitch = loadedBookId === partnerId;
-
-    let winner = book;
-    if (!isExplicitSwitch && isNewer(partnerRowQuery.data.lastReadAt, sourceRow?.lastReadAt ?? null)) {
-      winner = partnerId;
-    }
-    resolvedIdRef.current = { requested: book, resolved: winner };
-    return winner;
-  }, [
-    book,
-    libraryQuery.data,
-    libraryQuery.isError,
-    libraryQuery.isPaused,
-    partnerId,
-    partnerRowQuery.data,
-    sourceRow,
-    loadedBookId,
-  ]);
+  }
+  if (book && candidate !== undefined && settled?.requested !== book) {
+    setSettled({ requested: book, resolved: candidate });
+  }
+  const resolvedBookId = !book ? book : settled?.requested === book ? settled.resolved : candidate;
 
   const hydrate = useHydrateBook(resolvedBookId);
 

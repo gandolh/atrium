@@ -675,30 +675,24 @@ function readCollapsed(profileId: string | null): ReadonlySet<string> {
 }
 
 function useCollapsedFolders(profileId: string | null): [ReadonlySet<string>, (id: string) => void] {
-  const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(() => new Set());
+  const [stored, setStored] = useState(() => ({ profileId, collapsed: readCollapsed(profileId) }));
+  if (stored.profileId !== profileId) setStored({ profileId, collapsed: readCollapsed(profileId) });
 
-  useEffect(() => {
-    setCollapsed(readCollapsed(profileId));
-  }, [profileId]);
+  const toggle = useCallback((id: string) => {
+    setStored((prev) => {
+      const next = new Set(prev.collapsed);
+      if (!next.delete(id)) next.add(id);
+      try {
+        window.localStorage.setItem(collapsedKey(prev.profileId), JSON.stringify([...next]));
+      } catch {
+        // Nothing to do and nothing to say: the fold still applies for this
+        // session, it just will not be remembered.
+      }
+      return { profileId: prev.profileId, collapsed: next };
+    });
+  }, []);
 
-  const toggle = useCallback(
-    (id: string) => {
-      setCollapsed((prev) => {
-        const next = new Set(prev);
-        if (!next.delete(id)) next.add(id);
-        try {
-          window.localStorage.setItem(collapsedKey(profileId), JSON.stringify([...next]));
-        } catch {
-          // Nothing to do and nothing to say: the fold still applies for this
-          // session, it just will not be remembered.
-        }
-        return next;
-      });
-    },
-    [profileId],
-  );
-
-  return [collapsed, toggle];
+  return [stored.collapsed, toggle];
 }
 
 function NoteGlyph() {

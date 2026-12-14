@@ -140,6 +140,25 @@ test.describe("a note's state", () => {
     await expect.poll(async () => (await savedNote(page, baseURL ?? "", second)).pages[0]?.strokes.length).toBe(1);
   });
 
+  test("a note opened again in the same visit shows the ink saved in it", async ({ page, baseURL }) => {
+    const id = await createNote(page, baseURL ?? "", FIRST);
+    await page.goto("notes");
+
+    await openFromList(page, FIRST);
+    await stroke(page, [0.2, 0.2], [0.7, 0.3]);
+    await stroke(page, [0.2, 0.4], [0.7, 0.5]);
+    await expect(inkPaths(page)).toHaveCount(2);
+    await backToList(page);
+    await expect.poll(async () => (await savedNote(page, baseURL ?? "", id)).pages[0]?.strokes.length).toBe(2);
+
+    await openFromList(page, FIRST);
+    await expect(inkPaths(page)).toHaveCount(2);
+    await stroke(page, [0.2, 0.6], [0.7, 0.7]);
+    await expect(inkPaths(page)).toHaveCount(3);
+    await backToList(page);
+    await expect.poll(async () => (await savedNote(page, baseURL ?? "", id)).pages[0]?.strokes.length).toBe(3);
+  });
+
   test("ink the server refused comes back as a recovered copy, and restoring it saves it", async ({
     page,
     baseURL,

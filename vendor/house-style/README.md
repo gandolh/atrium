@@ -8,7 +8,7 @@ still matches its commit.
 
 - **Version:** 1.9.0
 - **Source:** the `my-personal-skills` repository, folder `house-style/`
-- **Commit:** `918e804d33f500692e05f343bd3ebdfba64bc9a4`
+- **Commit:** `f2cfe42796055d0a8f4663f12a81fc42cad63b7e`
 - **Upgrade notes:** `house-style/CHANGELOG.md` in the same repository (copied here as `CHANGELOG.md`)
 
 | File | What it is |

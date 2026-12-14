@@ -3,20 +3,22 @@ import type { PDFDocumentProxy } from "pdfjs-dist";
 
 import type { TocEntry } from "../chrome";
 
+const NO_ENTRIES: TocEntry[] = [];
+
 export function usePdfOutline(doc: PDFDocumentProxy | null): TocEntry[] {
-  const [entries, setEntries] = useState<TocEntry[]>([]);
+  const [loaded, setLoaded] = useState<{ doc: PDFDocumentProxy; entries: TocEntry[] } | null>(null);
 
   useEffect(() => {
+    if (!doc) return;
     let cancelled = false;
-    if (!doc) {
-      setEntries([]);
-      return;
-    }
+    const setEntries = (entries: TocEntry[]) => {
+      if (!cancelled) setLoaded({ doc, entries });
+    };
 
     void (async () => {
       const outline = await doc.getOutline();
       if (!outline || outline.length === 0) {
-        if (!cancelled) setEntries([]);
+        setEntries([]);
         return;
       }
 
@@ -53,7 +55,7 @@ export function usePdfOutline(doc: PDFDocumentProxy | null): TocEntry[] {
       };
 
       await walk(outline, 0);
-      if (!cancelled) setEntries(flat);
+      setEntries(flat);
     })();
 
     return () => {
@@ -61,5 +63,5 @@ export function usePdfOutline(doc: PDFDocumentProxy | null): TocEntry[] {
     };
   }, [doc]);
 
-  return entries;
+  return loaded !== null && loaded.doc === doc ? loaded.entries : NO_ENTRIES;
 }

@@ -23,19 +23,27 @@ export function SearchPanel({
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<SearchMatch[] | null>(null);
   const [searching, setSearching] = useState(false);
+  const [executedQuery, setExecutedQuery] = useState("");
   const inputRef = useRef<HTMLInputElement>(null);
   const runIdRef = useRef(0);
-  const executedQueryRef = useRef("");
+
+  const [wasOpen, setWasOpen] = useState(open);
+  if (wasOpen !== open) {
+    setWasOpen(open);
+    if (!open) {
+      setQuery("");
+      setResults(null);
+      setSearching(false);
+    }
+  }
 
   useEffect(() => {
-    if (open) {
-      const id = requestAnimationFrame(() => inputRef.current?.focus());
-      return () => cancelAnimationFrame(id);
+    if (!open) {
+      runIdRef.current += 1;
+      return;
     }
-    setQuery("");
-    setResults(null);
-    setSearching(false);
-    runIdRef.current += 1;
+    const id = requestAnimationFrame(() => inputRef.current?.focus());
+    return () => cancelAnimationFrame(id);
   }, [open]);
 
   const runSearch = useCallback(async () => {
@@ -45,7 +53,7 @@ export function SearchPanel({
       return;
     }
     const runId = ++runIdRef.current;
-    executedQueryRef.current = trimmed;
+    setExecutedQuery(trimmed);
     setSearching(true);
     try {
       const matches = await provider.search(trimmed);
@@ -69,10 +77,10 @@ export function SearchPanel({
 
   const onSelect = useCallback(
     (match: SearchMatch) => {
-      onJump(match, executedQueryRef.current);
+      onJump(match, executedQuery);
       onOpenChange(false);
     },
-    [onJump, onOpenChange],
+    [onJump, onOpenChange, executedQuery],
   );
 
   return (
@@ -121,7 +129,7 @@ export function SearchPanel({
             <p className="px-2 py-4 text-sm text-reader-fg/80 motion-safe:animate-pulse">Searching the whole book…</p>
           )}
           {!searching && results !== null && results.length === 0 && (
-            <p className="px-2 py-4 text-sm text-reader-fg/80">No matches for “{executedQueryRef.current}”.</p>
+            <p className="px-2 py-4 text-sm text-reader-fg/80">No matches for “{executedQuery}”.</p>
           )}
           {!searching && results !== null && results.length > 0 && (
             <>
@@ -142,7 +150,7 @@ export function SearchPanel({
                         className="block w-full rounded-card px-2 py-2 text-left text-sm text-reader-fg/85 hover:bg-reader-surface"
                       >
                         <span className="line-clamp-3 text-reader-fg/85">
-                          {emphasizeQuery(match.excerpt, executedQueryRef.current)}
+                          {emphasizeQuery(match.excerpt, executedQuery)}
                         </span>
                       </button>
                     </li>

@@ -174,13 +174,13 @@ export function PdfReader({ file, book }: { file: File; book?: LibraryBook | nul
     }, 400);
   }, []);
 
-  const navDirRef = useRef<"fwd" | "back">("fwd");
+  const [navDir, setNavDir] = useState<"fwd" | "back">("fwd");
 
   const goToPage = useCallback(
     (page: number) => {
       if (numPages === null) return;
       const clamped = Math.min(Math.max(page, 1), numPages);
-      navDirRef.current = clamped >= currentPage ? "fwd" : "back";
+      setNavDir(clamped >= currentPage ? "fwd" : "back");
       setCurrentLocation(clamped);
       if (isScroll) requestAnimationFrame(() => scrollToPage(clamped));
     },
@@ -422,7 +422,7 @@ export function PdfReader({ file, book }: { file: File; book?: LibraryBook | nul
                   <div
                     key={currentPage}
                     className={`flex min-h-full justify-center ${
-                      navDirRef.current === "fwd"
+                      navDir === "fwd"
                         ? "motion-safe:animate-[page-slide-fwd_0.18s_ease-out]"
                         : "motion-safe:animate-[page-slide-back_0.18s_ease-out]"
                     }`}

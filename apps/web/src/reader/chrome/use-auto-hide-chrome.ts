@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef } from "react";
+import { useCallback, useEffect } from "react";
 
 import { useReaderStore } from "../../store/reader-store";
 
@@ -25,19 +25,17 @@ function scheduleHide(idleMs: number = HIDE_DELAY_MS) {
 export function useAutoHideChrome(options: { idleMs?: number; enabled?: boolean } = {}): () => void {
   const { idleMs = HIDE_DELAY_MS, enabled = true } = options;
   const setChromeVisible = useReaderStore((s) => s.setChromeVisible);
-  const idleMsRef = useRef(idleMs);
-  idleMsRef.current = idleMs;
 
   const reveal = useCallback(() => {
     useReaderStore.getState().setChromeVisible(true);
-    scheduleHide(idleMsRef.current);
-  }, []);
+    scheduleHide(idleMs);
+  }, [idleMs]);
 
   useEffect(() => {
     setChromeVisible(true);
     if (!enabled) return;
 
-    scheduleHide(idleMsRef.current);
+    scheduleHide(idleMs);
 
     const coarse = window.matchMedia("(pointer: coarse)").matches;
     const events = coarse
@@ -50,7 +48,7 @@ export function useAutoHideChrome(options: { idleMs?: number; enabled?: boolean 
       clearHideTimer();
       setChromeVisible(true);
     };
-  }, [enabled, reveal, setChromeVisible]);
+  }, [enabled, idleMs, reveal, setChromeVisible]);
 
   return reveal;
 }

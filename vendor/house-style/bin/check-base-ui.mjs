@@ -226,6 +226,10 @@ function checkSource(repo, file, { inUi, uiNames, test }, report) {
     bareTheme(match.index, MESSAGE);
   }
 
+  for (const { index, message } of hiddenFocusRings(code, bare)) {
+    report.add({ file, line: lineOf(index), rule: 18, message });
+  }
+
   const local = localDialogNames(bare);
   for (const match of bare.matchAll(/(?<![\w$.])(?:(window|globalThis|self)\s*\.\s*)?(confirm|alert|prompt)\s*\(/g)) {
     const owner = match[1];
@@ -244,6 +248,94 @@ function checkSource(repo, file, { inUi, uiNames, test }, report) {
       message: `${owner ? `${owner}.` : ""}${name}() is a native dialog: use the confirm pattern (an AlertDialog) or an inline message`,
     });
   }
+}
+
+const CLASS_GROUP = /(?<![\w$.])(?:cn|clsx|cva)\s*(\()|\bclassName\s*=\s*(\{)/g;
+const STRING_OPENER = new Set(['"', "'", "`", "}"]);
+const OUTLINE_RESET = new Set(["outline-none", "outline-hidden"]);
+const OUTLINE_STYLE = new Set(["outline-solid", "outline-dashed", "outline-dotted", "outline-double"]);
+const OUTLINE_WIDTH =
+  /^outline(?:-(?:[1-9]\d*(?:\.\d+)?|0\.\d*[1-9]\d*|\[(?:length:[^\]]+|\d[\d.]*(?:px|rem|em)?)\]|\(length:[^)]+\)))?$/;
+const OTHER_ELEMENT =
+  /^(?:before|after|placeholder|file|marker|selection|backdrop|first-letter|first-line|details-content|\*|\*\*)$|^\[.*(?:_|>|\+|~|::)/;
+
+function hiddenFocusRings(code, bare) {
+  const tokens = classTokens(code, bare);
+  if (!tokens.some((token) => OUTLINE_RESET.has(token.utility))) return [];
+  const groups = new Map();
+  for (const token of tokens) {
+    const key = `literal:${token.literal}`;
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(token);
+  }
+  for (const match of bare.matchAll(CLASS_GROUP)) {
+    const open = match.index + match[0].length - 1;
+    const close = closingBracket(bare, open);
+    const end = close === -1 ? bare.length : close;
+    groups.set(
+      `span:${open}`,
+      tokens.filter((token) => token.index > open && token.index < end),
+    );
+  }
+  const found = new Map();
+  for (const group of groups.values()) {
+    const resets = group.filter((token) => OUTLINE_RESET.has(token.utility) && token.sameElement);
+    if (resets.length === 0) continue;
+    const styled = new Set(group.filter((token) => OUTLINE_STYLE.has(token.utility)).map((token) => token.variants));
+    const width = group.find(
+      (token) => token.sameElement && token.focus && OUTLINE_WIDTH.test(token.utility) && !styled.has(token.variants),
+    );
+    if (width === undefined) continue;
+    for (const reset of resets) {
+      if (found.has(reset.index)) continue;
+      found.set(reset.index, {
+        index: reset.index,
+        message: `${reset.text} hides the ${width.text} ring, which takes its outline style, none: delete ${reset.text}`,
+      });
+    }
+  }
+  return [...found.values()];
+}
+
+function classTokens(code, bare) {
+  const tokens = [];
+  let i = 0;
+  while (i < code.length) {
+    if (code[i] === bare[i]) {
+      i++;
+      continue;
+    }
+    const start = i;
+    while (i < code.length && code[i] !== bare[i]) i++;
+    let opener = start - 1;
+    while (opener >= 0 && /\s/.test(bare[opener])) opener--;
+    if (opener < 0 || !STRING_OPENER.has(bare[opener])) continue;
+    tokens.push({ index: start, literal: opener, ...parseClass(code.slice(start, i)) });
+  }
+  return tokens;
+}
+
+function parseClass(text) {
+  const parts = [];
+  let depth = 0;
+  let from = 0;
+  for (let k = 0; k < text.length; k++) {
+    const c = text[k];
+    if (c === "[" || c === "(") depth++;
+    else if (c === "]" || c === ")") depth--;
+    else if (c === ":" && depth === 0) {
+      parts.push(text.slice(from, k));
+      from = k + 1;
+    }
+  }
+  const variants = parts.filter((part) => part !== "");
+  return {
+    text,
+    utility: text.slice(from).replace(/^!|!$/g, ""),
+    variants: [...variants].sort().join(":"),
+    focus: variants.some((variant) => /focus/.test(variant) && !variant.startsWith("not-")),
+    sameElement: !variants.some((variant) => OTHER_ELEMENT.test(variant)),
+  };
 }
 
 function legacyBodies(code) {

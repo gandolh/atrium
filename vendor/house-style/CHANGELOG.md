@@ -4,6 +4,68 @@ house-style's versions, newest first. Each section is the upgrade note for a
 repo moving to that version: what changed, and what to fix before syncing it.
 Tags are `house-style-v<version>`.
 
+## 1.9.0 (2026-12-14)
+
+Two pins move, for known faults in what they bring. No rule, preset, `houseStyle()` default or `tsconfig.base.json` flag
+changed.
+
+| Package | 1.8.0 | 1.9.0 | Brings |
+|---|---|---|---|
+| `eslint` | 10.9.1 | 10.17.0 | `minimatch` 11 in place of 10, `file-entry-cache` 11 |
+| `typescript-eslint` | 8.72.2 | 8.75.0 | `minimatch` 11 |
+
+With `cross-spawn` moved to 7.1.2 in the lockfile, `npm audit` in `house-style/` goes from 10 findings (1 critical, 9
+moderate) to 0. None was a hole in an app: `minimatch` can be slowed by a crafted pattern, and the patterns are our
+own; `cross-spawn` (critical) is about Windows command lines, and the lint runs on Linux. They showed up as 8 to 10
+findings in every repo's `npm audit` and buried the ones that count. `typescript-eslint` 8.75.0 still supports
+TypeScript below 6.1.
+
+What reports more. From the release notes of ESLint 10.10 to 10.17 and typescript-eslint 8.73 to 8.75, four rules of
+`js.configs.recommended` catch a case they missed: `no-unexpected-multiline` (a regex with the `d` or `v` flag),
+`no-unsafe-finally` (a labelled `continue`), `no-obj-calls` (`globalThis`) and `no-unsafe-optional-chaining`
+(`yield*`). ESLint 10.17 also matches node types in selectors without regard to case, which our
+`no-restricted-syntax` list doesn't depend on. typescript-eslint's `recommended` reports nothing new; its new rule
+(`no-unsafe-class-instance-assignment`) isn't in it.
+
+Checked on scratch copies on 2026-12-14, each synced to 1.9.0 with the steps below: newspapper, atrium, game-engine,
+3D-sandbox and imbatranimOS lint with no new finding (0 in each; their counts before and after are the same
+warnings). None has to fix anything.
+
+To move a repo from 1.8.0 (a repo on 1.7.0 can skip 1.8.0; read both notes):
+
+1. `npm run house-style:sync -- house-style-v1.9.0`.
+2. Set `"eslint": "10.17.0"` and `"typescript-eslint": "8.75.0"` in the `package.json` that pins them (the sync's
+   `--check` lists each pin that differs).
+3. `npm install`, then `npm update minimatch cross-spawn`.
+4. `npm run check`.
+
+Where another package keeps `minimatch` 10 at the top of `node_modules` (`glob` 13 under `@fastify/static`,
+`typedoc`), `eslint-plugin-import-x` shares that copy and the audit still lists `minimatch`. That copy belongs to the
+other package, and the repo's own security brief moves it with an override. Seen in newspapper, atrium and
+imbatranimOS.
+
+## 1.8.0 (2026-12-14)
+
+One new error. No pin, `houseStyle()` default, preset rule or `tsconfig.base.json` flag changed.
+
+- **`check-base-ui` rule 18, as an error.** `outline-none` or `outline-hidden` beside a focus variant of an outline
+  width (`focus-visible:outline-2`, `focus:outline-[3px]`, `focus-visible:outline`) with no outline style of that
+  variant. Tailwind 4's reset sets `--tw-outline-style: none` and the width draws in that style, so the ring is never
+  shown. Lectern lost every focus ring this way. The checker reads one string literal, or all the strings inside one
+  `cn(…)`, `clsx(…)`, `cva(…)` or `className={…}`. It leaves alone a reset with no width, a width on a pseudo-element
+  (`focus-visible:after:outline-2`), `ring-*` and test files. The message is `rule 18: outline-none hides the
+  focus-visible:outline-2 ring, which takes its outline style, none: delete outline-none`.
+- **The base-ui skill's rule 18 and `references/conversion-traps.md`** have the compiled CSS.
+
+To move a repo from 1.7.0:
+
+1. `npm run house-style:sync -- house-style-v1.8.0`.
+2. `npm run check`. For each rule 18 error, delete `outline-none` (or `outline-hidden`) from that class list: a browser
+   draws no outline without `:focus-visible`, so a mouse click still shows none. Keep the reset only on an element
+   that takes focus from a script and shows no ring (a `main`, a dialog's panel); it has no width beside it and isn't
+   reported. On 2026-12-14 the rule found 26 places in educational-platform, 5 in 3D-sandbox, 3 in atrium and 1 in
+   shelfmark, and none in any other repo.
+
 ## 1.7.0 (2026-12-11)
 
 No rule, pin, `houseStyle()` default or `tsconfig.base.json` flag changed. A dependency's install script now runs only

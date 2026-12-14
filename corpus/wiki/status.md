@@ -78,7 +78,8 @@ numbering restarted at 01 on 2026-11-02 (see [`../log.md`](../log.md),
   phone, with the theme group at the rail's foot or in a popover; tiles, Notes, the reader's chrome and
   every small page take the new tokens. Playwright checks (focus ring, reduced motion, 390 overflow, the
   theme group, the page-turn swipe) and `npm run check:contrast` cover it. Web deploy only; the API is
-  unchanged.
+  unchanged. Since 2026-12-14 the colour wheel, the note brightness slider and the Move to choices show their
+  keyboard focus ring too (brief 44); the EPUB settings sliders still show none.
 - **Discover** (2026-11-30, D64). Searches Atrium's own copy of the Gutenberg catalog
   (`catalog.db`, FTS5), imported from the PGLAF mirror at start and weekly, with download counts
   for Popular monthly; Gutendex, which answered the box with a Cloudflare challenge, is gone.

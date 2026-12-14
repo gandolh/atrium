@@ -1,5 +1,5 @@
 import type { FontHandle, PositionedGlyph } from "../font/handle.ts";
-import type { DecodedImage } from "../image/index.ts";
+import type { DecodedImage } from "../image/decoded.ts";
 import type { SvgDocument } from "../pdf/svg.ts";
 import type { SourceRef } from "../diagnostics.ts";
 

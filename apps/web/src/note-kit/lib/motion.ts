@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useSyncExternalStore } from "react";
 
 export const EASE_PAPER_CSS = "cubic-bezier(0.2, 0.7, 0.3, 1)";
 
@@ -8,14 +8,12 @@ function prefersReducedMotion(): boolean {
   return typeof window !== "undefined" && window.matchMedia(REDUCED_QUERY).matches;
 }
 
+function subscribeReducedMotion(onChange: () => void): () => void {
+  const mq = window.matchMedia(REDUCED_QUERY);
+  mq.addEventListener("change", onChange);
+  return () => mq.removeEventListener("change", onChange);
+}
+
 export function usePrefersReducedMotion(): boolean {
-  const [reduced, setReduced] = useState(prefersReducedMotion);
-  useEffect(() => {
-    const mq = window.matchMedia(REDUCED_QUERY);
-    const onChange = (e: MediaQueryListEvent) => setReduced(e.matches);
-    setReduced(mq.matches);
-    mq.addEventListener("change", onChange);
-    return () => mq.removeEventListener("change", onChange);
-  }, []);
-  return reduced;
+  return useSyncExternalStore(subscribeReducedMotion, prefersReducedMotion);
 }

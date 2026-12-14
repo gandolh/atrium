@@ -84,7 +84,6 @@ export function NoteEditor({ id }: { id: string }) {
   } = useNoteAutosave(id, query.data?.updatedAt ?? null);
   const [title, setTitle] = useState("");
   const [pages, setPages] = useState<NotePage[]>([]);
-  const [loaded, setLoaded] = useState(false);
 
   const [customColor, setCustomColor] = useState<string | null>(readCustomColor);
   const rememberCustomColor = useCallback((hex: string) => {
@@ -117,20 +116,14 @@ export function NoteEditor({ id }: { id: string }) {
   const [exporting, setExporting] = useState<null | "pdf" | "png">(null);
   const [exportError, setExportError] = useState<string | null>(null);
 
-  const seededRef = useRef<{ title: string; pages: NotePage[] } | null>(null);
-
-  useEffect(() => {
-    if (query.data && !loaded) {
-      const seeded = {
-        title: query.data.title,
-        pages: query.data.pages.length ? query.data.pages : [BLANK_PAGE],
-      };
-      seededRef.current = seeded;
-      setTitle(seeded.title);
-      setPages(seeded.pages);
-      setLoaded(true);
-    }
-  }, [query.data, loaded]);
+  const [seeded, setSeeded] = useState<{ title: string; pages: NotePage[] } | null>(null);
+  if (query.data && seeded === null) {
+    const first = { title: query.data.title, pages: query.data.pages.length ? query.data.pages : [BLANK_PAGE] };
+    setSeeded(first);
+    setTitle(first.title);
+    setPages(first.pages);
+  }
+  const loaded = seeded !== null;
 
   const session = useSession();
   const accountId = session.status === "signed_in" ? session.user.id : null;
@@ -140,17 +133,23 @@ export function NoteEditor({ id }: { id: string }) {
     [accountId, profileId, id],
   );
   const ownerRef = useRef(owner);
-  if (owner) ownerRef.current = owner;
-  const [recovered, setRecovered] = useState<StashedNote | null>(null);
+  useEffect(() => {
+    if (owner) ownerRef.current = owner;
+  }, [owner]);
+  const [recovered, setRecoveredState] = useState<StashedNote | null>(null);
   const recoveredRef = useRef(recovered);
-  recoveredRef.current = recovered;
+  const setRecovered = useCallback((next: StashedNote | null) => {
+    recoveredRef.current = next;
+    setRecoveredState(next);
+  }, []);
   const copyReadyRef = useRef(false);
   const latestRef = useRef({ title, pages });
-  latestRef.current = { title, pages };
+  useEffect(() => {
+    latestRef.current = { title, pages };
+  }, [title, pages]);
 
   useEffect(() => {
-    const seeded = seededRef.current;
-    if (!owner || !loaded || !seeded) return;
+    if (!owner || !seeded) return;
     let cancelled = false;
     copyReadyRef.current = false;
     void readNoteStash(owner).then((copy) => {
@@ -163,7 +162,7 @@ export function NoteEditor({ id }: { id: string }) {
     return () => {
       cancelled = true;
     };
-  }, [owner, loaded]);
+  }, [owner, seeded, setRecovered]);
 
   const saveWithCopy = useCallback(
     (options?: { force?: boolean }): Promise<Note | null> => {
@@ -211,20 +210,19 @@ export function NoteEditor({ id }: { id: string }) {
     replacePages(copy.pages.length ? copy.pages : [BLANK_PAGE]);
     setTitle(copy.title);
     setRecovered(null);
-  }, [replacePages]);
+  }, [replacePages, setRecovered]);
 
   const discardRecovered = useCallback(() => {
     const who = ownerRef.current;
     if (who && recoveredRef.current) void clearNoteStash(who);
     setRecovered(null);
-  }, []);
+  }, [setRecovered]);
 
   track({ title, pages });
 
   useEffect(() => {
-    if (!loaded) return;
-    const seeded = seededRef.current;
-    if (seeded && seeded.title === title && seeded.pages === pages) return;
+    if (!seeded) return;
+    if (seeded.title === title && seeded.pages === pages) return;
     markDirty();
     const fire = () => {
       if (maxWaitRef.current) clearTimeout(maxWaitRef.current);
@@ -235,7 +233,7 @@ export function NoteEditor({ id }: { id: string }) {
     const t = setTimeout(fire, 900);
     debounceRef.current = t;
     return () => clearTimeout(t);
-  }, [title, pages, loaded, markDirty, saveWithCopy]);
+  }, [title, pages, seeded, markDirty, saveWithCopy]);
 
   useEffect(() => {
     const flush = () => {

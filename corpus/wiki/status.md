@@ -1,6 +1,6 @@
 ---
 summary: Dated snapshot (2026-11-02) of Atrium, per area — the media library (books, music, video) and its readers, Notes, the LaTeX editor on its own typesetting engine, profiles, accounts (local plus "Sign in with Ward", in production since 2026-10-13), the Jukebox, the two improvement sweeps (done 2026-10-03 and 2026-10-27), the metadata lookup (2026-10-28); what is deployed, what the owner still owes, and where the older history lives. The web app wears the "Rail and reading table" redesign (D63, 2026-11-13): a rail and bottom bar shell, stronger tints, sentence-case labels; it needs the web deploy.
-updated: 2026-12-04
+updated: 2026-12-14
 ---
 
 # Status — 2026-11-02
@@ -63,9 +63,10 @@ numbering restarted at 01 on 2026-11-02 (see [`../log.md`](../log.md),
   keyboard).
 - **The house style** (2026-11-11, D60). Prettier at 120, the vendored `house-style` 1.1.0 ESLint
   config with typed rules, knip, dependency-cruiser, and `npm run check` /
-  `npm run check:fast` as the gate. Zero lint errors; warnings stay for the
-  react-hooks compiler rules (46) and 26 import cycles in the typeset package and
-  the LaTeX editor. `check-structure` runs strict since 2026-11-12. TypeScript is 6.0.3.
+  `npm run check:fast` as the gate. Zero lint errors; the 298 warnings left are
+  `no-non-null-assertion`. React's compiler rules are errors again since 2026-12-14, once briefs 41 to 43 fixed their 48 places. Since 2026-12-14 the repo has no import cycle and
+  `no-circular` is the house preset's error everywhere, the typeset package and the
+  LaTeX editor included. `check-structure` runs strict since 2026-11-12. TypeScript is 6.0.3.
 - **Base UI by the conventions, and a System theme** (2026-11-11, D61). Every Base
   UI import sits under `components/ui/` and `check-base-ui` runs strict (0 errors,
   0 warnings). The contents and search panels are drawers; the theme and the
@@ -77,7 +78,8 @@ numbering restarted at 01 on 2026-11-02 (see [`../log.md`](../log.md),
   phone, with the theme group at the rail's foot or in a popover; tiles, Notes, the reader's chrome and
   every small page take the new tokens. Playwright checks (focus ring, reduced motion, 390 overflow, the
   theme group, the page-turn swipe) and `npm run check:contrast` cover it. Web deploy only; the API is
-  unchanged.
+  unchanged. Since 2026-12-14 the colour wheel, the note brightness slider and the Move to choices show their
+  keyboard focus ring too (brief 44); the EPUB settings sliders still show none.
 - **Discover** (2026-11-30, D64). Searches Atrium's own copy of the Gutenberg catalog
   (`catalog.db`, FTS5), imported from the PGLAF mirror at start and weekly, with download counts
   for Popular monthly; Gutendex, which answered the box with a Cloudflare challenge, is gone.
@@ -90,6 +92,10 @@ numbering restarted at 01 on 2026-11-02 (see [`../log.md`](../log.md),
   `base-ui`, `motion` and `zod` are their own chunks, and the entry chunk is 291 kB (was 1,080 kB). Needs the web deploy
   (`node cli.ts atrium deploy`); the API is unchanged ([performance.md](performance.md)).
 - **Docs site** (2026-10-19). Docusaurus at `/atrium/docs`, same URLs.
+- **Dependencies and the image** (2026-12-14, briefs 45 and 46). better-sqlite3 13.2.0 (SQLite 3.54.1), Node 26.15.0
+  with npm 11.21.3 locally and in the image, which stays on Debian 12 because Debian 13's calibre 8.5 loses chapters
+  turning a PDF into an EPUB. `npm audit` reports 2 moderate findings, accepted with Debian 12
+  ([dependency-audit.md](dependency-audit.md)). Built and checked; needs the deploy (`atrium` and its docs).
 - **AI tells in the UI text and look** (2026-12-01, brief 16, research only). 63 word findings (41 Change, 5 Owner, 17 Keep) and 15 look findings (8 Change, 7 Keep); the Change rows wait in [the todo](../todos/unslop-the-ui.md) for the owner's go ([ai-tells.md](ai-tells.md)).
 
 ## Next (owner)

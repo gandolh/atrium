@@ -46,14 +46,4 @@ export default [
       ],
     },
   },
-  {
-    name: "atrium/react-compiler-rules-warn",
-    files: ["apps/web/src/**/*.{ts,tsx}"],
-    rules: {
-      "react-hooks/refs": "warn",
-      "react-hooks/set-state-in-effect": "warn",
-      "react-hooks/immutability": "warn",
-      "react-hooks/preserve-manual-memoization": "warn",
-    },
-  },
 ];

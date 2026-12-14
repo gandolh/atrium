@@ -62,9 +62,7 @@ export interface UploadQueueProgress {
 }
 
 export function useUploadQueue() {
-  const upload = useUploadBook();
-  const mutateRef = useRef(upload.mutateAsync);
-  mutateRef.current = upload.mutateAsync;
+  const { mutateAsync: uploadFile } = useUploadBook();
 
   const pending = useRef<File[]>([]);
   const running = useRef(false);
@@ -72,31 +70,34 @@ export function useUploadQueue() {
   const [progress, setProgress] = useState<UploadQueueProgress | null>(null);
   const [failed, setFailed] = useState<string[]>([]);
 
-  const add = useCallback((files: File[]) => {
-    if (files.length === 0) return;
-    if (!running.current) setFailed([]);
-    pending.current.push(...files);
-    counts.current.total += files.length;
-    setProgress({ current: counts.current.done + 1, total: counts.current.total });
-    if (running.current) return;
+  const add = useCallback(
+    (files: File[]) => {
+      if (files.length === 0) return;
+      if (!running.current) setFailed([]);
+      pending.current.push(...files);
+      counts.current.total += files.length;
+      setProgress({ current: counts.current.done + 1, total: counts.current.total });
+      if (running.current) return;
 
-    running.current = true;
-    void (async () => {
-      for (let file = pending.current.shift(); file; file = pending.current.shift()) {
-        setProgress({ current: counts.current.done + 1, total: counts.current.total });
-        try {
-          await mutateRef.current(file);
-        } catch {
-          const name = file.name;
-          setFailed((names) => [...names, name]);
+      running.current = true;
+      void (async () => {
+        for (let file = pending.current.shift(); file; file = pending.current.shift()) {
+          setProgress({ current: counts.current.done + 1, total: counts.current.total });
+          try {
+            await uploadFile(file);
+          } catch {
+            const name = file.name;
+            setFailed((names) => [...names, name]);
+          }
+          counts.current.done += 1;
         }
-        counts.current.done += 1;
-      }
-      running.current = false;
-      counts.current = { done: 0, total: 0 };
-      setProgress(null);
-    })();
-  }, []);
+        running.current = false;
+        counts.current = { done: 0, total: 0 };
+        setProgress(null);
+      })();
+    },
+    [uploadFile],
+  );
 
   return { add, progress, failed };
 }

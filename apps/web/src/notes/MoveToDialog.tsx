@@ -56,7 +56,7 @@ function Choice({ value, depth, label }: { value: string; depth: number; label: 
     <RadioItem
       value={value}
       style={{ paddingLeft: `${12 + depth * 16}px` }}
-      className="group flex min-h-11 w-full items-center gap-3 rounded-card pr-3 text-left font-ui text-ui text-ink outline-none hover:bg-paper-low focus-visible:outline-2 focus-visible:outline-accent data-checked:bg-paper-low data-checked:font-semibold"
+      className="group flex min-h-11 w-full items-center gap-3 rounded-card pr-3 text-left font-ui text-ui text-ink hover:bg-paper-low focus-visible:outline-2 focus-visible:outline-accent data-checked:bg-paper-low data-checked:font-semibold"
     >
       <span
         aria-hidden

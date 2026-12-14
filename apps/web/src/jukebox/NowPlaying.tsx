@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import type { ControlRequest, LibraryBook, Player, RepeatMode, SettingsRequest } from "@ebook-reader/shared";
 
 import { formatTime } from "../player/format-time";
@@ -160,16 +160,21 @@ function Voice({
   const current = player.voiceChannel;
   const currentId = current?.id ?? null;
   const [choice, setChoice] = useState(currentId ?? channels[0]?.id ?? "");
-
-  useEffect(() => {
-    if (currentId) setChoice(currentId);
-  }, [currentId]);
   const channelIds = channels.map((c) => c.id).join(",");
-  useEffect(() => {
-    const ids = channelIds ? channelIds.split(",") : [];
-    setChoice((was) => (ids.includes(was) ? was : (currentId ?? ids[0] ?? "")));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [channelIds]);
+
+  // The pick follows the bot: a move to another channel selects it, and a pick the bot no longer reports falls back
+  // to the current channel or the first one.
+  const [seen, setSeen] = useState({ currentId, channelIds });
+  if (seen.currentId !== currentId || seen.channelIds !== channelIds) {
+    setSeen({ currentId, channelIds });
+    let next = choice;
+    if (currentId && currentId !== seen.currentId) next = currentId;
+    if (channelIds !== seen.channelIds) {
+      const ids = channelIds ? channelIds.split(",") : [];
+      if (!ids.includes(next)) next = currentId ?? ids[0] ?? "";
+    }
+    if (next !== choice) setChoice(next);
+  }
 
   return (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-line-soft pt-4">

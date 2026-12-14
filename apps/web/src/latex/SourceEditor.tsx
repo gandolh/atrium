@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useEffectEvent, useRef } from "react";
 import { Compartment, EditorState, StateEffect, StateField, type Extension } from "@codemirror/state";
 import {
   Decoration,
@@ -93,29 +93,28 @@ export function SourceEditor({
 }: SourceEditorProps) {
   const host = useRef<HTMLDivElement>(null);
   const view = useRef<EditorView | null>(null);
-  const onChangeRef = useRef(onChange);
-  onChangeRef.current = onChange;
+
+  const emitChange = useEffectEvent((next: string) => onChange(next));
+  const createState = useEffectEvent(() =>
+    EditorState.create({
+      doc: value,
+      extensions: [
+        ...baseExtensions(theme, readOnly, label),
+        EditorView.updateListener.of((update) => {
+          if (update.docChanged) emitChange(update.state.doc.toString());
+        }),
+      ],
+    }),
+  );
 
   useEffect(() => {
     if (!host.current) return;
-    const instance = new EditorView({
-      parent: host.current,
-      state: EditorState.create({
-        doc: value,
-        extensions: [
-          ...baseExtensions(theme, readOnly, label),
-          EditorView.updateListener.of((update) => {
-            if (update.docChanged) onChangeRef.current(update.state.doc.toString());
-          }),
-        ],
-      }),
-    });
+    const instance = new EditorView({ parent: host.current, state: createState() });
     view.current = instance;
     return () => {
       instance.destroy();
       view.current = null;
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const mountedDoc = useRef(docKey);
@@ -123,18 +122,7 @@ export function SourceEditor({
     const instance = view.current;
     if (!instance || mountedDoc.current === docKey) return;
     mountedDoc.current = docKey;
-    instance.setState(
-      EditorState.create({
-        doc: value,
-        extensions: [
-          ...baseExtensions(theme, readOnly, label),
-          EditorView.updateListener.of((update) => {
-            if (update.docChanged) onChangeRef.current(update.state.doc.toString());
-          }),
-        ],
-      }),
-    );
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    instance.setState(createState());
   }, [docKey]);
 
   useEffect(() => {

@@ -69,7 +69,9 @@ export function NoteSheet({ kit }: NoteSheetProps) {
     [transform, clampPan],
   );
   const transformRef = useRef(view);
-  transformRef.current = view;
+  useLayoutEffect(() => {
+    transformRef.current = view;
+  }, [view]);
 
   usePinch(
     ({ origin: [ox, oy], offset: [scale], first, last, memo }) => {

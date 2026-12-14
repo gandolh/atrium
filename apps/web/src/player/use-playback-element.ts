@@ -38,8 +38,9 @@ export function usePlaybackElement<T extends HTMLMediaElement>(item: PlaybackIte
   const clearPendingSeek = usePlaybackStore((s) => s.clearPendingSeek);
   const pause = usePlaybackStore((s) => s.pause);
 
-  const handoffAt = useRef(handoffPositionFor(item));
-  const [canPlay, setCanPlay] = useState(() => handoffAt.current <= 0.5);
+  const [handoff] = useState(() => handoffPositionFor(item));
+  const handoffAt = useRef(handoff);
+  const [canPlay, setCanPlay] = useState(handoff <= 0.5);
 
   const report = useCallback(() => {
     const el = mediaRef.current;

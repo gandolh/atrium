@@ -61,7 +61,7 @@ function ColorWheel({ hsv, onChange }: { hsv: Hsv; onChange: (next: Hsv) => void
         aria-valuenow={Math.round(hsv.h)}
         aria-valuetext={`Hue ${Math.round(hsv.h)} degrees, saturation ${Math.round(hsv.s * 100)} percent`}
         onKeyDown={onKeyDown}
-        className="absolute size-6 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white shadow-float ring-1 ring-black/40 outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+        className="absolute size-6 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white shadow-float ring-1 ring-black/40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
         style={{ left: `${left}%`, top: `${top}%`, background: hsvToHex(hsv) }}
       />
     </div>

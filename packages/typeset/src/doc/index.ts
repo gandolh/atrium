@@ -1,4 +1,4 @@
-import type { AbortLike } from "../compile.ts";
+import type { AbortLike } from "../abort.ts";
 import type { Diagnostic } from "../diagnostics.ts";
 import { error, wholeFile } from "../diagnostics.ts";
 import type { CommandNode, LatexNode } from "../parse/index.ts";

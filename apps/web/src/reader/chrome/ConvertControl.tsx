@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { convertTargetForFormat, type FileType, type LibraryBook } from "@ebook-reader/shared";
 
@@ -113,11 +113,9 @@ function SourceBookControl({ book }: { book: LibraryBook }) {
   const targetFormat = convertTargetForFormat(current.format);
 
   const [poorNoteFor, setPoorNoteFor] = useState<string | null>(null);
-  useEffect(() => {
-    if (current.convertStatus === "poor" && !hasSeenPoorNote(current.id)) {
-      setPoorNoteFor(current.id);
-    }
-  }, [current.convertStatus, current.id]);
+  if (current.convertStatus === "poor" && poorNoteFor !== current.id && !hasSeenPoorNote(current.id)) {
+    setPoorNoteFor(current.id);
+  }
   const poorNoteVisible = poorNoteFor === current.id;
 
   if (targetFormat === null) return null;

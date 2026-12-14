@@ -26,10 +26,11 @@ export function Discover() {
   const page = search.page ?? 1;
 
   const [searchInput, setSearchInput] = useState(q);
-
-  useEffect(() => {
+  const [shownQ, setShownQ] = useState(q);
+  if (shownQ !== q) {
+    setShownQ(q);
     setSearchInput(q);
-  }, [q]);
+  }
 
   useEffect(() => {
     const trimmed = searchInput.trim();

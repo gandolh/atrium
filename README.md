@@ -42,7 +42,7 @@ In the clip, Pride and Prejudice opens from the Continue card, three pages turn,
 
 ## Run it locally
 
-Requires Node 24 or later. Calibre is optional; without it only Convert fails. Atrium runs on its own accounts with no other service. "Sign in with Ward" is optional: it needs a local Ward, the container in the sibling repo's `wzd_auth/infrastructure/local`, whose `seed.mjs` writes atrium's `WARD_OIDC_*` settings into `.env`.
+Requires Node 26 or later, with npm 11.21.3 or later. Calibre is optional; without it only Convert fails. Atrium runs on its own accounts with no other service. "Sign in with Ward" is optional: it needs a local Ward, the container in the sibling repo's `wzd_auth/infrastructure/local`, whose `seed.mjs` writes atrium's `WARD_OIDC_*` settings into `.env`.
 
 ```bash
 npm install

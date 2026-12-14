@@ -17,14 +17,8 @@
  */
 
 export { compile, decodeUtf8, resolveCompileOptions, DEFAULT_COMPILE_OPTIONS } from "./compile.ts";
-export type {
-  AbortLike,
-  CompileFn,
-  CompileOptions,
-  CompileResult,
-  CompileStats,
-  ResolvedCompileOptions,
-} from "./compile.ts";
+export type { AbortLike } from "./abort.ts";
+export type { CompileFn, CompileOptions, CompileResult, CompileStats, ResolvedCompileOptions } from "./compile.ts";
 
 export { diagnostic, error, warning, info, unsupported, internalError, hasErrors, wholeFile } from "./diagnostics.ts";
 export type { Diagnostic, DiagnosticCode, DiagnosticSeverity, SourceRef } from "./diagnostics.ts";
@@ -135,13 +129,7 @@ export type {
 export { IMPLEMENTED_BIB_STYLE, formatBibliography, resolveCitations } from "./doc/bib.ts";
 export type { BibContext, BibFiles } from "./doc/bib.ts";
 
-export {
-  LATIN_MODERN_FACE_IDS,
-  createFontHandle,
-  createLatinModernProvider,
-  latinModernFaceId,
-  scaleToPoints,
-} from "./font/handle.ts";
+export { scaleToPoints } from "./font/handle.ts";
 export type {
   FontFamily,
   FontHandle,
@@ -149,11 +137,12 @@ export type {
   FontRequest,
   FontSlant,
   FontWeight,
-  LatinModernBytes,
-  LatinModernFaceId,
   PositionedGlyph,
   ShapedText,
 } from "./font/handle.ts";
+export { createFontHandle } from "./font/fontkit-handle.ts";
+export { LATIN_MODERN_FACE_IDS, createLatinModernProvider, latinModernFaceId } from "./font/latin-modern.ts";
+export type { LatinModernBytes, LatinModernFaceId } from "./font/latin-modern.ts";
 
 /**
  * The pipeline stages, in the order `compile()` runs them. Exported so a caller

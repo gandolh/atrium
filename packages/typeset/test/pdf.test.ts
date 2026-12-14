@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { PDFArray, PDFDict, PDFDocument, PDFName, PDFNumber, PDFStream, decodePDFRawStream } from "pdf-lib";
 import type { PDFRawStream, PDFRef } from "pdf-lib";
-import { createLatinModernProvider } from "../src/font/handle.ts";
+import { createLatinModernProvider } from "../src/font/latin-modern.ts";
 import type { FontHandle } from "../src/font/handle.ts";
 import type { GlyphRun, Page, PlacedRule } from "../src/layout/page.ts";
 import { renderPdf } from "../src/pdf/index.ts";

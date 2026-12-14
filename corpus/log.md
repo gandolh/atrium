@@ -3212,15 +3212,15 @@ off is gone. About 450 indexed reads in typeset, the API and the web app are nar
 
 ## [2026-12-12] todo | Briefs 40 to 44 filed: the lowered rules, and three focus rings
 
-From a grill with the owner on the backlog. They chose to pay the lint debt in full: [40](briefs/todo/40-the-typesetting-engine-and-the-latex-editor-lose-their-import-cycles.md) breaks the 27 import cycles of the typesetting engine and the LaTeX editor, [41](briefs/todo/41-the-latex-editors-react-warnings.md), [42](briefs/todo/42-the-readers-react-warnings.md), [43](briefs/todo/43-the-last-react-warnings-and-the-rules-are-errors-again.md) fix the 48 React compiler warnings by area, a test before each fix, and the rules become errors again. [44](briefs/todo/44-three-controls-show-their-focus-ring.md) brings back three focus rings; the fix the todo named doesn't work, so the brief has the one that does.
+From a grill with the owner on the backlog. They chose to pay the lint debt in full: [40](briefs/done/40-the-typesetting-engine-and-the-latex-editor-lose-their-import-cycles.md) breaks the 27 import cycles of the typesetting engine and the LaTeX editor, [41](briefs/done/41-the-latex-editors-react-warnings.md), [42](briefs/done/42-the-readers-react-warnings.md), [43](briefs/done/43-the-last-react-warnings-and-the-rules-are-errors-again.md) fix the 48 React compiler warnings by area, a test before each fix, and the rules become errors again. [44](briefs/done/44-three-controls-show-their-focus-ring.md) brings back three focus rings; the fix the todo named doesn't work, so the brief has the one that does.
 
 ## [2026-12-12] todo | Brief 45 filed: security updates: Debian 13 with calibre 8.5, Node 24.24.0 and SQLite
 
-The owner asked for an audit of every dependency, not only npm's, with upgrades where there is a known fault, the end of support or a fix we need. Atrium's image installs calibre from Debian 12, which left regular support on 2026-07-11, and calibre opens book files people upload. [Brief 45](briefs/todo/45-security-updates-debian-13-with-calibre-8-5-node-24-24-0-and-sqlite.md) has the versions, the reasons and the checks. The new versions were only resolved in a copy of the lockfile; nothing was installed or changed here.
+The owner asked for an audit of every dependency, not only npm's, with upgrades where there is a known fault, the end of support or a fix we need. Atrium's image installs calibre from Debian 12, which left regular support on 2026-07-11, and calibre opens book files people upload. [Brief 45](briefs/done/45-security-updates-debian-13-with-calibre-8-5-node-24-24-0-and-sqlite.md) has the versions, the reasons and the checks. The new versions were only resolved in a copy of the lockfile; nothing was installed or changed here.
 
 ## [2026-12-12] todo | Brief 46 filed: Node 26.15.0 and npm 11.21.3
 
-The owner asked to move every repo to Node 26, and npm with it. [Brief 46](briefs/todo/46-node-26-15-0-and-npm-11-21-3-in-the-image-and-locally.md) has the files and the versions; it comes after Brief 45. npm 11.21.3 comes with Node 26, and npm 12 waits for Node 27. A trial run in a container passed. No code or version changed here.
+The owner asked to move every repo to Node 26, and npm with it. [Brief 46](briefs/done/46-node-26-15-0-and-npm-11-21-3-in-the-image-and-locally.md) has the files and the versions; it comes after Brief 45. npm 11.21.3 comes with Node 26, and npm 12 waits for Node 27. A trial run in a container passed. No code or version changed here.
 
 ## [2026-12-12] research | Spotify through the Jukebox, starting from Soloist
 
@@ -3230,3 +3230,31 @@ Spotify's Developer Policy III.4 forbids playing one source to several listeners
 Discord bot. The allowed shapes are Soloist as a speaker on the box with the Jukebox page as its remote, the Web
 Playback SDK in each person's tab, and a Web API remote. Each needs Premium. The owner dropped the idea, since Discord
 was the point, and kept the page. No brief. See [wiki/research-spotify-soloist.md](wiki/research-spotify-soloist.md).
+
+## [2026-12-14] done | Brief 40: the typesetting engine and the LaTeX editor lose their import cycles
+
+4c51f67, 520fe1f, 1c63157, c88be92. Four types moved to leaf files (`AbortLike`, `DecodedImage`, the math renderer's types, `LatexJumpTarget`) and `font/handle.ts` stopped re-exporting the files that import it. The 27 cycles are gone, and `no-circular` is the house preset's error for the whole repo. Typeset tests 647 as before, no golden file changed. The todo's `.dependency-cruiser.cjs` item is closed. brief-board was not available. No deploy needed. See [briefs/done/40-the-typesetting-engine-and-the-latex-editor-lose-their-import-cycles.md](briefs/done/40-the-typesetting-engine-and-the-latex-editor-lose-their-import-cycles.md).
+
+## [2026-12-14] done | Brief 41: the LaTeX editor's React warnings, 13 fixed
+
+cd55b32, 64758e2. A Playwright walk of the editor (`apps/web/e2e/latex.spec.ts`) came first and passed on the old code; then no ref is touched while rendering and no state is set from an effect, and `SourceEditor` uses `useEffectEvent`. One warning was a real bug: a project renamed in another tab got its old title written back after a refetch. It is fixed and has a spec case. Needs the web deploy. See [briefs/done/41-the-latex-editors-react-warnings.md](briefs/done/41-the-latex-editors-react-warnings.md).
+
+## [2026-12-14] done | Brief 42: the reader's React warnings, 19 fixed
+
+e22039b, 6fad783, ed4d1db, abe0798. A Playwright walk of the reader (`apps/web/e2e/reader-state.spec.ts`) came first and passed on the old code; the progress spec ran after each commit. The bars, the PDF view, search, the version picker, the EPUB view (now keyed on its file) and the read route read no ref while rendering and set no state from an effect. 16 warnings are left, brief 43's. Two older bugs turned up and are written in the brief, not fixed: a converted copy read last does not reopen, and switching versions on the same page does not save the version. brief-board was not available. Needs the web deploy. See [briefs/done/42-the-readers-react-warnings.md](briefs/done/42-the-readers-react-warnings.md).
+
+## [2026-12-14] done | Brief 43: the last 16 React warnings, and the rules are errors again
+
+8215ccd, a3d7edf, 3f4e384, 4355b34, 90faac5. Specs first (`notes-state.spec.ts`, and the Jukebox in its own `jukebox.spec.ts` against a fake of atrium's half), passing on the old code. Notes, the note kit, the motion hooks, opening a book or song, uploads, the player, the Jukebox and Discover no longer touch a ref while rendering or set state from an effect, and the four compiler rules are errors again. One warning was a real bug: a note opened again in the same visit showed the copy from its first open, and new ink saved over the strokes in between. It is fixed and has a spec case. The lowered-rules todo is closed. brief-board was not available. Needs the web deploy. See [briefs/done/43-the-last-react-warnings-and-the-rules-are-errors-again.md](briefs/done/43-the-last-react-warnings-and-the-rules-are-errors-again.md).
+
+## [2026-12-14] done | Brief 44: three controls show their focus ring
+
+fa14be2. `outline-none` left the colour wheel's handle, the note brightness slider and the Move to choices; the slider's thumb also needed `has-focus-visible:`, because the focus lands on the range input inside it. Measured in light, dark and sepia: Tab shows a solid 2 px accent ring, a click shows none. The app's own slider wrapper has the same blind spot in the EPUB settings, written in the brief and not fixed. brief-board was not available. Needs the web deploy. See [briefs/done/44-three-controls-show-their-focus-ring.md](briefs/done/44-three-controls-show-their-focus-ring.md).
+
+## [2026-12-14] done | Brief 45: security updates, Node 24.24.0, Debian 13 and SQLite 3.54.1
+
+2a56e0e, 7894d2e, 5dec6ce. House-style 1.9.0 (synced from its release commit, since no tag was pushed) with eslint 10.17.0 and typescript-eslint 8.75.0; better-sqlite3 13.2.0 with its install script denied; the overrides for the docs' and service worker's build tools; Node 24.24.0 and Debian 13 in the image. `npm audit` went from 52 findings to 2 moderate: the `typedoc` override to minimatch 11 broke the docs build, so that one is accepted in [wiki/dependency-audit.md](wiki/dependency-audit.md) with [a todo](todos/typedoc-keeps-minimatch-10.md). The gate passed on Node 24.22.1 and 24.24.0, the docs build has no broken link, and a saved book opened offline under the built service worker. The image build and the calibre 8.5 comparison wait for the image build after Brief 46; this session's network refuses `deb.debian.org`. brief-board was not available. See [briefs/done/45-security-updates-debian-13-with-calibre-8-5-node-24-24-0-and-sqlite.md](briefs/done/45-security-updates-debian-13-with-calibre-8-5-node-24-24-0-and-sqlite.md).
+
+## [2026-12-14] done | Brief 46: Node 26.15.0 and npm 11.21.3, and the image stays on Debian 12
+
+e553fd5, 6d13043, 372e9b7. `.nvmrc`, `engines` (Node >=26, npm >=11.21.3), `@types/node` 26.6.12 and the image on Node 26.15.0; house-style re-synced to my-personal-skills' latest commit for the same `@types/node`. The gate, the docs build and the web build pass on 26.15.0 with the same tests. The image build for briefs 45 and 46 ran side by side with the old one: calibre 8.5 (Debian 13) converts EPUB to PDF as well as 6.13 but loses chapters turning a PDF into an EPUB (Pride and Prejudice XXVII and XXVIII, four of Nuvele's five story titles), so by Brief 45's rule the image is `node:26.15.0-bookworm-slim`, with [a todo](todos/calibre-8-5-loses-chapters-from-pdf.md) and `debian@12` accepted in [wiki/dependency-audit.md](wiki/dependency-audit.md). The final image is healthy, runs v26.15.0 and converted a Romanian EPUB to PDF through the API. brief-board was not available. Owner: deploy `atrium` once for both. See [briefs/done/46-node-26-15-0-and-npm-11-21-3-in-the-image-and-locally.md](briefs/done/46-node-26-15-0-and-npm-11-21-3-in-the-image-and-locally.md).

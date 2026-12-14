@@ -31,7 +31,7 @@ export function Slider({ label, value, min, max, step = 1, onValueChange, format
       <BaseSlider.Control className="flex h-8 w-full items-center">
         <BaseSlider.Track className="h-1.5 w-full rounded-full bg-line-soft">
           <BaseSlider.Indicator className="rounded-full bg-accent" />
-          <BaseSlider.Thumb className="size-5 rounded-full border border-line bg-paper-raised shadow-sm outline-none focus-visible:outline-2 focus-visible:outline-accent" />
+          <BaseSlider.Thumb className="size-5 rounded-full border border-line bg-paper-raised shadow-sm has-focus-visible:outline-2 has-focus-visible:outline-accent" />
         </BaseSlider.Track>
       </BaseSlider.Control>
     </BaseSlider.Root>

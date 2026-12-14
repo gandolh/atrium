@@ -1,6 +1,6 @@
 ---
 summary: Convert — the same book in either format, as linked library rows produced by an async Calibre job. Both directions, cancellable, quality-graded, and read in-app.
-updated: 2026-11-24
+updated: 2026-12-14
 ---
 
 # Convert (PDF ⇄ EPUB)
@@ -141,6 +141,9 @@ directions convert every sample at the same page or chapter count.
   `code.calibre-ebook.com` host failed certificate verification and was not used.
 - Revisit if the box's disk pressure changes or Debian's package grows; the numbers
   above are the baseline.
+
+Debian 13's calibre 8.5 was compared with 6.13 on 2026-12-14 and loses chapters turning a PDF into an EPUB, so
+the image stays on bookworm ([dependency-audit.md](dependency-audit.md)).
 
 ## The quality problem — why "show original" is the feature
 

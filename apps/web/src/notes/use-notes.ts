@@ -84,7 +84,9 @@ export function useNoteAutosave(id: string, openedAt: string | null = null) {
   const tailRef = useRef<Promise<void>>(Promise.resolve());
   const queuedRef = useRef<Promise<Note | null> | null>(null);
   const ctxRef = useRef({ id, qc, profileId });
-  ctxRef.current = { id, qc, profileId };
+  useEffect(() => {
+    ctxRef.current = { id, qc, profileId };
+  }, [id, qc, profileId]);
 
   const track = useCallback((draft: NoteDraft) => {
     draftRef.current = draft;
@@ -120,6 +122,7 @@ export function useNoteAutosave(id: string, openedAt: string | null = null) {
       setStatus("saved");
       setSavedAt(saved.updatedAt);
       setDirty(versionRef.current !== ackedRef.current);
+      client.setQueryData(noteKey(pid, noteId), saved);
       void client.invalidateQueries({ queryKey: notesKey(pid) });
       return saved;
     });

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
-import { useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import type { Format, LibraryBook } from "@ebook-reader/shared";
 
 import { Popover, PopoverPopup, PopoverTitle, PopoverTrigger } from "../../components/ui/Popover";
@@ -23,30 +23,41 @@ export function VersionPicker({ book }: { book: LibraryBook }) {
 
   const [open, setOpen] = useState(false);
   const [confirmingId, setConfirmingId] = useState<string | null>(null);
-  const [busyId, setBusyId] = useState<string | null>(null);
-  const [actionError, setActionError] = useState<string | null>(null);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
   useChromeHold(open);
 
-  const switchingRef = useRef(false);
+  const {
+    mutate: openVersion,
+    variables: opening,
+    isPending: switching,
+    isError: switchFailed,
+    reset: clearSwitchError,
+  } = useMutation({
+    mutationFn: async ({ versionId, preserveLocation }: { versionId: string; preserveLocation: boolean }) => {
+      const file = await fetchBookFile(book, undefined, versionId);
+      const initialLocation = preserveLocation ? pageFromLocator(book.locator) : null;
+      useReaderStore.getState().setLoadedBook(file, book.format as Format, book.id, initialLocation, versionId);
+    },
+  });
+  const busyId = deletingId ?? (switching ? (opening?.versionId ?? null) : null);
+  const actionError = deleteError ?? (switchFailed ? "Couldn't open that version." : null);
 
+  const switchingRef = useRef(false);
   const switchToVersion = useCallback(
-    async (versionId: string, preserveLocation: boolean) => {
+    (versionId: string, preserveLocation: boolean) => {
       if (switchingRef.current) return;
       switchingRef.current = true;
-      setBusyId(versionId);
-      setActionError(null);
-      try {
-        const file = await fetchBookFile(book, undefined, versionId);
-        const initialLocation = preserveLocation ? pageFromLocator(book.locator) : null;
-        useReaderStore.getState().setLoadedBook(file, book.format as Format, book.id, initialLocation, versionId);
-      } catch {
-        setActionError("Couldn't open that version.");
-      } finally {
-        switchingRef.current = false;
-        setBusyId(null);
-      }
+      openVersion(
+        { versionId, preserveLocation },
+        {
+          onSettled: () => {
+            switchingRef.current = false;
+          },
+        },
+      );
     },
-    [book],
+    [openVersion],
   );
 
   useEffect(() => {
@@ -58,7 +69,7 @@ export function VersionPicker({ book }: { book: LibraryBook }) {
     const keepLocation = data.currentVersionId !== null && defaultId === data.currentVersionId;
 
     if (defaultId !== data.versions[0]?.id) {
-      void switchToVersion(defaultId, keepLocation);
+      switchToVersion(defaultId, keepLocation);
       return;
     }
 
@@ -81,7 +92,8 @@ export function VersionPicker({ book }: { book: LibraryBook }) {
   const onSelect = (versionId: string) => {
     if (versionId === activeId || busyId) return;
     setOpen(false);
-    void switchToVersion(versionId, versionId === data.currentVersionId);
+    setDeleteError(null);
+    switchToVersion(versionId, versionId === data.currentVersionId);
   };
 
   const onConfirmDelete = async (versionId: string) => {
@@ -89,8 +101,9 @@ export function VersionPicker({ book }: { book: LibraryBook }) {
     if (!current) return;
     const isLast = current.versions.length === 1;
     const deletingActive = versionId === activeId;
-    setBusyId(versionId);
-    setActionError(null);
+    setDeletingId(versionId);
+    setDeleteError(null);
+    clearSwitchError();
     try {
       await deleteVersion.mutateAsync(versionId);
       if (isLast) {
@@ -104,13 +117,13 @@ export function VersionPicker({ book }: { book: LibraryBook }) {
         const refreshed = await versionsQuery.refetch();
         if (refreshed.data) {
           const nextId = pickDefaultVersion(refreshed.data);
-          if (nextId !== null) void switchToVersion(nextId, nextId === refreshed.data.currentVersionId);
+          if (nextId !== null) switchToVersion(nextId, nextId === refreshed.data.currentVersionId);
         }
       }
     } catch (err) {
-      setActionError(libraryErrorMessage(err, "Couldn't delete that version."));
+      setDeleteError(libraryErrorMessage(err, "Couldn't delete that version."));
     } finally {
-      setBusyId(null);
+      setDeletingId(null);
     }
   };
 
@@ -149,7 +162,8 @@ export function VersionPicker({ book }: { book: LibraryBook }) {
                 confirming={confirmingId === version.id}
                 onSelect={() => onSelect(version.id)}
                 onRequestDelete={() => {
-                  setActionError(null);
+                  setDeleteError(null);
+                  clearSwitchError();
                   setConfirmingId(version.id);
                 }}
                 onCancelDelete={() => setConfirmingId(null)}

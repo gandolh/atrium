@@ -20,7 +20,6 @@ const sidebars: SidebarsConfig = {
         { type: "doc", id: "api", label: "HTTP API" },
         { type: "doc", id: "data", label: "Data model" },
         { type: "doc", id: "wiki/api-layering", label: "API layering" },
-        { type: "link", label: "Packages (TypeDoc) ↗", href: "pathname:///reference/" },
       ],
     },
     {

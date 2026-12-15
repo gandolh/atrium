@@ -2,15 +2,14 @@
   "name": "@ebook-reader/docs-site",
   "version": "1.0.0",
   "private": true,
-  "description": "Atrium documentation site — narrative rendered from corpus/, reference generated from the TypeScript, diagrams compiled by archify.",
+  "description": "Atrium documentation site — narrative rendered from corpus/, diagrams compiled by archify.",
   "scripts": {
     "sync-corpus": "node scripts/sync-corpus.mjs",
     "diagrams": "node scripts/build-diagrams.mjs",
-    "ref": "typedoc",
     "prestart": "npm run sync-corpus && npm run diagrams",
     "start": "docusaurus start",
     "dev": "npm run start",
-    "docs": "npm run sync-corpus && npm run diagrams && npm run ref && docusaurus build --out-dir dist",
+    "docs": "npm run sync-corpus && npm run diagrams && docusaurus build --out-dir dist",
     "typecheck": "tsc",
     "clear": "docusaurus clear"
   },
@@ -32,7 +31,6 @@
     "@fontsource/archivo": "5.3.0",
     "@fontsource/newsreader": "5.3.0",
     "@types/react": "19.2.17",
-    "typedoc": "0.28.20",
     "typescript": "5.9.3"
   },
   "browserslist": {

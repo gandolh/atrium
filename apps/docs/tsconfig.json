@@ -1,4 +1,4 @@
 {
   "extends": "@docusaurus/tsconfig",
-  "exclude": [".docusaurus", "build", "dist", "static/reference"]
+  "exclude": [".docusaurus", "build", "dist"]
 }

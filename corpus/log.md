@@ -3265,4 +3265,8 @@ Asked whether to move the image to Debian 13 and accept calibre 8.5's lost chapt
 
 ## [2026-12-15] todo | Brief 47 filed: the docs site drops TypeDoc
 
-Promoted from the todo of 2026-12-14. typedoc 0.28.20 run on minimatch 11.0.13 against this repo's settings failed the same day (`mini.matchOne is not a function`: its own glob calls it on every subfolder), no minimatch 10.x has the fixes, and nothing more widely used replaces it. Asked, the owner chose to drop typedoc and its packages reference (rejected: waiting for a typedoc release). `npm audit` goes to 0. See [the brief](briefs/todo/47-the-docs-site-drops-typedoc.md).
+Promoted from the todo of 2026-12-14. typedoc 0.28.20 run on minimatch 11.0.13 against this repo's settings failed the same day (`mini.matchOne is not a function`: its own glob calls it on every subfolder), no minimatch 10.x has the fixes, and nothing more widely used replaces it. Asked, the owner chose to drop typedoc and its packages reference (rejected: waiting for a typedoc release). `npm audit` goes to 0. See [the brief](briefs/done/47-the-docs-site-drops-typedoc.md).
+
+## [2026-12-15] done | Brief 47: the docs site drops TypeDoc
+
+4ec57e8. typedoc, its script, settings and the packages reference page are out; the lockfile lost its 14 entries and nothing else, `npm audit` reports 0 and no minimatch 10.x is left. The docs build and `npm run check` pass with the same tests (647, 216, 18). Owner step: deploy the docs site (`atrium-docs`). See [the brief](briefs/done/47-the-docs-site-drops-typedoc.md).

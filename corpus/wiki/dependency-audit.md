@@ -1,6 +1,6 @@
 ---
-summary: Where Atrium stands on its dependency audit (2026-12-14). What briefs 45 and 46 moved and why (better-sqlite3 13.2.0, the overrides, Node 26.15.0 with npm 11.21.3), the two findings accepted with their audit-accepted markers (minimatch 10.2.6 under typedoc, docs build only; Debian 12 in the image, because calibre 8.5 loses chapters), and how the image and calibre were checked. Read before running npm audit, moving a dependency for security, or changing the image's Debian.
-updated: 2026-12-14
+summary: Where Atrium stands on its dependency audit (2026-12-15). What briefs 45 and 46 moved and why (better-sqlite3 13.2.0, the overrides, Node 26.15.0 with npm 11.21.3), the one finding accepted with its audit-accepted marker (Debian 12 in the image, because calibre 8.5 loses chapters), and how the image and calibre were checked. Read before running npm audit, moving a dependency for security, or changing the image's Debian.
+updated: 2026-12-15
 ---
 
 # The dependency audit
@@ -20,19 +20,14 @@ reason. The older triage on reachability is D43 in [decisions.md](decisions.md).
   `sockjs` (the docs' dev server), `css-what` 8.1.0 (the docs' build tools), `glob` 14.0.9 under `workbox-build`
   (the service worker's build).
 - **Node 26.15.0** with npm 11.21.3, in `.nvmrc` and the image (`node:26.15.0-bookworm-slim`), D23.
-- `npm audit`: 52 findings before, 2 moderate after, both the minimatch one below.
+- `npm audit`: 52 findings before, 2 moderate after (the minimatch ones, since dropped with typedoc, below).
 
-## Accepted: minimatch under typedoc
+## Dropped: typedoc
 
-<!-- audit-accepted: minimatch@10.2.6 2026-12-14 -->
-
-`typedoc` 0.28.20, the newest, asks for `minimatch` ^10.2.5 and calls its `matchOne`, which minimatch 11 made
-private. The override to minimatch 11 that brief 45 planned broke the docs build (`mini.matchOne is not a
-function`), and no 10.x release carries the fixes for GHSA-g3hv-75wg-m249 and GHSA-c859-jr93-m5j4 (7.0.0 to 11.0.7).
-npm's own offer is `typedoc` 0.23.25, a downgrade. It stays because nothing can reach it: typedoc runs only while
-the docs site builds, and matches only the patterns in our own typedoc settings. No user input reaches it, and the
-running API and web app never load it. Re-open when a typedoc release accepts minimatch 11
-([the todo](../todos/typedoc-keeps-minimatch-10.md)).
+2026-12-15: the docs site dropped `typedoc`, on the owner's call, and with it the two minimatch 10.2.6 findings
+(GHSA-g3hv-75wg-m249, GHSA-c859-jr93-m5j4). typedoc 0.28.20 broke on minimatch 11 and no 10.x carries the fixes.
+The generated packages reference at `/atrium/docs/reference/` is gone, and nothing replaces it
+([brief 47](../briefs/done/47-the-docs-site-drops-typedoc.md)).
 
 ## Accepted: Debian 12 in the image
 

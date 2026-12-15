@@ -69,3 +69,14 @@ All settled. None is open.
 - `npm run check` exits 0 with the same test count as before.
 - The outcome names the owner step: `node cli.ts atrium-docs deploy` from vps-deploy.
 - `bash corpus/lint.sh` is clean.
+
+## Outcome (2026-12-15)
+
+Built in 4ec57e8. `typedoc`, its `ref` script, `typedoc.json`, the `static/reference/` ignore lines, the tsconfig exclude, the sidebar link and the two sentences that named it are gone. `npm uninstall typedoc --workspace apps/docs` took 14 lockfile entries with it (mini-shiki and its four nested packages, vscode-textmate, markdown-it with linkify-it, mdurl, uc.micro, punycode.js, typedoc and its nested minimatch 10.2.6) and nothing else. `apps/docs/package.json` also lost "reference generated from the TypeScript" from its description. The `index.mdx` sentence now reads "Everything else is rendered from the corpus, and the diagrams are compiled from their JSON sources."
+
+- **Audit:** `npm audit` reports 0 vulnerabilities and `npm ls minimatch` lists no 10.x. [dependency-audit.md](../../wiki/dependency-audit.md) says so in one dated section; the `debian@12` acceptance stays.
+- **Grep:** step 3's `git grep` finds only this brief and the todo that was promoted to it; the old `static/reference/` folder, untracked once its ignore line went, was deleted.
+- **Docs build:** `npm run docs --workspace apps/docs` exited 0, and `apps/docs/dist/` has no `reference/` folder.
+- **Tests:** typeset 647, API 216, web 18 before (brief 46's outcome) and after. The first full run failed once on `jukebox.test.ts` ("the long-poll answers within a second…", waited 7744 ms against a 7000 ms bound, on a loaded machine); that file passes alone (29 of 29) and the second full run passed.
+
+**Checks run:** `npm run check` exit 0 (second run; first run exit 1 on the timing test above), `npm run docs --workspace apps/docs` exit 0, `npm audit` 0, `bash corpus/lint.sh`. **Owner steps:** `node cli.ts atrium-docs deploy` from vps-deploy.

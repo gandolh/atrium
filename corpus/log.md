@@ -3262,3 +3262,7 @@ e553fd5, 6d13043, 372e9b7. `.nvmrc`, `engines` (Node >=26, npm >=11.21.3), `@typ
 ## [2026-12-15] blocked | Calibre 8.5's lost chapters: wait for a better calibre
 
 Asked whether to move the image to Debian 13 and accept calibre 8.5's lost chapters, the owner chose to wait (rejected: move now; calibre from its own installer on Debian 13). The todo [calibre-8-5-loses-chapters-from-pdf](todos/blocked/calibre-8-5-loses-chapters-from-pdf.md) waits until Debian ships a calibre that keeps those chapters, or Debian 12's support nears its end (2028-06-30).
+
+## [2026-12-15] todo | Brief 47 filed: the docs site drops TypeDoc
+
+Promoted from the todo of 2026-12-14. typedoc 0.28.20 run on minimatch 11.0.13 against this repo's settings failed the same day (`mini.matchOne is not a function`: its own glob calls it on every subfolder), no minimatch 10.x has the fixes, and nothing more widely used replaces it. Asked, the owner chose to drop typedoc and its packages reference (rejected: waiting for a typedoc release). `npm audit` goes to 0. See [the brief](briefs/todo/47-the-docs-site-drops-typedoc.md).

@@ -41,7 +41,7 @@ running API and web app never load it. Re-open when a typedoc release accepts mi
 Debian 12 left regular support on 2026-07-11, and its long-term support runs to 2028-06-30. Debian 13 brings calibre
 8.5 in place of 6.13, and 8.5 loses chapters when it turns a PDF into an EPUB: two of Pride and Prejudice's, and four
 of the five story titles in Caragiale's Nuvele. Brief 45 settled that a worse conversion keeps the image on Debian 12,
-so it does. The books and the difference are in [the todo](../todos/calibre-8-5-loses-chapters-from-pdf.md).
+so it does. The books and the difference are in [the todo](../todos/blocked/calibre-8-5-loses-chapters-from-pdf.md).
 
 ## How the image was checked (2026-12-14)
 

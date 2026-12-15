@@ -2,6 +2,7 @@
 title: Calibre 8.5 loses chapters turning a PDF into an EPUB
 created: 2026-12-14
 status: open
+blocked-by: Debian ships a calibre that keeps those chapters, or Debian 12's support nears its end (2028-06-30)
 tags: [conversion, image]
 ---
 
@@ -23,6 +24,9 @@ The same happens whichever calibre wrote the PDF. Atrium's own grade only counts
 grade `ready`.
 
 Close this when a calibre that Debian ships keeps those chapters: rebuild the image on that Debian, run the three
-books again (the steps are in [the dependency audit](../wiki/dependency-audit.md)), and move the image. Or close it
+books again (the steps are in [the dependency audit](../../wiki/dependency-audit.md)), and move the image. Or close it
 if the owner decides the move is worth the loss, since 8.5 does better on the Alice. Debian 12's long-term support
 runs to 2028-06-30.
+
+Parked 2026-12-15 on the owner's word: wait for a better calibre rather than accept the loss (rejected: move to
+Debian 13 now; calibre from its own installer on Debian 13).

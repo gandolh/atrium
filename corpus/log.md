@@ -3270,3 +3270,7 @@ Promoted from the todo of 2026-12-14. typedoc 0.28.20 run on minimatch 11.0.13 a
 ## [2026-12-15] done | Brief 47: the docs site drops TypeDoc
 
 4ec57e8. typedoc, its script, settings and the packages reference page are out; the lockfile lost its 14 entries and nothing else, `npm audit` reports 0 and no minimatch 10.x is left. The docs build and `npm run check` pass with the same tests (647, 216, 18). Owner step: deploy the docs site (`atrium-docs`). See [the brief](briefs/done/47-the-docs-site-drops-typedoc.md).
+
+## [2026-12-20] todo | Brief 48 filed: the jukebox long-poll test stops timing the laptop
+
+Promoted from the todo of 2026-12-15 in the backlog grill of 2026-12-20. The empty long-poll's upper bound goes from 7,000 to 10,000 ms (twice the `wait`), so a busy laptop can't fail it and a server that waits the 20 s maximum still does; the lower bound stays. A fake clock was rejected. See [the brief](briefs/todo/48-the-jukebox-long-poll-test-stops-timing-the-laptop.md).

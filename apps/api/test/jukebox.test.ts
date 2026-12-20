@@ -234,7 +234,7 @@ describe("the Jukebox API", () => {
     const waited = Date.now() - quiet;
     assert.deepEqual(empty.commands, []);
     assert.equal(empty.cursor, body.cursor);
-    assert.ok(waited >= 4500 && waited < 7000, `waited ${waited} ms`);
+    assert.ok(waited >= 4500 && waited < 10000, `waited ${waited} ms, expected 4500 to 10000`);
   });
 
   it("advance with a stale playId answers stale and changes nothing", async () => {

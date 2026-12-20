@@ -7,7 +7,7 @@ tags: [tests]
 
 # The jukebox long-poll test flakes under load
 
-Promoted 2026-12-20 to [brief 48](../briefs/todo/48-the-jukebox-long-poll-test-stops-timing-the-laptop.md): keep the wall clock, widen only the upper bound.
+Promoted 2026-12-20 to [brief 48](../briefs/done/48-the-jukebox-long-poll-test-stops-timing-the-laptop.md): keep the wall clock, widen only the upper bound.
 
 `apps/api/test/jukebox.test.ts`, "the long-poll answers within a second…", asks for an empty page with `wait=5` and
 asserts `waited >= 4500 && waited < 7000`. On 2026-12-15 the full `npm run check` failed once on it with

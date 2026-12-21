@@ -1,6 +1,6 @@
 ---
 summary: The project's vocabulary — one canonical name per concept Atrium uses in a specific way, with the synonyms it displaces; the page that stops the same thing being called three names.
-updated: 2026-11-30
+updated: 2026-12-21
 ---
 
 # Glossary
@@ -200,5 +200,5 @@ _Avoid_: initial migration, schema migration, the setup migration
 
 > **Authored content** (Note, Note page, Stroke, Text box, LaTeX project, Draft,
 > Published document, Version) lives in [glossary-authoring.md](glossary-authoring.md),
-> split along D36's line. **Jukebox** terms (Jukebox, Player, Track, Bot account)
-> live in [glossary-jukebox.md](glossary-jukebox.md). Same authority, split for size.
+> split along D36's line. **Jukebox** terms (Jukebox, Player, Track, Bot account) live in
+> [glossary-jukebox.md](glossary-jukebox.md), **Fetch** and **Inbox** in [glossary-fetch.md](glossary-fetch.md). Same authority, split for size.

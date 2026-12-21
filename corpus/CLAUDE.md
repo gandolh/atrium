@@ -17,7 +17,7 @@ corpus/
   log.md         chronological record of meaningful changes
   routing.md     orchestrate routing profile
   lint.sh        health check: frontmatter, link resolution, page size (+ --index)
-  briefs/        immutable work specs, ONE queue — todo/ done/ superseded/
+  briefs/        immutable work specs, ONE queue — todo/ blocked/ done/ superseded/
   wiki/          curated synthesis pages (LLM owns these) — each opens with frontmatter
     glossary.md  the project's vocabulary — one canonical name per concept
     decisions.md the locked calls, each with the *why* that lets it be revisited

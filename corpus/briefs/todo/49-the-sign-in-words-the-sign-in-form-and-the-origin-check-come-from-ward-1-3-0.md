@@ -1,8 +1,8 @@
-# Brief 49: The sign-in words come from Ward 1.3.0
+# Brief 49: The sign-in words, the sign-in form and the origin check come from Ward 1.3.0
 
 **Depends on:** wzd_auth task 15 (ward-auth 1.3.0).
 
-**Builder:** Sonnet: two vendored copies and the messages module rewritten on the library, with its two importers.
+**Builder:** Sonnet: two vendored copies, the messages module rewritten on the library with its two importers, the sign-in form on its hook and an origin check on the API's writes.
 
 **Before you start:** run `brief-board guide`.
 
@@ -46,28 +46,43 @@ All settled. None is open.
   `invalid_credentials`.
 - **The words users read** change to the shared set (wzd_auth task 15's table). The operator wording goes, the
   app's name stays in them, and `cancelled` gets "Sign-in cancelled.".
-- **The sign-in page keeps its own submit.** Moving it to `useSignInForm` would change how the form behaves and add
-  hints to its markup, which is more than a switch to shared code.
+- **The sign-in page moves to the shared form** (owner, 2026-12-21). `auth/LoginPage.tsx` takes its state from
+  `useSignInForm({ pending, login: (name, password) => { ward.reset(); return login(name, password); }, onSignedIn:
+  () => void checkStatus() })`, which replaces its `username` and `password` state and its `submit`. A refused password
+  is now cleared and focused; on success the page leaves as before.
+  The two hints for an empty field are new here: "Enter your username." and "Enter your password." under their
+  fields, in the style the page uses for a field's error, with `aria-invalid` on the field and the hint tied to it
+  by `aria-describedby`. Typing in the marked field clears its hint (the hook does that).
+- **The origin check (owner, 2026-12-21):** `apps/api/src/plugins/auth/index.ts` adds an `onRequest` hook after
+  `wardAuth`, as the other Ward apps do: a request whose method isn't GET, HEAD or OPTIONS, on a route outside
+  `AUTH_ROUTE_PREFIX` (Ward guards its own), is refused when `!sameOrigin(request, PUBLIC_ORIGIN)`, with `sameOrigin`
+  imported from `../../../vendor/ward/ward-auth.js`. The refusal is a 403 in the shape the API's other refusals use
+  (`src/plugins/errors.ts`), saying "Atrium only accepts changes from its own pages.", and it is logged at `warn` with
+  the method and URL. A caller that sends neither `Origin` nor `Sec-Fetch-Site` (the bot, scripts) passes.
 - **Tests:** a test that asserts a sentence that changed gets the new sentence, and nothing else in it changes. Every
   other test, e2e included, passes unchanged. `npm run check` runs no e2e, so grep `e2e/` for each sentence that
   changed as well.
-- **Nothing else changes:** routes, payloads, markup, styles, the sign-in form's behaviour and every word outside the sign-in and account messages.
+- **Nothing else changes:** routes, payloads, the rest of the markup, styles and every word outside the sign-in and
+  account messages, the two hints and the refusal.
 
 ## Files you OWN
 
 - `apps/api/vendor/ward/` and `apps/web/vendor/ward/` (generated)
-- `apps/web/src/auth/messages.ts`, `apps/web/src/auth/LoginPage.tsx` (the message calls only), `apps/web/src/auth/AccountSettings.tsx` (the message calls only)
+- `apps/web/src/auth/messages.ts`, `apps/web/src/auth/LoginPage.tsx`, `apps/web/src/auth/AccountSettings.tsx` (the
+  message calls only), `apps/api/src/plugins/auth/index.ts` (the hook)
+- a test beside the auth plugin's: a POST with `Origin: https://example.net` is refused with 403, one from
+  `PUBLIC_ORIGIN` and one with neither header pass the check; and a sign-in page test for the empty field and the refusal
 - test files, only for a sentence that changed
 - `corpus/wiki/` lines that name the Ward version or where the sign-in words live, `corpus/log.md`
 
 ## Files you must NOT touch
 
-- the API's code, the vendored copies by hand, other components, other repos
+- the API's routes, the vendored copies by hand, other components, other repos
 
 ## Steps
 
 1. Vendor ward-auth 1.3.0 into both folders.
-2. Rewrite the messages module, then the calls in its two importers, as decided.
+2. Rewrite the messages module, the calls in its two importers, the sign-in page, then add the origin check, as decided.
 3. Update only the test sentences that changed; `npm run check`; then the build.
 
 ## Acceptance
@@ -75,6 +90,7 @@ All settled. None is open.
 - [ ] `npm run check` exits 0, and `git diff --stat` lists no test file other than those asserting a changed sentence.
 - [ ] `apps/api/vendor/ward/README.md` and `apps/web/vendor/ward/README.md` name ward-auth 1.3.0.
 - [ ] `grep -rnw -e authMessage -e currentPasswordMessage apps/web/src` finds nothing.
+- [ ] `grep -n "sameOrigin" apps/api/src/plugins/auth/index.ts` finds the import and its use.
 - [ ] The web build and the API build exit 0.
 - [ ] `bash corpus/lint.sh` passes.
 

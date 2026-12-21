@@ -1,0 +1,88 @@
+# Brief 49: The sign-in words come from Ward 1.3.0
+
+**Depends on:** wzd_auth task 15 (ward-auth 1.3.0).
+
+**Builder:** Sonnet: two vendored copies and the messages module rewritten on the library, with its two importers.
+
+**Before you start:** run `brief-board guide`.
+
+Filed 2026-12-21 by my-personal-skills' third look at shared code.
+
+## Context
+
+Ward's library 1.3.0 (wzd_auth task 15; its `CHANGELOG.md` entry is the contract) adds three things that the
+apps each copied around it:
+
+- `authMessages(appName)` in `ward-auth-react.js`: the sign-in words every app now shares, with the app's name in
+  them. It returns `waitText`, `loginMessage`, `wardSignInMessage`, `sessionReasonMessage` and `accountMessage`. The
+  owner chose one set for every app on 2026-12-21.
+- `useSignInForm({ pending, login, onSignedIn })` in `ward-auth-react.js`: the sign-in form's state and its submit
+  (the name trimmed, the first empty field focused and marked, the password cleared and focused after a refusal).
+  It renders nothing.
+- `sameOrigin(request, publicOrigin)` in `ward-auth.js`: the origin check behind Ward's own routes.
+
+Moving from 1.1.0 also brings 1.2.0. A sign-in cancelled at Ward now comes back as `cancelled` rather than as
+`access_denied`, and the shared words say "Sign-in cancelled." for it.
+
+Atrium's side, as of 2026-12-21:
+
+- `apps/api/vendor/ward/` and `apps/web/vendor/ward/` hold ward-auth 1.1.0.
+- `apps/web/src/auth/messages.ts` (46 lines) keeps one table for every code and exports `authMessage`, `currentPasswordMessage` and `sessionReasonMessage`. `auth/LoginPage.tsx` and `auth/AccountSettings.tsx` import them. Its sentences have drifted from the shared set.
+- `auth/LoginPage.tsx` has a submit of its own (it clears the password after a sign-in).
+
+## Decisions
+
+All settled. None is open.
+
+- **The copies:** from the wzd_auth checkout, `npm run vendor -- <this repo>/apps/api/vendor/ward`, then the
+  same for `apps/web/vendor/ward`. Never edit them; a newer version is vendored over them.
+- **`apps/web/src/auth/messages.ts`** becomes `export const { loginMessage, wardSignInMessage, sessionReasonMessage,
+  accountMessage } = authMessages("Atrium");`. `authMessage` and `currentPasswordMessage` go.
+- **`auth/LoginPage.tsx`** picks the function by where the error came from: the sign-in's `error` takes
+  `loginMessage`, `ward.error` takes `wardSignInMessage`, a signed-out reason takes `sessionReasonMessage`, and the
+  session's `error` (Atrium can't be reached) takes `loginMessage`. The order of the `??` chain stays.
+- **`auth/AccountSettings.tsx`** shows every error through `accountMessage`, both where it called `authMessage` and
+  where it called `currentPasswordMessage`. `accountMessage` already says "That isn't your current password." for
+  `invalid_credentials`.
+- **The words users read** change to the shared set (wzd_auth task 15's table). The operator wording goes, the
+  app's name stays in them, and `cancelled` gets "Sign-in cancelled.".
+- **The sign-in page keeps its own submit.** Moving it to `useSignInForm` would change how the form behaves and add
+  hints to its markup, which is more than a switch to shared code.
+- **Tests:** a test that asserts a sentence that changed gets the new sentence, and nothing else in it changes. Every
+  other test, e2e included, passes unchanged. `npm run check` runs no e2e, so grep `e2e/` for each sentence that
+  changed as well.
+- **Nothing else changes:** routes, payloads, markup, styles, the sign-in form's behaviour and every word outside the sign-in and account messages.
+
+## Files you OWN
+
+- `apps/api/vendor/ward/` and `apps/web/vendor/ward/` (generated)
+- `apps/web/src/auth/messages.ts`, `apps/web/src/auth/LoginPage.tsx` (the message calls only), `apps/web/src/auth/AccountSettings.tsx` (the message calls only)
+- test files, only for a sentence that changed
+- `corpus/wiki/` lines that name the Ward version or where the sign-in words live, `corpus/log.md`
+
+## Files you must NOT touch
+
+- the API's code, the vendored copies by hand, other components, other repos
+
+## Steps
+
+1. Vendor ward-auth 1.3.0 into both folders.
+2. Rewrite the messages module, then the calls in its two importers, as decided.
+3. Update only the test sentences that changed; `npm run check`; then the build.
+
+## Acceptance
+
+- [ ] `npm run check` exits 0, and `git diff --stat` lists no test file other than those asserting a changed sentence.
+- [ ] `apps/api/vendor/ward/README.md` and `apps/web/vendor/ward/README.md` name ward-auth 1.3.0.
+- [ ] `grep -rnw -e authMessage -e currentPasswordMessage apps/web/src` finds nothing.
+- [ ] The web build and the API build exit 0.
+- [ ] `bash corpus/lint.sh` passes.
+
+## Owner steps
+
+- `node cli.ts atrium all` from the vps-deploy checkout: the server's copy and the web client both change.
+
+## Owner decisions
+
+- 2026-12-21, owner: one set of sign-in words for every app, with the app's name in them; a sign-in cancelled
+  at Ward reads "Sign-in cancelled.". The form hook and the origin check are task 15's technical calls.

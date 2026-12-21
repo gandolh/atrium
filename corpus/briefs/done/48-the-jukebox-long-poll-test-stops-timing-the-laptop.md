@@ -59,3 +59,13 @@ All settled. None is open.
 - `npm run check` exits 0 with the same test counts as brief 47's outcome (API 216).
 - `bash corpus/lint.sh` is clean.
 - The outcome names no owner step: a test-only change has nothing to deploy.
+
+## Outcome (2026-12-20)
+
+Built in 9df3a4e, as written. Line 237 now reads `assert.ok(waited >= 4500 && waited < 10000, \`waited ${waited} ms, expected 4500 to 10000\`)`. The file names no other timing as a constant beside its tests, so the bound stays a literal. The diff is that one line.
+
+- **The file alone:** 29 of 29 pass.
+- **The gate:** `npm run check` exit 0 with typeset 647, API 216 (214 pass, 2 skipped, as before) and web 18, the counts of brief 47's outcome. The long-poll test took 5.3 s in the full run.
+- **Where it ran:** a fresh cloud checkout on Node 26.15.0. Its first full run failed `check:conventions` only because the clone had no `.env` (knip could not load `apps/web/vite.config.ts` without `VITE_API_URL`). With `.env.example` copied to `.env`, the second run passed every step. brief-board was not available there.
+
+**Checks run:** the jukebox file alone, `npm run check` exit 0, `bash corpus/lint.sh`. **Owner steps:** none. Nothing to deploy for a test-only change.

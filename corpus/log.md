@@ -3273,4 +3273,8 @@ Promoted from the todo of 2026-12-14. typedoc 0.28.20 run on minimatch 11.0.13 a
 
 ## [2026-12-20] todo | Brief 48 filed: the jukebox long-poll test stops timing the laptop
 
-Promoted from the todo of 2026-12-15 in the backlog grill of 2026-12-20. The empty long-poll's upper bound goes from 7,000 to 10,000 ms (twice the `wait`), so a busy laptop can't fail it and a server that waits the 20 s maximum still does; the lower bound stays. A fake clock was rejected. See [the brief](briefs/todo/48-the-jukebox-long-poll-test-stops-timing-the-laptop.md).
+Promoted from the todo of 2026-12-15 in the backlog grill of 2026-12-20. The empty long-poll's upper bound goes from 7,000 to 10,000 ms (twice the `wait`), so a busy laptop can't fail it and a server that waits the 20 s maximum still does; the lower bound stays. A fake clock was rejected. See [the brief](briefs/done/48-the-jukebox-long-poll-test-stops-timing-the-laptop.md).
+
+## [2026-12-20] done | Brief 48: the jukebox long-poll test stops timing the laptop
+
+9df3a4e. The empty long-poll's upper bound is 10,000 ms, and the message names both bounds (`waited N ms, expected 4500 to 10000`); the lower bound and the first half of the test are unchanged. The file passes alone (29 of 29) and `npm run check` passes with the same tests (647, 216, 18). A fresh clone needs `.env` at the root before `check:conventions` passes: knip loads `apps/web/vite.config.ts`, which requires `VITE_API_URL`. brief-board was not available. No owner step. See [the brief](briefs/done/48-the-jukebox-long-poll-test-stops-timing-the-laptop.md).

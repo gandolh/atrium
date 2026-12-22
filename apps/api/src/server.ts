@@ -7,6 +7,7 @@ import {
   ENV_FILE,
   ENV_FILE_LOADED,
   HOST,
+  INBOX_DIR,
   KEEP_ALIVE_TIMEOUT_MS,
   LATEX_PROJECTS_DIR,
   LIBRARY_FILES_DIR,
@@ -24,6 +25,8 @@ import {
   backfillLibraryMetadata,
   cancelAllConverts,
   isCalibreAvailable,
+  startInboxScan,
+  stopInboxScan,
   sweepInterruptedOutputs,
   sweepOrphanThumbnails,
 } from "./features/library/index.js";
@@ -93,6 +96,7 @@ async function start(): Promise<void> {
           thumbnails: THUMBNAILS_DIR,
           latex: LATEX_PROJECTS_DIR,
           versions: DOCUMENT_VERSIONS_DIR,
+          inbox: INBOX_DIR,
         },
         envFile: { path: ENV_FILE, loaded: ENV_FILE_LOADED },
         signInWithWard: wardClient === undefined ? "off" : wardClient.issuer,
@@ -102,17 +106,19 @@ async function start(): Promise<void> {
     void backfillLibraryMetadata(app.log).catch((err) => {
       app.log.error({ err }, "library metadata backfill failed");
     });
-    void sweepOrphanThumbnails(app.log).catch((err) => {
+    const thumbnailSweep = sweepOrphanThumbnails(app.log).catch((err) => {
       app.log.error({ err }, "orphan thumbnail sweep failed");
     });
     startCatalogRefresh(app.log);
-    void sweepInterruptedOutputs()
+    const outputSweep = sweepInterruptedOutputs()
       .then((removed) => {
         if (removed > 0) app.log.info({ removed }, "removed interrupted conversion output");
       })
       .catch((err) => {
         app.log.error({ err }, "conversion output sweep failed");
       });
+    // Both sweeps delete files that no row names yet, which an import in flight has.
+    void Promise.all([thumbnailSweep, outputSweep]).then(() => startInboxScan(app.log));
   } catch (err) {
     app.log.error(err);
     process.exit(1);
@@ -126,6 +132,7 @@ closeWithGrace({ delay: SHUTDOWN_DELAY_MS, logger: app.log }, async ({ signal, e
   const compiles = cancelAllLatexCompiles();
   if (compiles > 0) app.log.info({ signal, compiles }, "cancelled LaTeX compiles on shutdown");
   await stopCatalogRefresh();
+  await stopInboxScan();
   await app.close();
   await closeDatabase();
 });

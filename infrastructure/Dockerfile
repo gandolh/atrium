@@ -50,8 +50,14 @@ RUN cd node_modules \
 FROM node:26.15.0-bookworm-slim AS prod
 LABEL org.opencontainers.image.title="Atrium API"
 RUN apt-get update && apt-get install -y --no-install-recommends \
-      calibre wget ca-certificates \
+      calibre wget ca-certificates ffmpeg python3 \
  && rm -rf /var/lib/apt/lists/*
+ARG YTDLP_VERSION=2026.12.12
+ARG YTDLP_SHA256=64dc23fcd1838b1c085d20b4e60c63add7d8847f93348f58f28dc91ddf9a07cf
+RUN wget -qO /usr/local/bin/yt-dlp \
+      "https://github.com/yt-dlp/yt-dlp/releases/download/${YTDLP_VERSION}/yt-dlp" \
+ && echo "${YTDLP_SHA256}  /usr/local/bin/yt-dlp" | sha256sum -c - \
+ && chmod 755 /usr/local/bin/yt-dlp
 WORKDIR /app
 COPY --from=proddeps /app/node_modules ./node_modules
 COPY --from=proddeps /app/apps/api/node_modules ./apps/api/node_modules

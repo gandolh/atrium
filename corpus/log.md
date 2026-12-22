@@ -3340,3 +3340,30 @@ before it became a brief. Nothing was built.
   behind and takes long names: from the todo of the same day.
 - [Brief 65](briefs/todo/65-exports-nobody-uses-go.md), Exports nobody uses go: ten names that appear in no other
   place.
+
+## [2026-12-22] todo | Briefs 66 to 74 filed: a deeper improvements sweep
+
+An agent read this repo and ran it on made-up data, and each finding was checked again in the code before it became a
+brief. Nothing was built.
+
+- [Brief 66](briefs/todo/66-the-profile-on-screen-gets-the-writes.md), The profile on screen gets the writes: picking
+  the default profile now tells the server, and a second tab follows a switch.
+- [Brief 67](briefs/todo/67-a-latex-file-changed-elsewhere-is-not-overwritten.md), A LaTeX file changed elsewhere is
+  not overwritten: a save made from an old copy of a LaTeX file is refused, and the person chooses which text stays.
+- [Brief 68](briefs/todo/68-an-old-place-does-not-replace-a-newer-one.md), An old reading place does not replace a
+  newer one: a downloaded book opens at the newest place, and a place read offline no longer replaces a later one.
+- [Brief 69](briefs/todo/69-the-readers-bar-fits-on-a-phone.md), The reader's bar fits on a phone: on a phone the
+  zoom, the inversion and the scroll switch sit in the reader's settings, and nothing overlaps.
+- [Brief 70](briefs/todo/70-a-dot-is-kept-and-a-text-box-shows-every-line.md), A dot is kept and a text box shows
+  every line: a tap with the pen draws a dot, and a text box in a note grows with its text.
+- [Brief 71](briefs/todo/71-romanian-letters-stay-in-a-notes-pdf.md), Romanian letters stay in a note's PDF: ș, ț and
+  ă are printed in a note's PDF instead of a question mark.
+- [Brief 72](briefs/todo/72-deleting-a-profile-keeps-its-latex-projects.md), Deleting a profile keeps its LaTeX
+  projects: the LaTeX projects of a deleted profile move to the default one, like its notes.
+- [Brief 73](briefs/todo/73-a-downloaded-document-follows-its-new-version.md), A downloaded document follows its new
+  version: a LaTeX document kept for offline reading is fetched again after a new version is published.
+- [Brief 74](briefs/todo/74-every-book-has-a-name-and-an-empty-file-is-refused.md), Every book has a name, and an
+  empty file is refused: a book without a title takes its file's name, and a file of 0 bytes is refused with a reason.
+
+Briefs 56, 57, 59, 60 and 65 were corrected the same day: a note asks before it is deleted, a refused upload shows the
+server's reason, the EPUB text's own key handler, four more small fields, and a setting that is gone but still explained.

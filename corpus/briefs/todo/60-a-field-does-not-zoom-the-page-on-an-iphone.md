@@ -16,7 +16,9 @@ each time.
 
 These fields are `text-sm`, 14 px, all under `apps/web/src/`: `auth/AccountSettings.tsx:74`,
 `library/LookupDialog.tsx:24`, `profiles/ManageProfiles.tsx:135,261`, `routes/discover.tsx:127`,
-`reader/chrome/SearchPanel.tsx:110`, `jukebox/PlaylistPanel.tsx:79`, `notes/NotesList.tsx:649`. Orangery, Almanac and
+`reader/chrome/SearchPanel.tsx:110`, `jukebox/PlaylistPanel.tsx:79`, `notes/NotesList.tsx:649`,
+`components/QuietSelect.tsx`, `reader/chrome/PageJumpInput.tsx`, `jukebox/NowPlaying.tsx:198`,
+`latex/LatexFileTree.tsx:353`. Orangery, Almanac and
 Shelfmark have a 16 px size for fields on a phone.
 
 ## Decisions
@@ -33,7 +35,7 @@ All settled. None is open.
 
 ## Files you must NOT touch
 
-- The reader's own page text
+- The reader's own page text, and the text box in a note, whose size follows the page
 
 ## What to do
 
@@ -42,5 +44,5 @@ All settled. None is open.
 
 ## Acceptance
 
-- At 390 px wide every field computes to 16 px, and at 1280 px to what it is today.
+- At 390 px wide every field but a note's text box computes to 16 px, and at 1280 px to what it is today.
 - `npm run check` exits 0. Deploy step: web only, the owner's.

@@ -25,17 +25,21 @@ Found on 2026-12-22 by listing every export and searching the repo for its name,
 - `apps/web/src/lib/profile-colors.ts`: `PROFILE_TINT_VAR`
 - `apps/web/src/library/grouping.ts`: `groupBooks`
 
+One setting is gone too, and the docs still explain it: `GUTENDEX_BASE_URL` in `docs/getting-started.md:63` and
+`.env.example:94-97`, and "via Gutendex" in the drawing of `docs/architecture.md:14`. The other way round, the code reads
+`GUTENBERG_SOURCES` and `NOTE_MAX_MB`, and neither file names them.
+
 ## Decisions
 
 All settled. None is open.
 
 - **Delete the code, or only the word `export`** where the same file uses the name.
-- **`removeLatexBuildArtifacts` is looked at first:** if deleting a project leaves its build files on disk, that is a
-  finding for the outcome note.
+- **`removeLatexBuildArtifacts` goes.** Deleting a project removes its whole folder, the build files with it.
+- **The docs name the settings the code reads,** with their defaults, and no other.
 
 ## Files you OWN
 
-- The files above
+- The files above, `.env.example`, `docs/getting-started.md`, `docs/architecture.md`
 
 ## Files you must NOT touch
 
@@ -49,4 +53,5 @@ All settled. None is open.
 ## Acceptance
 
 - None of the names is left, except where the file itself uses it.
+- `GUTENDEX` stands in no file outside the history.
 - `npm run check` exits 0. Nothing to deploy on its own.

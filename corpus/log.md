@@ -3302,3 +3302,7 @@ db9b762, 49f3f4c, 2022f32, 034207e, 1f1a989. A supported file put in `INBOX_DIR`
 ## [2026-12-22] done | Brief 52: yt-dlp fetches a song by name or YouTube link
 
 33232dc, dd3e351, d1782cd, 5dbd4ad, 21ed8b0, 4e37c88, a7c84c6. `npm run music:fetch` (in the image, `fetch-music.js`) gets one song through the pinned yt-dlp 2026.12.12 and ffmpeg into the inbox, as an MP3 with its tags and cover. A Creative Commons track was fetched for real in the image's base. `npm run check` passes (647, 257, 18). Owner step: `node cli.ts atrium all`, after vps-deploy task 69; it ships brief 51 too. See [the brief](briefs/done/52-yt-dlp-fetches-a-song-by-name-or-youtube-link.md) and [music-fetch.md](wiki/music-fetch.md).
+
+## [2026-12-22] todo | The music fetch: a hard kill and long names
+
+Two gaps from brief 52, in [a todo](todos/a-music-fetch-leaves-nothing-behind-and-takes-long-names.md). `wiki/status.md` has today's test counts and open briefs.

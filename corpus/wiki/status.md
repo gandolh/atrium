@@ -5,11 +5,10 @@ updated: 2026-12-22
 
 # Status — 2026-11-02
 
-`origin/main` is at `9aadd14`; the local commits after it (`cd7925f` and the
-briefs reset) are not pushed. `npm run typecheck` is clean and `npm test`
-passes 794 tests (647 in the API, 147 in the typesetting engine). Brief
-numbering restarted at 01 on 2026-11-02 (see [`../log.md`](../log.md),
-"Briefs reset"); no brief is open.
+On 2026-12-22 `npm run check` passes with 922 tests (647 in the typesetting
+engine, 257 in the API, 18 in the web app). Brief numbering restarted at 01 on
+2026-11-02 (see [`../log.md`](../log.md), "Briefs reset"); briefs 53 and 54
+wait in `briefs/blocked/`, and none is ready to build.
 
 ## By area
 

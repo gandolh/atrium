@@ -3290,3 +3290,7 @@ The owner asked to search and download music inside Atrium with yt-dlp and spoti
 ## [2026-12-22] done | Brief 49: the sign-in words, the form and the origin check come from Ward 1.3.0
 
 9027c3c, fc70b7b. Both `vendor/ward/` folders hold ward-auth 1.3.0. The sign-in and account words are the shared set, the sign-in page takes `useSignInForm` and hints an empty field, and a write outside `/auth` from another origin is a 403 logged at `warn`. `npm run check` passes (647, 219, 18). Owner step: `node cli.ts atrium all`. See [the brief](briefs/done/49-the-sign-in-words-the-sign-in-form-and-the-origin-check-come-from-ward-1-3-0.md).
+
+## [2026-12-22] done | Brief 50: house-style 1.10.0, the vendored check and fast check
+
+7844506. `npm run check` and `npm run check:fast` run the scripts house-style ships, and `scripts/check.mjs` and `scripts/check-fast.mjs` are gone. No rule, pin or step changed. No owner step. See [the brief](briefs/done/50-house-style-1-10-0-the-vendored-check-and-fast-check.md).

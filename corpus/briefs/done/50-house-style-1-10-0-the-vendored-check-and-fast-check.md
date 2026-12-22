@@ -68,3 +68,15 @@ All settled. None is open.
 ## Owner decisions
 
 - 2026-12-21, owner: write all the briefs. A brief per repo replaces the plan to let the next sweep carry the switch.
+
+## Outcome (2026-12-22)
+
+Built in 7844506, as written. `vendor/house-style/` is 1.10.0, `check` and `check:fast` call its scripts, and the two
+copies in `scripts/` are gone. No other file named them. Knip's `scripts/*.mjs` entry stays, since
+`scripts/check-contrast.mjs` is still there.
+
+- **Checks:** `npm run check` exit 0 with one line per step; `npm run check:fast` with one file changed exit 0, and a
+  planted `debugger` in that file failed it (exit 1); `bash corpus/lint.sh`.
+- The sync reported one pin to look at and changed nothing for it: the docs site keeps TypeScript 5.9.3 (D60).
+
+**Owner steps:** none.

@@ -3310,3 +3310,7 @@ Two gaps from brief 52, in [a todo](todos/a-music-fetch-leaves-nothing-behind-an
 ## [2026-12-22] todo | Brief 55 filed: a checked model of notes and conversions, and charts of the main flows
 
 My-personal-skills read this repo for code whose steps can happen in more than one order. What qualifies: saving a note and converting a book. The reading left two suspicions, none run yet. The brief also asks for `docs/user-flows.md` and takes house-style 1.11.0. See [the brief](briefs/todo/55-a-checked-model-of-notes-and-conversions.md).
+
+## [2026-12-22] done | Dependencies: Vite, parse5, semver and Playwright moved past their faults
+
+From a dependency audit. `vite` 6.4.5 to 6.4.6 (GHSA-p4f5-76q4-ffq7, critical, the dev server). `parse5` 7.3.0 to 8.1.1 (GHSA-wp8c-jm64-5g84, docs build and tests), with a root override because `cheerio` and others still ask for 7; it also takes `entities` from 6.0.1 to 9.0.0, and the override goes once they ask for 8. `semver` 6.3.1 to 6.3.2 and 7.8.5 to 7.8.6 (GHSA-rfgr-cjwv-66j6). `@playwright/test` 1.61.1 to 1.66.0, because its Chromium was ten majors behind Chrome. `npm run check` passes (647, 257, 18), and the web and docs builds. Browser tests with two workers: 56 pass, 6 fail, 72 skipped; before the update 58 pass and 4 fail. The failures are in the PDF and EPUB reader specs, which share book titles across workers. With one worker only the swipe spec still fails, and it failed the same way before the update. No deploy of its own: it ships with the next one.

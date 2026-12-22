@@ -1,6 +1,6 @@
 ---
 summary: What an unslop pass would change in Atrium's UI text and look, researched 2026-12-01 (brief 16, nothing changed). The words have one dominant tell, the dash (32 of 41 Change rows); 63 findings, 41 Change, 5 Owner, 17 Keep, with no AI vocabulary, no exclamation mark and no emoji. The look is nearly clean (detector 2 hits on 155 files; 15 judged findings, 8 Change (12 todo rows), 0 Owner, 7 Keep). The Change rows wait in the todo for the owner's go.
-updated: 2026-12-01
+updated: 2026-12-22
 ---
 
 # AI tells in Atrium's text and look

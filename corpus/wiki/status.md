@@ -1,6 +1,6 @@
 ---
 summary: Dated snapshot (2026-11-02) of Atrium, per area — the media library (books, music, video) and its readers, Notes, the LaTeX editor on its own typesetting engine, profiles, accounts (local plus "Sign in with Ward", in production since 2026-10-13), the Jukebox, the two improvement sweeps (done 2026-10-03 and 2026-10-27), the metadata lookup (2026-10-28); what is deployed, what the owner still owes, and where the older history lives. The web app wears the "Rail and reading table" redesign (D63, 2026-11-13): a rail and bottom bar shell, stronger tints, sentence-case labels; it needs the web deploy.
-updated: 2026-12-15
+updated: 2026-12-22
 ---
 
 # Status — 2026-11-02
@@ -43,11 +43,12 @@ numbering restarted at 01 on 2026-11-02 (see [`../log.md`](../log.md),
 - **Accounts** (2026-10-13, in production). Atrium's own accounts again (D58):
   a local password, with "Sign in with Ward" as a second way in, on Ward's
   vendored library. Ward's record of the cutover says production atrium serves
-  its own `/auth/session` with Ward enabled since 2026-10-13. Since 2026-12-22 (built,
-  not deployed) on ward-auth 1.3.0: the sign-in words and the sign-in form's submit are the library's, and the
-  API refuses a write from another origin. Linking and unlinking Ward ask for the password again,
+  its own `/auth/session` with Ward enabled since 2026-10-13. Since 2026-11-19 (built,
+  not deployed) linking and unlinking Ward ask for the password again,
   and Account settings let a person change their username (a look-alike of another name is
-  refused). Profiles are keyed by the account id, so a rename cuts nothing off.
+  refused). Profiles are keyed by the account id, so a rename cuts nothing off. Since 2026-12-22 (built,
+  not deployed) on ward-auth 1.3.0: the sign-in words and the sign-in form's submit are the library's, and the
+  API refuses a write from another origin.
 - **The Jukebox** (2026-10-08 to 2026-10-09, fixes 2026-10-27). Atrium owns
   every Player and its Queue (D57); the Discord bot is a speaker limited to the
   `jukebox` role (D55) ([jukebox.md](jukebox.md)). A browser on the server to play the music, on

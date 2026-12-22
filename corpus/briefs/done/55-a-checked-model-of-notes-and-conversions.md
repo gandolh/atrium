@@ -169,7 +169,7 @@ Built in 7c0ef53 (house-style 1.11.0) and the commit whose subject ends in "(bri
   ([77](../done/77-every-open-note-keeps-its-own-unsaved-copy.md)), and a server that stops while the converted book is
   added leaves it stuck ([80](../todo/80-a-converted-book-and-its-status-change-together.md)).
 - **Known already:** converting again deletes first. The fix in
-  [brief 61](../todo/61-converting-again-no-longer-deletes-first.md) holds in the model. Briefs 61, 66 and 67 got a note
+  [brief 61](../done/61-converting-again-no-longer-deletes-first.md) holds in the model. Briefs 61, 66 and 67 got a note
   each.
 - **The four unread places:** the place kept offline qualifies
   ([brief 81](../todo/81-a-checked-model-of-the-place-kept-offline.md)). The LaTeX compile doesn't, because a draft's

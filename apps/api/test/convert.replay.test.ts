@@ -260,18 +260,20 @@ describe("a conversion, step by step", () => {
   describe("converting again with ?force=1 while another book is converting", () => {
     let id: string;
 
-    it("is refused", async () => {
+    it("is answered with the converted book", async () => {
       id = await converted("Converted twice");
+      const { convertedTo } = await shown(id);
       const other = await upload("Converting now");
       writeFileSync(HOLD, "");
       await start(other);
       const res = await send("POST", `/library/${id}/convert?force=1`);
       rmSync(HOLD);
-      assert.equal(res.statusCode, 409, res.body);
+      assert.equal(res.statusCode, 200, res.body);
+      assert.equal(res.json<{ id: string }>().id, convertedTo);
       await waitFor(() => !isConverting(other), "the other conversion");
     });
 
-    it("keeps the converted book", { expectFailure: true }, async () => {
+    it("keeps the converted book", async () => {
       assert.notEqual((await shown(id)).convertedTo, null);
     });
   });

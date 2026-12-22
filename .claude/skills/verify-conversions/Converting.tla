@@ -15,7 +15,8 @@ CONSTANTS
   MaxRequests,  \* how many requests come in, the first Convert included
   MaxStops,     \* how often the server is killed and started again
   MaxFailures,  \* how many writes of a status fail (SQLITE_BUSY)
-  Kinds,        \* the requests that come in: "convert", "convert again" (?force=1), "cancel", "delete"
+  Kinds,        \* the requests that come in: "convert", "cancel", "delete" (the code today), and "convert again",
+                \* the ?force=1 that deleted the converted book first
   LateCancel,   \* a Cancel after finishJob's last look at job.cancelled:
                 \*   "answers"      it is answered at once (the code today)
                 \*   "looks again"  the same, and finishJob looks once more after the rename
@@ -158,7 +159,7 @@ GetConvertedBook(r) ==
   /\ told' = IF q.kind = "cancel" /\ q.job # 0 /\ c = 0 THEN told \cup {q.job} ELSE told
   /\ UNCHANGED <<counts, active, parked, rows, disk>>
 
-(* service.ts, requestConvert with ?force=1: the converted book goes before anyone knows if a new one can start. *)
+(* Only with "convert again": the converted book goes before anyone knows if a new one can start. *)
 GetCopyToReplace(r) ==
   LET next == [req[r] EXCEPT !.copy = copy[req[r].book], !.at = IF copy[req[r].book] # 0 THEN "rm copy" ELSE StartConvert(req[r]).at,
                              !.todo = IF copy[req[r].book] # 0 THEN {} ELSE StartConvert(req[r]).todo] IN

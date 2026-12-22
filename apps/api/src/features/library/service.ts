@@ -16,7 +16,7 @@ import { coverOwnerId, coverPathFor, filePathFor, versionPdfPathFor, versionZipP
 import { deleteTrack } from "../jukebox/index.js";
 import { listDocumentVersions } from "../../db/latex-store.js";
 import { getProfileProgress, listProfileProgress } from "../../db/profiles-store.js";
-import { UPLOADING_SUFFIX, cancelConvert, isConverting, startConvert } from "./convert.service.js";
+import { UPLOADING_SUFFIX, cancelConvert, isConverting } from "./convert.service.js";
 import { extractMeta, toVideoThumbnail } from "./extract.service.js";
 import { toLibraryBook } from "./mapper.js";
 import {
@@ -183,17 +183,6 @@ export async function updateBookMetadataFields(row: BookRow, update: MetadataUpd
   if (update.seriesIndex !== undefined) fields.series_index = update.seriesIndex;
   const ids = [row.id, row.converted_from, row.converted_to].filter((id): id is string => id !== null);
   await setBookMetadata(ids, fields);
-}
-
-export async function requestConvert(row: BookRow, force: boolean) {
-  if (force) {
-    const existing = await getConvertedBook(row.id);
-    if (existing) {
-      await rm(filePathFor(existing.id, existing.format), { force: true });
-      await deleteBook(existing.id);
-    }
-  }
-  return startConvert(row);
 }
 
 export type CancelConvertResult = { ok: true; what: "cancelled" | "deleted" } | { ok: false; reason: "NOTHING_TO_DO" };

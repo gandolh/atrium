@@ -12,8 +12,8 @@
     "Converting.today-file.cfg": "NoFileIsLeft",
     "Converting.today-status.cfg": "StatusIsTrue",
     "Converting.today-opens.cfg": "AConvertedBookOpens",
-    "Converting.today-again.cfg": "StatusIsTrue",
     "Converting.today-no-again.cfg": "holds",
+    "Converting.deletes-first.cfg": "StatusIsTrue",
     "Converting.looks-again.cfg": "CancelledMeansNoBook",
     "Converting.reads-first.cfg": "NoFileIsLeft",
     "Converting.looks-once.cfg": "OneAtATime",
@@ -25,11 +25,11 @@
   "confirmed": {
     "code": {
       "apps/api/src/features/library/convert.service.ts": "3488e1cf472d233414ee8819a8c7a56c65d6780a",
-      "apps/api/src/features/library/service.ts": "a18d0dc69702874a4f0c6c2f916cda50e64f307e",
+      "apps/api/src/features/library/service.ts": "5327c547e09b42e8422cfd96db5ef6046f023f5d",
       "apps/api/src/db/library-store.ts": "abc69210b27c2a2bf1c724c86b8374bfb3584f5b",
       "apps/api/src/db/bootstrap.ts": "9bbf8b8cdbcc1677662457d60053f31f898d6bd7",
       "apps/api/src/server.ts": "1628c7f201e04c33007299a0ae9d4fe444900c5f"
     },
-    "model": "b76181479d0b66966a1511763b56c3f309c4d87a6a78866c002f6eb34fd0e263"
+    "model": "b55496fe1cf1d08c6a0820d8c103d9c18bb4b75ca6e906bc9c9e45b9921ec1b7"
   }
 }

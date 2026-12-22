@@ -3330,7 +3330,7 @@ before it became a brief. Nothing was built.
   Space on a button turned the page, and Escape in the page field jumped anyway.
 - [Brief 60](briefs/todo/60-a-field-does-not-zoom-the-page-on-an-iphone.md), A field does not zoom the page on an
   iPhone: eight kinds of fields were 14 px, and Safari zooms in below 16.
-- [Brief 61](briefs/todo/61-converting-again-no-longer-deletes-first.md), Converting again no longer deletes first: an
+- [Brief 61](briefs/done/61-converting-again-no-longer-deletes-first.md), Converting again no longer deletes first: an
   option nobody uses could lose the converted copy.
 - [Brief 62](briefs/todo/62-gutenberg-books-take-the-librarys-import-step.md), Gutenberg books take the library's
   import step: a second copy of the import had lost its protection against a kill.
@@ -3389,3 +3389,7 @@ The commit ending in "(brief 77)". The browser kept one unsaved copy per note, s
 ## [2026-12-22] done | Brief 78: an old tab doesn't replace a newer note
 
 The commit ending in "(brief 78)". The last save of a note won, so one letter in a tab left open on the laptop replaced what was written on the phone since. A save now names the version it was made from, and the server refuses any other with a 412. The page then asks: "Load that text" shows the other one and keeps yours as a recovered copy, "Keep mine" saves over it. A page with nothing unsaved shows the newer text by itself. The notes model holds with the code of today. API and web deploy, the owner's. See [the brief](briefs/done/78-an-old-tab-does-not-replace-a-newer-note.md).
+
+## [2026-12-22] done | Brief 61: converting again no longer deletes first
+
+The commit ending in "(brief 61)". `POST /library/:id/convert?force=1` deleted the converted book before it asked for a new conversion, so a "busy" answer left the book saying "Ready" without a copy. No page used the option, and it is gone from the route, the service and the web client. An old address that has it answers with the converted book. Deleting the conversion and converting again is the way to do it over. API and web deploy, the owner's. See [the brief](briefs/done/61-converting-again-no-longer-deletes-first.md).

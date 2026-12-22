@@ -17,12 +17,12 @@ import { getDocumentVersion } from "../../db/latex-store.js";
 import { getProfile, getProfileProgress, upsertProfileProgress } from "../../db/profiles-store.js";
 import { toLibraryBook } from "./mapper.js";
 import { getBook, touchOpened } from "../../db/library-store.js";
+import { startConvert } from "./convert.service.js";
 import {
   cancelOrDeleteConversion,
   deleteBookWithArtifacts,
   getBookForProfile,
   listLibraryForProfile,
-  requestConvert,
   setBookCover,
   uploadBook,
 } from "./service.js";
@@ -330,7 +330,6 @@ export const libraryRoutes: FastifyPluginAsyncZod = async (app) => {
     {
       schema: {
         params: idParams,
-        querystring: z.object({ force: oneString }),
         response: {
           200: libraryBookSchema,
           202: convertStartedSchema,
@@ -345,7 +344,7 @@ export const libraryRoutes: FastifyPluginAsyncZod = async (app) => {
       const row = await getBook(id);
       if (!row) return reply.status(404).send({ error: "Book not found." });
 
-      const result = await requestConvert(row, request.query.force === "1");
+      const result = await startConvert(row);
       switch (result.kind) {
         case "started":
           return reply.status(202).send({ convertedBookId: result.convertedBookId, targetFormat: result.targetFormat });

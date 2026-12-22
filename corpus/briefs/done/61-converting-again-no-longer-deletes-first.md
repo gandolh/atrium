@@ -54,3 +54,15 @@ All settled. None is open.
   step 2.
 - `service.ts` is covered by the model, so `npm run check` asks for a look at it. Follow "When a finding is fixed" in
   the skill.
+
+## Outcome (2026-12-22)
+
+Built in the commit whose subject ends in "(brief 61)", as decided. The route calls `startConvert` itself now, because
+`requestConvert` did nothing else without the option.
+
+- **Test:** the replay's group lost its `expectFailure`. Its first step expected "busy", which was the bug's own answer.
+  Now `?force=1` on a converted book, with another conversion running, answers 200 with that converted book, and the
+  copy is still there. On the old service both tests fail (409, no copy).
+- **Model:** "convert again" stays in it as a request the code no longer has. `Converting.deletes-first.cfg` keeps it
+  beside all the other fixes and still breaks `StatusIsTrue`. `Converting.today-no-again.cfg` holds.
+- **Deploy:** the API and the web app, the owner's. Either one can go first: an old page never sent the option.

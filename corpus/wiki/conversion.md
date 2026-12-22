@@ -54,9 +54,9 @@ synchronous cap):
 - Output is written under a name derived from the **source** row and renamed into place on success, so boot can name
   and delete what a job killed mid-flight left. A kill between the rename and the last write is the exception: brief 80.
 - **A checked model covers the job** (2026-12-22): the
-  [verify-conversions](../../.claude/skills/verify-conversions/SKILL.md) skill. It finds those two faults and the one
-  brief 61 names, and holds with the three fixes in. The replays are in `apps/api/test/convert.replay.test.ts`, marked
-  as expected failures until the briefs are built.
+  [verify-conversions](../../.claude/skills/verify-conversions/SKILL.md) skill. It finds those two faults and holds with
+  their fixes in. The replays are in `apps/api/test/convert.replay.test.ts`, marked as expected failures until the
+  briefs are built. `?force=1`, a third fault, is gone: delete the conversion, then convert again.
 
 `--enable-heuristics` is passed on PDF→EPUB and nowhere else: line unwrapping is
 what turns fixed-page line breaks back into paragraphs, and it is off by

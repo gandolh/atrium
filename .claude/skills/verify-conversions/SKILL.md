@@ -18,7 +18,7 @@ the real code.
 
 ## What it found
 
-The code of 2026-12-22 breaks all five. Each path was replayed on the real code and has a brief. All of them need two
+The code of 2026-12-22 broke all five. Each path was replayed on the real code and has a brief. All of them need two
 things within a few milliseconds of each other.
 
 - **`CancelledMeansNoBook`.** Cancel comes after `finishJob` looked at `job.cancelled` for the last time.
@@ -32,9 +32,9 @@ things within a few milliseconds of each other.
   written after the converted book was deleted. Brief 80 (`one-by-one`), after brief 79.
 - **`AConvertedBookOpens`.** The server is killed while Cancel deletes the converted book: the file goes before the row.
   Brief 80 (`file-first`).
-- **`?force=1` deletes the converted book, then hears "busy".** Known,
-  [brief 61](../../../corpus/briefs/todo/61-converting-again-no-longer-deletes-first.md). Without that option the rule
-  holds (`today-no-again`).
+- **`StatusIsTrue`, by a second way, fixed.** `?force=1` deleted the converted book, then heard "busy"
+  (`deletes-first`). The option is gone, and converting alone can't break the rule (`today-no-again`).
+  [Brief 61](../../../corpus/briefs/done/61-converting-again-no-longer-deletes-first.md).
 
 `Converting.fixed.cfg` holds with all the fixes.
 

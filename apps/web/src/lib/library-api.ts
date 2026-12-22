@@ -33,10 +33,8 @@ export async function fetchBookById(id: string): Promise<LibraryBook> {
 
 export async function startConvert(
   id: string,
-  opts?: { force?: boolean },
 ): Promise<{ convertedBookId: string; targetFormat: FileType } | LibraryBook> {
-  const qs = opts?.force ? "?force=1" : "";
-  const res = await apiFetch(`/library/${id}/convert${qs}`, { method: "POST" });
+  const res = await apiFetch(`/library/${id}/convert`, { method: "POST" });
   const body: unknown = await res.json();
   return res.status === 200
     ? libraryBookSchema.parse(body)

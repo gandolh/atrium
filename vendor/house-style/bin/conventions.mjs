@@ -366,6 +366,14 @@ const REGEX_AFTER_WORDS = new Set([
   "yield",
   "await",
 ]);
+/** The words a string may touch (`from"x"`, `case"x"`); a quote touching any other word is an apostrophe in JSX text. */
+const STRING_AFTER_WORDS = new Set([...REGEX_AFTER_WORDS, "from", "import", "default", "extends", "as", "satisfies"]);
+
+/** Whether the quote at `i` is JSX text: `don't`, `{name}'s`, `</b>'s`. No string starts there in formatted code. */
+function isApostrophe(text, i, word) {
+  if (/[\p{L}\p{N}_$]/u.test(text[i - 1] ?? "")) return !STRING_AFTER_WORDS.has(word);
+  return text[i] === "'" && /(?:\}|<\/[\w.]*>)$/.test(text.slice(Math.max(0, i - 80), i));
+}
 
 export function maskSource(text) {
   const code = text.split("");
@@ -411,6 +419,10 @@ export function maskSource(text) {
       const stop = end === -1 ? n : end + 2;
       blank([code, bare], i, stop);
       i = stop;
+    } else if ((c === '"' || c === "'") && isApostrophe(text, i, word)) {
+      prev = "a";
+      word = "";
+      i++;
     } else if (c === '"' || c === "'") {
       let j = i + 1;
       while (j < n && text[j] !== c && text[j] !== "\n") j += text[j] === "\\" ? 2 : 1;

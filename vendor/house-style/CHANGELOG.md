@@ -4,6 +4,34 @@ house-style's versions, newest first. Each section is the upgrade note for a
 repo moving to that version: what changed, and what to fix before syncing it.
 Tags are `house-style-v<version>`.
 
+## 1.11.0 (2026-12-22)
+
+Ships `bin/check-models.mjs`, for a repo with a TLA+ model of its own code in `.claude/skills/verify-<subsystem>/`. No
+rule, preset, pin or `houseStyle()` default changed, and in a repo without a model the script says so and exits 0.
+
+- With no argument it fails when a file a model covers, or the model, changed since someone confirmed it. No Java.
+- `run [<skill>]` checks every config with TLC 1.7.4 and compares the result with the one `model.json` records.
+  `sync <skill>` does that and records the covered files' contents. Both need Java 11 or later.
+
+The rules for writing a model are in the house-style skill's `references/state-machines.md`.
+
+To move a repo from 1.10.0 or 1.10.1:
+
+1. `npm run house-style:sync -- house-style-v1.11.0`. From 1.10.0, do 1.10.1's step 2 too.
+2. With its first model, a repo adds `&& node vendor/house-style/bin/check-models.mjs` to `check:conventions`.
+
+## 1.10.1 (2026-12-22)
+
+Fixes the scanner both checkers read source through (`maskSource`). It took an apostrophe in JSX text (`don't`,
+`{name}'s`, `</b>'s`) for the start of a string, which hid the rest of that line. So `check-base-ui` missed what came
+after it: rule 18 did not report `outline-none` and `focus-visible:outline-2` split over a `cn()`, for one. A quote that
+touches a word, a `}` or a closing tag is now read as text. No rule, preset, pin or `houseStyle()` default changed.
+
+To move a repo from 1.10.0:
+
+1. `npm run house-style:sync -- house-style-v1.10.1`.
+2. `npm run check:conventions`. A new finding sits on a line with an apostrophe in its text, and was always there.
+
 ## 1.10.0 (2026-12-21)
 
 Ships `bin/check-fast.mjs`, the ESLint half of `check:fast`, so a repo stops carrying its own copy. No rule, preset, pin

@@ -1,4 +1,4 @@
-# house-style 1.10.0 (vendored)
+# house-style 1.11.0 (vendored)
 
 This directory is a copy of house-style, the shared ESLint, Prettier, TypeScript,
 knip and dependency-cruiser configs of the house repos. It is generated: do not
@@ -6,9 +6,9 @@ edit these files. To upgrade, run `npm run house-style:sync -- <tag>`, then foll
 the upgrade notes. `npm run house-style:sync -- --check` says whether the copy
 still matches its commit.
 
-- **Version:** 1.10.0
+- **Version:** 1.11.0
 - **Source:** the `my-personal-skills` repository, folder `house-style/`
-- **Commit:** `8cfc8f9dddac47f493ddc48ab7237a0c2e3697db`
+- **Commit:** `4f1eae39bb60bdc199e38ab0bedcab3e70de7e71`
 - **Upgrade notes:** `house-style/CHANGELOG.md` in the same repository (copied here as `CHANGELOG.md`)
 
 | File | What it is |
@@ -18,6 +18,7 @@ still matches its commit.
 | `LICENSE` | MIT |
 | `bin/check-base-ui.mjs` | The Base UI and Tailwind checker, run by `check:conventions` |
 | `bin/check-fast.mjs` | The ESLint half of `check:fast`: each repo's script calls it after its typecheck (`node vendor/house-style/bin/check-fast.mjs`) |
+| `bin/check-models.mjs` | The model checker's runner, run by `check:conventions`: fails when code a TLA+ model describes has changed |
 | `bin/check-structure.mjs` | The code-structure checker, run by `check:conventions` |
 | `bin/check.mjs` | The one-pass gate runner: each repo's `check` script calls it (`node vendor/house-style/bin/check.mjs <steps>`) |
 | `bin/conventions.mjs` | What the two checkers share: reading `conventions.json`, walking the roots, the report |

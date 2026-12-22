@@ -142,6 +142,12 @@ describe("a fetch", () => {
     assert.deepEqual(songs(), []);
   });
 
+  it("says the same when YouTube refuses the search", async () => {
+    const result = await fetchMusic("search refused");
+    assert.ok(!result.ok);
+    assert.match(result.message, /HTTP Error 400.*\. yt-dlp may need an update$/);
+  });
+
   it("gives yt-dlp's own reason, and no update, for a failure on this side", async () => {
     assert.deepEqual(await fetchMusic("no ffmpeg"), {
       ok: false,

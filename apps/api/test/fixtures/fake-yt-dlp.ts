@@ -32,6 +32,13 @@ switch (song) {
     );
     process.exitCode = 1;
     break;
+  case "search refused":
+    record({});
+    process.stderr.write(
+      'ERROR: query "search refused" page 1: Unable to download API page: HTTP Error 400: Bad Request (caused by <HTTPError 400: Bad Request>)\n',
+    );
+    process.exitCode = 1;
+    break;
   case "no ffmpeg":
     record({});
     process.stderr.write("ERROR: Postprocessing: ffprobe and ffmpeg not found\n");

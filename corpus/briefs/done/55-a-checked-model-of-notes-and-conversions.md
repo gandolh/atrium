@@ -164,7 +164,7 @@ Built in 7c0ef53 (house-style 1.11.0) and the commit whose subject ends in "(bri
 - **Conversions, suspicion 1, a late cancel:** confirmed.
   [Brief 79](../todo/79-a-late-cancel-leaves-no-converted-book.md).
 - **Also found:** going back to another note shows and saves the wrong one
-  ([75](../todo/75-going-back-to-another-note-shows-that-note.md)), a title typed back isn't saved
+  ([75](../done/75-going-back-to-another-note-shows-that-note.md)), a title typed back isn't saved
   ([76](../todo/76-a-title-typed-back-is-saved.md)), the unsaved copy is lost under the recovered banner or a second tab
   ([77](../todo/77-every-open-note-keeps-its-own-unsaved-copy.md)), and a server that stops while the converted book is
   added leaves it stuck ([80](../todo/80-a-converted-book-and-its-status-change-together.md)).

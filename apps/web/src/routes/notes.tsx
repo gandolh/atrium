@@ -7,5 +7,5 @@ const routeApi = getRouteApi("/notes");
 
 export function Notes() {
   const { note } = routeApi.useSearch();
-  return note ? <NoteEditor id={note} /> : <NotesList />;
+  return note ? <NoteEditor key={note} id={note} /> : <NotesList />;
 }

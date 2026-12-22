@@ -45,3 +45,14 @@ All settled. None is open.
 
 - The test passes without `test.fail()`, and fails when the `key` is taken out.
 - `npm run check` exits 0. Deploy step: web only, the owner's.
+
+## Outcome (2026-12-22)
+
+Built in the commit whose subject ends in "(brief 75)". The Notes route now draws one editor per note
+(`key={note}` in `apps/web/src/routes/notes.tsx`).
+
+- **Checks:** all five browser replays in `apps/web/e2e/notes.replay.spec.ts` against a scratch app. The one for this
+  brief lost its `test.fail()` and now also draws a stroke: it lands in the first note and the second note is as it was.
+  With the `key` taken out it fails (the title on screen is the second note's). `npm run check:fast` passes. The full
+  `npm run check` ran after brief 76, built in the same run.
+- **Deploy:** web only, the owner's.

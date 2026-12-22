@@ -3373,3 +3373,7 @@ server's reason, the EPUB text's own key handler, four more small fields, and a 
 7c0ef53 and the commit ending in "(brief 55)". Two skills, `verify-notes` and `verify-conversions`, each hold a TLA+ model that TLC walks in every order, and `npm run check` fails when a file they cover changes without them. Both suspicions were real. An old copy of a note replaces a newer one, and a late Cancel leaves the converted book.
 
 Seven briefs came out of it, 75 to 81, with replays in the repo for 75 to 80, marked as expected failures. No product code changed. `docs/user-flows.md` has the five charts. `npm run check` passes (647, 275, 18). Owner step: say which fix goes first; brief 75 is one line. See [the brief](briefs/done/55-a-checked-model-of-notes-and-conversions.md).
+
+## [2026-12-22] done | Brief 75: going back from one note straight to another shows that note
+
+The commit ending in "(brief 75)". The Notes route kept one editor when the address went from note to note, so the next save wrote the second note's text over the first. Each note now has its own editor. Web deploy only, the owner's. See [the brief](briefs/done/75-going-back-to-another-note-shows-that-note.md).

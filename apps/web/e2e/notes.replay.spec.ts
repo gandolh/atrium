@@ -159,7 +159,8 @@ test.describe("a note keeps what was written", () => {
 
   test("going back from one note straight to another shows the other one", async ({ page, baseURL }) => {
     const first = await note(page, baseURL ?? "", NOTE);
-    await note(page, baseURL ?? "", OTHER);
+    const second = await note(page, baseURL ?? "", OTHER);
+    const asItWas = await savedNote(page, baseURL ?? "", second);
     await page.goto("notes");
     await page.getByRole("button", { name: `Open ${NOTE}` }).click();
     await expect(titleOf(page)).toHaveValue(NOTE);
@@ -171,7 +172,9 @@ test.describe("a note keeps what was written", () => {
     await expect(page).toHaveURL(new RegExp(`note=${first}`));
     await page.waitForTimeout(1_000);
 
-    test.fail();
     await expect(titleOf(page)).toHaveValue(NOTE);
+    await drawLine(page);
+    await expect.poll(async () => (await savedNote(page, baseURL ?? "", first)).pages[0]?.strokes.length).toBe(1);
+    expect(await savedNote(page, baseURL ?? "", second)).toEqual(asItWas);
   });
 });

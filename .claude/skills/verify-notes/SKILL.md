@@ -36,8 +36,8 @@ The code of 2026-12-22 breaks the first three. Each path was replayed on the rea
 `Notes.fixed.cfg` and `Notes.fixed-back.cfg` hold with all the fixes, and each brief's fix also holds alone for its own rule.
 
 Reading the code beside the model found one more, which the model has no step for: going back from one note straight to
-another saves the second note's text over the first.
-[Brief 75](../../../corpus/briefs/todo/75-going-back-to-another-note-shows-that-note.md).
+another saved the second note's text over the first.
+[Brief 75](../../../corpus/briefs/done/75-going-back-to-another-note-shows-that-note.md).
 
 ## Run it
 

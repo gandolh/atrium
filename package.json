@@ -23,7 +23,7 @@
     "check": "node vendor/house-style/bin/check.mjs typecheck lint format:check check:conventions test",
     "check:contrast": "node scripts/check-contrast.mjs",
     "check:fast": "npm run typecheck && node vendor/house-style/bin/check-fast.mjs",
-    "check:conventions": "knip && depcruise apps/web/src apps/api/src packages/shared/src packages/typeset/src --cache node_modules/.cache/dependency-cruiser && node vendor/house-style/bin/check-base-ui.mjs && node vendor/house-style/bin/check-structure.mjs"
+    "check:conventions": "knip && depcruise apps/web/src apps/api/src packages/shared/src packages/typeset/src --cache node_modules/.cache/dependency-cruiser && node vendor/house-style/bin/check-base-ui.mjs && node vendor/house-style/bin/check-structure.mjs && node vendor/house-style/bin/check-models.mjs"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",

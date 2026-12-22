@@ -61,3 +61,18 @@ All settled. None is open.
 - With unsaved text in both, neither text is lost, whichever button is pressed.
 - Ten seconds of steady typing in one tab never shows the banner.
 - `npm run check` exits 0. Deploy step: the API, then the web app, the owner's.
+
+## Added 2026-12-22 by brief 55
+
+Brief 55 modelled the same protocol for notes (`.claude/skills/verify-notes`). Three things in it decide whether this
+one keeps its promise that neither text is lost. They were read in the LaTeX code, not run there.
+
+- **"Load that text" can't leave the typed text in the stash as it is.** The stash has one place per file, and the next
+  letter typed in the loaded text is written over it (`apps/web/src/latex/LatexEditor.tsx:137-141`). With a recovered
+  banner on the screen the opposite happens: the old copy stays and what is typed next is kept nowhere. The text that
+  was set aside needs a place of its own until it is restored or discarded. Brief 77 does this for notes.
+- **A 412 can come from the page's own save,** when that one was stored and its answer was lost. The page compares the
+  text on the server with every text it sent since the last answer, and goes on without the banner when it is one of
+  them. Otherwise it asks about its own words.
+- **The version in the answer is the one this save wrote.** Read it in the same turn as the write. Read later, it can be
+  another save's, and the next save then replaces that text without asking.

@@ -5,10 +5,10 @@ updated: 2026-12-22
 
 # Status — 2026-11-02
 
-On 2026-12-22 `npm run check` passes with 922 tests (647 in the typesetting
-engine, 257 in the API, 18 in the web app). Brief numbering restarted at 01 on
-2026-11-02 (see [`../log.md`](../log.md), "Briefs reset"); briefs 53 and 54
-wait in `briefs/blocked/`, and none is ready to build.
+On 2026-12-22 `npm run check` passes with 940 tests (647 in the typesetting
+engine, 275 in the API, 18 in the web app). Brief numbering restarted at 01 on
+2026-11-02 (see [`../log.md`](../log.md), "Briefs reset"); briefs 56 to 81 are
+in `briefs/todo/`, and briefs 53 and 54 wait in `briefs/blocked/`.
 
 ## By area
 
@@ -35,6 +35,10 @@ wait in `briefs/blocked/`, and none is ready to build.
   switch reads written lines into text boxes in the browser (2026-12-04, brief 36,
   [note-kit-writing-assist.md](note-kit-writing-assist.md));
   it needs `node cli.ts atrium deploy` and the owner's phone test.
+- **Checked models** (2026-12-22, brief 55). Saving a note and converting a book each have a TLA+ model that TLC walks in
+  every order: the `verify-notes` and `verify-conversions` skills. Both find faults in today's code and hold with the
+  fixes of briefs 76 to 80 and 61. `npm run check` fails when a file a model covers changes without it. The five main
+  flows are drawn in [`docs/user-flows.md`](../../docs/user-flows.md).
 - **LaTeX** (2026-08-27). An editor with projects, drafts and published
   versions, on Atrium's own TypeScript typesetting engine (D38): a declared
   subset of LaTeX, figures, tables, bibliography and math (2026-08-26 to

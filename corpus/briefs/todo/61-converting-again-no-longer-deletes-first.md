@@ -44,3 +44,13 @@ All settled. None is open.
 ## Acceptance
 
 - `npm run check` exits 0. Deploy step: `all`, the owner's.
+
+## Added 2026-12-22 by brief 55
+
+- Brief 55 was built first. Its model of a conversion reaches this bug (`Converting.today-again.cfg` in
+  `.claude/skills/verify-conversions`), and with the option gone the rule holds (`Converting.today-no-again.cfg`).
+- The bug has a replay: the group "converting again with ?force=1 while another book is converting" in
+  `apps/api/test/convert.replay.test.ts`. After the change its rule passes, so remove `expectFailure` there. That covers
+  step 2.
+- `service.ts` is covered by the model, so `npm run check` asks for a look at it. Follow "When a finding is fixed" in
+  the skill.

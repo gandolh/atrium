@@ -71,3 +71,10 @@ All settled. None is open.
 - An unsaved note in the first tab is offered again when its owner opens it.
 - Without network and with an old activity time, the marked profile can be picked and a downloaded book opens.
 - `npm run check` exits 0. Deploy step: web only, the owner's.
+
+## Added 2026-12-22 by brief 55
+
+- **"What wasn't saved is written to the stash first" fails while a recovered banner is on the screen.** Both editors
+  leave the stash alone until the person chooses, so the text typed since is kept nowhere
+  (`apps/web/src/notes/NoteEditor.tsx`, `copying`, and `apps/web/src/latex/LatexEditor.tsx:137-141`). Brief 77 gives
+  every open note a copy of its own. Build it first, or test the way back with a banner open.

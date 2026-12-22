@@ -3309,7 +3309,7 @@ Two gaps from brief 52, in [a todo](todos/a-music-fetch-leaves-nothing-behind-an
 
 ## [2026-12-22] todo | Brief 55 filed: a checked model of notes and conversions, and charts of the main flows
 
-My-personal-skills read this repo for code whose steps can happen in more than one order. What qualifies: saving a note and converting a book. The reading left two suspicions, none run yet. The brief also asks for `docs/user-flows.md` and takes house-style 1.11.0. See [the brief](briefs/todo/55-a-checked-model-of-notes-and-conversions.md).
+My-personal-skills read this repo for code whose steps can happen in more than one order. What qualifies: saving a note and converting a book. The reading left two suspicions, none run yet. The brief also asks for `docs/user-flows.md` and takes house-style 1.11.0. See [the brief](briefs/done/55-a-checked-model-of-notes-and-conversions.md).
 
 ## [2026-12-22] done | Dependencies: Vite, parse5, semver and Playwright moved past their faults
 
@@ -3367,3 +3367,9 @@ brief. Nothing was built.
 
 Briefs 56, 57, 59, 60 and 65 were corrected the same day: a note asks before it is deleted, a refused upload shows the
 server's reason, the EPUB text's own key handler, four more small fields, and a setting that is gone but still explained.
+
+## [2026-12-22] done | Brief 55: checked models of saving a note and converting a book, and charts of the main flows
+
+7c0ef53 and the commit ending in "(brief 55)". Two skills, `verify-notes` and `verify-conversions`, each hold a TLA+ model that TLC walks in every order, and `npm run check` fails when a file they cover changes without them. Both suspicions were real. An old copy of a note replaces a newer one, and a late Cancel leaves the converted book.
+
+Seven briefs came out of it, 75 to 81, with replays in the repo for 75 to 80, marked as expected failures. No product code changed. `docs/user-flows.md` has the five charts. `npm run check` passes (647, 275, 18). Owner step: say which fix goes first; brief 75 is one line. See [the brief](briefs/done/55-a-checked-model-of-notes-and-conversions.md).

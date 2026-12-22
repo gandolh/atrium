@@ -1,6 +1,6 @@
 ---
 summary: The note kit (apps/web/src/note-kit/, 2026-12-02) — the note editor's writing half behind one entry file; what is in it and what stays in NoteEditor, the useNoteKit / NoteToolbar / NoteSheet interface with exact types, the "Handwriting to text" fields (the reader itself is on note-kit-writing-assist.md), the Tailwind tokens and CSS variables a host must provide, and the two dependency-cruiser rules that keep it extractable into a library.
-updated: 2026-12-04
+updated: 2026-12-22
 ---
 
 # The note kit
@@ -135,6 +135,17 @@ shape changes: a page flip, a switch or an undo.
 Rules the hook keeps from before the move: `onPagesChange` takes an updater function, since the sheet sends several
 changes per pointer event (coalesced erase points, a text box drag); the history holds 50 steps; undo clamps the page
 index to the restored page count, redo doesn't; seeding the pages from the server is not an undo step.
+
+## Saving, which the host does
+
+The kit only reports a change. `notes/use-notes.ts` and `NoteEditor.tsx` save a second after the last one, try again
+every ten seconds, and keep one unsaved copy per note in the browser. The server stores whatever arrives last.
+
+The [verify-notes](../../.claude/skills/verify-notes/SKILL.md) skill is a checked model of that (2026-12-22). It finds
+that an old tab replaces newer text (brief 78), that text typed under the "Recovered unsaved changes" banner or in a
+second tab can be lost (brief 77), and that a title typed back to what it was reads as saved when it isn't (brief 76).
+The three fixes together hold in the model. Replaying its paths also showed that going back to another note can show and
+overwrite the wrong one (brief 75).
 
 ## Handwriting to text
 

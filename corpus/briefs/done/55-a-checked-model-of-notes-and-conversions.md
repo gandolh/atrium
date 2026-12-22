@@ -149,3 +149,36 @@ leaves out, and the commit it was read from.
 - Before: merge my-personal-skills' branch, push the tag `house-style-v1.11.0`, update the plugin to 0.98.0.
 - Before: Java 11 or later on the machine that builds this (`java -version`). TLC downloads itself.
 - After: read what broke, if anything did, and say which fix goes first.
+
+## Outcome (2026-12-22)
+
+Built in 7c0ef53 (house-style 1.11.0) and the commit whose subject ends in "(brief 55)". No product code changed.
+
+- **Checks:** `npm run check` exit 0 (typeset 647, API 275 from 257, web 18). `check-models.mjs run` gives the recorded
+  result for all 12 configs of `verify-notes` and all 14 of `verify-conversions`. One changed line in
+  `convert.service.ts` made `check-models.mjs` fail and name the file; the line was put back. The five browser replays
+  (`apps/web/e2e/notes.replay.spec.ts`) aren't part of the gate and were run by hand. The five charts were drawn with
+  Mermaid and looked at.
+- **Notes, suspicion 1, `updateNote` takes whatever comes:** confirmed.
+  [Brief 78](../todo/78-an-old-tab-does-not-replace-a-newer-note.md).
+- **Conversions, suspicion 1, a late cancel:** confirmed.
+  [Brief 79](../todo/79-a-late-cancel-leaves-no-converted-book.md).
+- **Also found:** going back to another note shows and saves the wrong one
+  ([75](../todo/75-going-back-to-another-note-shows-that-note.md)), a title typed back isn't saved
+  ([76](../todo/76-a-title-typed-back-is-saved.md)), the unsaved copy is lost under the recovered banner or a second tab
+  ([77](../todo/77-every-open-note-keeps-its-own-unsaved-copy.md)), and a server that stops while the converted book is
+  added leaves it stuck ([80](../todo/80-a-converted-book-and-its-status-change-together.md)).
+- **Known already:** converting again deletes first. The fix in
+  [brief 61](../todo/61-converting-again-no-longer-deletes-first.md) holds in the model. Briefs 61, 66 and 67 got a note
+  each.
+- **The four unread places:** the place kept offline qualifies
+  ([brief 81](../todo/81-a-checked-model-of-the-place-kept-offline.md)). The LaTeX compile doesn't, because a draft's
+  PDF can be made again. The Jukebox doesn't, because each action is one transaction and nothing lasting is lost. The
+  catalog refresh doesn't, because it is one queue and is imported again every week.
+- **Where it goes past the brief:** a fifth rule for conversions, a converted book opens. Three more test files: the
+  browser replays, a helper that holds the database connection, and a child process that is killed at a chosen moment.
+- **Where it stops:** the replays use a stand-in for `ebook-convert`, so no real conversion ran. Two larger sizes of the
+  notes model were stopped after ten minutes each, with no broken rule so far.
+- **For the next builder:** the replays are marked as expected failures, and those pass on any error. When a fix is in,
+  take the mark off and see the test pass. A change to a covered file fails `npm run check:conventions` until the
+  skill's model is compared with the code and synced.

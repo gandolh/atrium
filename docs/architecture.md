@@ -29,6 +29,8 @@ flowchart LR
 5. Opening a book fetches `/library/:id/file`, and the browser renders it. The server only streams the file.
 6. The reader saves progress and an exact resume position for the active profile with `PATCH /library/:id/progress`.
 
+A file can also arrive without a browser: what is put in the API's inbox folder is imported the same way as an upload and removed from the folder ([getting-started.md](getting-started.md#the-inbox)).
+
 Convert is a background job: the API starts `ebook-convert`, the client polls, and the result is a second library row linked to the first. A LaTeX compile runs the engine on its own worker thread, one compile per account at a time, and the PDF shows in the preview. Publishing compiles again and files the PDF in the library as one document that gains a version on each publish.
 
 ## Where it runs

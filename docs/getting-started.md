@@ -61,7 +61,7 @@ The copy runs on local accounts as it is: the `WARD_OIDC_*` lines in `.env.examp
 | `CONVERT_JOB_TIMEOUT_MS` | Last-resort ceiling on one Convert job | `86400000` (24 hours) |
 | `GUTENDEX_BASE_URL` | Optional. Gutenberg catalog the Discover page queries | public instance when unset |
 | `LATEX_TIMEOUT_MS`, `LATEX_MAX_OUTPUT_MB`, `LATEX_MAX_PROJECT_MB` | Optional LaTeX limits | defaults in `.env.example` |
-| `LIBRARY_DATA_DIR`, `LIBRARY_FILES_DIR`, `THUMBNAILS_DIR`, `LATEX_PROJECTS_DIR`, `DOCUMENT_VERSIONS_DIR` | Optional storage roots, see below | folders under `apps/api/` when unset |
+| `LIBRARY_DATA_DIR`, `LIBRARY_FILES_DIR`, `THUMBNAILS_DIR`, `LATEX_PROJECTS_DIR`, `DOCUMENT_VERSIONS_DIR`, `INBOX_DIR` | Optional storage roots, see below | folders under `apps/api/` when unset |
 
 `.env.example` explains each one in more detail.
 
@@ -75,7 +75,18 @@ This builds `packages/shared` and `packages/typeset`, then runs three processes 
 
 The web dev server serves everything on one origin, the way Caddy does in the deploy: `/atrium-api` goes to the API (prefix stripped), so the API never needs CORS. There is no `/ward` proxy: "Sign in with Ward" sends the browser to Ward's own origin (http://localhost:8792) and back to the callback under `/atrium-api`. `GET /atrium-api/health` answers without signing in.
 
-The API's `API ready` log line lists the five storage roots it is using. Check it whenever you point Atrium at other data.
+The API's `API ready` log line lists the six storage roots it is using. Check it whenever you point Atrium at other data.
+
+## The inbox
+
+A file put at the top level of `apps/api/inbox/` (`INBOX_DIR`) is imported like an upload, and the folder empties itself: once the file is in the library, it is deleted from the inbox. The API looks at start and then every 60 seconds, so reload the home page after a minute or so.
+
+- It takes what the upload takes (PDF, EPUB, MP3, MP4, WebM), up to `MAX_UPLOAD_MB`.
+- It leaves alone names that start with a dot, subfolders, links, and files changed in the last 30 seconds.
+- A file it can't take (another format, or too large) moves to `rejected/` inside the inbox, with a warning in the log. Nothing retries it.
+- Putting the same file in twice makes two library items, as two uploads would.
+
+The API must be able to delete from the folder. If it can't, it takes the import back, warns, and tries again on the next pass.
 
 ## Upgrading to local accounts
 
@@ -103,16 +114,16 @@ A username cannot be changed yet; the vendored Ward library has no rename.
 
 ## Run against a scratch library
 
-By default the library lives under `apps/api/` (`data/`, `library/`, `images/`, `latex/`, `versions/`, all gitignored). To try things without touching it, point all five storage roots somewhere else on the command line:
+By default the library lives under `apps/api/` (`data/`, `library/`, `images/`, `latex/`, `versions/`, `inbox/`, all gitignored). To try things without touching it, point all six storage roots somewhere else on the command line:
 
 ```bash
 S=/tmp/atrium-scratch
-mkdir -p "$S"/data "$S"/library "$S"/thumbnails "$S"/latex "$S"/versions
+mkdir -p "$S"/data "$S"/library "$S"/thumbnails "$S"/latex "$S"/versions "$S"/inbox
 LIBRARY_DATA_DIR=$S/data LIBRARY_FILES_DIR=$S/library THUMBNAILS_DIR=$S/thumbnails \
-LATEX_PROJECTS_DIR=$S/latex DOCUMENT_VERSIONS_DIR=$S/versions npm run dev
+LATEX_PROJECTS_DIR=$S/latex DOCUMENT_VERSIONS_DIR=$S/versions INBOX_DIR=$S/inbox npm run dev
 ```
 
-Redirect all five together. Moving only the database leaves the other roots on the real files, which is how a test run deleted a real book on 2026-08-25. Values passed on the command line win over `.env`.
+Redirect all six together. Moving only the database leaves the other roots on the real files, which is how a test run deleted a real book on 2026-08-25. Values passed on the command line win over `.env`.
 
 ## Build, typecheck, test
 

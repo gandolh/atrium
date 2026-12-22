@@ -16,12 +16,12 @@ How each image was made, so the next refresh is a re-run. Re-take an image when 
 The owner's real library never appears. The screenshots use a throwaway library of public-domain books:
 
 1. Download Project Gutenberg EPUBs (`https://www.gutenberg.org/ebooks/<id>.epub3.images`) into a scratch folder. These were used: 1342 Pride and Prejudice, 84 Frankenstein, 2701 Moby-Dick, 11 Alice's Adventures in Wonderland, 1661 The Adventures of Sherlock Holmes, 345 Dracula, 1260 Jane Eyre, 768 Wuthering Heights, 35 The Time Machine, 174 The Picture of Dorian Gray, 98 A Tale of Two Cities, 1400 Great Expectations, 16 Peter Pan, 2554 Crime and Punishment. Leave out any book whose cover credits a living person; Kafka's Metamorphosis (5200) was removed for that reason.
-2. Start the dev servers on scratch storage roots, as in [getting-started.md](../getting-started.md#run-against-a-scratch-library). Check the `API ready` log line: all five roots must be under the scratch folder.
+2. Start the dev servers on scratch storage roots, as in [getting-started.md](../getting-started.md#run-against-a-scratch-library). Check the `API ready` log line: all six roots must be under the scratch folder.
 3. Sign in with a test account (never the owner's) and keep the profile called "Default". Upload the EPUBs with the library's Upload files button.
 4. Reader settings must be Light, Newsreader, 18px when you finish; the GIF changes the theme.
 
 The API needs the full set of settings in `.env.example`, so copy `.env.example` to `.env` (it is gitignored) and
-keep the five storage roots on the command line, which wins over `.env`. On 2026-12-06 the account came from
+keep the six storage roots on the command line, which wins over `.env`. On 2026-12-06 the account came from
 `npm run seed:user -w @ebook-reader/api` with `SEED_USERNAME`/`SEED_PASSWORD` set and stdin closed, and the books went
 in through `POST /atrium-api/library` (multipart, one file each) after `POST /atrium-api/auth/login`.
 

@@ -90,10 +90,10 @@ server directory:
 ```
 export DOCKER_HOST=unix:///run/user/$(id -u)/docker.sock
 # Container root can chown only what has an owner AND a group it can map; the roots kept the admin account's group.
-find apps/api/data apps/api/library apps/api/images apps/api/latex apps/api/versions -user "$(id -u)" ! -group "$(id -g)" -exec chgrp "$(id -g)" {} +
+find apps/api/data apps/api/library apps/api/images apps/api/latex apps/api/versions apps/api/inbox -user "$(id -u)" ! -group "$(id -g)" -exec chgrp "$(id -g)" {} +
 docker compose -f infrastructure/docker-compose.yml stop atrium-api
 docker compose -f infrastructure/docker-compose.yml run --rm --no-deps -u 0 --entrypoint chown atrium-api \
-  -R 1000:1000 /app/apps/api/data /app/apps/api/library /app/apps/api/images /app/apps/api/latex /app/apps/api/versions
+  -R 1000:1000 /app/apps/api/data /app/apps/api/library /app/apps/api/images /app/apps/api/latex /app/apps/api/versions /app/apps/api/inbox
 docker compose -f infrastructure/docker-compose.yml start atrium-api
 ```
 

@@ -47,7 +47,7 @@ web: file upload ──POST /library──► api: validate (Zod) → store orig
 Since 2026-07-16: extraction also pulls `series`/`seriesIndex`/
 `subjects` (EPUB OPF; best-effort PDF Info) with a one-time startup backfill
 for older rows, and books carry `source`/`source_id` provenance
-(`upload` | `gutenberg`). Two catalog routes sit beside the library:
+(`upload` | `gutenberg` | `latex` | `inbox`). Two catalog routes sit beside the library:
 `GET /catalog/gutenberg` (searches Atrium's own copy of the Gutenberg catalog,
 `catalog.db`, since 2026-11-30; D64, [discover.md](discover.md)) and
 `POST /library/import` (downloads a Gutenberg EPUB server-side from the PGLAF
@@ -103,8 +103,7 @@ apps/api/
   library/<id>.<ext>         original uploaded PDF/EPUB files
   images/thumbnails/<id>.jpg extracted cover thumbnails
 ```
-Every storage root is **gitignored** and independently redirectable by env.
-There are **five** (D39, extended by the LaTeX editor of 2026-08-27):
+Every storage root is **gitignored** and independently redirectable by env. There are **six** (D39; the LaTeX editor added two, the inbox one):
 
 | Env var | Holds |
 |---|---|
@@ -113,11 +112,12 @@ There are **five** (D39, extended by the LaTeX editor of 2026-08-27):
 | `THUMBNAILS_DIR` | cover thumbnails |
 | `LATEX_PROJECTS_DIR` | LaTeX project working trees |
 | `DOCUMENT_VERSIONS_DIR` | published version PDFs and project zips |
+| `INBOX_DIR` | files waiting to be imported ([inbox.md](inbox.md)) |
 
-**Redirect all five together** to point a test at a scratch root. Redirecting
+**Redirect all six together** to point a test at a scratch root. Redirecting
 only some of them leaves the rest pointing at real data — redirecting the
 database alone is how a verification run destroyed a book on 2026-08-25, and
-the same trap now has five doors instead of three.
+the same trap now has six doors instead of three.
 
 The DB stores **metadata only, never paths** (D39). A file's location is
 *derived* — `paths.ts` is the single definition: an original is

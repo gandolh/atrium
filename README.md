@@ -18,7 +18,7 @@ A private library and reading room for one household: your own books, music and 
 - Looks up a wrong or missing title and cover on request: songs in MusicBrainz and the Cover Art Archive, books in Open Library. Nothing is looked up on upload.
 - Holds paged notebooks (pen strokes and text boxes) and LaTeX projects. LaTeX compiles with Atrium's own TypeScript engine, so no TeX install is needed, and a compiled document can be published into the library.
 
-It is deliberately smaller than a media server such as Jellyfin. It takes files by upload rather than watching a folder, reads metadata from the files and looks it up online only when you ask, one item at a time, plays only the formats a browser plays without transcoding, and keeps its own accounts, with "Sign in with Ward" as an optional second way in.
+It is deliberately smaller than a media server such as Jellyfin. It takes files by upload, or from an inbox folder it empties, reads metadata from the files and looks it up online only when you ask, one item at a time, plays only the formats a browser plays without transcoding, and keeps its own accounts, with "Sign in with Ward" as an optional second way in.
 
 ## Screenshots
 

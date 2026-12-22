@@ -1,6 +1,6 @@
 ---
 summary: What Atrium is in a paragraph — a personal cloud space: a household media library (books, music, video) plus authored Notes and LaTeX documents; the orientation page.
-updated: 2026-11-02
+updated: 2026-12-22
 ---
 
 # Overview

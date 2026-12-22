@@ -1,6 +1,6 @@
 ---
 summary: Convert — the same book in either format, as linked library rows produced by an async Calibre job. Both directions, cancellable, quality-graded, and read in-app.
-updated: 2026-12-14
+updated: 2026-12-22
 ---
 
 # Convert (PDF ⇄ EPUB)

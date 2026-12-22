@@ -94,3 +94,23 @@ All settled. None is open.
 
 - 2026-12-21, owner: "a service that uses spotify-dl and youtube-dl, downloads to a specific path and atrium can read
   it", then "no new service, it should be in atrium developed".
+
+## Outcome (2026-12-22)
+
+Built in db9b762 (the root), 49f3f4c (the one import step), 2022f32 (the pass and its tests), 034207e (docs) and
+1f1a989. How it behaves is on [wiki/inbox.md](../../wiki/inbox.md).
+
+- **Checks:** `npm run check` exit 0 (typeset 647, API 225 from 219, web 18). The eight test files that upload pass
+  91 of 91 before and after the split. `bash corpus/lint.sh`.
+- **Dev check:** the API and Vite on scratch storage roots, so the inbox was a scratch folder, not `apps/api/inbox/`,
+  and on a port of their own. A generated tone with tags, copied in, was on the home grid 60 s later, played in the
+  Dock, and had left the inbox.
+- **Where it goes past the brief:** the timer is wired in `server.ts`, after the two boot sweeps, which delete files
+  no row names yet. An import whose inbox file can't be deleted is taken back, or it would be imported again on every
+  pass. Links are skipped, a file that changes while being copied is left for later, and a rejected file never
+  overwrites an earlier one. `.gitignore`, `.dockerignore`, `README.md` and the docs pages that counted five storage
+  roots changed too.
+- **Not tested:** a file that changes while it is being copied.
+
+**Owner steps:** after brief 52 and vps-deploy task 69, `node cli.ts atrium all`, not `server`: the web client bundles
+the list of sources, and an old one fails to load a library that holds an inbox item.

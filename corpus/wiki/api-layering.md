@@ -1,6 +1,6 @@
 ---
 summary: How apps/api is organised (the house code structure since 2026-11-12, D62) — server.ts and app.ts, config.ts, plugins/, features/<name>/ used through their index, the stores in db/, zod route schemas through the type provider, what routes/service/store may do, the tagged-union outcome convention, profile scoping in SQL, the error bodies, Knex migrations, and the test harness.
-updated: 2026-11-30
+updated: 2026-12-22
 ---
 
 # API layering (`apps/api/src`)

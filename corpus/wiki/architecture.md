@@ -1,6 +1,6 @@
 ---
 summary: How the app is put together — the npm-workspaces monorepo (web/api/shared), the API's feature folders (routes/service/store, the house code structure), Knex migrations, the auth guard, and the upload→store→read data flow.
-updated: 2026-11-30
+updated: 2026-12-22
 ---
 
 # Architecture

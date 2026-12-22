@@ -102,8 +102,7 @@ Keep rows (17 findings, some rows cover several; each has its reason):
 | File and line | Text | Reason |
 |---|---|---|
 | `apps/web/src/library/LibraryHome.tsx:283` | `Nothing here yet`, "Add a book, a track or a video and it shows up here as a cover" | Drawn word for word on the states strip (only the dash at 285 differs) |
-| `apps/web/src/auth/messages.ts:4-38` | about 22 sign-in and account messages | Plain, each names the cause and the next step |
-| `apps/web/src/auth/messages.ts:24` | `Something went wrong. Try again.` | The fallback for a code the app does not know; it has a next step |
+| `apps/web/src/auth/messages.ts` | the sign-in and account messages, from Ward's `authMessages` since 2026-12-22 | One set of words for every app |
 | `apps/web/src/auth/LoginPage.tsx:50` | `Your library, notes and reading, where you left them.` | Names three things the app holds; no feeling word |
 | `apps/web/src/profiles/ProfilePicker.tsx:32` | `Who&rsquo;s reading?` and "Pick a profile to continue." | A title that asks the one question on the page |
 | `apps/web/src/routes/discover.tsx:170` | "it may still be importing it. Try again in a minute." | An honest cause with a next step; the API's "Please retry" at `apps/api/src/features/catalog/routes.ts:27` and `:58` never reaches the screen (`discover/CatalogResultCard.tsx` draws its own text) |

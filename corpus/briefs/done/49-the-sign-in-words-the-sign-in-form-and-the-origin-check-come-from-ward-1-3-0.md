@@ -102,3 +102,20 @@ All settled. None is open.
 
 - 2026-12-21, owner: one set of sign-in words for every app, with the app's name in them; a sign-in cancelled
   at Ward reads "Sign-in cancelled.". The form hook and the origin check are task 15's technical calls.
+
+## Outcome (2026-12-22)
+
+Built in 9027c3c (ward-auth 1.3.0 in both `vendor/ward/` folders) and fc70b7b (the words, the form, the origin check).
+
+- **Differs from the text above:** the sign-in form gained `noValidate`. Both inputs are `required`, so the browser
+  blocked an empty submit before the hook ran and the two hints could not appear.
+- **The sign-in page test** is `apps/web/e2e/sign-in.spec.ts`, not a `node:test` file: the web tests have no DOM, and
+  the page reads `import.meta.env` when it loads. It stubs the API, so it needs the web dev server only.
+  `npm run check` does not run it.
+- **The origin test** is `apps/api/test/write-origin.test.ts`. It failed with the check turned off. No existing test
+  changed, and no test asserted an old sentence.
+- **Checks:** `npm run check` exit 0 with typeset 647, API 219 (216 before), web 18; the web and API builds; the
+  sign-in spec 2 of 2; `bash corpus/lint.sh`.
+- **Not run:** the image build and health check, and the other e2e specs.
+
+**Owner steps:** `node cli.ts atrium all` from the vps-deploy checkout.

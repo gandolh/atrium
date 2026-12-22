@@ -108,10 +108,9 @@ stateDiagram-v2
   s3: An older text on the screen
   s4: Not saved, retrying
   s5: This note is too large to save
-  s6: An older text, with a change
-  s7: The newer text is gone
-  s8: Notes, with a copy kept in this browser
-  s9: Recovered unsaved changes
+  s6: This note was changed somewhere else
+  s7: Notes, with a copy kept in this browser
+  s8: Recovered unsaved changes
   [*] --> s0
   s0 --> s1: you open the note
   s1 --> s0: you press ← Notes
@@ -120,18 +119,19 @@ stateDiagram-v2
   s2 --> s1: it saves by itself, after a second
   s2 --> s4: the server doesn't answer
   s2 --> s5: it is over the limit
-  s3 --> s6: you write
+  s3 --> s1: you come back to the window, and the newer text comes
+  s3 --> s6: you write before that
   s4 --> s1: it tries again every ten seconds
-  s4 --> s8: you press ← Notes
+  s4 --> s7: you press ← Notes
   s5 --> s2: you remove some ink
-  s5 --> s8: you press ← Notes
-  s6 --> s7: it saves by itself, after a second
-  s8 --> s9: you open the note
-  s9 --> s1: you press Discard
-  s9 --> s2: you press Restore them
-  s9 --> s8: you write on, the server is still away, you leave
-  classDef breaks fill:#ffecee,stroke:#e72e3b,stroke-width:2.5px,color:#cd2834
-  class s7 breaks
+  s5 --> s7: you press ← Notes
+  s6 --> s8: you press Load that text
+  s6 --> s2: you press Keep mine
+  s6 --> s7: you press ← Notes
+  s7 --> s8: you open the note
+  s8 --> s1: you press Discard
+  s8 --> s2: you press Restore them
+  s8 --> s7: you write on, the server is still away, you leave
 ```
 
 A note has no Save step. The button is there for when you want to be sure, and Ctrl+S does the same.
@@ -139,11 +139,11 @@ A note has no Save step. The button is there for when you want to be sure, and C
 Every time you open a note it keeps a copy of its own, so there can be more than one. They are offered one after the
 other, the newest first.
 
-One state is red: a note that stayed open on one device replaces what you wrote on another
-([brief 78](../corpus/briefs/todo/78-an-old-tab-does-not-replace-a-newer-note.md)).
+A save never replaces a text you haven't seen. "Load that text" shows the other one and offers yours as a recovered
+copy. "Keep mine" saves yours over it.
 
 Left out: closing the tab, which keeps a copy like "← Notes" does, two tabs in one browser, folders, export to PDF and
-PNG, and a title that is typed back to what it was. Read from `fb2d4d2`.
+PNG, and a title that is typed back to what it was. Read from `fb2d4d2`, with briefs 75 to 78 since then.
 
 ## From LaTeX to a book in the library
 

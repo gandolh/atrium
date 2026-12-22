@@ -33,6 +33,7 @@ import { present } from "../../lib/present.js";
 import { errorBody } from "../../plugins/errors.js";
 
 const idParams = z.object({ id: z.string() });
+const noteChanged = z.object({ error: z.literal("NOTE_CHANGED"), note: noteSchema });
 
 export const notesRoutes: FastifyPluginAsyncZod = async (app) => {
   const pid = (request: FastifyRequest): string => present(request.authProfile, "the profile the guard resolved").id;
@@ -89,16 +90,16 @@ export const notesRoutes: FastifyPluginAsyncZod = async (app) => {
       schema: {
         params: idParams,
         body: updateNoteSchema,
-        response: { 200: noteSchema, 404: errorBody, 413: errorBody },
+        response: { 200: noteSchema, 404: errorBody, 412: noteChanged, 413: errorBody },
       },
     },
     async (request, reply) => {
-      const row = await saveNote(pid(request), request.params.id, {
-        title: request.body.title,
-        pages: request.body.pages,
-      });
-      if (!row) return reply.status(404).send({ error: "NOT_FOUND" });
-      return reply.send(toNote(row));
+      const madeFrom = request.headers["if-match"]?.replace(/^"(.*)"$/, "$1");
+      const { title, pages } = request.body;
+      const result = await saveNote(pid(request), request.params.id, { title, pages }, madeFrom);
+      if (result.ok) return reply.send(toNote(result.note));
+      if (result.reason === "NOT_FOUND") return reply.status(404).send({ error: result.reason });
+      return reply.status(412).send({ error: result.reason, note: toNote(result.note) });
     },
   );
 

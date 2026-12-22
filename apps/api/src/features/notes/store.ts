@@ -39,20 +39,26 @@ export async function insertNote(row: NoteRow): Promise<void> {
   await knex("notes").insert(row);
 }
 
+const LATER_THAN_BEFORE = "MAX(?, strftime('%Y-%m-%dT%H:%M:%fZ', updated_at, '+0.001 seconds'))";
+
 export async function updateNote(
   profileId: string,
   id: string,
   fields: { title?: string; data?: string },
   now: string,
-): Promise<boolean> {
-  const changed = await knex("notes")
-    .where({ id, profile_id: profileId })
-    .update({
-      title: knex.raw("COALESCE(?, title)", [fields.title ?? null]),
-      data: knex.raw("COALESCE(?, data)", [fields.data ?? null]),
-      updated_at: now,
-    });
-  return changed > 0;
+  madeFrom?: string,
+): Promise<NoteRow | undefined> {
+  const rows = (await knex("notes")
+    .where({ id, profile_id: profileId, ...(madeFrom === undefined ? {} : { updated_at: madeFrom }) })
+    .update(
+      {
+        title: knex.raw("COALESCE(?, title)", [fields.title ?? null]),
+        data: knex.raw("COALESCE(?, data)", [fields.data ?? null]),
+        updated_at: knex.raw(LATER_THAN_BEFORE, [now]),
+      },
+      "*",
+    )) as NoteRow[];
+  return rows[0];
 }
 
 export async function deleteNote(profileId: string, id: string): Promise<boolean> {

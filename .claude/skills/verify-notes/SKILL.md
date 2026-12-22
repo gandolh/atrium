@@ -13,15 +13,16 @@ the real code.
 | `TypedTextIsKept`: what was typed is on the server or in this browser, or the editor says it isn't saved | You close the page and the text is gone |
 | `NothingIsReplacedUnseen`: a save never replaces a text that whoever wrote it hadn't seen | What you wrote on the phone is gone after one letter on the laptop |
 | `SavedMeansSaved`: "Saved" is only shown for the text that was saved | You believe it and leave |
-| `NeverAsksAboutItsOwn`: the page doesn't ask about a text it sent itself | You have to choose between your text and your text. Nothing asks yet: this rule is for the fix |
+| `NeverAsksAboutItsOwn`: the page doesn't ask about a text it sent itself | You have to choose between your text and your text |
 
 ## What it found
 
-The code of 2026-12-22 broke the first three. Each path was replayed on the real code and has a brief.
+The code of 2026-12-22 broke the first three. Each path was replayed on the real code and has a brief. All of them are
+fixed, and the code holds.
 
-- **`NothingIsReplacedUnseen`.** Two devices have a note open, both save, and the last one wins. The same happens in one
-  tab: a note opened again within five minutes shows the text react-query kept.
-  [Brief 78](../../../corpus/briefs/todo/78-an-old-tab-does-not-replace-a-newer-note.md). Four half fixes break it
+- **`NothingIsReplacedUnseen`, fixed.** Two devices had a note open, both saved, and the last one won
+  (`last-save-wins`). The same happened in one tab: a note opened again within five minutes showed the text react-query
+  kept. [Brief 78](../../../corpus/briefs/done/78-an-old-tab-does-not-replace-a-newer-note.md). Four half fixes break it
   again: naming the version the tab read last instead of the one on the screen (`from-query`), answering with a second
   `SELECT` (`reads-again`), comparing before the `UPDATE` instead of in it (`looks-first`), and one copy per note
   (`one-copy`, where "Load that text" loses yours).
@@ -34,7 +35,8 @@ The code of 2026-12-22 broke the first three. Each path was replayed on the real
 - **`NeverAsksAboutItsOwn`** breaks when the page recognises none of its own saves (`asks-about-itself`), or only the
   last one that got no answer (`knows-the-last`).
 
-`Notes.fixed.cfg` and `Notes.fixed-back.cfg` hold with all the fixes, and each brief's fix also holds alone for its own rule.
+`Notes.fixed.cfg` and `Notes.fixed-back.cfg` hold with all the fixes, which is the code today. Each `today` config looks
+at one rule in the places where it broke.
 
 Reading the code beside the model found one more, which the model has no step for: going back from one note straight to
 another saved the second note's text over the first.
@@ -54,8 +56,8 @@ cd apps/web && npx playwright test e2e/notes.replay.spec.ts
 The first needs Java 11 or later and takes about a minute. The third needs the app running on a scratch database and the
 variables that `apps/web/e2e/fixtures.ts` and `playwright.config.ts` read; `npm run check` doesn't run it.
 
-On the server a plain test does the steps, and the rule is a test with `expectFailure`. In the browser `test.fail()`
-stands right before the rule. Either one turns red once the bug is gone.
+A replay of a new finding, on the server: a plain test does the steps, and the rule is a test with `expectFailure`. In
+the browser `test.fail()` stands right before the rule. Either one turns red once the bug is gone.
 
 ## When you change the code
 
@@ -88,6 +90,7 @@ A change that touches a covered file and none of the steps needs only step 3, af
   shorter path of `copy-held-back` hides the other one.
 - With two openings of a note there is never more than one other copy to offer when it opens. Two of them, one offered
   after the other, are in `notes.replay.spec.ts` only.
+- A save with nothing unsaved (Ctrl+S) is left out. When it is refused, the page takes the newer text.
 - A request whose answer is lost has reached the server before the page hears of the failure, or never does. One that
   arrives after the next save is left out.
 - One question about your own text remains in the fixed model, and it loses nothing: you restore a copy, and an earlier

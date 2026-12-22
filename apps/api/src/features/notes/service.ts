@@ -26,6 +26,11 @@ import { present } from "../../lib/present.js";
 
 export type MoveNoteResult = { ok: true; note: NoteRow } | { ok: false; reason: "NOT_FOUND" };
 
+export type SaveNoteResult =
+  | { ok: true; note: NoteRow }
+  | { ok: false; reason: "NOT_FOUND" }
+  | { ok: false; reason: "NOTE_CHANGED"; note: NoteRow };
+
 export type UpdateFolderResult = UpdateNoteFolderResult;
 
 export async function listProfileNotes(profileId: string): Promise<NoteSummaryRow[]> {
@@ -63,8 +68,9 @@ export async function saveNote(
   profileId: string,
   id: string,
   fields: { title?: string; pages?: NotePage[] },
-): Promise<NoteRow | undefined> {
-  const ok = await updateNote(
+  madeFrom?: string,
+): Promise<SaveNoteResult> {
+  const saved = await updateNote(
     profileId,
     id,
     {
@@ -72,9 +78,11 @@ export async function saveNote(
       data: fields.pages ? JSON.stringify(fields.pages) : undefined,
     },
     new Date().toISOString(),
+    madeFrom,
   );
-  if (!ok) return undefined;
-  return getNote(profileId, id);
+  if (saved) return { ok: true, note: saved };
+  const current = await getNote(profileId, id);
+  return current ? { ok: false, reason: "NOTE_CHANGED", note: current } : { ok: false, reason: "NOT_FOUND" };
 }
 
 export async function removeNote(profileId: string, id: string): Promise<boolean> {

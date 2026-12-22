@@ -68,7 +68,7 @@ All settled. None is open. The model holds with them (`Notes.fixed.cfg`), and br
 
 Built in the commit whose subject ends in "(brief 77)". Every opening of the editor has a random id, and its copy sits
 under `[account, profile, note, editor]` in the same IndexedDB store. The rules are in
-[the note kit page](../../wiki/note-kit.md#saving-which-the-host-does).
+[the page on saving a note](../../wiki/note-saving.md).
 
 - **Copies from before this** have three parts in their key. They are read with the others, offered by their time, and
   deleted once they are restored and kept, or discarded. The replay writes one the old way, straight into the browser's

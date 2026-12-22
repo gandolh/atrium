@@ -3385,3 +3385,7 @@ The commit ending in "(brief 76)". The editor compared each change with the titl
 ## [2026-12-22] done | Brief 77: every open note keeps its own unsaved copy
 
 The commit ending in "(brief 77)". The browser kept one unsaved copy per note, so a second tab deleted the first one's, and text typed under the "Recovered unsaved changes" banner wasn't kept. Each opening of the editor now has its own copy, and all of them are offered, the newest first. Copies kept before this are still found. Text typed right before the page closes is kept too. Web deploy only, the owner's. See [the brief](briefs/done/77-every-open-note-keeps-its-own-unsaved-copy.md).
+
+## [2026-12-22] done | Brief 78: an old tab doesn't replace a newer note
+
+The commit ending in "(brief 78)". The last save of a note won, so one letter in a tab left open on the laptop replaced what was written on the phone since. A save now names the version it was made from, and the server refuses any other with a 412. The page then asks: "Load that text" shows the other one and keeps yours as a recovered copy, "Keep mine" saves over it. A page with nothing unsaved shows the newer text by itself. The notes model holds with the code of today. API and web deploy, the owner's. See [the brief](briefs/done/78-an-old-tab-does-not-replace-a-newer-note.md).

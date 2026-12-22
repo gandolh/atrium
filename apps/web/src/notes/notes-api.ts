@@ -8,7 +8,20 @@ import {
   type NotePage,
   type NoteSummary,
 } from "@ebook-reader/shared";
-import { apiFetch } from "../lib/api-client";
+import { z } from "zod";
+import { ApiError, apiFetch } from "../lib/api-client";
+
+const noteChangedSchema = z.object({ error: z.literal("NOTE_CHANGED"), note: noteSchema });
+
+export class NoteChangedError extends Error {
+  readonly note: Note;
+
+  constructor(note: Note) {
+    super("The note on the server is not the one this save was made from");
+    this.name = "NoteChangedError";
+    this.note = note;
+  }
+}
 
 export async function fetchNotes(): Promise<NoteSummary[]> {
   const res = await apiFetch("/notes");
@@ -29,13 +42,22 @@ export async function createNote(title?: string): Promise<Note> {
   return noteSchema.parse(await res.json());
 }
 
-export async function updateNote(id: string, fields: { title?: string; pages?: NotePage[] }): Promise<Note> {
-  const res = await apiFetch(`/notes/${id}`, {
-    method: "PATCH",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(fields),
-  });
-  return noteSchema.parse(await res.json());
+export async function updateNote(
+  id: string,
+  fields: { title?: string; pages?: NotePage[] },
+  madeFrom: string,
+): Promise<Note> {
+  try {
+    const res = await apiFetch(`/notes/${id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json", "If-Match": `"${madeFrom}"` },
+      body: JSON.stringify(fields),
+    });
+    return noteSchema.parse(await res.json());
+  } catch (error) {
+    const refusal = error instanceof ApiError && error.status === 412 ? noteChangedSchema.safeParse(error.body) : null;
+    throw refusal?.success ? new NoteChangedError(refusal.data.note) : error;
+  }
 }
 
 export async function deleteNote(id: string): Promise<void> {

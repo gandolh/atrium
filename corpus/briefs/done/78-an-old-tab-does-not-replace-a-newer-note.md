@@ -77,3 +77,28 @@ All settled. None is open. The model holds with all of them (`Notes.fixed.cfg`),
 - Ten seconds of steady writing in one tab never shows the banner.
 - `node vendor/house-style/bin/check-models.mjs run verify-notes` is clean. `npm run check` exits 0. Deploy step: the
   API, then the web app, the owner's.
+
+## Outcome (2026-12-22)
+
+Built in the commit whose subject ends in "(brief 78)", as decided. How it works now is in
+[the page on saving a note](../../wiki/note-saving.md).
+
+- **Server:** `If-Match` is part of the `UPDATE`'s `WHERE`, the answer is its `RETURNING` row, and `updated_at` moves on
+  by a millisecond when the clock doesn't. A 412 carries `{ error: "NOTE_CHANGED", note }`. A note that is gone is still
+  a 404.
+- **Page:** `use-notes.ts` holds the note the screen was made from and every text sent without an answer.
+  `same-note.ts` compares two texts the way the server stores them. The question is its own component,
+  `ChangedElsewhereBanner`, with the subject as a prop, so brief 67 can show it for a file.
+- **Added beside the decisions:**
+  - Undo starts again from a text that came from elsewhere (`loadPages` in the note kit). It would have taken the other
+    device's text off the page and saved that.
+  - The page also asks for the note when the window gets the focus. react-query only does so when a tab becomes visible,
+    which two windows side by side never do.
+  - While the page asks, what you type goes on into the browser's copy, and the Save button's line says "Not saved"
+    without "retrying".
+  - A recovered copy that says the same as a newer text goes from the screen when that text comes.
+- **Checks:** the server replay lost its `expectFailure` and has five new tests. The browser replays cover each line of
+  the acceptance, and four of them were seen to fail with their rule broken by hand. `verify-notes` runs clean with the
+  fixed values in every `today` config, and `Notes.last-save-wins.cfg` keeps the old one and breaks.
+- **Deploy:** the API, then the web app, the owner's. The web app alone changes nothing on an old API, which ignores the
+  header.

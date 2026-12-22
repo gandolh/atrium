@@ -160,7 +160,7 @@ Built in 7c0ef53 (house-style 1.11.0) and the commit whose subject ends in "(bri
   (`apps/web/e2e/notes.replay.spec.ts`) aren't part of the gate and were run by hand. The five charts were drawn with
   Mermaid and looked at.
 - **Notes, suspicion 1, `updateNote` takes whatever comes:** confirmed.
-  [Brief 78](../todo/78-an-old-tab-does-not-replace-a-newer-note.md).
+  [Brief 78](../done/78-an-old-tab-does-not-replace-a-newer-note.md).
 - **Conversions, suspicion 1, a late cancel:** confirmed.
   [Brief 79](../todo/79-a-late-cancel-leaves-no-converted-book.md).
 - **Also found:** going back to another note shows and saves the wrong one

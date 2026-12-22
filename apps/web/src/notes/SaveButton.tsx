@@ -58,7 +58,7 @@ export function SaveButton({
   return (
     <>
       <span role="status" className={failing && !saving ? "font-ui text-xs text-danger" : "sr-only"}>
-        {failing && !saving ? "Not saved, retrying" : confirmed ? label : ""}
+        {failing && !saving ? (status === "changed" ? "Not saved" : "Not saved, retrying") : confirmed ? label : ""}
       </span>
       <button
         type="button"

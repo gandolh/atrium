@@ -1,14 +1,12 @@
-import type { Locator, Page } from "@playwright/test";
+import type { Browser, Locator, Page } from "@playwright/test";
 
-import { expect as expectSoon, test } from "./fixtures";
+import { expect as expectSoon, signIn, test } from "./fixtures";
 
 // On a busy machine a page can take longer than the default five seconds to open.
 const expect = expectSoon.configure({ timeout: 30_000 });
 
 // The paths came out of the model in .claude/skills/verify-notes, except going back from one note to another, which
 // came from reading, and the tests that look into the browser's copies.
-// `test.fail()` stands right before the rule that breaks: the steps above it must work, and once the rule holds the
-// test turns red and the line goes.
 
 declare global {
   interface Window {
@@ -52,6 +50,14 @@ function titleOf(page: Page): Locator {
 
 function banner(page: Page): Locator {
   return page.getByRole("region", { name: "Recovered unsaved changes" });
+}
+
+function question(page: Page): Locator {
+  return page.getByRole("region", { name: "Changed somewhere else" });
+}
+
+function textBox(page: Page, text: string): Locator {
+  return page.locator("textarea").filter({ hasText: text });
 }
 
 async function drawLine(page: Page): Promise<void> {
@@ -146,12 +152,24 @@ async function putCopy(page: Page, copy: KeptCopy): Promise<void> {
   );
 }
 
-async function saveElsewhere(page: Page, baseURL: string, id: string, title: string): Promise<void> {
+async function saveElsewhere(page: Page, baseURL: string, id: string, title: string, box?: string): Promise<void> {
+  const texts = box === undefined ? [] : [{ id: "t1", x: 0.1, y: 0.6, w: 0.5, size: 0.03, text: box }];
   const saved = await page.context().request.patch(api(baseURL, `/notes/${id}`), {
     headers: origin(baseURL),
-    data: { title },
+    data: { title, pages: [{ strokes: [], texts }] },
   });
   expect(saved.ok(), "the other device saves").toBe(true);
+}
+
+async function otherDevice(browser: Browser, baseURL: string): Promise<Page> {
+  const context = await browser.newContext({ baseURL, serviceWorkers: "block" });
+  const page = await context.newPage();
+  await signIn(page, baseURL);
+  return page;
+}
+
+async function windowGetsTheFocus(page: Page): Promise<void> {
+  await page.evaluate(() => window.dispatchEvent(new Event("focus")));
 }
 
 test.describe.configure({ timeout: 90_000 });
@@ -179,19 +197,164 @@ test.describe("a note keeps what was written", () => {
     await expect(titleOf(page)).toHaveValue(NOTE);
     await page.getByRole("button", { name: "Back to notes" }).click();
 
-    const text = { id: "t1", x: 0.1, y: 0.6, w: 0.5, size: 0.03, text: "Lamp oil" };
-    const elsewhere = await page.context().request.patch(api(baseURL ?? "", `/notes/${id}`), {
-      headers: origin(baseURL ?? ""),
-      data: { title: NOTE, pages: [{ strokes: [], texts: [text] }] },
-    });
-    expect(elsewhere.ok(), "the other device saves").toBe(true);
-
+    await saveElsewhere(page, baseURL ?? "", id, NOTE, "Lamp oil");
     await page.getByRole("button", { name: `Open ${NOTE}` }).click();
+    await expect(textBox(page, "Lamp oil")).toHaveCount(1);
     await drawLine(page);
     await expect.poll(async () => (await savedNote(page, baseURL ?? "", id)).pages[0]?.strokes.length).toBe(1);
-
-    test.fail();
     expect((await savedNote(page, baseURL ?? "", id)).pages[0]?.texts.map((t) => t.text)).toEqual(["Lamp oil"]);
+    await expect(question(page)).toHaveCount(0);
+  });
+
+  test("what one browser wrote is in the other one when that window gets the focus, and Undo leaves it there", async ({
+    page,
+    browser,
+    baseURL,
+  }) => {
+    const id = await note(page, baseURL ?? "", NOTE);
+    const other = await otherDevice(browser, baseURL ?? "");
+    await other.goto(`notes?note=${id}`);
+    await expect(titleOf(other)).toHaveValue(NOTE);
+    await drawLine(other);
+    await expect.poll(async () => (await savedNote(page, baseURL ?? "", id)).pages[0]?.strokes.length).toBe(1);
+
+    await page.goto(`notes?note=${id}`);
+    await titleOf(page).fill("Typed in the first");
+    await expect.poll(async () => (await savedNote(page, baseURL ?? "", id)).title).toBe("Typed in the first");
+
+    await expect(page.getByRole("button", { name: /^Saved/ })).toBeVisible();
+    const asSaved = await savedNote(page, baseURL ?? "", id);
+    await expect(other.getByRole("button", { name: "Undo" })).toBeEnabled();
+    await windowGetsTheFocus(other);
+    await expect(titleOf(other)).toHaveValue("Typed in the first");
+    await other.waitForTimeout(1_500);
+    expect(await savedNote(page, baseURL ?? "", id), "showing it saves nothing").toEqual(asSaved);
+    await expect(other.getByRole("button", { name: "Undo" })).toBeDisabled();
+    await expect(question(other)).toHaveCount(0);
+    await other.context().close();
+  });
+
+  test("Load that text shows the other device's text and keeps yours, whatever is typed next", async ({
+    page,
+    baseURL,
+  }) => {
+    const id = await note(page, baseURL ?? "", NOTE);
+    await page.goto(`notes?note=${id}`);
+    await expect(titleOf(page)).toHaveValue(NOTE);
+    await saveElsewhere(page, baseURL ?? "", id, "Written on the phone", "Lamp oil");
+    await titleOf(page).fill("Written on the laptop");
+    await question(page).waitFor();
+    await expect(page.getByRole("status").filter({ hasText: /^Not saved$/ })).toHaveCount(1);
+    expect((await savedNote(page, baseURL ?? "", id)).title).toBe("Written on the phone");
+
+    await titleOf(page).fill("Written on the laptop, and more");
+    await question(page).getByRole("button", { name: "Load that text" }).click();
+    await expect(titleOf(page)).toHaveValue("Written on the phone");
+    await expect(textBox(page, "Lamp oil")).toHaveCount(1);
+    await expect(question(page)).toHaveCount(0);
+
+    await titleOf(page).fill("Written on the phone, seen here");
+    await expect
+      .poll(async () => (await savedNote(page, baseURL ?? "", id)).title)
+      .toBe("Written on the phone, seen here");
+    await page.reload();
+    await banner(page).waitFor();
+    await expect(titleOf(page)).toHaveValue("Written on the phone, seen here");
+    await banner(page).getByRole("button", { name: "Restore them" }).click();
+    await expect(titleOf(page)).toHaveValue("Written on the laptop, and more");
+    await expect
+      .poll(async () => (await savedNote(page, baseURL ?? "", id)).title)
+      .toBe("Written on the laptop, and more");
+    await expect.poll(async () => keptCopies(page, id)).toEqual([]);
+  });
+
+  test("Keep mine saves your text over the other one, and asks again when that one has changed too", async ({
+    page,
+    baseURL,
+  }) => {
+    const id = await note(page, baseURL ?? "", NOTE);
+    await page.goto(`notes?note=${id}`);
+    await expect(titleOf(page)).toHaveValue(NOTE);
+    await saveElsewhere(page, baseURL ?? "", id, "Written on the phone");
+    const readAgain = page.waitForResponse((r) => r.request().method() === "GET" && r.url().endsWith(id));
+    await titleOf(page).fill("Written on the laptop");
+    await page.evaluate(() => window.dispatchEvent(new Event("visibilitychange")));
+    await readAgain;
+    await expect(titleOf(page)).toHaveValue("Written on the laptop");
+    await question(page).waitFor();
+    await saveElsewhere(page, baseURL ?? "", id, "Written on the phone later");
+
+    await question(page).getByRole("button", { name: "Keep mine" }).click();
+    await expect(page.getByRole("status").filter({ hasText: /^Not saved$/ })).toHaveCount(1);
+    await question(page).waitFor();
+    expect((await savedNote(page, baseURL ?? "", id)).title).toBe("Written on the phone later");
+
+    await page.waitForTimeout(600);
+    await question(page).getByRole("button", { name: "Keep mine" }).click();
+    await expect.poll(async () => (await savedNote(page, baseURL ?? "", id)).title).toBe("Written on the laptop");
+    await expect(page.getByRole("button", { name: /^Saved/ })).toBeVisible();
+    await expect(question(page)).toHaveCount(0);
+    await expect.poll(async () => keptCopies(page, id)).toEqual([]);
+  });
+
+  test("a save whose answer is lost is followed by a good one, with no question", async ({ page, baseURL }) => {
+    const id = await note(page, baseURL ?? "", NOTE);
+    await page.goto(`notes?note=${id}`);
+    await expect(titleOf(page)).toHaveValue(NOTE);
+    let saves = 0;
+    const refused: string[] = [];
+    await page.route("**/notes/*", async (route) => {
+      if (route.request().method() !== "PATCH") return route.fallback();
+      saves += 1;
+      if (saves > 2) return route.fallback();
+      if (saves === 1) await route.fetch();
+      return route.abort();
+    });
+    page.on("response", (response) => {
+      if (response.status() === 412) refused.push(response.url());
+    });
+
+    await titleOf(page).fill("Stored, and nobody heard");
+    await page.getByText("Not saved, retrying").waitFor();
+    expect((await savedNote(page, baseURL ?? "", id)).title).toBe("Stored, and nobody heard");
+    await titleOf(page).fill("Never arrived");
+    await expect.poll(() => saves).toBe(2);
+    await titleOf(page).fill("Arrived");
+    await expect.poll(async () => (await savedNote(page, baseURL ?? "", id)).title).toBe("Arrived");
+    await expect(page.getByRole("button", { name: /^Saved/ })).toBeVisible();
+    expect(refused, "the server refused the save made from the version before").toHaveLength(1);
+    await expect(question(page)).toHaveCount(0);
+  });
+
+  test("ten seconds of steady writing never asks", async ({ page, baseURL }) => {
+    const id = await note(page, baseURL ?? "", NOTE);
+    await page.goto(`notes?note=${id}`);
+    await expect(titleOf(page)).toHaveValue(NOTE);
+    const answers: number[] = [];
+    page.on("response", (response) => {
+      if (response.request().method() === "PATCH" && response.url().endsWith(id)) answers.push(response.status());
+    });
+    const text = "Milk, bread and lamp oil, and then a walk to the river before it rains again.";
+    await titleOf(page).fill("");
+    await titleOf(page).pressSequentially(text, { delay: 130 });
+    await expect.poll(async () => (await savedNote(page, baseURL ?? "", id)).title).toBe(text);
+    expect(answers.length, "it saved while the writing went on").toBeGreaterThan(1);
+    expect(answers.filter((status) => status !== 200)).toEqual([]);
+    await expect(question(page)).toHaveCount(0);
+  });
+
+  test("a page that closes over a newer text leaves its own as a recovered copy", async ({ page, baseURL }) => {
+    const id = await note(page, baseURL ?? "", NOTE);
+    await page.goto(`notes?note=${id}`);
+    await expect(titleOf(page)).toHaveValue(NOTE);
+    expect(await keptCopies(page, id), "nothing is kept yet, and the browser's store is open").toEqual([]);
+    await saveElsewhere(page, baseURL ?? "", id, "Written on the phone");
+    await titleOf(page).fill("Written on the laptop");
+    await page.reload();
+    await expect(titleOf(page)).toHaveValue("Written on the phone");
+    await banner(page).waitFor();
+    await banner(page).getByRole("button", { name: "Restore them" }).click();
+    await expect(titleOf(page)).toHaveValue("Written on the laptop");
   });
 
   test("a title typed back to what it was is saved too", async ({ page, baseURL }) => {

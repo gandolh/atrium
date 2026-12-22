@@ -29,15 +29,16 @@ in `briefs/todo/`, and briefs 53 and 54 wait in `briefs/blocked/`.
   [design.md](design.md)).
 - **Notes** (2026-07-20, extended 2026-08-30). Per-profile paged notebooks with
   ink tools, folders and PDF export; an unsaved-notes stash survives an expired
-  session (2026-10-21). The editor's writing half sits in the note kit behind one
+  session (2026-10-21), and an old tab doesn't replace a newer text
+  (2026-12-22, [note-saving.md](note-saving.md)). The editor's writing half sits in the note kit behind one
   entry file (2026-12-02, [note-kit.md](note-kit.md)). Each page is portrait or
   landscape (2026-12-02); it needs `node cli.ts atrium all`. A "Handwriting to text"
   switch reads written lines into text boxes in the browser (2026-12-04, brief 36,
   [note-kit-writing-assist.md](note-kit-writing-assist.md));
   it needs `node cli.ts atrium deploy` and the owner's phone test.
 - **Checked models** (2026-12-22, brief 55). Saving a note and converting a book each have a TLA+ model that TLC walks in
-  every order: the `verify-notes` and `verify-conversions` skills. Both find faults in today's code and hold with the
-  fixes of briefs 78 to 80 and 61. `npm run check` fails when a file a model covers changes without it. The five main
+  every order: the `verify-notes` and `verify-conversions` skills. The one of notes holds with today's code. The other
+  one finds faults in it and holds with the fixes of briefs 79, 80 and 61. `npm run check` fails when a file a model covers changes without it. The five main
   flows are drawn in [`docs/user-flows.md`](../../docs/user-flows.md).
 - **LaTeX** (2026-08-27). An editor with projects, drafts and published
   versions, on Atrium's own TypeScript typesetting engine (D38): a declared

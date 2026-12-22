@@ -14,18 +14,19 @@ CONSTANTS
   MaxFailures,  \* how many requests fail
   TypesBack,    \* TRUE: someone also types the title back to what it was when the note opened
   ServerChecks, \* what updateNote asks of a save:
-                \*   "nothing"  the last save wins (the code today)
-                \*   "version"  a save names the version it was made from, and any other is refused
+                \*   "nothing"  the last save wins
+                \*   "version"  a save names the version it was made from, and any other is refused (the code today)
                 \*   "version, read first"  the same, looked up in a statement before the UPDATE
   MadeFrom,     \* the version a save names:
-                \*   "screen"  the one the text on the screen was made from
+                \*   "screen"  the one the text on the screen was made from (the code today)
                 \*   "query"   the newest one this tab has read
   Answers,      \* what a save is answered with:
-                \*   "read again"  a second SELECT after the UPDATE (the code today)
-                \*   "own write"   the row this save wrote
+                \*   "read again"  a second SELECT after the UPDATE
+                \*   "own write"   the row this save wrote (the code today)
   Recognises,   \* which text on the server a refused page knows for its own, and saves over without asking:
-                \*   "none", "the last" (the last save that got no answer), or "all" (every one since the last answer)
-  TakesNewer,   \* TRUE: an editor with nothing unsaved shows a newer text when the window gets the focus
+                \*   "none", "the last" (the last save that got no answer), or "all" (every one since the last
+                \*   answer, the code today)
+  TakesNewer,   \* TRUE: an editor with nothing unsaved shows a newer text when the window gets the focus (the code today)
   BackCounts,   \* TRUE: a title typed back is a change like any other (the code today). FALSE: it is none
   Copies        \* how many copies the browser keeps:
                 \*   "one a note"     every editor of the note shares it
@@ -162,14 +163,15 @@ TypeTheTitleBack(e) ==
   /\ ed' = [ed EXCEPT ![e].screen = t, ![e].marked = IF BackCounts THEN t ELSE @]
   /\ UNCHANGED <<place, failures, stored, unseen, thrown, copy, cache>>
 
-(* NoteEditor.tsx, saveWithCopy, 900 ms after the last change or 5 s after the first. *)
+(* NoteEditor.tsx, saveWithCopy, 900 ms after the last change or 5 s after the first. While the page asks *)
+(* about another text it keeps the copy and sends nothing.                                                *)
 SaveWithCopy(e) ==
+  LET x == IF Copying(ed[e]) THEN [ed[e] EXCEPT !.restored = NoBanner] ELSE ed[e] IN
   /\ ed[e].page = "open"
   /\ Dirty(ed[e])
   /\ ~ed[e].queued
-  /\ ed[e].refused = 0
   /\ copy' = IF Copying(ed[e]) THEN WithCopy(ed[e]) ELSE copy
-  /\ ed' = [ed EXCEPT ![e] = Saving(e, IF Copying(ed[e]) THEN [ed[e] EXCEPT !.restored = NoBanner] ELSE ed[e])]
+  /\ ed' = [ed EXCEPT ![e] = IF x.refused = 0 THEN Saving(e, x) ELSE x]
   /\ UNCHANGED <<place, texts, failures, over, content, stored, unseen, thrown, cache>>
 
 (* use-notes.ts, the interval of RETRY_MS while the status is "failing". *)
@@ -190,15 +192,19 @@ Leave(e) ==
   /\ ed' = [ed EXCEPT ![e] = IF Dirty(gone) /\ gone.refused = 0 THEN Saving(e, gone) ELSE gone]
   /\ UNCHANGED <<place, texts, failures, over, content, stored, unseen, thrown, cache>>
 
-(* react-query asks again when the window gets the focus, or when a note opens from the cache. *)
+(* react-query asks again when the window gets the focus, or when a note opens from the cache. Then *)
+(* useNoteNews in use-notes.ts and takeNewer in NoteEditor.tsx. A copy on offer that says the same   *)
+(* as the newer text goes from the screen.                                                           *)
 Refetch(e) ==
-  LET clean == ~Dirty(ed[e]) /\ ~Busy(ed[e]) /\ ed[e].refused = 0 IN
+  LET clean == ~Dirty(ed[e]) /\ ~Busy(ed[e]) /\ ed[e].refused = 0
+      b == ed[e].banner
+      offer == IF b # NoBanner /\ content[b.text] = content[Note] THEN NoBanner ELSE b IN
   /\ ed[e].page = "open"
   /\ cache[Tab(e)] < Version \/ (TakesNewer /\ clean /\ ed[e].base < Version)
   /\ cache' = [cache EXCEPT ![Tab(e)] = Version]
   /\ ed' = IF TakesNewer /\ clean
            THEN [ed EXCEPT ![e].screen = Note, ![e].opened = Note, ![e].marked = Note, ![e].acked = Note,
-                           ![e].confirmed = Note, ![e].base = Version]
+                           ![e].confirmed = Note, ![e].base = Version, ![e].banner = offer]
            ELSE ed
   /\ UNCHANGED <<place, texts, failures, over, content, stored, unseen, thrown, copy>>
 
@@ -237,7 +243,8 @@ LookUp(e) ==
            ELSE [ed EXCEPT ![e].request.answer = Version, ![e].request.stage = "refused"]
   /\ UNCHANGED <<place, texts, failures, over, content, stored, unseen, thrown, copy, cache>>
 
-(* notes/store.ts, updateNote: one UPDATE. With "version", the version it names is part of the WHERE. *)
+(* notes/store.ts, updateNote: one UPDATE, which returns the row. With "version", the version it names is *)
+(* part of the WHERE. A refused save is answered with the note that notes/service.ts, saveNote, reads.     *)
 UpdateNote(e) ==
   LET r == ed[e].request
       good == ServerChecks # "version" \/ r.base = Version IN
@@ -251,7 +258,7 @@ UpdateNote(e) ==
           /\ UNCHANGED <<stored, unseen>>
   /\ UNCHANGED <<place, texts, failures, over, content, thrown, copy, cache>>
 
-(* notes/service.ts, saveNote: getNote after updateNote, a statement of its own. *)
+(* Only with "read again": notes/service.ts, saveNote, until 2026-12-22 had a SELECT after the UPDATE. *)
 GetNote(e) ==
   /\ ed[e].request.stage = "stored"
   /\ ed' = [ed EXCEPT ![e].request.answer = Version, ![e].request.stage = "answered"]
@@ -259,12 +266,13 @@ GetNote(e) ==
 
 (* ------------------------------ the answer ------------------------------- *)
 
-(* use-notes.ts, after the await, then dropCopy: a copy that is stored is cleared. *)
+(* use-notes.ts, after the await, then dropCopy: a copy that is stored is cleared. A newer text that *)
+(* react-query read in the meantime stays in its cache.                                              *)
 OnSaved(e) ==
   LET r == ed[e].request
       x == [ed[e] EXCEPT !.acked = r.mark, !.confirmed = r.text, !.base = r.answer, !.failing = FALSE, !.lost = {}] IN
   /\ r.stage = "answered"
-  /\ cache' = [cache EXCEPT ![Tab(e)] = r.answer]
+  /\ cache' = [cache EXCEPT ![Tab(e)] = IF @ > r.answer THEN @ ELSE r.answer]
   /\ copy' = IF Copying(x) /\ ~Dirty(x) THEN [copy EXCEPT ![x.slot] = 0] ELSE copy
   /\ ed' = [ed EXCEPT ![e] = NextRun(e, x)]
   /\ UNCHANGED <<place, texts, failures, over, content, stored, unseen, thrown>>
@@ -289,8 +297,9 @@ AnswerIsLost(e) ==
 
 (* ------------------------- only with ServerChecks ------------------------ *)
 
-(* The server refused the save and sent the note it has. The page stops saving and asks, except when *)
-(* that note is a save of its own whose answer was lost: then it goes on from there.                  *)
+(* use-notes.ts, the catch, with a NoteChangedError. The server refused the save and sent the note it has. *)
+(* The page stops saving and asks, except when that note is a save of its own whose answer was lost: then  *)
+(* it goes on from there.                                                                                  *)
 OnRefused(e) ==
   LET v == ed[e].request.answer
       mine == ed[e].lost \cup {ed[e].request.text, stored[ed[e].base]}
@@ -304,7 +313,8 @@ OnRefused(e) ==
           /\ copy' = IF Copying(stop) THEN WithCopy(stop) ELSE copy
   /\ UNCHANGED <<place, texts, failures, over, content, stored, unseen, thrown, cache>>
 
-(* The button "Keep mine": the person has seen that there is another text, and theirs goes over it. *)
+(* NoteEditor.tsx, keepMine, the button "Keep mine": the person has seen that there is another text, and *)
+(* theirs goes over it.                                                                                  *)
 KeepMine(e) ==
   LET theirs == stored[ed[e].refused]
       mine == ed[e].screen IN
@@ -314,8 +324,9 @@ KeepMine(e) ==
   /\ ed' = [ed EXCEPT ![e].base = ed[e].refused, ![e].refused = 0]
   /\ UNCHANGED <<place, texts, failures, content, stored, unseen, thrown, copy, cache>>
 
-(* The button "Load that text": theirs comes on the screen, and mine stays as a copy. With a copy for *)
-(* each editor it is on offer at once, and what is typed next goes to a fresh one.                    *)
+(* NoteEditor.tsx, loadTheirs, the button "Load that text": theirs comes on the screen, and mine stays *)
+(* as a copy. With a copy for each editor it is on offer at once, and what is typed next goes to a      *)
+(* fresh one.                                                                                          *)
 LoadThatText(e) ==
   LET v == ed[e].refused
       theirs == stored[v]

@@ -3,12 +3,15 @@
     "apps/web/src/notes/use-notes.ts",
     "apps/web/src/notes/NoteEditor.tsx",
     "apps/web/src/notes/SaveButton.tsx",
+    "apps/web/src/notes/same-note.ts",
+    "apps/web/src/notes/notes-api.ts",
     "apps/web/src/lib/unsaved-stash.ts",
     "apps/api/src/features/notes/service.ts",
     "apps/api/src/features/notes/store.ts"
   ],
   "runs": {
-    "Notes.today-replaces.cfg": "NothingIsReplacedUnseen",
+    "Notes.today-replaces.cfg": "holds",
+    "Notes.last-save-wins.cfg": "NothingIsReplacedUnseen",
     "Notes.today-copy.cfg": "holds",
     "Notes.copy-held-back.cfg": "TypedTextIsKept",
     "Notes.today-two-tabs.cfg": "holds",
@@ -26,13 +29,15 @@
   },
   "confirmed": {
     "code": {
-      "apps/web/src/notes/use-notes.ts": "67522e6dbc12c764b54a4efce9cb0ef681011f07",
-      "apps/web/src/notes/NoteEditor.tsx": "489f1b8047967f1e4ca0d26b05ea23a61c5769d6",
-      "apps/web/src/notes/SaveButton.tsx": "4e8d2a5b590bf2b1e6f17f02727a60342e2b241c",
-      "apps/web/src/lib/unsaved-stash.ts": "dd90377b9aed071632f284f2bb108e247dcf9cdd",
-      "apps/api/src/features/notes/service.ts": "d0823ab53a04a2f7f41e4e0d0b73e6e895f5b671",
-      "apps/api/src/features/notes/store.ts": "152cd294b08757fbe990377669490271afaeb4f5"
+      "apps/web/src/notes/use-notes.ts": "f64aebf8622464061af2790f91a3ee23df368957",
+      "apps/web/src/notes/NoteEditor.tsx": "a60508c39ac9204ca274e0df0554893ec7a5edfa",
+      "apps/web/src/notes/SaveButton.tsx": "fc249c55f9dcc5db2de233b3c85a276a6e76b2e3",
+      "apps/web/src/notes/same-note.ts": "7e3d34caff264559e3c45490e840eee4f3cdfa79",
+      "apps/web/src/notes/notes-api.ts": "64390823fb9c5850a9c5eadbc0c10d3ff6fc1f76",
+      "apps/web/src/lib/unsaved-stash.ts": "6955c595995125a63a1cdc07122362a1b92263ed",
+      "apps/api/src/features/notes/service.ts": "bfb8abc2d9c7581f443d6abf023ec12636e84e82",
+      "apps/api/src/features/notes/store.ts": "af8a1982a1ecbc6fadbcf9ac0f1b53add407b1ef"
     },
-    "model": "cb42b0f258ac75710c2a8ab3367b51f5f11e921d5031bebb2632bbe9083faf6b"
+    "model": "d517ba42fe5c3bb478325331ae54441a7ee169326f816ad1de4d7c2b26fe3d7c"
   }
 }

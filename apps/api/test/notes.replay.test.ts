@@ -1,9 +1,9 @@
-import { after, before, describe, it } from "node:test";
+import { after, before, describe, it, mock } from "node:test";
 import assert from "node:assert/strict";
 import { buildTestApp, type TestApp } from "./harness.js";
 
-// The path came out of the model in .claude/skills/verify-notes. The plain test does its steps, and the rule it
-// breaks is a test that is expected to fail: once that one passes, the bug is gone.
+// The first path came out of the model in .claude/skills/verify-notes: until 2026-12-22 the laptop's letter replaced
+// the phone's text.
 
 describe("one note, open on two devices", () => {
   let t: TestApp;
@@ -20,11 +20,11 @@ describe("one note, open on two devices", () => {
     assert.equal(res.statusCode, 200, res.body);
     return res.json<{ updatedAt: string; pages: { texts: { text: string }[] }[] }>();
   };
-  const save = (text: string, madeFrom: string) =>
+  const save = (text: string, madeFrom?: string, note = id) =>
     t.app.inject({
       method: "PATCH",
-      url: `/notes/${id}`,
-      headers: { cookie, "if-match": `"${madeFrom}"` },
+      url: `/notes/${note}`,
+      headers: { cookie, ...(madeFrom === undefined ? {} : { "if-match": `"${madeFrom}"` }) },
       payload: { title: "Shopping", pages: [page(text)] },
     });
   const texts = async () => (await read()).pages.flatMap((p) => p.texts.map((box) => box.text));
@@ -52,10 +52,50 @@ describe("one note, open on two devices", () => {
     assert.equal((await save("milk, bread, lamp oil", phone.updatedAt)).statusCode, 200);
     assert.deepEqual(await texts(), ["milk, bread, lamp oil"]);
     const late = await save("milk!", laptop.updatedAt);
-    assert.ok([200, 412].includes(late.statusCode), late.body);
+    assert.equal(late.statusCode, 412, late.body);
+    assert.deepEqual(late.json(), { error: "NOTE_CHANGED", note: await read() });
+    assert.deepEqual(await texts(), ["milk, bread, lamp oil"]);
   });
 
-  it("the phone's text is still there", { expectFailure: true }, async () => {
-    assert.deepEqual(await texts(), ["milk, bread, lamp oil"]);
+  it("takes the laptop's text once the save names the version it was refused for", async () => {
+    const refused = await save("milk!", "2026-01-01T00:00:00.000Z");
+    const { note } = refused.json<{ note: { updatedAt: string } }>();
+    assert.equal((await save("milk!", note.updatedAt)).statusCode, 200);
+    assert.deepEqual(await texts(), ["milk!"]);
+  });
+
+  it("takes a save that names no version, as before", async () => {
+    assert.equal((await save("tea")).statusCode, 200);
+    assert.deepEqual(await texts(), ["tea"]);
+  });
+
+  it("takes one of two saves made from the same version at the same time", async () => {
+    const { updatedAt } = await read();
+    const answers = await Promise.all([save("from the phone", updatedAt), save("from the laptop", updatedAt)]);
+    assert.deepEqual(answers.map((a) => a.statusCode).sort(), [200, 412]);
+    const [stored] = answers.filter((a) => a.statusCode === 200);
+    assert.deepEqual(stored?.json(), await read());
+  });
+
+  it("gives each save a later version, also within one millisecond and when the clock goes back", async () => {
+    const at = Date.now() + 60_000;
+    mock.timers.enable({ apis: ["Date"], now: at });
+    try {
+      const versions: string[] = [];
+      for (const text of ["one", "two"]) versions.push((await save(text)).json<{ updatedAt: string }>().updatedAt);
+      mock.timers.setTime(at - 60_000);
+      versions.push((await save("three", versions[1])).json<{ updatedAt: string }>().updatedAt);
+      assert.deepEqual(
+        versions.map((v) => Date.parse(v) - at),
+        [0, 1, 2],
+      );
+      assert.equal((await save("late", versions[0])).statusCode, 412);
+    } finally {
+      mock.timers.reset();
+    }
+  });
+
+  it("answers 404 for a note that is gone, not 412", async () => {
+    assert.equal((await save("milk", "2026-01-01T00:00:00.000Z", "no-such-note")).statusCode, 404);
   });
 });

@@ -36,6 +36,7 @@ export interface NoteKit {
   beginChange: () => void;
   mutatePage: (fn: (page: NotePage) => NotePage) => void;
   replacePages: (pages: NotePage[]) => void;
+  loadPages: (pages: NotePage[]) => void;
   undo: () => void;
   redo: () => void;
   canUndo: boolean;
@@ -141,6 +142,17 @@ export function useNoteKit({
     [beginChange, onPagesChange],
   );
 
+  const loadPages = useCallback(
+    (next: NotePage[]) => {
+      undoRef.current = [];
+      redoRef.current = [];
+      syncHistory();
+      onPagesChange(next);
+      setPageIndex((i) => Math.min(i, next.length - 1));
+    },
+    [onPagesChange, syncHistory],
+  );
+
   const prevPage = useCallback(() => setPageIndex((i) => Math.max(0, i - 1)), []);
   const nextPage = useCallback(() => setPageIndex((i) => Math.min(pages.length - 1, i + 1)), [pages.length]);
   const addPage = useCallback(() => {
@@ -176,6 +188,7 @@ export function useNoteKit({
     beginChange,
     mutatePage,
     replacePages,
+    loadPages,
     undo,
     redo,
     canUndo: history.undo > 0,

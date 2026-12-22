@@ -137,6 +137,14 @@ async function inNotesStore<T>(
   });
 }
 
+export function noteCopy(
+  owner: NoteStashOwner,
+  editorId: string,
+  draft: { title: string; pages: NotePage[] },
+): NoteCopy {
+  return { key: noteKey(owner, editorId), title: draft.title, pages: draft.pages, at: Date.now() };
+}
+
 function deleteUnlessChanged(store: IDBObjectStore, copy: NoteCopy): void {
   const req = store.get(copy.key);
   req.onsuccess = () => {
@@ -144,14 +152,9 @@ function deleteUnlessChanged(store: IDBObjectStore, copy: NoteCopy): void {
   };
 }
 
-export function writeNoteStash(
-  owner: NoteStashOwner,
-  editorId: string,
-  draft: { title: string; pages: NotePage[] },
-): Promise<boolean> {
-  const record: StashedNote = { title: draft.title, pages: draft.pages, at: Date.now() };
+export function writeNoteStash({ key, ...record }: NoteCopy): Promise<boolean> {
   return inNotesStore("readwrite", (store) => {
-    store.put(record, noteKey(owner, editorId));
+    store.put(record, key);
     store.transaction.commit();
   }).then(
     () => true,

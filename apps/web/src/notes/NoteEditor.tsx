@@ -3,6 +3,7 @@ import { Link, useNavigate } from "@tanstack/react-router";
 import type { Note, NotePage } from "@ebook-reader/shared";
 
 import { useSession } from "../../vendor/ward/ward-auth-react.js";
+import { ChangedElsewhereBanner } from "../components/ChangedElsewhereBanner";
 import { RecoveredBanner } from "../components/RecoveredBanner";
 import { useActiveProfileId } from "../lib/auth";
 import { usePrefersReducedMotion } from "../lib/motion";
@@ -10,6 +11,7 @@ import { useApplyTheme } from "../reader/chrome/use-apply-theme";
 import {
   clearNoteStash,
   discardNoteStash,
+  noteCopy,
   readOtherNoteStashes,
   writeNoteStash,
   type NoteCopy,
@@ -17,8 +19,9 @@ import {
 } from "../lib/unsaved-stash";
 import { BLANK_PAGE, NewPageBanner, NoteSheet, NoteToolbar, downloadPagePng, useNoteKit } from "../note-kit";
 import { fetchNotePdf } from "./notes-api";
+import { sameNote, type NoteDraft } from "./same-note";
 import { SaveButton } from "./SaveButton";
-import { useNote, useNoteAutosave } from "./use-notes";
+import { useNote, useNoteAutosave, useNoteNews } from "./use-notes";
 
 const CUSTOM_COLOR_KEY = "atrium.note-custom-colour";
 const WRITING_ASSIST_KEY = "atrium.note-writing-assist";
@@ -41,14 +44,8 @@ function readWritingAssist(): boolean {
   }
 }
 
-function storedTitle(title: string): string {
-  return title.trim() || "Untitled note";
-}
-
-function sameNote(copy: { title: string; pages: NotePage[] }, server: { title: string; pages: NotePage[] }): boolean {
-  return (
-    storedTitle(copy.title) === storedTitle(server.title) && JSON.stringify(copy.pages) === JSON.stringify(server.pages)
-  );
+function withAPage<T extends NoteDraft>(note: T): T {
+  return note.pages.length ? note : { ...note, pages: [BLANK_PAGE] };
 }
 
 function downloadBlob(blob: Blob, filename: string): void {
@@ -74,16 +71,22 @@ export function NoteEditor({ id }: { id: string }) {
   useApplyTheme();
   const navigate = useNavigate();
   const query = useNote(id);
+  const [seeded, setSeeded] = useState<Note | null>(null);
   const {
     status: saveStatus,
     saving,
     dirty,
     savedAt,
+    theirs,
     track,
     markDirty,
     isDirty,
     save,
-  } = useNoteAutosave(id, query.data?.updatedAt ?? null);
+    canTake,
+    startFrom,
+    saveOverTheirs,
+    isStored,
+  } = useNoteAutosave(id, seeded);
   const [title, setTitle] = useState("");
   const [pages, setPages] = useState<NotePage[]>([]);
 
@@ -113,14 +116,13 @@ export function NoteEditor({ id }: { id: string }) {
     writingAssist,
     onWritingAssistChange: rememberWritingAssist,
   });
-  const { page, pageIndex, replacePages } = kit;
+  const { page, pageIndex, replacePages, loadPages } = kit;
 
   const [exporting, setExporting] = useState<null | "pdf" | "png">(null);
   const [exportError, setExportError] = useState<string | null>(null);
 
-  const [seeded, setSeeded] = useState<{ title: string; pages: NotePage[] } | null>(null);
   if (query.data && seeded === null) {
-    const first = { title: query.data.title, pages: query.data.pages.length ? query.data.pages : [BLANK_PAGE] };
+    const first = withAPage(query.data);
     setSeeded(first);
     setTitle(first.title);
     setPages(first.pages);
@@ -138,7 +140,8 @@ export function NoteEditor({ id }: { id: string }) {
   useEffect(() => {
     if (owner) ownerRef.current = owner;
   }, [owner]);
-  const [editorId] = useState(() => crypto.randomUUID());
+  const [firstEditorId] = useState(() => crypto.randomUUID());
+  const editorIdRef = useRef<string>(firstEditorId);
   const [offers, setOffers] = useState<NoteCopy[]>([]);
   const recovered = offers[0] ?? null;
   const restoredRef = useRef<NoteCopy | null>(null);
@@ -151,35 +154,42 @@ export function NoteEditor({ id }: { id: string }) {
   useEffect(() => {
     if (!owner || !seeded) return;
     let cancelled = false;
-    void readOtherNoteStashes(owner, editorId).then((copies) => {
+    void readOtherNoteStashes(owner, editorIdRef.current).then((copies) => {
       if (cancelled) return;
-      for (const copy of copies) if (sameNote(copy, seeded)) void discardNoteStash(copy);
-      setOffers(copies.filter((copy) => !sameNote(copy, seeded)));
+      const isSaved = (copy: NoteCopy) => sameNote(copy, seeded) || isStored(copy);
+      for (const copy of copies) if (isSaved(copy)) void discardNoteStash(copy);
+      setOffers(copies.filter((copy) => !isSaved(copy)));
     });
     return () => {
       cancelled = true;
     };
-  }, [owner, seeded, editorId]);
+  }, [owner, seeded, isStored]);
 
-  const keepCopy = useCallback(() => {
+  const keepCopy = useCallback((): NoteCopy | null => {
     const who = ownerRef.current;
-    if (!who || !isDirty()) return;
+    if (!who || !isDirty()) return null;
+    const mine = noteCopy(who, editorIdRef.current, latestRef.current);
     const restored = restoredRef.current;
-    void writeNoteStash(who, editorId, latestRef.current).then((kept) => {
+    void writeNoteStash(mine).then((kept) => {
       if (!kept || !restored) return;
       if (restoredRef.current === restored) restoredRef.current = null;
       void discardNoteStash(restored);
     });
-  }, [editorId, isDirty]);
+    return mine;
+  }, [isDirty]);
 
   const dropCopy = useCallback(() => {
     const who = ownerRef.current;
-    if (who && !isDirty()) void clearNoteStash(who, editorId);
-  }, [editorId, isDirty]);
+    if (who && !isDirty()) void clearNoteStash(who, editorIdRef.current);
+  }, [isDirty]);
 
   useEffect(() => {
     if (!dirty) dropCopy();
   }, [dirty, dropCopy]);
+
+  useEffect(() => {
+    if (theirs) keepCopy();
+  }, [theirs, keepCopy]);
 
   const saveWithCopy = useCallback(
     (options?: { force?: boolean }): Promise<Note | null> => {
@@ -213,10 +223,15 @@ export function NoteEditor({ id }: { id: string }) {
     return () => window.removeEventListener("keydown", onKey);
   }, [saveNow]);
 
-  const takeOffer = (): NoteCopy | null => {
+  const isSecondClick = (): boolean => {
     const now = performance.now();
-    if (!recovered || now - answeredAtRef.current < DOUBLE_CLICK_MS) return null;
+    if (now - answeredAtRef.current < DOUBLE_CLICK_MS) return true;
     answeredAtRef.current = now;
+    return false;
+  };
+
+  const takeOffer = (): NoteCopy | null => {
+    if (!recovered || isSecondClick()) return null;
     setOffers((all) => all.filter((copy) => copy !== recovered));
     return recovered;
   };
@@ -236,7 +251,7 @@ export function NoteEditor({ id }: { id: string }) {
 
   track({ title, pages });
 
-  const markedRef = useRef<{ title: string; pages: NotePage[] } | null>(null);
+  const markedRef = useRef<NoteDraft | null>(null);
   useEffect(() => {
     if (!seeded) return;
     const marked = markedRef.current ?? seeded;
@@ -253,6 +268,52 @@ export function NoteEditor({ id }: { id: string }) {
     debounceRef.current = t;
     return () => clearTimeout(t);
   }, [title, pages, seeded, markDirty, saveWithCopy]);
+
+  const show = useCallback(
+    (note: Note) => {
+      const next = withAPage(note);
+      markedRef.current = next;
+      startFrom(note);
+      setTitle(next.title);
+      loadPages(next.pages);
+    },
+    [startFrom, loadPages],
+  );
+
+  const takeNewer = useCallback(
+    (note: Note) => {
+      if (!canTake(note)) return;
+      show(note);
+      setOffers((all) => all.filter((copy) => !sameNote(copy, note)));
+    },
+    [canTake, show],
+  );
+  useNoteNews(id, takeNewer);
+
+  const { refetch } = query;
+  useEffect(() => {
+    const onFocus = () => {
+      if (!isDirty()) void refetch({ cancelRefetch: false });
+    };
+    window.addEventListener("focus", onFocus);
+    return () => window.removeEventListener("focus", onFocus);
+  }, [isDirty, refetch]);
+
+  const loadTheirs = () => {
+    if (!theirs || isSecondClick()) return;
+    const mine = keepCopy();
+    if (!mine) return;
+    editorIdRef.current = crypto.randomUUID();
+    setOffers((all) => [mine, ...all]);
+    show(theirs);
+    void refetch();
+  };
+
+  const keepMine = () => {
+    if (!theirs || isSecondClick()) return;
+    saveOverTheirs();
+    saveNow();
+  };
 
   useEffect(() => {
     const flush = () => {
@@ -367,7 +428,16 @@ export function NoteEditor({ id }: { id: string }) {
           </p>
         )}
 
-        {recovered && (
+        {theirs && (
+          <ChangedElsewhereBanner
+            subject="This note"
+            onLoad={loadTheirs}
+            onKeep={keepMine}
+            className="border-y border-line-soft/50 px-4"
+          />
+        )}
+
+        {recovered && !theirs && (
           <RecoveredBanner
             subject="this note"
             at={recovered.at}

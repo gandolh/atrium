@@ -88,6 +88,8 @@ export const DOCUMENT_VERSIONS_DIR = process.env.DOCUMENT_VERSIONS_DIR
 
 export const INBOX_DIR = process.env.INBOX_DIR ? resolve(process.env.INBOX_DIR) : resolve(API_ROOT, "inbox");
 
+export const YTDLP_PATH = process.env.YTDLP_PATH || "yt-dlp";
+
 function numericOverride(name: string, fallback: number, integer = false): number {
   const raw = process.env[name];
   if (raw === undefined || raw.trim() === "") return fallback;
@@ -162,4 +164,9 @@ export function loadSeedConfig(): { username: string; password: string; role: st
 
 export function childProcessEnv(extra: Record<string, string>): NodeJS.ProcessEnv {
   return { ...process.env, ...extra };
+}
+
+export function ytDlpEnv(): NodeJS.ProcessEnv {
+  const { PATH, HOME, LANG, LC_ALL, TMPDIR } = process.env;
+  return { PATH, HOME, LANG, LC_ALL, TMPDIR };
 }

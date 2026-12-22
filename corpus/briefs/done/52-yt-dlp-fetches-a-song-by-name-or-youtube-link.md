@@ -106,9 +106,31 @@ All settled. None is open.
 
 ## Owner steps
 
-- After vps-deploy task 69: `node cli.ts atrium server` (the image is rebuilt with ffmpeg and yt-dlp), then
+- After vps-deploy task 69: `node cli.ts atrium all` (the image is rebuilt with ffmpeg and yt-dlp), then
   fetch a song as vps-deploy task 69's docs say. It shows on the home grid within a minute.
 
 ## Owner decisions
 
 - 2026-12-21, owner: fetch with yt-dlp and spotify-dl, inside Atrium, no new service. spotify-dl is brief 53.
+
+## Outcome (2026-12-22)
+
+Built in 33232dc (the image), dd3e351 (the fetch), d1782cd (the command), 5dbd4ad (tests), 21ed8b0 and a7c84c6 (when a
+failure suggests an update) and 4e37c88 (docs). How it behaves is on [wiki/music-fetch.md](../../wiki/music-fetch.md).
+
+- **Checks:** `npm run check` exit 0 (typeset 647, API 257 from 225, web 18). `bash corpus/lint.sh`. The Dockerfile's
+  yt-dlp line, run as written in `node:26.15.0-bookworm-slim`: exit 0 with the pinned checksum, 1 with a wrong one.
+- **The real fetch**, in that base with the compiled command, run as `node`: "Kevin MacLeod Monkeys Spinning Monkeys"
+  wrote `Kevin MacLeod - Monkeys Spinning Monkeys.mp3`, 2,929,988 bytes, 185 kbps, 125 s, in 15 seconds. Title and album
+  "Monkeys Spinning Monkeys", artist "Kevin MacLeod", year 2023, a JPEG cover (38 KB). Its job folder was gone. Stopped
+  half way, a second fetch left no process and no folder.
+- **Where it goes past the brief:** yt-dlp is killed with everything it started, and gets five environment variables
+  instead of the server's. The file's time is set back a minute, so the next pass takes it. Leading dots are dropped
+  from its name, and it never overwrites a waiting file. The command stops the fetch on Ctrl-C.
+- **Where it differs:** nothing in the server starts a fetch yet, so nothing calls `scanInbox()` after one; brief 54's
+  route does that. A second fetch is refused, not queued. The timeout test moves a fake clock by the real 10 minutes
+  instead of shortening the timeout.
+- **Not tested:** an image build, a search that finds nothing on the real YouTube, and a file name over 255 bytes.
+
+**Owner steps:** after vps-deploy task 69, `node cli.ts atrium all`, not `server`: the web client changed in brief 51.
+Then fetch a song as vps-deploy task 69's docs say. A later yt-dlp bump alone needs only `server`.

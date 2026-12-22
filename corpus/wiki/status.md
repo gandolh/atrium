@@ -21,8 +21,9 @@ numbering restarted at 01 on 2026-11-02 (see [`../log.md`](../log.md),
   (2026-08-24). **Look up…** asks MusicBrainz or Open Library on request and
   applies only the ticked fields (D59, 2026-10-28)
   ([conversion.md](conversion.md), [jellyfin-comparison.md](jellyfin-comparison.md)).
-  An inbox folder imports like an upload (2026-12-22, [inbox.md](inbox.md)); not
-  deployed.
+  An inbox folder imports like an upload ([inbox.md](inbox.md)), and a command
+  fetches a song from YouTube into it ([music-fetch.md](music-fetch.md)), both
+  2026-12-22 and not deployed.
 - **The readers** (2026-07-02, Reading Room since 2026-08-24). PDF and EPUB
   read in the browser, with per-profile progress and resume, offline reading as
   an installable PWA ([reader.md](reader.md), [pwa.md](pwa.md),

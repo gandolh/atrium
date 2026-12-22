@@ -18,13 +18,14 @@ point that way.**
 src/
   server.ts       the entry: database up → Ward client → buildApp → listen → close-with-grace
   app.ts          buildApp: errors plugin, zod compilers, plugins/auth, multipart, then each feature by name
-  config.ts       the one reader of process.env: import-time constants, loadSeedConfig, childProcessEnv
+  config.ts       the one reader of process.env: import-time constants, loadSeedConfig, childProcessEnv,
+                  ytDlpEnv
   plugins/        errors.ts (the one handler, errorBody, invalidRequestAs) · multipart.ts
                   auth/  the guard: Ward's vendored library + atrium's jukebox and profile hook (D58)
   db/             knex.ts · bootstrap.ts · errors.ts · migrations/ · auth-store.ts · ward-subjects.ts
                   profiles-store · profile-selection-store · library-store (+ library-types) · latex-store
   lib/            paths.ts · present.ts   (no Fastify)
-  scripts/        seed-user.ts   (npm run seed:user)
+  scripts/        seed-user.ts   (npm run seed:user) · fetch-music.ts   (npm run music:fetch)
   features/       each: index.ts (the only way in) · routes.ts (a FastifyPluginAsyncZod plugin)
     health/       GET /health
     profiles/     routes · service · mapper
@@ -35,6 +36,7 @@ src/
     jukebox/      routes · service · store · mapper · types
     lookup/       routes · service · musicbrainz · openlibrary services
                   + lookup-http (User-Agent, timeouts, RateGate, TtlCache)
+    music-fetch/  request · fetch · yt-dlp services; no routes yet (music-fetch.md)
 ```
 
 **A store another feature reads lives in `db/`**, not in its feature folder:

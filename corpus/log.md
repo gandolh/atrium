@@ -3285,7 +3285,7 @@ The owner asked to search and download music inside Atrium with yt-dlp and spoti
 
 ## [2026-12-21] todo | Briefs 51-54 filed: the inbox, the yt-dlp fetch, spotify-dl, the music page
 
-[51](briefs/done/51-an-inbox-folder-imported-like-an-upload.md) adds the inbox root and imports what lands there through the upload's own code. [52](briefs/todo/52-yt-dlp-fetches-a-song-by-name-or-youtube-link.md) pins yt-dlp and ffmpeg in the image and fetches a song by name or YouTube link from a command (`fetch-music.js`). [53](briefs/blocked/53-spotify-dl-fetches-spotify-links.md) is blocked until the owner's own spotify-dl test passes, one sign-in and one track: the project's last commit is 2025-07-12 and downloads were reported failing in September 2026. [54](briefs/blocked/54-a-music-page-to-search-pick-and-fetch.md), the page to type a name or link, search, pick and fetch, is blocked by the owner, who asked for it last. vps-deploy task 69 adds the inbox to the deployed stack; one `node cli.ts atrium server` deploys 51, 52 and 69 together.
+[51](briefs/done/51-an-inbox-folder-imported-like-an-upload.md) adds the inbox root and imports what lands there through the upload's own code. [52](briefs/done/52-yt-dlp-fetches-a-song-by-name-or-youtube-link.md) pins yt-dlp and ffmpeg in the image and fetches a song by name or YouTube link from a command (`fetch-music.js`). [53](briefs/blocked/53-spotify-dl-fetches-spotify-links.md) is blocked until the owner's own spotify-dl test passes, one sign-in and one track: the project's last commit is 2025-07-12 and downloads were reported failing in September 2026. [54](briefs/blocked/54-a-music-page-to-search-pick-and-fetch.md), the page to type a name or link, search, pick and fetch, is blocked by the owner, who asked for it last. vps-deploy task 69 adds the inbox to the deployed stack; one `node cli.ts atrium server` deploys 51, 52 and 69 together.
 
 ## [2026-12-22] done | Brief 49: the sign-in words, the form and the origin check come from Ward 1.3.0
 
@@ -3298,3 +3298,7 @@ The owner asked to search and download music inside Atrium with yt-dlp and spoti
 ## [2026-12-22] done | Brief 51: an inbox folder, imported like an upload
 
 db9b762, 49f3f4c, 2022f32, 034207e, 1f1a989. A supported file put in `INBOX_DIR` is imported by the upload's own step with `source: "inbox"` and deleted; what it can't take moves to `rejected/`. `npm run check` passes (647, 225, 18). The deploy waits for brief 52 and vps-deploy task 69, and needs `node cli.ts atrium all`, since an old web client refuses the new source. See [the brief](briefs/done/51-an-inbox-folder-imported-like-an-upload.md) and [inbox.md](wiki/inbox.md).
+
+## [2026-12-22] done | Brief 52: yt-dlp fetches a song by name or YouTube link
+
+33232dc, dd3e351, d1782cd, 5dbd4ad, 21ed8b0, 4e37c88, a7c84c6. `npm run music:fetch` (in the image, `fetch-music.js`) gets one song through the pinned yt-dlp 2026.12.12 and ffmpeg into the inbox, as an MP3 with its tags and cover. A Creative Commons track was fetched for real in the image's base. `npm run check` passes (647, 257, 18). Owner step: `node cli.ts atrium all`, after vps-deploy task 69; it ships brief 51 too. See [the brief](briefs/done/52-yt-dlp-fetches-a-song-by-name-or-youtube-link.md) and [music-fetch.md](wiki/music-fetch.md).

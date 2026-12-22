@@ -65,7 +65,7 @@ works on music unchanged — with embedded art as a square 400×400 cover.
 lazy `AudioPlayer`/`VideoPlayer` (native controls, a plain `src` the
 `atrium_session` cookie rides on, per-profile resume via the same
 `reading_progress` PATCH). Offline downloads remain
-books-only; no transcoding/ffmpeg.
+books-only; no transcoding (ffmpeg serves the [music fetch](music-fetch.md) only).
 
 **Accounts are atrium's own (D58)**, on Ward's vendored library (`apps/api/vendor/ward`): an `onRequest` guard in front of everything, the library's plugin first and then atrium's hook (`plugins/auth/index.ts`). Its tables are `auth_users`, `auth_sessions`, `auth_ward_links`; the boot task `db/ward-subjects.ts` made every D53-era subject a local user with that id.
 ```

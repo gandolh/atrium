@@ -3381,3 +3381,7 @@ The commit ending in "(brief 75)". The Notes route kept one editor when the addr
 ## [2026-12-22] done | Brief 76: a title typed back to what it was is saved
 
 The commit ending in "(brief 76)". The editor compared each change with the title it was opened with, so typing that title back after a save sent nothing while the page said "Saved". It now compares with the last text it marked. The notes model records this as the code today. Web deploy only, the owner's. See [the brief](briefs/done/76-a-title-typed-back-is-saved.md).
+
+## [2026-12-22] done | Brief 77: every open note keeps its own unsaved copy
+
+The commit ending in "(brief 77)". The browser kept one unsaved copy per note, so a second tab deleted the first one's, and text typed under the "Recovered unsaved changes" banner wasn't kept. Each opening of the editor now has its own copy, and all of them are offered, the newest first. Copies kept before this are still found. Text typed right before the page closes is kept too. Web deploy only, the owner's. See [the brief](briefs/done/77-every-open-note-keeps-its-own-unsaved-copy.md).

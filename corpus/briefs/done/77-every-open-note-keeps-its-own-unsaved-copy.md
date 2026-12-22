@@ -63,3 +63,28 @@ All settled. None is open. The model holds with them (`Notes.fixed.cfg`), and br
 - With two copies of one note, both are offered, the newest first.
 - `node vendor/house-style/bin/check-models.mjs run verify-notes` is clean. `npm run check` exits 0. Deploy step: web
   only, the owner's.
+
+## Outcome (2026-12-22)
+
+Built in the commit whose subject ends in "(brief 77)". Every opening of the editor has a random id, and its copy sits
+under `[account, profile, note, editor]` in the same IndexedDB store. The rules are in
+[the note kit page](../../wiki/note-kit.md#saving-which-the-host-does).
+
+- **Copies from before this** have three parts in their key. They are read with the others, offered by their time, and
+  deleted once they are restored and kept, or discarded. The replay writes one the old way, straight into the browser's
+  store.
+- **Two faults the replays found, fixed here.** A copy written while the page closes was lost with it: text typed right
+  before leaving, with the server away, was kept 0 times in 12, and 12 times in 12 now that the store commits its
+  transaction at once. And a copy stayed behind when the retry saved the note, so it was offered later over a newer text.
+- **After one copy is answered the next is offered at once.** A second click within half a second is ignored, because
+  the next copy's "Discard" is under the pointer.
+- **The replay that timed out on the banner** wasn't slow. The save that a page sends while it closes slipped past
+  Playwright's `route` and reached the server, so there was nothing to recover. The replays now refuse it in the page.
+- **Checks:** both `test.fail()` lines are gone, and five replays are new. Four of them were seen to fail with their
+  rule broken by hand. `verify-notes` runs clean: `Copies` is `"one an editor"` in the `today` configs, `today-copy` and
+  `today-two-tabs` hold, and `Notes.copy-held-back.cfg` and `Notes.copy-cleared.cfg` keep the old value and break.
+  The two that hold run with fewer texts and failures than before, to finish within the runner's two minutes. The old
+  value still breaks at that size.
+- **No Node test for the store:** Node has no IndexedDB, and a fake one would be a new dependency. The replays use the
+  browser's own.
+- **Deploy:** web only, the owner's.

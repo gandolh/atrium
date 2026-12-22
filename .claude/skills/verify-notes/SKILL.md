@@ -25,9 +25,9 @@ The code of 2026-12-22 broke the first three. Each path was replayed on the real
   again: naming the version the tab read last instead of the one on the screen (`from-query`), answering with a second
   `SELECT` (`reads-again`), comparing before the `UPDATE` instead of in it (`looks-first`), and one copy per note
   (`one-copy`, where "Load that text" loses yours).
-- **`TypedTextIsKept`.** The browser keeps one copy per note. While a recovered one is on offer, new text isn't kept
-  (`today-copy`), and a second tab's good save deletes the first tab's copy (`today-two-tabs`).
-  [Brief 77](../../../corpus/briefs/todo/77-every-open-note-keeps-its-own-unsaved-copy.md), before brief 78.
+- **`TypedTextIsKept`, fixed.** The browser kept one copy per note. While a recovered one was on offer, new text wasn't
+  kept (`copy-held-back`), and a second tab's good save deleted the first tab's copy (`copy-cleared`).
+  [Brief 77](../../../corpus/briefs/done/77-every-open-note-keeps-its-own-unsaved-copy.md).
 - **`SavedMeansSaved`, fixed.** Changing the title, letting it save and typing the old title back said "Saved" while
   the server had the other title (`title-back-lost`).
   [Brief 76](../../../corpus/briefs/done/76-a-title-typed-back-is-saved.md).
@@ -39,6 +39,9 @@ The code of 2026-12-22 broke the first three. Each path was replayed on the real
 Reading the code beside the model found one more, which the model has no step for: going back from one note straight to
 another saved the second note's text over the first.
 [Brief 75](../../../corpus/briefs/done/75-going-back-to-another-note-shows-that-note.md).
+
+The replays found two more. A copy written while the page closes was thrown away with the page, because its transaction
+was still open: the store commits it at once now. And a copy stayed behind when the note was saved by the retry.
 
 ## Run it
 
@@ -81,8 +84,10 @@ A change that touches a covered file and none of the steps needs only step 3, af
   that comes back after another device wrote (`there and back`).
 - The fixed model runs with three texts and one failed request. With four texts and two failures it was run to the end
   for one tab. For two devices and two tabs that size ran ten minutes each and wasn't finished; no rule broke.
-- `Notes.today-two-tabs.cfg` looks only at the time without a recovered copy on offer (`NoBannerIsOpen`), because the
-  shorter path of `today-copy` hides the other one.
+- `Notes.copy-cleared.cfg` looks only at the time without a recovered copy on offer (`NoBannerIsOpen`), because the
+  shorter path of `copy-held-back` hides the other one.
+- With two openings of a note there is never more than one other copy to offer when it opens. Two of them, one offered
+  after the other, are in `notes.replay.spec.ts` only.
 - A request whose answer is lost has reached the server before the page hears of the failure, or never does. One that
   arrives after the next save is left out.
 - One question about your own text remains in the fixed model, and it loses nothing: you restore a copy, and an earlier

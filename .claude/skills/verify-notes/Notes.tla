@@ -28,8 +28,8 @@ CONSTANTS
   TakesNewer,   \* TRUE: an editor with nothing unsaved shows a newer text when the window gets the focus
   BackCounts,   \* TRUE: a title typed back is a change like any other (the code today). FALSE: it is none
   Copies        \* how many copies the browser keeps:
-                \*   "one a note"     every editor of the note shares it (the code today)
-                \*   "one an editor"  each editor has its own, and clears only that
+                \*   "one a note"     every editor of the note shares it
+                \*   "one an editor"  each editor has its own, and clears only that (the code today)
 
 Editors == 1..3
 Slots == 1..6
@@ -100,10 +100,11 @@ SlotFor(e) == IF Copies = "one a note" THEN Browser(e) ELSE e
 SlotsSeenBy(e) == {s \in Slots : copy[s] # 0 /\ (IF Copies = "one a note" THEN s = Browser(e)
                                                  ELSE Browser(IF s > 3 THEN s - 3 ELSE s) = Browser(e))}
 
-(* NoteEditor.tsx, saveWithCopy: copying(). An open banner keeps the browser's copy as it is. *)
+(* NoteEditor.tsx, keepCopy: with a banner too. With one copy a note, an open banner kept that copy as it was. *)
 Copying(x) == Copies = "one an editor" \/ x.banner = NoBanner
 
-(* The copy, after this editor puts the text on its screen there. *)
+(* The copies, after keepCopy has put the text on the screen in this editor's place. A restored copy goes *)
+(* after that, if it is still the one that was on offer.                                                *)
 WithCopy(x) == [s \in Slots |->
   IF s = x.slot THEN x.screen
   ELSE IF s = x.restored.slot /\ copy[s] = x.restored.text THEN 0 ELSE copy[s]]
@@ -120,7 +121,7 @@ Saving(e, x) == IF Busy(x) THEN [x EXCEPT !.queued = TRUE] ELSE Sent(e, x)
 NextRun(e, x) == IF x.queued /\ Dirty(x) THEN Sent(e, x) ELSE [x EXCEPT !.queued = FALSE, !.request = NoRequest]
 
 (* use-notes.ts, useNote: the cache first, then the server. NoteEditor.tsx seeds the screen from the first *)
-(* text it gets, and readNoteStash offers a copy that says something else.                                 *)
+(* text it gets, and offers the newest copy that says something else (readOtherNoteStashes).               *)
 OpenNote(e) ==
   LET v == IF cache[Tab(e)] # 0 THEN cache[Tab(e)] ELSE Version
       t == stored[v]
@@ -258,7 +259,7 @@ GetNote(e) ==
 
 (* ------------------------------ the answer ------------------------------- *)
 
-(* use-notes.ts, after the await, then saveWithCopy's run.then: a copy that is stored is cleared. *)
+(* use-notes.ts, after the await, then dropCopy: a copy that is stored is cleared. *)
 OnSaved(e) ==
   LET r == ed[e].request
       x == [ed[e] EXCEPT !.acked = r.mark, !.confirmed = r.text, !.base = r.answer, !.failing = FALSE, !.lost = {}] IN
@@ -374,7 +375,7 @@ TypedTextIsKept == \A t \in 2..texts : \E s \in Somewhere, u \in 1..texts : cont
 (* A save never replaces a text that whoever wrote it had not seen. *)
 NothingIsReplacedUnseen == unseen = {}
 
-(* A scope for the rule above: only what happens while no recovered copy is on offer. *)
+(* A scope for the rule above, for one copy a note: only what happens while no recovered copy is on offer. *)
 NoBannerIsOpen == \A e \in Editors : ed[e].banner = NoBanner
 
 (* "Saved" is only shown for the text that was saved. *)

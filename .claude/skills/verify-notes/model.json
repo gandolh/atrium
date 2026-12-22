@@ -9,8 +9,10 @@
   ],
   "runs": {
     "Notes.today-replaces.cfg": "NothingIsReplacedUnseen",
-    "Notes.today-copy.cfg": "TypedTextIsKept",
-    "Notes.today-two-tabs.cfg": "TypedTextIsKept",
+    "Notes.today-copy.cfg": "holds",
+    "Notes.copy-held-back.cfg": "TypedTextIsKept",
+    "Notes.today-two-tabs.cfg": "holds",
+    "Notes.copy-cleared.cfg": "TypedTextIsKept",
     "Notes.today-says-saved.cfg": "holds",
     "Notes.title-back-lost.cfg": "SavedMeansSaved",
     "Notes.from-query.cfg": "NothingIsReplacedUnseen",
@@ -25,12 +27,12 @@
   "confirmed": {
     "code": {
       "apps/web/src/notes/use-notes.ts": "67522e6dbc12c764b54a4efce9cb0ef681011f07",
-      "apps/web/src/notes/NoteEditor.tsx": "8b374b3dce9de6d130eb5ff6fc163c051b033a0c",
+      "apps/web/src/notes/NoteEditor.tsx": "489f1b8047967f1e4ca0d26b05ea23a61c5769d6",
       "apps/web/src/notes/SaveButton.tsx": "4e8d2a5b590bf2b1e6f17f02727a60342e2b241c",
-      "apps/web/src/lib/unsaved-stash.ts": "4472d7cc7b0ea827eb63962af47d500c5ed85fa8",
+      "apps/web/src/lib/unsaved-stash.ts": "dd90377b9aed071632f284f2bb108e247dcf9cdd",
       "apps/api/src/features/notes/service.ts": "d0823ab53a04a2f7f41e4e0d0b73e6e895f5b671",
       "apps/api/src/features/notes/store.ts": "152cd294b08757fbe990377669490271afaeb4f5"
     },
-    "model": "7751bb8a733f9dc747991e2d8454090aa90ddcc8257363d277569efd8e184d03"
+    "model": "cb42b0f258ac75710c2a8ab3367b51f5f11e921d5031bebb2632bbe9083faf6b"
   }
 }

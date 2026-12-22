@@ -75,14 +75,23 @@ export interface NoteStashOwner {
   noteId: string;
 }
 
-export interface StashedNote {
+interface StashedNote {
   title: string;
   pages: NotePage[];
   at: number;
 }
 
-function noteKey(owner: NoteStashOwner): [string, string, string] {
-  return [owner.accountId, owner.profileId, owner.noteId];
+export interface NoteCopy extends StashedNote {
+  key: IDBValidKey;
+}
+
+function noteKey(owner: NoteStashOwner, editorId: string): [string, string, string, string] {
+  return [owner.accountId, owner.profileId, owner.noteId, editorId];
+}
+
+function allCopiesOf(owner: NoteStashOwner): IDBKeyRange {
+  const note = [owner.accountId, owner.profileId, owner.noteId];
+  return IDBKeyRange.bound(note, [...note, []]);
 }
 
 let dbPromise: Promise<IDBDatabase> | null = null;
@@ -128,33 +137,67 @@ async function inNotesStore<T>(
   });
 }
 
-export function writeNoteStash(owner: NoteStashOwner, draft: { title: string; pages: NotePage[] }): Promise<void> {
+function deleteUnlessChanged(store: IDBObjectStore, copy: NoteCopy): void {
+  const req = store.get(copy.key);
+  req.onsuccess = () => {
+    if ((req.result as Partial<StashedNote> | undefined)?.at === copy.at) store.delete(copy.key);
+  };
+}
+
+export function writeNoteStash(
+  owner: NoteStashOwner,
+  editorId: string,
+  draft: { title: string; pages: NotePage[] },
+): Promise<boolean> {
   const record: StashedNote = { title: draft.title, pages: draft.pages, at: Date.now() };
   return inNotesStore("readwrite", (store) => {
-    store.put(record, noteKey(owner));
+    store.put(record, noteKey(owner, editorId));
+    store.transaction.commit();
+  }).then(
+    () => true,
+    () => false,
+  );
+}
+
+function toCopy(key: IDBValidKey, value: unknown): NoteCopy | null {
+  const raw = value as Partial<StashedNote> | undefined;
+  if (!raw || typeof raw.title !== "string" || typeof raw.at !== "number") return null;
+  const pages = notePageSchema.array().safeParse(raw.pages);
+  return pages.success ? { key, title: raw.title, pages: pages.data, at: raw.at } : null;
+}
+
+export async function readOtherNoteStashes(owner: NoteStashOwner, editorId: string): Promise<NoteCopy[]> {
+  const copies: NoteCopy[] = [];
+  try {
+    await inNotesStore("readonly", (store) => {
+      const cursorReq = store.openCursor(allCopiesOf(owner));
+      cursorReq.onsuccess = () => {
+        const cursor = cursorReq.result;
+        if (!cursor) return;
+        const writer = Array.isArray(cursor.key) ? cursor.key[3] : undefined;
+        const copy = writer === editorId ? null : toCopy(cursor.key, cursor.value);
+        if (copy) copies.push(copy);
+        cursor.continue();
+      };
+    });
+  } catch {
+    return [];
+  }
+  return copies.sort((a, b) => b.at - a.at);
+}
+
+export function clearNoteStash(owner: NoteStashOwner, editorId: string): Promise<void> {
+  return inNotesStore("readwrite", (store) => {
+    store.delete(noteKey(owner, editorId));
+    store.transaction.commit();
   }).then(
     () => undefined,
     () => undefined,
   );
 }
 
-export async function readNoteStash(owner: NoteStashOwner): Promise<StashedNote | null> {
-  try {
-    const raw = (await inNotesStore("readonly", (store) => store.get(noteKey(owner)))) as
-      Partial<StashedNote> | undefined;
-    if (!raw || typeof raw.title !== "string" || typeof raw.at !== "number") return null;
-    const pages = notePageSchema.array().safeParse(raw.pages);
-    if (!pages.success) return null;
-    return { title: raw.title, pages: pages.data, at: raw.at };
-  } catch {
-    return null;
-  }
-}
-
-export function clearNoteStash(owner: NoteStashOwner): Promise<void> {
-  return inNotesStore("readwrite", (store) => {
-    store.delete(noteKey(owner));
-  }).then(
+export function discardNoteStash(copy: NoteCopy): Promise<void> {
+  return inNotesStore("readwrite", (store) => deleteUnlessChanged(store, copy)).then(
     () => undefined,
     () => undefined,
   );

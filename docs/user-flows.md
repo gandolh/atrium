@@ -112,7 +112,6 @@ stateDiagram-v2
   s7: The newer text is gone
   s8: Notes, with a copy kept in this browser
   s9: Recovered unsaved changes
-  s10: What you wrote after it is gone
   [*] --> s0
   s0 --> s1: you open the note
   s1 --> s0: you press ← Notes
@@ -130,17 +129,17 @@ stateDiagram-v2
   s8 --> s9: you open the note
   s9 --> s1: you press Discard
   s9 --> s2: you press Restore them
-  s9 --> s10: you write on, the server is still away, you leave
+  s9 --> s8: you write on, the server is still away, you leave
   classDef breaks fill:#ffecee,stroke:#e72e3b,stroke-width:2.5px,color:#cd2834
   class s7 breaks
-  class s10 breaks
 ```
 
 A note has no Save step. The button is there for when you want to be sure, and Ctrl+S does the same.
 
-Two states are red. While "Recovered unsaved changes" is on the screen, what you write next isn't kept in the browser
-([brief 77](../corpus/briefs/todo/77-every-open-note-keeps-its-own-unsaved-copy.md)). And a note that stayed open on one
-device replaces what you wrote on another
+Every time you open a note it keeps a copy of its own, so there can be more than one. They are offered one after the
+other, the newest first.
+
+One state is red: a note that stayed open on one device replaces what you wrote on another
 ([brief 78](../corpus/briefs/todo/78-an-old-tab-does-not-replace-a-newer-note.md)).
 
 Left out: closing the tab, which keeps a copy like "← Notes" does, two tabs in one browser, folders, export to PDF and

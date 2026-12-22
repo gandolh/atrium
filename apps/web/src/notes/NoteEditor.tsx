@@ -9,10 +9,11 @@ import { usePrefersReducedMotion } from "../lib/motion";
 import { useApplyTheme } from "../reader/chrome/use-apply-theme";
 import {
   clearNoteStash,
-  readNoteStash,
+  discardNoteStash,
+  readOtherNoteStashes,
   writeNoteStash,
+  type NoteCopy,
   type NoteStashOwner,
-  type StashedNote,
 } from "../lib/unsaved-stash";
 import { BLANK_PAGE, NewPageBanner, NoteSheet, NoteToolbar, downloadPagePng, useNoteKit } from "../note-kit";
 import { fetchNotePdf } from "./notes-api";
@@ -21,6 +22,7 @@ import { useNote, useNoteAutosave } from "./use-notes";
 
 const CUSTOM_COLOR_KEY = "atrium.note-custom-colour";
 const WRITING_ASSIST_KEY = "atrium.note-writing-assist";
+const DOUBLE_CLICK_MS = 500;
 
 function readCustomColor(): string | null {
   try {
@@ -136,13 +138,11 @@ export function NoteEditor({ id }: { id: string }) {
   useEffect(() => {
     if (owner) ownerRef.current = owner;
   }, [owner]);
-  const [recovered, setRecoveredState] = useState<StashedNote | null>(null);
-  const recoveredRef = useRef(recovered);
-  const setRecovered = useCallback((next: StashedNote | null) => {
-    recoveredRef.current = next;
-    setRecoveredState(next);
-  }, []);
-  const copyReadyRef = useRef(false);
+  const [editorId] = useState(() => crypto.randomUUID());
+  const [offers, setOffers] = useState<NoteCopy[]>([]);
+  const recovered = offers[0] ?? null;
+  const restoredRef = useRef<NoteCopy | null>(null);
+  const answeredAtRef = useRef(-Infinity);
   const latestRef = useRef({ title, pages });
   useEffect(() => {
     latestRef.current = { title, pages };
@@ -151,35 +151,44 @@ export function NoteEditor({ id }: { id: string }) {
   useEffect(() => {
     if (!owner || !seeded) return;
     let cancelled = false;
-    copyReadyRef.current = false;
-    void readNoteStash(owner).then((copy) => {
+    void readOtherNoteStashes(owner, editorId).then((copies) => {
       if (cancelled) return;
-      copyReadyRef.current = true;
-      if (!copy) return;
-      if (sameNote(copy, seeded)) void clearNoteStash(owner);
-      else setRecovered(copy);
+      for (const copy of copies) if (sameNote(copy, seeded)) void discardNoteStash(copy);
+      setOffers(copies.filter((copy) => !sameNote(copy, seeded)));
     });
     return () => {
       cancelled = true;
     };
-  }, [owner, seeded, setRecovered]);
+  }, [owner, seeded, editorId]);
+
+  const keepCopy = useCallback(() => {
+    const who = ownerRef.current;
+    if (!who || !isDirty()) return;
+    const restored = restoredRef.current;
+    void writeNoteStash(who, editorId, latestRef.current).then((kept) => {
+      if (!kept || !restored) return;
+      if (restoredRef.current === restored) restoredRef.current = null;
+      void discardNoteStash(restored);
+    });
+  }, [editorId, isDirty]);
+
+  const dropCopy = useCallback(() => {
+    const who = ownerRef.current;
+    if (who && !isDirty()) void clearNoteStash(who, editorId);
+  }, [editorId, isDirty]);
+
+  useEffect(() => {
+    if (!dirty) dropCopy();
+  }, [dirty, dropCopy]);
 
   const saveWithCopy = useCallback(
     (options?: { force?: boolean }): Promise<Note | null> => {
-      const who = ownerRef.current;
-      if (!who) return save(options);
-      const copying = () => copyReadyRef.current && !recoveredRef.current;
-      if (copying() && isDirty()) void writeNoteStash(who, latestRef.current);
+      keepCopy();
       const run = save(options);
-      run.then(
-        () => {
-          if (copying() && !isDirty()) void clearNoteStash(who);
-        },
-        () => undefined,
-      );
+      run.then(dropCopy, () => undefined);
       return run;
     },
-    [isDirty, save],
+    [keepCopy, dropCopy, save],
   );
 
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -204,19 +213,26 @@ export function NoteEditor({ id }: { id: string }) {
     return () => window.removeEventListener("keydown", onKey);
   }, [saveNow]);
 
-  const restoreRecovered = useCallback(() => {
-    const copy = recoveredRef.current;
+  const takeOffer = (): NoteCopy | null => {
+    const now = performance.now();
+    if (!recovered || now - answeredAtRef.current < DOUBLE_CLICK_MS) return null;
+    answeredAtRef.current = now;
+    setOffers((all) => all.filter((copy) => copy !== recovered));
+    return recovered;
+  };
+
+  const restoreRecovered = () => {
+    const copy = takeOffer();
     if (!copy) return;
+    restoredRef.current = copy;
     replacePages(copy.pages.length ? copy.pages : [BLANK_PAGE]);
     setTitle(copy.title);
-    setRecovered(null);
-  }, [replacePages, setRecovered]);
+  };
 
-  const discardRecovered = useCallback(() => {
-    const who = ownerRef.current;
-    if (who && recoveredRef.current) void clearNoteStash(who);
-    setRecovered(null);
-  }, [setRecovered]);
+  const discardRecovered = () => {
+    const copy = takeOffer();
+    if (copy) void discardNoteStash(copy);
+  };
 
   track({ title, pages });
 

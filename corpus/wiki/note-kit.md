@@ -139,11 +139,18 @@ index to the restored page count, redo doesn't; seeding the pages from the serve
 ## Saving, which the host does
 
 The kit only reports a change. `notes/use-notes.ts` and `NoteEditor.tsx` save a second after the last one, try again
-every ten seconds, and keep one unsaved copy per note in the browser. The server stores whatever arrives last.
+every ten seconds, and keep an unsaved copy in the browser. The server stores whatever arrives last.
+
+Each opening of the editor has its own copy (2026-12-22): IndexedDB `atrium-unsaved`, store `notes`, under
+`[account, profile, note, editor]`, where the last part is a random id. Copies from before that have three parts and are
+read too. An editor writes and clears only its own. On opening, a copy that says the same as the note is deleted, and
+the others are offered one after the other, the newest first. "Restore them" deletes the restored copy once the
+editor has written its own, and "Discard" leaves a copy that changed after it was offered.
 
 The [verify-notes](../../.claude/skills/verify-notes/SKILL.md) skill is a checked model of that (2026-12-22). It finds
-that an old tab replaces newer text (brief 78), that text typed under the "Recovered unsaved changes" banner or in a
-second tab can be lost (brief 77), and that a title typed back to what it was reads as saved when it isn't (brief 76).
+that an old tab replaces newer text (brief 78). It also found that text typed under the "Recovered unsaved changes"
+banner or in a second tab could be lost (brief 77, fixed), and that a title typed back to what it was read as saved when
+it wasn't (brief 76, fixed).
 The three fixes together hold in the model. Replaying its paths also showed that going back to another note can show and
 overwrite the wrong one (brief 75).
 

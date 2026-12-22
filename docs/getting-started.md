@@ -7,6 +7,7 @@ Everything needed to run Atrium on your own machine, with your own library or a 
 - Node 26 or later (`.nvmrc` pins 26.15.0) and npm 11.21.3 or later, which comes with it.
 - Optional: a local Ward, the estate's sign-in service, for the "Sign in with Ward" button. Atrium has its own accounts and runs without it. Ward runs in Docker from the sibling repo, `wzd_auth/infrastructure/local`, and answers on http://localhost:8792.
 - Calibre, optional. Convert shells out to its `ebook-convert`. Without it the API logs a warning at startup and each conversion fails with that reason; everything else works.
+- yt-dlp, ffmpeg and Python 3.11 or later on the `PATH`, optional. [Fetching a song](#fetching-a-song) needs them; everything else works without.
 
 ## 1. Install
 
@@ -61,6 +62,7 @@ The copy runs on local accounts as it is: the `WARD_OIDC_*` lines in `.env.examp
 | `CONVERT_JOB_TIMEOUT_MS` | Last-resort ceiling on one Convert job | `86400000` (24 hours) |
 | `GUTENDEX_BASE_URL` | Optional. Gutenberg catalog the Discover page queries | public instance when unset |
 | `LATEX_TIMEOUT_MS`, `LATEX_MAX_OUTPUT_MB`, `LATEX_MAX_PROJECT_MB` | Optional LaTeX limits | defaults in `.env.example` |
+| `YTDLP_PATH` | Optional. The yt-dlp a fetch runs | `yt-dlp` on the `PATH` when unset |
 | `LIBRARY_DATA_DIR`, `LIBRARY_FILES_DIR`, `THUMBNAILS_DIR`, `LATEX_PROJECTS_DIR`, `DOCUMENT_VERSIONS_DIR`, `INBOX_DIR` | Optional storage roots, see below | folders under `apps/api/` when unset |
 
 `.env.example` explains each one in more detail.
@@ -87,6 +89,22 @@ A file put at the top level of `apps/api/inbox/` (`INBOX_DIR`) is imported like 
 - Putting the same file in twice makes two library items, as two uploads would.
 
 The API must be able to delete from the folder. If it can't, it takes the import back, warns, and tries again on the next pass.
+
+## Fetching a song
+
+One command gets one song from YouTube into the inbox, as an MP3 with its title, artist, album, year and cover:
+
+```bash
+npm run music:fetch -w @ebook-reader/api -- "Kevin MacLeod Monkeys Spinning Monkeys"
+```
+
+In the container the built copy is `node apps/api/dist/scripts/fetch-music.js "<name or link>"`. It prints the file it wrote, and a running API imports that file on its next look at the inbox, within a minute.
+
+- A name takes the first result of YouTube Music's songs search, so give the artist with the title.
+- A link to `youtube.com`, `music.youtube.com` or `youtu.be` takes that video; a link to a playlist takes its first one. Links to other sites, Spotify included, are refused.
+- One song per command, in quotes. A fetch that takes more than 10 minutes is stopped.
+- The song still has to fit `MAX_UPLOAD_MB`, or the inbox moves it to `rejected/`.
+- "yt-dlp may need an update" in the message usually means YouTube changed. The container's yt-dlp is pinned in `infrastructure/Dockerfile` ([corpus/wiki/music-fetch.md](../corpus/wiki/music-fetch.md) has the steps); locally, install the latest release.
 
 ## Upgrading to local accounts
 

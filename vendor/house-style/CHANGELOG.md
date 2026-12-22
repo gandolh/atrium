@@ -4,6 +4,31 @@ house-style's versions, newest first. Each section is the upgrade note for a
 repo moving to that version: what changed, and what to fix before syncing it.
 Tags are `house-style-v<version>`.
 
+## 1.10.0 (2026-12-21)
+
+Ships `bin/check-fast.mjs`, the ESLint half of `check:fast`, so a repo stops carrying its own copy. No rule, preset, pin
+or `houseStyle()` default changed, so a sync adds no findings.
+
+On 2026-12-21 there were 23 copies of that script in two shared forms (15 without `--relative`, 5 with it) and three of
+a repo's own (imbatranimOS adds a turbo typecheck, presentation-sites picks workspaces, Lectern skips `vendor/`). The
+vendored script is the `--relative` form: ESLint on the JS and TS files (`.js`, `.jsx`, `.ts`, `.tsx` and their `c` and
+`m` variants) that `git diff --name-only --relative HEAD` and the untracked files name, skipping any that no longer
+exist. It exits 0 when none is left, otherwise with ESLint's exit code. At a repo's root it does what the other form
+does, and from a folder inside the repo it sees that folder's own paths. It runs no typecheck: the repo's `check:fast`
+keeps `npm run typecheck && ` in front, because each repo's typecheck differs.
+
+To move a repo from 1.9.0:
+
+1. `npm run house-style:sync -- house-style-v1.10.0`.
+2. `check` calls `node vendor/house-style/bin/check.mjs` with the repo's own steps, and the repo's own
+   `scripts/check.mjs` goes (1.4.0's steps 2 and 3, which most repos skipped).
+3. `check:fast` is `npm run typecheck && node vendor/house-style/bin/check-fast.mjs`, and the repo's own
+   `scripts/check-fast.mjs` goes, when it is one of the two shared forms. A repo whose copy does more (imbatranimOS,
+   presentation-sites, Lectern) keeps its own.
+4. knip: a repo whose `entry` lists `scripts/*.{js,mjs,ts}` only to keep `check-fast.mjs` used can drop that line
+   when the folder has nothing else.
+5. `npm run check`, then `npm run check:fast` with one file changed.
+
 ## 1.9.0 (2026-12-14)
 
 Two pins move, for known faults in what they bring. No rule, preset, `houseStyle()` default or `tsconfig.base.json` flag

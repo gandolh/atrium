@@ -40,21 +40,49 @@ export async function uploadBook(
   format: FileType,
   log: FastifyBaseLogger,
 ): Promise<UploadResult> {
+  const book = await importBook({
+    open: () => file,
+    isWhole: () => !file.truncated,
+    filename,
+    format,
+    source: "upload",
+    log,
+  });
+  return book === null ? { ok: false, reason: "TOO_LARGE" } : { ok: true, book };
+}
+
+export interface ImportRequest {
+  open: () => Readable;
+  isWhole: () => boolean | Promise<boolean>;
+  filename: string;
+  format: FileType;
+  source: "upload" | "inbox";
+  log: FastifyBaseLogger;
+}
+
+export async function importBook({
+  open,
+  isWhole,
+  filename,
+  format,
+  source,
+  log,
+}: ImportRequest): Promise<LibraryBook | null> {
   const id = randomUUID();
   const filePath = filePathFor(id, format);
   const partPath = filePath + UPLOADING_SUFFIX;
   await mkdir(LIBRARY_FILES_DIR, { recursive: true });
 
   try {
-    await pipeline(file, createWriteStream(partPath));
-    if (file.truncated) {
+    await pipeline(open(), createWriteStream(partPath));
+    if (!(await isWhole())) {
       await rm(partPath, { force: true });
-      return { ok: false, reason: "TOO_LARGE" };
+      return null;
     }
     const { size } = await stat(partPath);
     if (!isFileSizeValid(size, MAX_UPLOAD_BYTES)) {
       await rm(partPath, { force: true });
-      return { ok: false, reason: "TOO_LARGE" };
+      return null;
     }
     await rename(partPath, filePath);
 
@@ -91,13 +119,13 @@ export async function uploadBook(
       series: meta.series,
       series_index: meta.seriesIndex,
       subjects: JSON.stringify(meta.subjects),
-      source: "upload",
+      source,
       source_id: null,
       kind: kindForFormat(format),
       duration_seconds: meta.durationSeconds,
     };
     await insertBook(row);
-    return { ok: true, book: toLibraryBook(row) };
+    return toLibraryBook(row);
   } catch (err) {
     await Promise.all([partPath, filePath, coverPathFor(id)].map((path) => rm(path, { force: true })));
     throw err;

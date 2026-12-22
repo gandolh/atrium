@@ -20,9 +20,10 @@ import { type FileType, fileTypeSchema, mediaKindSchema } from "./file-validatio
  * Where a library entry came from. `latex` was added 2026-08-27: a
  * published document is authored *here*, so calling it an `upload` would make
  * the card lie about its own provenance — and it is the one source whose entry
- * has a live draft still behind it.
+ * has a live draft still behind it. `inbox` was added 2026-12-22: a file the
+ * server picked up from its inbox folder, not sent through a browser.
  */
-export const BOOK_SOURCES = ["upload", "gutenberg", "latex"] as const;
+export const BOOK_SOURCES = ["upload", "gutenberg", "latex", "inbox"] as const;
 export const bookSourceSchema = z.enum(BOOK_SOURCES);
 export type BookSource = z.infer<typeof bookSourceSchema>;
 

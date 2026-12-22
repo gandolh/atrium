@@ -49,3 +49,16 @@ All settled. None is open.
 - Opening a note and leaving it sends no save.
 - `node vendor/house-style/bin/check-models.mjs run verify-notes` is clean. `npm run check` exits 0. Deploy step: web
   only, the owner's.
+
+## Outcome (2026-12-22)
+
+Built in the commit whose subject ends in "(brief 76)". The effect on `[title, pages]` in `NoteEditor.tsx` compares
+with the last text it marked, kept in a ref that starts as the opened text.
+
+- **Checks:** the replay lost its `test.fail()`. It now also opens a note and leaves it, and counts no save.
+  `verify-notes` runs clean: `BackCounts` is `TRUE` in the `today` configs, `today-says-saved` holds, and the new
+  `Notes.title-back-lost.cfg` keeps the old value and still breaks `SavedMeansSaved`. `npm run check` exits 0.
+- **Also changed:** `docs/user-flows.md` linked this brief as an open fault under its note chart; the link is gone.
+- **Under load:** the replay "text typed while a recovered copy is on offer" sometimes times out on the banner before
+  its `test.fail()`, on the code from before this brief too.
+- **Deploy:** web only, the owner's.

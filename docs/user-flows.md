@@ -144,8 +144,7 @@ device replaces what you wrote on another
 ([brief 78](../corpus/briefs/todo/78-an-old-tab-does-not-replace-a-newer-note.md)).
 
 Left out: closing the tab, which keeps a copy like "← Notes" does, two tabs in one browser, folders, export to PDF and
-PNG, and a title that is typed back to what it was
-([brief 76](../corpus/briefs/todo/76-a-title-typed-back-is-saved.md)). Read from `fb2d4d2`.
+PNG, and a title that is typed back to what it was. Read from `fb2d4d2`.
 
 ## From LaTeX to a book in the library
 

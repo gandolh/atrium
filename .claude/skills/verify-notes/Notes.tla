@@ -26,7 +26,7 @@ CONSTANTS
   Recognises,   \* which text on the server a refused page knows for its own, and saves over without asking:
                 \*   "none", "the last" (the last save that got no answer), or "all" (every one since the last answer)
   TakesNewer,   \* TRUE: an editor with nothing unsaved shows a newer text when the window gets the focus
-  BackCounts,   \* TRUE: a title typed back is a change like any other. FALSE: it is none (the code today)
+  BackCounts,   \* TRUE: a title typed back is a change like any other (the code today). FALSE: it is none
   Copies        \* how many copies the browser keeps:
                 \*   "one a note"     every editor of the note shares it (the code today)
                 \*   "one an editor"  each editor has its own, and clears only that
@@ -148,7 +148,7 @@ Type(e) ==
   /\ ed' = [ed EXCEPT ![e].screen = t, ![e].marked = t]
   /\ UNCHANGED <<place, failures, content, stored, unseen, thrown, copy, cache>>
 
-(* The same effect when the title is again what it was at the start: it returns before markDirty. *)
+(* The same effect when the title is again what it was at the start: markDirty, unless BackCounts is FALSE. *)
 TypeTheTitleBack(e) ==
   LET t == texts + 1 IN
   /\ TypesBack

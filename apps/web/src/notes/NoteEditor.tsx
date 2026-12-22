@@ -220,9 +220,12 @@ export function NoteEditor({ id }: { id: string }) {
 
   track({ title, pages });
 
+  const markedRef = useRef<{ title: string; pages: NotePage[] } | null>(null);
   useEffect(() => {
     if (!seeded) return;
-    if (seeded.title === title && seeded.pages === pages) return;
+    const marked = markedRef.current ?? seeded;
+    if (marked.title === title && marked.pages === pages) return;
+    markedRef.current = { title, pages };
     markDirty();
     const fire = () => {
       if (maxWaitRef.current) clearTimeout(maxWaitRef.current);

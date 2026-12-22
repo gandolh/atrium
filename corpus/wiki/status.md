@@ -37,7 +37,7 @@ in `briefs/todo/`, and briefs 53 and 54 wait in `briefs/blocked/`.
   it needs `node cli.ts atrium deploy` and the owner's phone test.
 - **Checked models** (2026-12-22, brief 55). Saving a note and converting a book each have a TLA+ model that TLC walks in
   every order: the `verify-notes` and `verify-conversions` skills. Both find faults in today's code and hold with the
-  fixes of briefs 76 to 80 and 61. `npm run check` fails when a file a model covers changes without it. The five main
+  fixes of briefs 77 to 80 and 61. `npm run check` fails when a file a model covers changes without it. The five main
   flows are drawn in [`docs/user-flows.md`](../../docs/user-flows.md).
 - **LaTeX** (2026-08-27). An editor with projects, drafts and published
   versions, on Atrium's own TypeScript typesetting engine (D38): a declared

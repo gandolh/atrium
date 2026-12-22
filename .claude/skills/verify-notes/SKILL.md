@@ -17,7 +17,7 @@ the real code.
 
 ## What it found
 
-The code of 2026-12-22 breaks the first three. Each path was replayed on the real code and has a brief.
+The code of 2026-12-22 broke the first three. Each path was replayed on the real code and has a brief.
 
 - **`NothingIsReplacedUnseen`.** Two devices have a note open, both save, and the last one wins. The same happens in one
   tab: a note opened again within five minutes shows the text react-query kept.
@@ -28,8 +28,9 @@ The code of 2026-12-22 breaks the first three. Each path was replayed on the rea
 - **`TypedTextIsKept`.** The browser keeps one copy per note. While a recovered one is on offer, new text isn't kept
   (`today-copy`), and a second tab's good save deletes the first tab's copy (`today-two-tabs`).
   [Brief 77](../../../corpus/briefs/todo/77-every-open-note-keeps-its-own-unsaved-copy.md), before brief 78.
-- **`SavedMeansSaved`.** Change the title, let it save, type the old title back: the page says "Saved" and the server
-  has the other title. [Brief 76](../../../corpus/briefs/todo/76-a-title-typed-back-is-saved.md).
+- **`SavedMeansSaved`, fixed.** Changing the title, letting it save and typing the old title back said "Saved" while
+  the server had the other title (`title-back-lost`).
+  [Brief 76](../../../corpus/briefs/done/76-a-title-typed-back-is-saved.md).
 - **`NeverAsksAboutItsOwn`** breaks when the page recognises none of its own saves (`asks-about-itself`), or only the
   last one that got no answer (`knows-the-last`).
 

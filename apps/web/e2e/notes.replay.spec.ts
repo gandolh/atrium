@@ -106,6 +106,16 @@ test.describe("a note keeps what was written", () => {
 
   test("a title typed back to what it was is saved too", async ({ page, baseURL }) => {
     const id = await note(page, baseURL ?? "", NOTE);
+    let saves = 0;
+    page.on("request", (r) => {
+      if (r.method() === "PATCH") saves += 1;
+    });
+    await page.goto(`notes?note=${id}`);
+    await expect(titleOf(page)).toHaveValue(NOTE);
+    await page.getByRole("button", { name: "Back to notes" }).click();
+    await page.waitForTimeout(1_500);
+    expect(saves, "opening a note and leaving it saves nothing").toBe(0);
+
     await page.goto(`notes?note=${id}`);
     await titleOf(page).fill("Something else");
     await expect.poll(async () => (await savedNote(page, baseURL ?? "", id)).title).toBe("Something else");
@@ -114,7 +124,6 @@ test.describe("a note keeps what was written", () => {
     await page.waitForTimeout(6_000);
     await expect(page.getByRole("button", { name: /^Saved/ })).toBeVisible();
 
-    test.fail();
     expect((await savedNote(page, baseURL ?? "", id)).title).toBe(NOTE);
   });
 

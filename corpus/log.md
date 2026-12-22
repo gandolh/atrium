@@ -3377,3 +3377,7 @@ Seven briefs came out of it, 75 to 81, with replays in the repo for 75 to 80, ma
 ## [2026-12-22] done | Brief 75: going back from one note straight to another shows that note
 
 The commit ending in "(brief 75)". The Notes route kept one editor when the address went from note to note, so the next save wrote the second note's text over the first. Each note now has its own editor. Web deploy only, the owner's. See [the brief](briefs/done/75-going-back-to-another-note-shows-that-note.md).
+
+## [2026-12-22] done | Brief 76: a title typed back to what it was is saved
+
+The commit ending in "(brief 76)". The editor compared each change with the title it was opened with, so typing that title back after a save sent nothing while the page said "Saved". It now compares with the last text it marked. The notes model records this as the code today. Web deploy only, the owner's. See [the brief](briefs/done/76-a-title-typed-back-is-saved.md).

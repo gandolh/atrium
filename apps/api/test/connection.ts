@@ -20,16 +20,20 @@ export async function holdConnection() {
   let held = await knex.transaction();
   const waiting = (statements: number) =>
     waitFor(() => pool.numPendingAcquires() >= statements, `${statements} statements that wait for the connection`);
+  const letOneThrough = async () => {
+    await waiting(1);
+    const next = knex.transaction();
+    await held.rollback();
+    held = await next;
+  };
   return {
     waiting,
     async letThrough(turns: number) {
-      for (let i = 0; i < turns; i++) {
-        await waiting(1);
-        const next = knex.transaction();
-        await held.rollback();
-        held = await next;
-      }
+      for (let i = 0; i < turns; i++) await letOneThrough();
       await waiting(1);
+    },
+    async letThroughUntil(check: () => boolean) {
+      while (!check()) await letOneThrough();
     },
     letGo: () => held.rollback(),
   };

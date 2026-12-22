@@ -167,7 +167,7 @@ Built in 7c0ef53 (house-style 1.11.0) and the commit whose subject ends in "(bri
   ([75](../done/75-going-back-to-another-note-shows-that-note.md)), a title typed back isn't saved
   ([76](../done/76-a-title-typed-back-is-saved.md)), the unsaved copy is lost under the recovered banner or a second tab
   ([77](../done/77-every-open-note-keeps-its-own-unsaved-copy.md)), and a server that stops while the converted book is
-  added leaves it stuck ([80](../todo/80-a-converted-book-and-its-status-change-together.md)).
+  added leaves it stuck ([80](../done/80-a-converted-book-and-its-status-change-together.md)).
 - **Known already:** converting again deletes first. The fix in
   [brief 61](../done/61-converting-again-no-longer-deletes-first.md) holds in the model. Briefs 61, 66 and 67 got a note
   each.

@@ -19,7 +19,7 @@ the real code.
 ## What it found
 
 The code of 2026-12-22 broke all five. Each path was replayed on the real code and has a brief. All of them needed two
-things within a few milliseconds of each other. The code of today still breaks the last three.
+things within a few milliseconds of each other. All of them are fixed, and the code holds.
 
 - **`CancelledMeansNoBook`, fixed.** Cancel came after `finishJob` had looked at `job.cancelled` for the last time, and
   was answered at once (`answers-at-once`). It waits for the end of the job now.
@@ -27,18 +27,19 @@ things within a few milliseconds of each other. The code of today still breaks t
   rename has the same fault (`looks-again`).
 - **`OneAtATime`, fixed.** Convert a book, delete it and convert another one at once: two conversions ran. Same brief
   (`looks-once`).
-- **`NoFileIsLeft`.** Deleting the book in that moment left the converted file (`reads-first`), fixed by the same brief.
-  Still there: the server is killed between the rename and the insert.
-  [Brief 80](../../../corpus/briefs/todo/80-a-converted-book-and-its-status-change-together.md) (`no-mark`).
-- **`StatusIsTrue`.** The server is killed between the insert and the status, or a "ready" that was kept for later is
-  written after the converted book was deleted. Brief 80 (`one-by-one`).
-- **`AConvertedBookOpens`.** The server is killed while Cancel deletes the converted book: the file goes before the row.
-  Brief 80 (`file-first`).
+- **`NoFileIsLeft`, fixed.** Deleting the book in that moment left the converted file (same brief, `reads-first`), and
+  so did a server that was killed between the rename and the insert (`no-mark`).
+  [Brief 80](../../../corpus/briefs/done/80-a-converted-book-and-its-status-change-together.md).
+- **`StatusIsTrue`, fixed.** The server was killed between the insert and the status, or a "ready" that was kept for
+  later was written after the converted book was deleted. Brief 80 (`one-by-one`).
+- **`AConvertedBookOpens`, fixed.** The server was killed while Cancel deleted the converted book, and the file went
+  before the row. Brief 80 (`file-first`).
 - **`StatusIsTrue`, by a second way, fixed.** `?force=1` deleted the converted book, then heard "busy"
   (`deletes-first`). The option is gone, and converting alone can't break the rule (`today-no-again`).
   [Brief 61](../../../corpus/briefs/done/61-converting-again-no-longer-deletes-first.md).
 
-`Converting.fixed.cfg` holds with all the fixes.
+`Converting.fixed.cfg` holds with all the fixes, which is the code today. Each `today` config looks at one rule in the
+place where it broke, and each other config keeps one old value, or half a fix, that still breaks its rule.
 
 ## Run it
 
@@ -48,12 +49,13 @@ cd apps/api && node --import tsx --import ./test/setup.ts --test test/convert.re
 ```
 
 The first needs Java 11 or later and takes about a minute. The second takes about twenty seconds and needs no Calibre,
-because it puts a small script named `ebook-convert` first on the `PATH`. A plain test does the steps, and the rule is a
-test with `expectFailure`, which turns red once the bug is gone.
+because it puts a small script named `ebook-convert` first on the `PATH`. For a new finding, a plain test does the steps,
+and the rule is a test with `expectFailure`, which turns red once the bug is gone.
 
 `apps/api/test/connection.ts` lines the steps up. The server has one database connection and hands it out in the order
-it was asked for, so a test that holds it decides which statement comes next. The killed server is a real process
-(`test/fixtures/convert-until-killed.ts`).
+it was asked for, so a test that holds it decides which statement comes next. A transaction is one turn. The killed
+server is a real process (`test/fixtures/convert-until-killed.ts`). What a start repairs is in
+`test/convert-startup.test.ts`.
 
 ## When you change the code
 
@@ -84,4 +86,5 @@ A change that touches a covered file and none of the steps needs only step 3, af
   changes only when it arrives. So does the look-up of a document's versions at the start of `deleteBookWithArtifacts`.
 - Left out: a kill between a deleted book's row and its files, which leaves the source's file too and has nothing to do
   with converting; the grade "poor", which is written like "ready"; the time limit, which ends like any other failure;
-  and a write of the row that fails, which is answered by deleting the file.
+  a transaction that fails, which is answered by deleting the file; a DELETE of the converted book itself, which no page
+  sends and which takes the same `deleteConversion`; and `settleConvertStatuses`, which repairs what older code left.

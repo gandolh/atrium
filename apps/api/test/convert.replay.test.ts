@@ -6,7 +6,6 @@ import { tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
 import { createInterface } from "node:readline/promises";
 import { fileURLToPath } from "node:url";
-import Database from "better-sqlite3";
 import { PDFDocument } from "pdf-lib";
 import type { TestApp } from "./harness.js";
 
@@ -27,15 +26,16 @@ process.env.PATH = [CALIBRE, process.env.PATH].join(delimiter);
 
 const { buildTestApp } = await import("./harness.js");
 const { convertedFileOf, holdConnection, waitFor } = await import("./connection.js");
-const { DB_PATH, LIBRARY_FILES_DIR } = await import("../src/config.js");
+const { LIBRARY_FILES_DIR } = await import("../src/config.js");
 const { knex } = await import("../src/db/knex.js");
 const { getBook, getConvertedBook } = await import("../src/db/library-store.js");
-const { cancelAllConverts, inProgressPath, isConverting, startConvert, sweepInterruptedOutputs } =
+const { cancelAllConverts, deleteConversion, inProgressPath, isConverting, startConvert, sweepInterruptedOutputs } =
   await import("../src/features/library/convert.service.js");
 const { cancelOrDeleteConversion, deleteBookWithArtifacts } = await import("../src/features/library/service.js");
 const { present } = await import("../src/lib/present.js");
 
-type Moment = "before the insert" | "after the insert" | "while the copy is deleted";
+type Moment =
+  "before the copy is added" | "once the copy is added" | "before the copy is deleted" | "once the copy is deleted";
 
 async function killed(moment: Moment) {
   const child = spawn(
@@ -65,7 +65,8 @@ describe("a conversion, step by step", () => {
   let cookie: string;
   let beforeInsert: { id: string; convertedBookId: string };
   let afterInsert: { id: string; convertedBookId: string };
-  let whileDeleting: { id: string; convertedBookId: string };
+  let beforeDelete: { id: string; convertedBookId: string };
+  let afterDelete: { id: string; convertedBookId: string };
 
   const send = (method: "GET" | "POST" | "DELETE", url: string) => t.app.inject({ method, url, headers: { cookie } });
   const shown = async (id: string) =>
@@ -76,8 +77,9 @@ describe("a conversion, step by step", () => {
   };
   const row = async (id: string) => present(await getBook(id), "the book");
   const filesNoBookHas = async () => {
-    const ids = new Set<string>(await knex("books").pluck("id"));
-    return readdirSync(LIBRARY_FILES_DIR).filter((name) => !ids.has(name.split(".")[0] ?? ""));
+    const books = await knex<{ id: string; format: string }>("books").select("id", "format");
+    const names = new Set(books.map(({ id, format }) => `${id}.${format}`));
+    return readdirSync(LIBRARY_FILES_DIR).filter((name) => !names.has(name));
   };
 
   const upload = async (title: string) => {
@@ -115,9 +117,10 @@ describe("a conversion, step by step", () => {
 
   before(async () => {
     mkdirSync(LIBRARY_FILES_DIR, { recursive: true });
-    beforeInsert = await killed("before the insert");
-    afterInsert = await killed("after the insert");
-    whileDeleting = await killed("while the copy is deleted");
+    beforeInsert = await killed("before the copy is added");
+    afterInsert = await killed("once the copy is added");
+    beforeDelete = await killed("before the copy is deleted");
+    afterDelete = await killed("once the copy is deleted");
     t = await buildTestApp();
     await sweepInterruptedOutputs();
     cookie = await t.signIn("subject-converter");
@@ -219,8 +222,7 @@ describe("a conversion, step by step", () => {
     });
 
     it("no converted file is left behind", async () => {
-      const left = (await filesNoBookHas()).filter((name) => !name.startsWith(beforeInsert.convertedBookId));
-      assert.deepEqual(left, []);
+      assert.deepEqual(await filesNoBookHas(), []);
     });
   });
 
@@ -256,7 +258,7 @@ describe("a conversion, step by step", () => {
       assert.equal(again.json<{ id: string }>().id, afterInsert.convertedBookId, "there is nothing to convert");
     });
 
-    it("says that the conversion went well", { expectFailure: true }, async () => {
+    it("says that the conversion went well", async () => {
       assert.equal((await shown(afterInsert.id)).convertStatus, "ready");
     });
   });
@@ -267,50 +269,83 @@ describe("a conversion, step by step", () => {
       assert.equal((await shown(beforeInsert.id)).convertStatus, "failed");
     });
 
-    it("leaves no file behind", { expectFailure: true }, async () => {
+    it("leaves no file behind", async () => {
       const left = (await filesNoBookHas()).filter((name) => name.startsWith(beforeInsert.convertedBookId));
       assert.deepEqual(left, []);
     });
   });
 
-  describe("a server that is killed while the converted book is deleted", () => {
+  describe("a server that is killed just before the converted book is deleted", () => {
     it("still has the converted book after it starts again", async () => {
-      assert.equal((await shown(whileDeleting.id)).convertedTo, whileDeleting.convertedBookId);
-      assert.equal((await shown(whileDeleting.id)).convertStatus, "ready");
+      assert.equal((await shown(beforeDelete.id)).convertedTo, beforeDelete.convertedBookId);
+      assert.equal((await shown(beforeDelete.id)).convertStatus, "ready");
     });
 
-    it("can open it", { expectFailure: true }, async () => {
-      assert.equal((await send("GET", `/library/${whileDeleting.convertedBookId}/file`)).statusCode, 200);
+    it("can open it", async () => {
+      assert.equal((await send("GET", `/library/${beforeDelete.convertedBookId}/file`)).statusCode, 200);
     });
   });
 
-  describe("a status that was kept for later", () => {
+  describe("a server that is killed once the converted book is deleted", () => {
+    it("can convert the book again after it starts again", async () => {
+      assert.deepEqual(await conversionOf(afterDelete.id), { convertStatus: "none", convertedTo: null });
+    });
+
+    it("leaves no file behind", () => {
+      const left = readdirSync(LIBRARY_FILES_DIR).filter((name) => name.startsWith(afterDelete.convertedBookId));
+      assert.deepEqual(left, []);
+    });
+  });
+
+  describe("a converted book that is deleted twice, with a new conversion in between", () => {
+    it("leaves the new conversion alone", async () => {
+      const id = await converted("Deleted twice");
+      const copy = present(await getConvertedBook(id), "the converted book");
+      await deleteConversion(id, copy);
+      writeFileSync(HOLD, "");
+      const started = await start(id);
+      await deleteConversion(id, copy);
+      assert.equal((await shown(id)).convertStatus, "running");
+      rmSync(HOLD);
+      await waitFor(() => !isConverting(id), "the new conversion");
+      assert.deepEqual(await conversionOf(id), { convertStatus: "ready", convertedTo: started.convertedBookId });
+      assert.deepEqual(await filesNoBookHas(), []);
+    });
+  });
+
+  describe("a converted book that is deleted by its own id", () => {
+    it("leaves the original, which can be converted again", async () => {
+      const id = await converted("Deleted by itself");
+      const { convertedTo } = await shown(id);
+      assert.equal((await send("DELETE", `/library/${convertedTo}`)).statusCode, 204);
+      assert.deepEqual(await conversionOf(id), { convertStatus: "none", convertedTo: null });
+      assert.equal((await send("GET", `/library/${id}/file`)).statusCode, 200);
+      assert.deepEqual(await filesNoBookHas(), []);
+    });
+  });
+
+  describe("a converted book whose status can't be written", () => {
     let id: string;
 
-    it("is written after the converted book was deleted", async (context) => {
-      context.mock.method(console, "error", () => undefined);
-      context.mock.method(console, "warn", () => undefined);
-      id = await upload("Kept for later");
-      const started = await start(id);
-      const connection = await holdConnection();
-      await convertedFileOf(started);
-      await connection.letThrough(3);
-      const other = new Database(DB_PATH);
-      other.exec("BEGIN IMMEDIATE");
+    it("isn't added, and nothing is kept for later", async () => {
+      await knex.raw(
+        "CREATE TRIGGER fail_ready BEFORE UPDATE OF convert_status ON books WHEN NEW.convert_status = 'ready' " +
+          "BEGIN SELECT RAISE(ABORT, 'forced'); END",
+      );
       try {
-        await connection.letGo();
+        id = await upload("Not written");
+        await start(id);
         await waitFor(() => !isConverting(id), "the end of the conversion");
       } finally {
-        other.exec("ROLLBACK");
-        other.close();
+        await knex.raw("DROP TRIGGER fail_ready");
       }
-      assert.equal((await send("DELETE", `/library/${id}/convert`)).statusCode, 204);
-      assert.equal((await shown(id)).convertStatus, "none");
-      assert.equal((await shown(id)).convertedTo, null);
+      assert.deepEqual(await conversionOf(id), { convertStatus: "failed", convertedTo: null });
+      assert.deepEqual(await filesNoBookHas(), []);
+      assert.equal((await send("DELETE", `/library/${id}/convert`)).statusCode, 404, "there is nothing to delete");
       await converted("Converted afterwards");
     });
 
-    it("does not call a book ready that has no converted copy", { expectFailure: true }, async () => {
+    it("does not call a book ready that has no converted copy", async () => {
       const { convertStatus, convertedTo } = await shown(id);
       assert.equal(convertStatus === "ready", convertedTo !== null);
     });

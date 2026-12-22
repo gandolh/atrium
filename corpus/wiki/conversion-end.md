@@ -1,5 +1,5 @@
 ---
-summary: How a conversion ends (2026-12-22) — the last look at Cancel, what Cancel, Delete, a second Convert and a stopping server do while the converted book is being added, how long each can wait, and the checked model (verify-conversions) with the faults still open in brief 80.
+summary: How a conversion ends (2026-12-22) — the last look at Cancel, what Cancel, Delete, a second Convert and a stopping server do while the converted book is being added and how long each can wait, the one transaction and the `.adding` marker, what a killed server finds and repairs at its next start, and the checked model (verify-conversions).
 updated: 2026-12-22
 ---
 
@@ -29,10 +29,44 @@ same turn, with no `await` in between.
   rename that hangs means that the library's disk hangs. Then Cancel gets no answer, the slot stays taken, and a restart
   clears both. A stopping server waits ten seconds (`SHUTDOWN_DELAY_MS`), then ends anyway.
 
+## One change, whole or not at all
+
+A converted book is a file, a row in `books` and a status on its source book. The row and the status are written in one
+transaction (`insertConvertedBook`), and so are the row's deletion and "none" (`deleteConvertedBook`). A file can't be
+part of a transaction, so an empty file beside it, `<id>.<format>.adding`, says that the two may not agree yet:
+
+- **Adding:** marker, rename, transaction, marker away.
+- **Deleting** (`deleteConversion`): marker, transaction, file away, marker away.
+
+| The server is killed | It finds at the next start | You see |
+|---|---|---|
+| Before the rename | `<source>.converting.<format>`, "running" | "Failed", with Try again |
+| Before the transaction that adds | A marked file without a row, "running" | The same |
+| After it | The row, "ready", perhaps the marker | The converted book |
+| Before the transaction that deletes | The row, "ready", the marked file | The converted book |
+| After it | A marked file without a row, "none" | Convert |
+
+A transaction that fails is undone whole: the file goes, and the status says "failed". Only "failed" and
+"none" are ever kept for later (`pendingStatusWrites`), and neither can promise a book that isn't there.
+
+## At the start
+
+1. `settleConvertStatuses` in [bootstrap.ts](../../apps/api/src/db/bootstrap.ts) puts right what a server from before
+   2026-12-22 left. A book with a converted one is "ready" or "poor", anything else becomes "ready". A book without one
+   is never "ready" or "poor", that becomes "none".
+2. `reapInterruptedConversions` turns "running" into "failed".
+3. `sweepInterruptedOutputs` deletes the half-written files. A marker whose book has a row only goes itself, any other
+   takes its file with it. [server.ts](../../apps/api/src/server.ts) waits for this before it listens, so the sweep never
+   meets a new conversion.
+
+- **What a start doesn't repair:** a converted file that an older server left without a row has no marker, so nothing
+  says that it may go. A converted book whose file an older server deleted before the row still says "ready".
+- **Back to an older version:** the database has nothing new in it. An older server ignores a marker and leaves it on
+  the disk, and the next newer one sweeps it.
+
 ## The checked model
 
 The [verify-conversions](../../.claude/skills/verify-conversions/SKILL.md) skill walks a TLA+ model of all this in every
-order (brief 55), and `apps/api/test/convert.replay.test.ts` replays each path it found on the real code. Briefs 61 and
-79 fixed the ones with Cancel, Delete and a second conversion. A server that is killed in the last moment is still open
-([brief 80](../briefs/todo/80-a-converted-book-and-its-status-change-together.md)): its replays are marked as expected
-failures.
+order (brief 55), and `apps/api/test/convert.replay.test.ts` replays each path it found on the real code, with a server
+that is really killed. The code of 2026-12-22 broke five rules. Briefs 61, 79 and 80 fixed them, and the model holds with
+today's code.

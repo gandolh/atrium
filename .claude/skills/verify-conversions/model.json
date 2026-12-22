@@ -10,9 +10,9 @@
     "Converting.today-cancel.cfg": "holds",
     "Converting.answers-at-once.cfg": "CancelledMeansNoBook",
     "Converting.today-one.cfg": "holds",
-    "Converting.today-file.cfg": "NoFileIsLeft",
-    "Converting.today-status.cfg": "StatusIsTrue",
-    "Converting.today-opens.cfg": "AConvertedBookOpens",
+    "Converting.today-file.cfg": "holds",
+    "Converting.today-status.cfg": "holds",
+    "Converting.today-opens.cfg": "holds",
     "Converting.today-no-again.cfg": "holds",
     "Converting.deletes-first.cfg": "StatusIsTrue",
     "Converting.looks-again.cfg": "CancelledMeansNoBook",
@@ -25,12 +25,12 @@
   },
   "confirmed": {
     "code": {
-      "apps/api/src/features/library/convert.service.ts": "c7efff0640acf94f11b2b97fb4d43fe5936386ec",
-      "apps/api/src/features/library/service.ts": "75d0f0427e14576a5820353f24c826940474ce28",
-      "apps/api/src/db/library-store.ts": "abc69210b27c2a2bf1c724c86b8374bfb3584f5b",
-      "apps/api/src/db/bootstrap.ts": "9bbf8b8cdbcc1677662457d60053f31f898d6bd7",
-      "apps/api/src/server.ts": "1628c7f201e04c33007299a0ae9d4fe444900c5f"
+      "apps/api/src/features/library/convert.service.ts": "3d8dd230cb5aebcf851cdce7e1c06da16bd27ff0",
+      "apps/api/src/features/library/service.ts": "39181ff6048537f436eb83a9f100cdcc10008d91",
+      "apps/api/src/db/library-store.ts": "88197a6dd3976c5b7b365791321fab8474138865",
+      "apps/api/src/db/bootstrap.ts": "570462503be1e6802b7b4abbd60eb866dcc64846",
+      "apps/api/src/server.ts": "a9dd6dbf22c388e84f060272c07a9a7d65733b8c"
     },
-    "model": "b7f6381983d74de60db09ddf293910b673152d68e9458d380127aa1897caca3d"
+    "model": "1f40b384540febda135fb17a30b5d76fbcdd849c20ef769617bea9b58b03a9b6"
   }
 }

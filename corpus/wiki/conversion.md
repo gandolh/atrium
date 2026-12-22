@@ -52,7 +52,7 @@ synchronous cap):
 - **A restart reaps the row to `failed`**, with a retry in the button. No
   auto-resume: one bad row would become a boot loop.
 - Output is written under a name derived from the **source** row and renamed into place on success, so boot can name
-  and delete what a job killed mid-flight left.
+  and delete what a job killed mid-flight left. The order of the last steps is in [conversion-end.md](conversion-end.md).
 - **To convert again**, delete the conversion and start a new one.
 
 `--enable-heuristics` is passed on PDF→EPUB and nowhere else: line unwrapping is

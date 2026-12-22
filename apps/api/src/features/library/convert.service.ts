@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { mkdirSync } from "node:fs";
-import { readdir, rename, rm, stat } from "node:fs/promises";
+import { readdir, rename, rm, stat, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import AdmZip from "adm-zip";
 import { convertTargetForFormat, type ConvertStatus, type FileType } from "@ebook-reader/shared";
@@ -8,6 +8,8 @@ import { startEbookConvert, type RunningConvert } from "./calibre.service.js";
 import { CONVERT_JOB_TIMEOUT_MS, LIBRARY_FILES_DIR } from "../../config.js";
 import { filePathFor } from "../../lib/paths.js";
 import {
+  deleteConvertedBook,
+  getBook,
   getConvertedBook,
   getRunningConvert,
   insertConvertedBook,
@@ -38,16 +40,35 @@ const INTERRUPTED = [
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.[a-z0-9]+\.uploading$/i,
 ];
 
+const ADDING_SUFFIX = ".adding";
+const ADDING = /^([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\.[a-z0-9]+\.adding$/i;
+
+function addingMarkerFor(path: string): string {
+  return path + ADDING_SUFFIX;
+}
+
 export async function sweepInterruptedOutputs(): Promise<number> {
-  let removed = 0;
+  let names: string[];
   try {
-    for (const name of await readdir(LIBRARY_FILES_DIR)) {
-      if (!INTERRUPTED.some((pattern) => pattern.test(name))) continue;
-      await discard(join(LIBRARY_FILES_DIR, name));
-      removed += 1;
-    }
+    names = await readdir(LIBRARY_FILES_DIR);
   } catch {
     // A missing directory on a fresh install is not a failure.
+    return 0;
+  }
+
+  let removed = 0;
+  for (const name of names) {
+    const path = join(LIBRARY_FILES_DIR, name);
+    const [, markedBookId] = ADDING.exec(name) ?? [];
+    if (markedBookId !== undefined) {
+      if (await getBook(markedBookId)) await discard(path);
+      else await discardWithMarker(path.slice(0, -ADDING_SUFFIX.length));
+    } else if (INTERRUPTED.some((pattern) => pattern.test(name))) {
+      await discard(path);
+    } else {
+      continue;
+    }
+    removed += 1;
   }
   return removed;
 }
@@ -236,6 +257,18 @@ export async function cancelConvert(sourceBookId: string): Promise<boolean> {
   return true;
 }
 
+export async function deleteConversion(sourceBookId: string, converted: BookRow): Promise<void> {
+  const path = convertedFilePath(converted.id, converted.format);
+  await writeFile(addingMarkerFor(path), "");
+  try {
+    if (await deleteConvertedBook(converted.id, sourceBookId)) pendingStatusWrites.delete(sourceBookId);
+  } catch (cause) {
+    await discard(addingMarkerFor(path));
+    throw cause;
+  }
+  await discardWithMarker(path);
+}
+
 export function isConverting(sourceBookId: string): boolean {
   return jobs.has(sourceBookId);
 }
@@ -298,26 +331,24 @@ async function finishJob(targetFormat: FileType, job: ConvertJob): Promise<void>
 
     const finalPath = convertedFilePath(job.convertedBookId, targetFormat);
     try {
+      await writeFile(addingMarkerFor(finalPath), "");
       await rename(job.targetPath, finalPath);
-    } catch {
-      await fail(source.id, job.targetPath, "The conversion finished but couldn't be saved. Try again.");
-      return;
-    }
-
-    try {
       await insertConvertedBook({
         id: job.convertedBookId,
         sourceBookId: source.id,
         format: targetFormat,
         sizeBytes,
         now: new Date().toISOString(),
+        status,
       });
     } catch {
-      await fail(source.id, finalPath, "The conversion finished but couldn't be saved. Try again.");
+      await discardWithMarker(finalPath);
+      await fail(source.id, job.targetPath, "The conversion finished but couldn't be saved. Try again.");
       return;
     }
 
-    await recordStatusWrite(source.id, { kind: "status", status, error: null });
+    pendingStatusWrites.delete(source.id);
+    await discard(addingMarkerFor(finalPath));
   } catch {
     await recordStatusWrite(source.id, {
       kind: "status",
@@ -336,6 +367,15 @@ async function fail(sourceId: string, targetPath: string, message: string): Prom
 
 async function discard(path: string): Promise<void> {
   await rm(path, { force: true }).catch(() => {});
+}
+
+async function discardWithMarker(path: string): Promise<void> {
+  try {
+    await rm(path, { force: true });
+    await rm(addingMarkerFor(path), { force: true });
+  } catch {
+    // The marker stays, so the next start tries again.
+  }
 }
 
 function failureMessage(stderr: string): string {

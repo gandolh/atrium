@@ -16,7 +16,7 @@ import { coverOwnerId, coverPathFor, filePathFor, versionPdfPathFor, versionZipP
 import { deleteTrack } from "../jukebox/index.js";
 import { listDocumentVersions } from "../../db/latex-store.js";
 import { getProfileProgress, listProfileProgress } from "../../db/profiles-store.js";
-import { UPLOADING_SUFFIX, cancelConvert, isConverting } from "./convert.service.js";
+import { UPLOADING_SUFFIX, cancelConvert, deleteConversion, isConverting } from "./convert.service.js";
 import { extractMeta, toVideoThumbnail } from "./extract.service.js";
 import { toLibraryBook } from "./mapper.js";
 import {
@@ -25,7 +25,6 @@ import {
   getConvertedBook,
   insertBook,
   listBooks,
-  resetConvert,
   setBookMetadata,
 } from "../../db/library-store.js";
 import type { BookRow, NewBookRow } from "../../db/library-types.js";
@@ -194,9 +193,7 @@ export async function cancelOrDeleteConversion(id: string): Promise<CancelConver
   const converted = await getConvertedBook(id);
   if (!converted) return converting ? { ok: true, what: "cancelled" } : { ok: false, reason: "NOTHING_TO_DO" };
 
-  await rm(filePathFor(converted.id, converted.format), { force: true });
-  await deleteBook(converted.id);
-  await resetConvert(id);
+  await deleteConversion(id, converted);
   return { ok: true, what: converting ? "cancelled" : "deleted" };
 }
 
@@ -205,26 +202,22 @@ export async function deleteBookWithArtifacts(row: BookRow, log: FastifyBaseLogg
 
   const versions = await listDocumentVersions(id);
 
-  if (row.converted_from === null && isConverting(id)) {
-    await cancelConvert(id);
-  }
-
-  const linkedConverted = row.converted_from === null ? await getConvertedBook(id) : undefined;
-
-  if (row.kind === "audio") {
-    await deleteTrack(id, (trx) => deleteBook(id, trx));
+  if (row.converted_from !== null) {
+    await deleteConversion(row.converted_from, row);
   } else {
-    await deleteBook(id);
-  }
-  await rm(filePathFor(row.id, row.format), { force: true });
-  if (row.converted_from === null) {
-    await rm(coverPathFor(row.id), { force: true });
-  }
+    if (isConverting(id)) await cancelConvert(id);
+    const linkedConverted = await getConvertedBook(id);
 
-  if (linkedConverted) {
-    await rm(filePathFor(linkedConverted.id, linkedConverted.format), { force: true });
-  } else if (row.converted_from !== null && !isConverting(row.converted_from)) {
-    await resetConvert(row.converted_from);
+    if (row.kind === "audio") {
+      await deleteTrack(id, (trx) => deleteBook(id, trx));
+    } else {
+      await deleteBook(id);
+    }
+    await rm(filePathFor(row.id, row.format), { force: true });
+    await rm(coverPathFor(row.id), { force: true });
+    if (linkedConverted) {
+      await rm(filePathFor(linkedConverted.id, linkedConverted.format), { force: true });
+    }
   }
 
   for (const version of versions) {

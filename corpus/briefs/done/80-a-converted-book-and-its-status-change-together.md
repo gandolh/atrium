@@ -73,3 +73,32 @@ All settled. None is open. The model holds with them (`Converting.fixed.cfg`).
   "failed" with no converted book, and no file is left over.
 - `node vendor/house-style/bin/check-models.mjs run verify-conversions` is clean. `npm run check` exits 0. Deploy step:
   the API only, the owner's.
+
+## Outcome (2026-12-22)
+
+Built in the commit whose subject ends in "(brief 80)", as decided. How it works now is in
+[the page on the end of a conversion](../../wiki/conversion-end.md).
+
+- **Tests:** the four rules pass without `expectFailure`. The killed server now stops at four moments: before and right
+  after each of the two transactions. "A status that was kept for later" became "a converted book whose status can't be
+  written": a trigger refuses "ready", and then no converted book is added and nothing is kept. `convert-startup.test.ts`
+  is new and has the sweep, each wrong status, and every healthy kind of book, which must stay as it is. On the
+  code before this brief the four rules, the fourth moment, the sweep and five of the six wrong statuses fail. The sixth,
+  "running" without a converted book, was right already. Six parts of the new code were broken one at a time, and a test
+  failed for each.
+- **By hand:** a server that converts and cancels in a loop was killed 100 times at random moments and started again. No
+  status, row or file was wrong afterwards. The same run on the code before this brief went wrong in 60 kills with every
+  kind of fault above. The real server swept 401 marked files before it took its first connection.
+- **Two things beside the decisions:**
+  - "None" with a converted book becomes "ready" at the start too. The page can't get out of that state either: Convert
+    finds the converted book and does nothing.
+  - "None" is only written when the row was really there. A second Cancel that comes late would otherwise reset the
+    status of a new conversion. The model has it too.
+- **Model:** `Together`, `Marks` and `RowFirst` have their fixed values in every `today` config, and all of them hold.
+  Taking the marker away is a step of its own now, and `NoFileIsLeft` also asks that no marker is left.
+- **A database from an older server** is put right at the first start, except for two things. A converted file without a
+  row stays on the disk, because nothing marks it. A converted book whose file was deleted before its row still says
+  "ready" and doesn't open.
+- **Back to an older server:** the database has nothing new in it. An older server leaves a marker, and the file it
+  marks, on the disk, and the next newer one sweeps them. Checked with the code of `99859c8`, both ways.
+- **Deploy:** the API only, the owner's.

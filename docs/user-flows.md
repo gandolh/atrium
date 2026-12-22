@@ -88,10 +88,10 @@ are one book in the library.
 
 A Cancel in the few milliseconds in which a conversion ends waits for that end, then takes the converted book away.
 
-Left out: closing the page, because the conversion goes on without it, the time limit of a day, and a server that stops
-in the moment the converted book is added
-([brief 80](../corpus/briefs/todo/80-a-converted-book-and-its-status-change-together.md)). Read from `fb2d4d2`, with
-brief 79 since then.
+A server that stops in that moment has the whole converted book after its next start, or none of it.
+
+Left out: closing the page, because the conversion goes on without it, and the time limit of a day. Read from `fb2d4d2`,
+with briefs 79 and 80 since then.
 
 ## Write in a notebook
 

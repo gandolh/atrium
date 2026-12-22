@@ -46,6 +46,19 @@ export async function ensureDefaultProfile(subject: string, db: Knex = knex): Pr
   }
 }
 
+async function settleConvertStatuses(): Promise<void> {
+  const convertedBook = () =>
+    knex("books as converted").select(knex.raw("1")).whereRaw("converted.converted_from = books.id");
+  await knex("books")
+    .whereNotIn("convert_status", ["ready", "poor"])
+    .whereExists(convertedBook())
+    .update({ convert_status: "ready", convert_error: null });
+  await knex("books")
+    .whereIn("convert_status", ["ready", "poor"])
+    .whereNotExists(convertedBook())
+    .update({ convert_status: "none", convert_error: null, convert_started_at: null });
+}
+
 export async function reapInterruptedConversions(): Promise<number> {
   return knex("books")
     .where({ convert_status: "running" })
@@ -80,6 +93,7 @@ export async function initDatabase(): Promise<BootDatabase> {
     const user = await accounts.findUserById(subject);
     if (user) migratedAccounts.push({ subject, username: user.username });
   }
+  await settleConvertStatuses();
   await reapInterruptedConversions();
   await reapInterruptedLatexCompiles();
   return { accounts, migratedAccounts };

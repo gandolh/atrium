@@ -81,11 +81,21 @@ function checkTrustedProxies(): void {
   );
 }
 
+async function sweepOutputs(): Promise<void> {
+  try {
+    const removed = await sweepInterruptedOutputs();
+    if (removed > 0) app.log.info({ removed }, "removed interrupted conversion output");
+  } catch (err) {
+    app.log.error({ err }, "conversion output sweep failed");
+  }
+}
+
 async function start(): Promise<void> {
   try {
     await checkCalibre();
     checkTrustedProxies();
     logMigratedAccounts(app.log, migratedAccounts, { signInWithWard: wardClient !== undefined });
+    await sweepOutputs();
     await app.listen({ port: PORT, host: HOST });
     app.log.info(
       {
@@ -110,14 +120,7 @@ async function start(): Promise<void> {
       app.log.error({ err }, "orphan thumbnail sweep failed");
     });
     startCatalogRefresh(app.log);
-    const outputSweep = sweepInterruptedOutputs()
-      .then((removed) => {
-        if (removed > 0) app.log.info({ removed }, "removed interrupted conversion output");
-      })
-      .catch((err) => {
-        app.log.error({ err }, "conversion output sweep failed");
-      });
-    void Promise.all([thumbnailSweep, outputSweep]).then(() => startInboxScan(app.log));
+    void thumbnailSweep.then(() => startInboxScan(app.log));
   } catch (err) {
     app.log.error(err);
     process.exit(1);

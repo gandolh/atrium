@@ -26,10 +26,10 @@ CONSTANTS
                 \*   "last"   after the job can no longer add one (the code today)
   LooksTwice,   \* TRUE: startConvert looks into the jobs map again after it claimed the slot (the code today). FALSE: once
   Together,     \* TRUE: a converted book's row and its "ready" are written in one transaction, and so are its
-                \* deletion and "none". FALSE: one after the other (the code today)
-  Marks,        \* TRUE: an empty file marks a converted book's file until its row is in. FALSE: none (the code today)
-  RowFirst      \* TRUE: Cancel marks the converted book's file, deletes the row, then the file (needs Together).
-                \* FALSE: the file first (the code today)
+                \* deletion and "none" (the code today). FALSE: one after the other
+  Marks,        \* TRUE: an empty file marks a converted book's file until its row is in (the code today). FALSE: none
+  RowFirst      \* TRUE: Cancel marks the converted book's file, deletes the row, then the file (needs Together; the
+                \* code today). FALSE: the file first
 
 ASSUME RowFirst => Together
 
@@ -240,7 +240,7 @@ JobIsOver(r) ==
   /\ line' = Append(line, <<"req", r>>)
   /\ UNCHANGED <<job, counts, active, parked, rows, disk, told>>
 
-(* Only with RowFirst: the marker, for a stop between the row and the file. *)
+(* deleteConversion, only with RowFirst: the marker, for a stop between the row and the file. *)
 MarkCopy(r) ==
   /\ req[r].at = "mark copy"
   /\ mark' = [mark EXCEPT ![req[r].copy] = TRUE]
@@ -248,7 +248,8 @@ MarkCopy(r) ==
   /\ line' = Append(line, <<"req", r>>)
   /\ UNCHANGED <<job, counts, active, parked, rows, temp, file, told>>
 
-(* rm(filePathFor(converted.id, converted.format)). *)
+(* discardWithMarker, with RowFirst: the file, then its marker. A stop between the two leaves a marker without a *)
+(* file, which Restart takes away. Without RowFirst the file goes before the row.                               *)
 RmCopy(r) ==
   LET q == req[r]
       last == RowFirst /\ q.kind = "cancel"
@@ -261,14 +262,16 @@ RmCopy(r) ==
   /\ line' = Joins(<<"req", r>>, at)
   /\ UNCHANGED <<job, counts, active, parked, rows, temp>>
 
-(* cancelOrDeleteConversion: deleteBook(converted.id), then resetConvert. *)
+(* library-store.ts, deleteConvertedBook: the row and "none" in one transaction, with Together. A second Cancel *)
+(* finds no row and leaves the status alone, which may be a new conversion's by now.                           *)
 DeleteCopy(r) ==
   LET q == req[r]
+      there == copy[q.book] = q.copy
       at == IF RowFirst THEN "rm copy" ELSE IF Together THEN "done" ELSE "reset after delete" IN
   /\ Turn(<<"req", r>>, "delete copy")
-  /\ copy' = [copy EXCEPT ![q.book] = IF @ = q.copy THEN 0 ELSE @]
-  /\ status' = IF Together /\ book[q.book] THEN [status EXCEPT ![q.book] = "none"] ELSE status
-  /\ parked' = IF Together THEN [parked EXCEPT ![q.book] = "nothing"] ELSE parked
+  /\ copy' = IF there THEN [copy EXCEPT ![q.book] = 0] ELSE copy
+  /\ status' = IF Together /\ there THEN [status EXCEPT ![q.book] = "none"] ELSE status
+  /\ parked' = IF Together /\ there THEN [parked EXCEPT ![q.book] = "nothing"] ELSE parked
   /\ told' = IF at = "done" /\ q.job # 0 THEN told \cup {q.job} ELSE told
   /\ req' = [req EXCEPT ![r].at = at]
   /\ line' = Next1(<<"req", r>>, at)
@@ -318,7 +321,7 @@ CalibreEnds(j, good) ==
   /\ UNCHANGED <<req, line, counts, active, parked, rows, file, mark, told>>
 
 (* finishJob: stat and gradeEpub, then finishUnlessCancelled. It is the last look, and marks the job as finishing *)
-(* in the same turn.                                                                                             *)
+(* in the same turn. The marker of the converted file is written next.                                           *)
 GradeEpub(j) ==
   /\ job[j].at = "grade"
   /\ job' = [job EXCEPT ![j].at = IF job[j].cancelled THEN "discard" ELSE "rename", ![j].finishing = ~job[j].cancelled]
@@ -335,19 +338,30 @@ RenameOutput(j) ==
   /\ line' = Joins(<<"job", j>>, at)
   /\ UNCHANGED <<req, counts, active, parked, rows, mark, told>>
 
-(* insertConvertedBook: a SELECT of the source, then the INSERT. Without the source either of them throws. *)
+(* insertConvertedBook: the source is read, the row added and the status written, in one transaction with Together. *)
+(* Without the source it throws.                                                                                   *)
 InsertConvertedBook(j) ==
   LET b == job[j].book
-      at == IF ~book[b] THEN "discard file, then fail" ELSE IF Together THEN "done" ELSE "write status" IN
+      at == IF ~book[b] THEN "discard file, then fail"
+            ELSE IF ~Together THEN "write status"
+            ELSE IF Marks THEN "remove marker" ELSE "done"
+      whole == at \in {"remove marker", "done"} IN
   /\ Turn(<<"job", j>>, "insert")
   /\ job' = [job EXCEPT ![j].at = at, ![j].write = "ready"]
   /\ line' = Next1(<<"job", j>>, at)
   /\ copy' = IF book[b] THEN [copy EXCEPT ![b] = j] ELSE copy
-  /\ status' = IF at = "done" THEN [status EXCEPT ![b] = "ready"] ELSE status
-  /\ parked' = IF at = "done" THEN [parked EXCEPT ![b] = "nothing"] ELSE parked
+  /\ status' = IF whole THEN [status EXCEPT ![b] = "ready"] ELSE status
+  /\ parked' = IF whole THEN [parked EXCEPT ![b] = "nothing"] ELSE parked
   /\ active' = IF at = "done" THEN [active EXCEPT ![b] = 0] ELSE active
-  /\ mark' = IF at = "done" THEN [mark EXCEPT ![j] = FALSE] ELSE mark
-  /\ UNCHANGED <<req, counts, book, temp, file, told>>
+  /\ UNCHANGED <<req, counts, book, disk, told>>
+
+(* finishJob: the marker goes, then the finally takes the job off the map. *)
+RemoveMarker(j) ==
+  /\ job[j].at = "remove marker"
+  /\ mark' = [mark EXCEPT ![j] = FALSE]
+  /\ job' = [job EXCEPT ![j].at = "done"]
+  /\ active' = [active EXCEPT ![job[j].book] = 0]
+  /\ UNCHANGED <<req, line, counts, parked, rows, temp, file, told>>
 
 (* abandonIfCancelled: discard(job.targetPath), then the finally takes the job off the map. *)
 Abandon(j) ==
@@ -359,7 +373,7 @@ Abandon(j) ==
   /\ active' = [active EXCEPT ![job[j].book] = 0]
   /\ UNCHANGED <<req, line, counts, parked, rows, told>>
 
-(* fail(): discard, then the status "failed". *)
+(* fail(): discard, then the status "failed". A marked file goes before its marker. *)
 Fail(j) ==
   /\ job[j].at \in {"discard, then fail", "discard file, then fail"}
   /\ temp' = [temp EXCEPT ![job[j].book] = FALSE]
@@ -369,7 +383,7 @@ Fail(j) ==
   /\ line' = Append(line, <<"job", j>>)
   /\ UNCHANGED <<req, counts, active, parked, rows, told>>
 
-(* recordStatusWrite at the end of finishJob, then the finally takes the job off the map. *)
+(* recordStatusWrite in fail(), then the finally takes the job off the map. Without Together also for "ready". *)
 RecordStatusWrite(j) ==
   LET b == job[j].book IN
   /\ Turn(<<"job", j>>, "write status")
@@ -386,9 +400,10 @@ RecordStatusWrite(j) ==
   /\ line' = Tail(line)
   /\ UNCHANGED <<req, asked, begun, stops, book, copy, temp, file, told>>
 
-(* The server is killed and starts again: reapInterruptedConversions, then sweepInterruptedOutputs. A kill *)
-(* between a deleted book's row and its files leaves them all, the source's too. That is not about         *)
-(* converting, so here the files still go.                                                                 *)
+(* The server is killed and starts again: reapInterruptedConversions, then sweepInterruptedOutputs, then it   *)
+(* listens. settleConvertStatuses is left out: it repairs what older code left, and the rules hold without it. *)
+(* A kill between a deleted book's row and its files leaves them all, the source's too. That is not about      *)
+(* converting, so here the files still go.                                                                     *)
 Restart ==
   /\ stops < MaxStops
   /\ stops' = stops + 1
@@ -426,6 +441,7 @@ Next ==
   \/ \E j \in Jobs : GradeEpub(j)
   \/ \E j \in Jobs : RenameOutput(j)
   \/ \E j \in Jobs : InsertConvertedBook(j)
+  \/ \E j \in Jobs : RemoveMarker(j)
   \/ \E j \in Jobs : Abandon(j)
   \/ \E j \in Jobs : Fail(j)
   \/ \E j \in Jobs : RecordStatusWrite(j)
@@ -443,8 +459,9 @@ CancelledMeansNoBook == \A j \in told : copy[job[j].book] # j
 (* One conversion runs at a time. *)
 OneAtATime == Cardinality({j \in Jobs : job[j].at \notin {"not started", "done"}}) <= 1
 
-(* Once nothing runs, no file is left that no book has. *)
-NoFileIsLeft == Quiet => (\A b \in Books : ~temp[b]) /\ (\A j \in Jobs : file[j] => copy[job[j].book] = j)
+(* Once nothing runs, no file is left that no book has, and no marker. *)
+NoFileIsLeft ==
+  Quiet => (\A b \in Books : ~temp[b]) /\ (\A j \in Jobs : ~mark[j] /\ (file[j] => copy[job[j].book] = j))
 
 (* Once nothing runs and no write is kept for later, the status says what happened: "ready" with a *)
 (* converted book to open, and "running" never.                                                    *)

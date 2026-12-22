@@ -94,30 +94,40 @@ export async function insertConvertedBook(args: {
   format: FileType;
   sizeBytes: number;
   now: string;
-}): Promise<BookRow> {
-  const source = await getBook(args.sourceBookId);
-  if (!source) throw new Error(`Cannot convert unknown book ${args.sourceBookId}`);
+  status: ConvertStatus;
+}): Promise<void> {
+  await knex.transaction(async (trx) => {
+    const source = await selectBooks(trx).where("b.id", args.sourceBookId).first();
+    if (!source) throw new Error(`Cannot convert unknown book ${args.sourceBookId}`);
 
-  await knex("books").insert({
-    id: args.id,
-    title: source.title,
-    author: source.author,
-    format: args.format,
-    size_bytes: args.sizeBytes,
-    progress: 0,
-    created_at: args.now,
-    last_opened_at: null,
-    series: source.series,
-    series_index: source.series_index,
-    subjects: source.subjects ?? "[]",
-    source: source.source,
-    source_id: source.source_id,
-    kind: kindForFormat(args.format),
-    duration_seconds: null,
-    converted_from: args.sourceBookId,
+    await trx("books").insert({
+      id: args.id,
+      title: source.title,
+      author: source.author,
+      format: args.format,
+      size_bytes: args.sizeBytes,
+      progress: 0,
+      created_at: args.now,
+      last_opened_at: null,
+      series: source.series,
+      series_index: source.series_index,
+      subjects: source.subjects ?? "[]",
+      source: source.source,
+      source_id: source.source_id,
+      kind: kindForFormat(args.format),
+      duration_seconds: null,
+      converted_from: args.sourceBookId,
+    });
+    await setConvertStatus(args.sourceBookId, args.status, null, trx);
   });
+}
 
-  return (await getBook(args.id)) as BookRow;
+export async function deleteConvertedBook(id: string, sourceBookId: string): Promise<boolean> {
+  return await knex.transaction(async (trx) => {
+    const deleted = await trx("books").where({ id }).delete();
+    if (deleted > 0) await resetConvert(sourceBookId, trx);
+    return deleted > 0;
+  });
 }
 
 export async function claimConvertSlot(id: string, now: string): Promise<boolean> {
@@ -128,12 +138,17 @@ export async function claimConvertSlot(id: string, now: string): Promise<boolean
   return changed > 0;
 }
 
-export async function setConvertStatus(id: string, status: ConvertStatus, error: string | null = null): Promise<void> {
-  await knex("books").where({ id }).update({ convert_status: status, convert_error: error });
+export async function setConvertStatus(
+  id: string,
+  status: ConvertStatus,
+  error: string | null = null,
+  db: Knex = knex,
+): Promise<void> {
+  await db("books").where({ id }).update({ convert_status: status, convert_error: error });
 }
 
-export async function resetConvert(id: string): Promise<void> {
-  await knex("books").where({ id }).update({ convert_status: "none", convert_error: null, convert_started_at: null });
+export async function resetConvert(id: string, db: Knex = knex): Promise<void> {
+  await db("books").where({ id }).update({ convert_status: "none", convert_error: null, convert_started_at: null });
 }
 
 export async function getRunningConvert(): Promise<BookRow | undefined> {

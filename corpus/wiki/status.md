@@ -37,8 +37,9 @@ in `briefs/todo/`, and briefs 53 and 54 wait in `briefs/blocked/`.
   [note-kit-writing-assist.md](note-kit-writing-assist.md));
   it needs `node cli.ts atrium deploy` and the owner's phone test.
 - **Checked models** (2026-12-22, brief 55). Saving a note and converting a book each have a TLA+ model that TLC walks in
-  every order: the `verify-notes` and `verify-conversions` skills. The one of notes holds with today's code. The other
-  one still finds what a killed server leaves behind (brief 80); its other faults are fixed ([conversion-end.md](conversion-end.md)). `npm run check` fails when a file a model covers changes without it. The five main
+  every order: the `verify-notes` and `verify-conversions` skills. Both hold with today's code
+  ([note-saving.md](note-saving.md), [conversion-end.md](conversion-end.md)). `npm run check` fails when a file a model
+  covers changes without it. The five main
   flows are drawn in [`docs/user-flows.md`](../../docs/user-flows.md).
 - **LaTeX** (2026-08-27). An editor with projects, drafts and published
   versions, on Atrium's own TypeScript typesetting engine (D38): a declared

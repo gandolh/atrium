@@ -69,8 +69,7 @@ stateDiagram-v2
   s3: The conversion failed
   s4: This looks scanned
   s5: Ready to read as EPUB
-  s6: Ready, although you cancelled
-  s7: Reading the EPUB
+  s6: Reading the EPUB
   [*] --> s0
   s0 --> s1: you press Convert to EPUB
   s0 --> s2: you press Convert to EPUB while another book converts
@@ -78,25 +77,21 @@ stateDiagram-v2
   s1 --> s4: it is done, with little or no text in it
   s1 --> s5: it is done
   s1 --> s0: you press Cancel
-  s1 --> s6: you press Cancel in the moment it ends
   s2 --> s1: you press Convert to EPUB
   s3 --> s1: you press Try again
-  s4 --> s7: you press Switch to EPUB
-  s5 --> s7: you press Switch to EPUB
-  s6 --> s7: you press Switch to EPUB
-  classDef breaks fill:#ffecee,stroke:#e72e3b,stroke-width:2.5px,color:#cd2834
-  class s6 breaks
+  s4 --> s6: you press Switch to EPUB
+  s5 --> s6: you press Switch to EPUB
 ```
 
 This is the chart for a PDF. An EPUB is converted to a PDF with the same steps. The original stays as it is, and the two
 are one book in the library.
 
-The red state takes a Cancel in the few milliseconds in which a conversion ends
-([brief 79](../corpus/briefs/todo/79-a-late-cancel-leaves-no-converted-book.md)).
+A Cancel in the few milliseconds in which a conversion ends waits for that end, then takes the converted book away.
 
 Left out: closing the page, because the conversion goes on without it, the time limit of a day, and a server that stops
 in the moment the converted book is added
-([brief 80](../corpus/briefs/todo/80-a-converted-book-and-its-status-change-together.md)). Read from `fb2d4d2`.
+([brief 80](../corpus/briefs/todo/80-a-converted-book-and-its-status-change-together.md)). Read from `fb2d4d2`, with
+brief 79 since then.
 
 ## Write in a notebook
 

@@ -18,13 +18,13 @@ CONSTANTS
   Kinds,        \* the requests that come in: "convert", "cancel", "delete" (the code today), and "convert again",
                 \* the ?force=1 that deleted the converted book first
   LateCancel,   \* a Cancel after finishJob's last look at job.cancelled:
-                \*   "answers"      it is answered at once (the code today)
+                \*   "answers"      it is answered at once
                 \*   "looks again"  the same, and finishJob looks once more after the rename
-                \*   "waits"        it waits for the end of the job and deletes what came out
+                \*   "waits"        it waits for the end of the job and deletes what came out (the code today)
   ReadsCopy,    \* when deleteBookWithArtifacts reads the converted book:
-                \*   "first"  before it stops the job (the code today)
-                \*   "last"   after the job can no longer add one
-  LooksTwice,   \* TRUE: startConvert looks into the jobs map again after it claimed the slot. FALSE: once (the code today)
+                \*   "first"  before it stops the job
+                \*   "last"   after the job can no longer add one (the code today)
+  LooksTwice,   \* TRUE: startConvert looks into the jobs map again after it claimed the slot (the code today). FALSE: once
   Together,     \* TRUE: a converted book's row and its "ready" are written in one transaction, and so are its
                 \* deletion and "none". FALSE: one after the other (the code today)
   Marks,        \* TRUE: an empty file marks a converted book's file until its row is in. FALSE: none (the code today)
@@ -101,7 +101,8 @@ Request(kind, b) ==
 Kept(among) == {b \in among : parked[b] # "nothing" /\ active[b] = 0}
 StartConvert(q) == IF Kept(Books) # {} THEN [q EXCEPT !.at = "flush", !.todo = Kept(Books)] ELSE [q EXCEPT !.at = "get copy"]
 
-(* service.ts, cancelOrDeleteConversion and deleteBookWithArtifacts, from isConverting on. *)
+(* service.ts, cancelOrDeleteConversion and deleteBookWithArtifacts, from isConverting on, and cancelConvert: *)
+(* a job that is finishing is waited for, any other is stopped.                                               *)
 StopJob(q) ==
   LET j == active[q.book] IN
   IF j = 0 THEN [q EXCEPT !.at = IF q.kind = "delete" /\ ReadsCopy = "first" THEN "delete book" ELSE "get copy"]
@@ -176,7 +177,8 @@ DeleteCopyToReplace(r) ==
   /\ line' = Next1(<<"req", r>>, next.at)
   /\ UNCHANGED <<job, counts, active, parked, book, status, disk, told>>
 
-(* claimConvertSlot: one UPDATE that only works while no row is "running". Calibre starts in the same turn. *)
+(* claimConvertSlot: one UPDATE that only works while no row is "running". The second look and Calibre's start *)
+(* are in the same turn.                                                                                      *)
 ClaimConvertSlot(r) ==
   LET b == req[r].book
       free == book[b] /\ \A other \in Books : status[other] # "running"
@@ -196,7 +198,8 @@ ClaimConvertSlot(r) ==
      ELSE UNCHANGED <<begun, status, job, active>>
   /\ UNCHANGED <<asked, stops, failures, parked, book, copy, disk, told>>
 
-(* Only with LooksTwice: another job is still on the map, so the slot goes back and the answer is "busy". *)
+(* recordStatusWrite in startConvert, only with LooksTwice: another job is still on the map, so the slot goes *)
+(* back and the answer is "busy".                                                                             *)
 GiveBack(r) ==
   LET b == req[r].book IN
   /\ Turn(<<"req", r>>, "give back")
@@ -229,7 +232,7 @@ RecordReset(r) ==
   /\ told' = IF q.kind = "cancel" THEN told \cup {q.job} ELSE told
   /\ UNCHANGED <<job, asked, begun, stops, active, book, copy, disk>>
 
-(* Only with "waits": the job has ended, and what it left is read again. *)
+(* cancelConvert, only with "waits": job.ended has settled, and what the job left is read now. *)
 JobIsOver(r) ==
   /\ req[r].at = "wait"
   /\ job[req[r].job].at = "done"
@@ -314,7 +317,8 @@ CalibreEnds(j, good) ==
   /\ job' = [job EXCEPT ![j].at = IF job[j].cancelled THEN "discard" ELSE IF good THEN "grade" ELSE "discard, then fail"]
   /\ UNCHANGED <<req, line, counts, active, parked, rows, file, mark, told>>
 
-(* finishJob: stat and gradeEpub, each with abandonIfCancelled after it. This is the last look. *)
+(* finishJob: stat and gradeEpub, then finishUnlessCancelled. It is the last look, and marks the job as finishing *)
+(* in the same turn.                                                                                             *)
 GradeEpub(j) ==
   /\ job[j].at = "grade"
   /\ job' = [job EXCEPT ![j].at = IF job[j].cancelled THEN "discard" ELSE "rename", ![j].finishing = ~job[j].cancelled]

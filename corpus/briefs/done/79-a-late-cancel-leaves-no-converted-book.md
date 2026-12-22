@@ -63,3 +63,21 @@ All settled. None is open. The model holds with them (`Converting.fixed.cfg`).
 - A Cancel in the middle of a conversion answers as fast as today.
 - `node vendor/house-style/bin/check-models.mjs run verify-conversions` is clean. `npm run check` exits 0. Deploy step:
   the API only, the owner's.
+
+## Outcome (2026-12-22)
+
+Built in the commit whose subject ends in "(brief 79)", as decided. How it works now is in
+[the page on the end of a conversion](../../wiki/conversion-end.md).
+
+- **Tests:** the three rules pass without `expectFailure`. In "deletes both books" the test now lets go of the
+  connection with the delete's first statement still in the line, because the delete no longer reads the converted book
+  before it stops the job. The new steps show the fault on the old code too. Three tests are new: Cancel in the middle
+  is answered while Calibre's process still holds its output open, Cancel is answered with yes when the converted book
+  can't be added, and a stopping server waits for the book. Each change was undone by hand and its test failed.
+- **Speed:** 60 Cancels in the middle of a conversion took 1.2 ms in the median, on the old code and on the new one.
+  All were answered before the job was over.
+- **Model:** `LateCancel`, `ReadsCopy` and `LooksTwice` have their fixed values in every `today` config.
+  `Converting.today-cancel.cfg` and `Converting.today-one.cfg` hold. `Converting.answers-at-once.cfg` is new and keeps
+  the old Cancel. `Converting.today-file.cfg` still breaks, because of the killed server (brief 80).
+- **When nothing came out**, Cancel says yes and the book says "failed", with the reason. That is what happened.
+- **Deploy:** the API only, the owner's.

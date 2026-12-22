@@ -188,18 +188,16 @@ export async function updateBookMetadataFields(row: BookRow, update: MetadataUpd
 export type CancelConvertResult = { ok: true; what: "cancelled" | "deleted" } | { ok: false; reason: "NOTHING_TO_DO" };
 
 export async function cancelOrDeleteConversion(id: string): Promise<CancelConvertResult> {
-  if (isConverting(id)) {
-    await cancelConvert(id);
-    return { ok: true, what: "cancelled" };
-  }
+  const converting = isConverting(id);
+  if (converting && (await cancelConvert(id))) return { ok: true, what: "cancelled" };
 
   const converted = await getConvertedBook(id);
-  if (!converted) return { ok: false, reason: "NOTHING_TO_DO" };
+  if (!converted) return converting ? { ok: true, what: "cancelled" } : { ok: false, reason: "NOTHING_TO_DO" };
 
   await rm(filePathFor(converted.id, converted.format), { force: true });
   await deleteBook(converted.id);
   await resetConvert(id);
-  return { ok: true, what: "deleted" };
+  return { ok: true, what: converting ? "cancelled" : "deleted" };
 }
 
 export async function deleteBookWithArtifacts(row: BookRow, log: FastifyBaseLogger): Promise<void> {
@@ -207,11 +205,11 @@ export async function deleteBookWithArtifacts(row: BookRow, log: FastifyBaseLogg
 
   const versions = await listDocumentVersions(id);
 
-  const linkedConverted = row.converted_from === null ? await getConvertedBook(id) : undefined;
-
   if (row.converted_from === null && isConverting(id)) {
     await cancelConvert(id);
   }
+
+  const linkedConverted = row.converted_from === null ? await getConvertedBook(id) : undefined;
 
   if (row.kind === "audio") {
     await deleteTrack(id, (trx) => deleteBook(id, trx));

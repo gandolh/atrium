@@ -3393,3 +3393,7 @@ The commit ending in "(brief 78)". The last save of a note won, so one letter in
 ## [2026-12-22] done | Brief 61: converting again no longer deletes first
 
 The commit ending in "(brief 61)". `POST /library/:id/convert?force=1` deleted the converted book before it asked for a new conversion, so a "busy" answer left the book saying "Ready" without a copy. No page used the option, and it is gone from the route, the service and the web client. An old address that has it answers with the converted book. Deleting the conversion and converting again is the way to do it over. API and web deploy, the owner's. See [the brief](briefs/done/61-converting-again-no-longer-deletes-first.md).
+
+## [2026-12-22] done | Brief 79: a late Cancel leaves no converted book
+
+The commit ending in "(brief 79)". Cancel in the few milliseconds in which a conversion ends was answered with yes, and the converted book was in the library anyway. Deleting the book in that moment left its converted file on the disk, and converting another book at once ran two conversions. Cancel and Delete now wait for that end and take away what came out, and a second conversion looks at the running ones again once it has the slot. A Cancel in the middle answers as fast as before. How a conversion ends has its own page, [conversion-end.md](wiki/conversion-end.md). API deploy only, the owner's. See [the brief](briefs/done/79-a-late-cancel-leaves-no-converted-book.md).

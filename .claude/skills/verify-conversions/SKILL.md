@@ -18,18 +18,20 @@ the real code.
 
 ## What it found
 
-The code of 2026-12-22 broke all five. Each path was replayed on the real code and has a brief. All of them need two
-things within a few milliseconds of each other.
+The code of 2026-12-22 broke all five. Each path was replayed on the real code and has a brief. All of them needed two
+things within a few milliseconds of each other. The code of today still breaks the last three.
 
-- **`CancelledMeansNoBook`.** Cancel comes after `finishJob` looked at `job.cancelled` for the last time.
-  [Brief 79](../../../corpus/briefs/todo/79-a-late-cancel-leaves-no-converted-book.md). Looking once more after the
+- **`CancelledMeansNoBook`, fixed.** Cancel came after `finishJob` had looked at `job.cancelled` for the last time, and
+  was answered at once (`answers-at-once`). It waits for the end of the job now.
+  [Brief 79](../../../corpus/briefs/done/79-a-late-cancel-leaves-no-converted-book.md). Looking once more after the
   rename has the same fault (`looks-again`).
-- **`OneAtATime`.** Convert a book, delete it and convert another one at once. Same brief (`looks-once`).
-- **`NoFileIsLeft`.** Delete the book in that moment (same brief, `reads-first`), or the server is killed between the
-  rename and the insert. [Brief 80](../../../corpus/briefs/todo/80-a-converted-book-and-its-status-change-together.md)
-  (`no-mark`).
+- **`OneAtATime`, fixed.** Convert a book, delete it and convert another one at once: two conversions ran. Same brief
+  (`looks-once`).
+- **`NoFileIsLeft`.** Deleting the book in that moment left the converted file (`reads-first`), fixed by the same brief.
+  Still there: the server is killed between the rename and the insert.
+  [Brief 80](../../../corpus/briefs/todo/80-a-converted-book-and-its-status-change-together.md) (`no-mark`).
 - **`StatusIsTrue`.** The server is killed between the insert and the status, or a "ready" that was kept for later is
-  written after the converted book was deleted. Brief 80 (`one-by-one`), after brief 79.
+  written after the converted book was deleted. Brief 80 (`one-by-one`).
 - **`AConvertedBookOpens`.** The server is killed while Cancel deletes the converted book: the file goes before the row.
   Brief 80 (`file-first`).
 - **`StatusIsTrue`, by a second way, fixed.** `?force=1` deleted the converted book, then heard "busy"
@@ -79,7 +81,7 @@ A change that touches a covered file and none of the steps needs only step 3, af
   or Delete.
 - Calibre takes seconds, so every statement that waits is through before it ends by itself.
 - The model starts at the route's own look-up of the book. What a request does before that (signing in, the profile)
-  changes only when it arrives.
+  changes only when it arrives. So does the look-up of a document's versions at the start of `deleteBookWithArtifacts`.
 - Left out: a kill between a deleted book's row and its files, which leaves the source's file too and has nothing to do
   with converting; the grade "poor", which is written like "ready"; the time limit, which ends like any other failure;
   and a write of the row that fails, which is answered by deleting the file.

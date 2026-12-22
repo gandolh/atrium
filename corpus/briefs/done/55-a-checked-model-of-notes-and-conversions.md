@@ -162,7 +162,7 @@ Built in 7c0ef53 (house-style 1.11.0) and the commit whose subject ends in "(bri
 - **Notes, suspicion 1, `updateNote` takes whatever comes:** confirmed.
   [Brief 78](../done/78-an-old-tab-does-not-replace-a-newer-note.md).
 - **Conversions, suspicion 1, a late cancel:** confirmed.
-  [Brief 79](../todo/79-a-late-cancel-leaves-no-converted-book.md).
+  [Brief 79](../done/79-a-late-cancel-leaves-no-converted-book.md).
 - **Also found:** going back to another note shows and saves the wrong one
   ([75](../done/75-going-back-to-another-note-shows-that-note.md)), a title typed back isn't saved
   ([76](../done/76-a-title-typed-back-is-saved.md)), the unsaved copy is lost under the recovered banner or a second tab

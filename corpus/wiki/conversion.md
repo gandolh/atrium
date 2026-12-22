@@ -45,18 +45,15 @@ synchronous cap):
   D15's "no queue" survives.
 - **24 hours** (`CONVERT_JOB_TIMEOUT_MS`), a last-resort reaper rather than a UX
   guard.
-- **Cancellable**, because a 24h ceiling leaves no other recourse. Cancellation is checked after every await up to the
-  commit, but not during it: a cancel that lands while the converted row is written still leaves the book (brief 79).
+- **Cancellable**, because a 24h ceiling leaves no other recourse. What a Cancel in the last moment does is in
+  [conversion-end.md](conversion-end.md).
 - **Deleting the book cancels its job.** Nothing else tells the runner the book
   is gone, and a claimed slot for a deleted book wedges conversion app-wide.
 - **A restart reaps the row to `failed`**, with a retry in the button. No
   auto-resume: one bad row would become a boot loop.
 - Output is written under a name derived from the **source** row and renamed into place on success, so boot can name
-  and delete what a job killed mid-flight left. A kill between the rename and the last write is the exception: brief 80.
-- **A checked model covers the job** (2026-12-22): the
-  [verify-conversions](../../.claude/skills/verify-conversions/SKILL.md) skill. It finds those two faults and holds with
-  their fixes in. The replays are in `apps/api/test/convert.replay.test.ts`, marked as expected failures until the
-  briefs are built. `?force=1`, a third fault, is gone: delete the conversion, then convert again.
+  and delete what a job killed mid-flight left.
+- **To convert again**, delete the conversion and start a new one.
 
 `--enable-heuristics` is passed on PDF→EPUB and nowhere else: line unwrapping is
 what turns fixed-page line breaks back into paragraphs, and it is off by

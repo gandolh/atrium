@@ -59,6 +59,8 @@ interface ConvertJob {
   readonly convertedBookId: string;
   readonly targetPath: string;
   cancelled: boolean;
+  finishing: boolean;
+  ended: Promise<void>;
 }
 
 export async function cancelAllConverts(): Promise<number> {
@@ -152,14 +154,8 @@ export async function startConvert(source: BookRow): Promise<StartConvertResult>
     };
   }
 
-  const [firstActive] = jobs.values();
-  if (firstActive) {
-    return {
-      kind: "busy",
-      message: `“${firstActive.source.title}” is still finishing. Only one conversion runs at a time. Try again in a moment.`,
-      runningBook: firstActive.source,
-    };
-  }
+  const active = busyWithAnother();
+  if (active) return active;
 
   const startedAt = new Date().toISOString();
   const convertedBookId = randomUUID();
@@ -183,6 +179,12 @@ export async function startConvert(source: BookRow): Promise<StartConvertResult>
     };
   }
 
+  const activeAfterClaim = busyWithAnother();
+  if (activeAfterClaim) {
+    await recordStatusWrite(source.id, { kind: "reset" });
+    return activeAfterClaim;
+  }
+
   const handle = startEbookConvert(
     filePathFor(source.id, source.format),
     targetPath,
@@ -196,20 +198,36 @@ export async function startConvert(source: BookRow): Promise<StartConvertResult>
     convertedBookId,
     targetPath,
     cancelled: false,
+    finishing: false,
+    ended: Promise.resolve(),
   };
   jobs.set(source.id, job);
 
-  void finishJob(targetFormat, job).catch(() => {
+  job.ended = finishJob(targetFormat, job).catch(() => {
     jobs.delete(source.id);
   });
 
   return { kind: "started", convertedBookId, targetFormat };
 }
 
+function busyWithAnother(): Extract<StartConvertResult, { kind: "busy" }> | undefined {
+  const [active] = jobs.values();
+  if (!active) return undefined;
+  return {
+    kind: "busy",
+    message: `“${active.source.title}” is still finishing. Only one conversion runs at a time. Try again in a moment.`,
+    runningBook: active.source,
+  };
+}
+
 export async function cancelConvert(sourceBookId: string): Promise<boolean> {
   const job = jobs.get(sourceBookId);
   if (!job) {
     await flushPendingStatusWrites();
+    return false;
+  }
+  if (job.finishing) {
+    await job.ended;
     return false;
   }
   job.cancelled = true;
@@ -226,6 +244,11 @@ async function abandonIfCancelled(job: ConvertJob): Promise<boolean> {
   if (!job.cancelled) return false;
   await discard(job.targetPath);
   return true;
+}
+
+function finishUnlessCancelled(job: ConvertJob): boolean {
+  job.finishing = !job.cancelled;
+  return job.finishing;
 }
 
 async function finishJob(targetFormat: FileType, job: ConvertJob): Promise<void> {
@@ -268,7 +291,10 @@ async function finishJob(targetFormat: FileType, job: ConvertJob): Promise<void>
         ? await gradeEpub(filePathFor(source.id, source.format), job.targetPath)
         : "ready";
 
-    if (await abandonIfCancelled(job)) return;
+    if (!finishUnlessCancelled(job)) {
+      await discard(job.targetPath);
+      return;
+    }
 
     const finalPath = convertedFilePath(job.convertedBookId, targetFormat);
     try {

@@ -1,7 +1,7 @@
 import { after, before, describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
-import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
 import { createInterface } from "node:readline/promises";
@@ -17,7 +17,10 @@ const CALIBRE = mkdtempSync(join(tmpdir(), "atrium-fake-calibre-"));
 const HOLD = join(CALIBRE, "hold");
 writeFileSync(
   join(CALIBRE, "ebook-convert"),
-  '#!/bin/sh\nwhile [ -e "$(dirname "$0")/hold" ]; do sleep 0.02; done\nprintf converted > "$2"\n',
+  `#!/bin/sh
+while seconds=$(cat "$(dirname "$0")/hold" 2>/dev/null); do sleep "\${seconds:-0.02}" & : > "$2"; wait; done
+printf converted > "$2"
+`,
   { mode: 0o755 },
 );
 process.env.PATH = [CALIBRE, process.env.PATH].join(delimiter);
@@ -27,7 +30,7 @@ const { convertedFileOf, holdConnection, waitFor } = await import("./connection.
 const { DB_PATH, LIBRARY_FILES_DIR } = await import("../src/config.js");
 const { knex } = await import("../src/db/knex.js");
 const { getBook, getConvertedBook } = await import("../src/db/library-store.js");
-const { isConverting, startConvert, sweepInterruptedOutputs } =
+const { cancelAllConverts, inProgressPath, isConverting, startConvert, sweepInterruptedOutputs } =
   await import("../src/features/library/convert.service.js");
 const { cancelOrDeleteConversion, deleteBookWithArtifacts } = await import("../src/features/library/service.js");
 const { present } = await import("../src/lib/present.js");
@@ -67,6 +70,10 @@ describe("a conversion, step by step", () => {
   const send = (method: "GET" | "POST" | "DELETE", url: string) => t.app.inject({ method, url, headers: { cookie } });
   const shown = async (id: string) =>
     (await send("GET", `/library/${id}`)).json<{ convertStatus: string; convertedTo: string | null }>();
+  const conversionOf = async (id: string) => {
+    const { convertStatus, convertedTo } = await shown(id);
+    return { convertStatus, convertedTo };
+  };
   const row = async (id: string) => present(await getBook(id), "the book");
   const filesNoBookHas = async () => {
     const ids = new Set<string>(await knex("books").pluck("id"));
@@ -135,8 +142,60 @@ describe("a conversion, step by step", () => {
       await waitFor(() => !isConverting(id), "the end of the conversion");
     });
 
-    it("no converted book appears after it", { expectFailure: true }, async () => {
+    it("no converted book appears after it", async () => {
       assert.equal((await shown(id)).convertedTo, null);
+    });
+  });
+
+  describe("Cancel in the middle of a conversion", () => {
+    it("is answered before the conversion has ended", async () => {
+      const id = await upload("Cancelled in the middle");
+      writeFileSync(HOLD, "1");
+      const { targetFormat } = await start(id);
+      await waitFor(() => existsSync(inProgressPath(id, targetFormat)), "the conversion to be at work");
+      assert.deepEqual(await cancelOrDeleteConversion(id), { ok: true, what: "cancelled" });
+      assert.ok(isConverting(id), "the process still holds its output open");
+      rmSync(HOLD);
+      await waitFor(() => !isConverting(id), "the end of the conversion");
+      assert.deepEqual(await conversionOf(id), { convertStatus: "none", convertedTo: null });
+    });
+  });
+
+  describe("Cancel while the converted book can't be added", () => {
+    it("is answered with yes, and nothing is left", async () => {
+      await knex.raw(
+        "CREATE TRIGGER fail_converted_insert BEFORE INSERT ON books WHEN NEW.converted_from IS NOT NULL " +
+          "BEGIN SELECT RAISE(ABORT, 'forced'); END",
+      );
+      try {
+        const id = await upload("Cancelled and not added");
+        const started = await start(id);
+        const connection = await holdConnection();
+        const file = await convertedFileOf(started);
+        await connection.waiting(1);
+        const cancelled = cancelOrDeleteConversion(id);
+        await connection.letGo();
+        assert.deepEqual(await cancelled, { ok: true, what: "cancelled" });
+        assert.equal(await getConvertedBook(id), undefined);
+        assert.equal(existsSync(file), false);
+      } finally {
+        await knex.raw("DROP TRIGGER fail_converted_insert");
+      }
+    });
+  });
+
+  describe("the server stops while the converted book is being added", () => {
+    it("waits until the book is in the library", async () => {
+      const id = await upload("Finished before the end");
+      const started = await start(id);
+      const connection = await holdConnection();
+      await convertedFileOf(started);
+      await connection.waiting(1);
+      const stopped = cancelAllConverts();
+      await connection.letGo();
+      assert.equal(await stopped, 0, "no conversion was cancelled");
+      assert.equal(isConverting(id), false);
+      assert.deepEqual(await conversionOf(id), { convertStatus: "ready", convertedTo: started.convertedBookId });
     });
   });
 
@@ -148,7 +207,7 @@ describe("a conversion, step by step", () => {
       const started = await start(id);
       const connection = await holdConnection();
       const deleted = deleteBookWithArtifacts(book, t.app.log);
-      await connection.letThrough(1);
+      await connection.waiting(1);
       rmSync(HOLD);
       await convertedFileOf(started);
       await connection.waiting(2);
@@ -159,7 +218,7 @@ describe("a conversion, step by step", () => {
       assert.equal(await getBook(started.convertedBookId), undefined);
     });
 
-    it("no converted file is left behind", { expectFailure: true }, async () => {
+    it("no converted file is left behind", async () => {
       const left = (await filesNoBookHas()).filter((name) => !name.startsWith(beforeInsert.convertedBookId));
       assert.deepEqual(left, []);
     });
@@ -185,7 +244,7 @@ describe("a conversion, step by step", () => {
       assert.ok(running > 0);
     });
 
-    it("one conversion runs at a time", { expectFailure: true }, () => {
+    it("one conversion runs at a time", () => {
       assert.equal(running, 1);
     });
   });

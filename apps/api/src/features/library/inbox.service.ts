@@ -76,7 +76,6 @@ async function takeIn(name: string, log: FastifyBaseLogger): Promise<void> {
   try {
     await removeImported(path, found);
   } catch (err) {
-    // A file that can't be removed would be imported again on every pass.
     await deleteBookWithArtifacts(present(await getBook(book.id), "the row just imported"), log);
     throw err;
   }

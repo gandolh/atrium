@@ -117,7 +117,6 @@ async function start(): Promise<void> {
       .catch((err) => {
         app.log.error({ err }, "conversion output sweep failed");
       });
-    // Both sweeps delete files that no row names yet, which an import in flight has.
     void Promise.all([thumbnailSweep, outputSweep]).then(() => startInboxScan(app.log));
   } catch (err) {
     app.log.error(err);

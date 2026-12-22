@@ -3314,3 +3314,29 @@ My-personal-skills read this repo for code whose steps can happen in more than o
 ## [2026-12-22] done | Dependencies: Vite, parse5, semver and Playwright moved past their faults
 
 From a dependency audit. `vite` 6.4.5 to 6.4.6 (GHSA-p4f5-76q4-ffq7, critical, the dev server). `parse5` 7.3.0 to 8.1.1 (GHSA-wp8c-jm64-5g84, docs build and tests), with a root override because `cheerio` and others still ask for 7; it also takes `entities` from 6.0.1 to 9.0.0, and the override goes once they ask for 8. `semver` 6.3.1 to 6.3.2 and 7.8.5 to 7.8.6 (GHSA-rfgr-cjwv-66j6). `@playwright/test` 1.61.1 to 1.66.0, because its Chromium was ten majors behind Chrome. `npm run check` passes (647, 257, 18), and the web and docs builds. Browser tests with two workers: 56 pass, 6 fail, 72 skipped; before the update 58 pass and 4 fail. The failures are in the PDF and EPUB reader specs, which share book titles across workers. With one worker only the swipe spec still fails, and it failed the same way before the update. No deploy of its own: it ships with the next one.
+
+## [2026-12-22] todo | Briefs 56 to 65 filed: an improvements sweep
+
+Agents read this repo on 2026-12-22 for faults, dead code and structure, and each finding was read again in the code
+before it became a brief. Nothing was built.
+
+- [Brief 56](briefs/todo/56-removing-a-book-asks-first.md), Removing a book asks first: one tap in a cover's menu
+  deleted a book and its files for everyone.
+- [Brief 57](briefs/todo/57-an-action-that-failed-says-so.md), An action that failed says so: with the server away,
+  delete, rename and new note did nothing, in silence.
+- [Brief 58](briefs/todo/58-an-open-note-stays-open-when-the-server-blinks.md), An open note stays open when the
+  server blinks: a failed refresh in the background replaced an open note or LaTeX project with an error page.
+- [Brief 59](briefs/todo/59-the-readers-keys-leave-the-buttons-alone.md), The reader's keys leave the buttons alone:
+  Space on a button turned the page, and Escape in the page field jumped anyway.
+- [Brief 60](briefs/todo/60-a-field-does-not-zoom-the-page-on-an-iphone.md), A field does not zoom the page on an
+  iPhone: eight kinds of fields were 14 px, and Safari zooms in below 16.
+- [Brief 61](briefs/todo/61-converting-again-no-longer-deletes-first.md), Converting again no longer deletes first: an
+  option nobody uses could lose the converted copy.
+- [Brief 62](briefs/todo/62-gutenberg-books-take-the-librarys-import-step.md), Gutenberg books take the library's
+  import step: a second copy of the import had lost its protection against a kill.
+- [Brief 63](briefs/todo/63-latex-publishing-leaves-the-routes-file.md), LaTeX publishing leaves the routes file: a
+  pure move out of a file of 718 lines.
+- [Brief 64](briefs/todo/64-a-music-fetch-leaves-nothing-behind-and-takes-long-names.md), A music fetch leaves nothing
+  behind and takes long names: from the todo of the same day.
+- [Brief 65](briefs/todo/65-exports-nobody-uses-go.md), Exports nobody uses go: ten names that appear in no other
+  place.

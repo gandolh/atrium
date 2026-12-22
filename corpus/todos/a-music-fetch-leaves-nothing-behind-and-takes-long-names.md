@@ -1,11 +1,13 @@
 ---
 title: A music fetch cleans up after a hard kill and takes long names
 created: 2026-12-22
-status: open
+status: promoted
 tags: [music-fetch, server]
 ---
 
 # A music fetch cleans up after a hard kill and takes long names
+
+Promoted to [brief 64](../briefs/todo/64-a-music-fetch-leaves-nothing-behind-and-takes-long-names.md) on 2026-12-22.
 
 Two gaps brief 52's builder saw in the song fetch ([music-fetch.md](../wiki/music-fetch.md)), neither seen by a user yet:
 

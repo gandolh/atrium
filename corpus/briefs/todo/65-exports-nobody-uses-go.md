@@ -1,0 +1,52 @@
+# Brief 65: Exports nobody uses go
+
+**Depends on:** none.
+
+**Builder:** Sonnet: deletions with a check after each.
+
+**Before you start:** run `brief-board guide`.
+
+Filed 2026-12-22 by an improvements sweep over the estate's repos. The code was read again before filing. Line numbers
+are from that day.
+
+## Context
+
+Ten exported names appear nowhere but in their own file. They go.
+
+Found on 2026-12-22 by listing every export and searching the repo for its name, tests included:
+
+- `apps/api/src/db/library-store.ts`: `getLinkedBook`
+- `apps/api/src/db/profiles-store.ts`: `getProfilePreferences`
+- `apps/api/src/features/latex/compile.service.ts`: `isCompilingLatexProject`, `removeLatexBuildArtifacts`
+- `apps/api/src/features/library/calibre.service.ts`: `runEbookConvert`
+- `apps/api/src/features/notes/note-pdf.service.ts`: `strokeOutlinePath`
+- `apps/web/src/components/button-styles.ts`: `BUTTON_QUIET`
+- `apps/web/src/lib/offline-store.ts`: `hasOfflineBook`
+- `apps/web/src/lib/profile-colors.ts`: `PROFILE_TINT_VAR`
+- `apps/web/src/library/grouping.ts`: `groupBooks`
+
+## Decisions
+
+All settled. None is open.
+
+- **Delete the code, or only the word `export`** where the same file uses the name.
+- **`removeLatexBuildArtifacts` is looked at first:** if deleting a project leaves its build files on disk, that is a
+  finding for the outcome note.
+
+## Files you OWN
+
+- The files above
+
+## Files you must NOT touch
+
+- `packages/`
+
+## What to do
+
+1. For each name, search the whole repo again, then delete.
+2. Follow what becomes unused because of it, one level down.
+
+## Acceptance
+
+- None of the names is left, except where the file itself uses it.
+- `npm run check` exits 0. Nothing to deploy on its own.

@@ -154,6 +154,11 @@ describe("a fetch", () => {
       message: "yt-dlp failed: Postprocessing: ffprobe and ffmpeg not found",
     });
     assert.deepEqual(jobFolders(), []);
+
+    const offline = await fetchMusic("offline");
+    assert.ok(!offline.ok);
+    assert.match(offline.message, /Temporary failure in name resolution/);
+    assert.doesNotMatch(offline.message, /update/);
   });
 
   it("says so when the search finds nothing", async () => {

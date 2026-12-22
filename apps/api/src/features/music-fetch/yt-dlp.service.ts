@@ -91,8 +91,9 @@ function failureMessage(errors: string, code: number | null): string {
   const said = lines(errors);
   const error = said.filter((line) => line.startsWith("ERROR:")).at(-1) ?? said.at(-1) ?? `exit code ${code}`;
   const reason = error.replace(/^ERROR: /, "").replace(/; please report this issue on.*$/, "");
+  const youTubeAnswered = !error.includes("TransportError(");
   const youTubeChanged = /^ERROR: (\[|query ")/.test(error) || error.includes("HTTP Error 403");
-  return `yt-dlp failed: ${reason}${youTubeChanged ? ". yt-dlp may need an update" : ""}`;
+  return `yt-dlp failed: ${reason}${youTubeAnswered && youTubeChanged ? ". yt-dlp may need an update" : ""}`;
 }
 
 function lines(text: string): string[] {

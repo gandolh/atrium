@@ -39,6 +39,13 @@ switch (song) {
     );
     process.exitCode = 1;
     break;
+  case "offline":
+    record({});
+    process.stderr.write(
+      "ERROR: query \"offline\" page 1: Unable to download API page: [Errno -3] Temporary failure in name resolution (caused by TransportError('[Errno -3] Temporary failure in name resolution'))\n",
+    );
+    process.exitCode = 1;
+    break;
   case "no ffmpeg":
     record({});
     process.stderr.write("ERROR: Postprocessing: ffprobe and ffmpeg not found\n");

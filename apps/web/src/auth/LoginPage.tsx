@@ -1,11 +1,11 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 
-import { useLogin, useSession, useWardSignIn } from "../../vendor/ward/ward-auth-react.js";
+import { useLogin, useSession, useSignInForm, useWardSignIn } from "../../vendor/ward/ward-auth-react.js";
 import { useAuthStore } from "../lib/auth";
 import { listOfflineBooks } from "../lib/offline-store";
 import { useApplyTheme } from "../reader/chrome/use-apply-theme";
-import { authMessage, sessionReasonMessage } from "./messages";
+import { loginMessage, sessionReasonMessage, wardSignInMessage } from "./messages";
 
 const APP_ROOT = import.meta.env.BASE_URL;
 
@@ -15,17 +15,14 @@ export function LoginPage() {
   const { login, pending, error, reset } = useLogin();
   const ward = useWardSignIn();
   const checkStatus = useAuthStore((s) => s.checkStatus);
-  const [username, setUsername] = useState("");
-  const [password, setPassword] = useState("");
-
-  async function submit(e: FormEvent) {
-    e.preventDefault();
-    ward.reset();
-    if (await login(username.trim(), password)) {
-      setPassword("");
-      await checkStatus();
-    }
-  }
+  const { username, password, setUsername, setPassword, missing, usernameRef, passwordRef, submit } = useSignInForm({
+    pending,
+    login: (name, secret) => {
+      ward.reset();
+      return login(name, secret);
+    },
+    onSignedIn: () => void checkStatus(),
+  });
 
   function signInWithWard() {
     reset();
@@ -35,10 +32,10 @@ export function LoginPage() {
   }
 
   const notice =
-    (error && authMessage(error)) ??
-    (ward.error && authMessage(ward.error)) ??
+    (error && loginMessage(error)) ??
+    (ward.error && wardSignInMessage(ward.error)) ??
     (session.status === "signed_out" ? sessionReasonMessage(session.reason) : null) ??
-    (session.status === "error" ? authMessage(session.error) : null);
+    (session.status === "error" ? loginMessage(session.error) : null);
   const wardEnabled = session.status === "signed_out" && session.ward.enabled;
 
   return (
@@ -59,33 +56,53 @@ export function LoginPage() {
           </p>
         )}
 
-        <form onSubmit={(e) => void submit(e)} className="flex flex-col gap-5">
-          <label className="flex flex-col gap-1.5">
-            <span className="font-ui text-sm font-medium text-ink-variant">Username</span>
-            <input
-              type="text"
-              name="username"
-              autoComplete="username"
-              autoCapitalize="none"
-              spellCheck={false}
-              required
-              value={username}
-              onChange={(e) => setUsername(e.target.value)}
-              className="h-11 w-full rounded-card border border-outline bg-paper-raised px-3 font-ui text-base text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
-            />
-          </label>
-          <label className="flex flex-col gap-1.5">
-            <span className="font-ui text-sm font-medium text-ink-variant">Password</span>
-            <input
-              type="password"
-              name="password"
-              autoComplete="current-password"
-              required
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              className="h-11 w-full rounded-card border border-outline bg-paper-raised px-3 font-ui text-base text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
-            />
-          </label>
+        <form onSubmit={submit} className="flex flex-col gap-5" noValidate>
+          <div className="flex flex-col gap-1.5">
+            <label className="flex flex-col gap-1.5">
+              <span className="font-ui text-sm font-medium text-ink-variant">Username</span>
+              <input
+                ref={usernameRef}
+                type="text"
+                name="username"
+                autoComplete="username"
+                autoCapitalize="none"
+                spellCheck={false}
+                required
+                aria-invalid={missing === "username"}
+                aria-describedby={missing === "username" ? "sign-in-username-hint" : undefined}
+                value={username}
+                onChange={(e) => setUsername(e.target.value)}
+                className="h-11 w-full rounded-card border border-outline bg-paper-raised px-3 font-ui text-base text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+              />
+            </label>
+            {missing === "username" && (
+              <p id="sign-in-username-hint" className="font-ui text-sm text-danger">
+                Enter your username.
+              </p>
+            )}
+          </div>
+          <div className="flex flex-col gap-1.5">
+            <label className="flex flex-col gap-1.5">
+              <span className="font-ui text-sm font-medium text-ink-variant">Password</span>
+              <input
+                ref={passwordRef}
+                type="password"
+                name="password"
+                autoComplete="current-password"
+                required
+                aria-invalid={missing === "password"}
+                aria-describedby={missing === "password" ? "sign-in-password-hint" : undefined}
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                className="h-11 w-full rounded-card border border-outline bg-paper-raised px-3 font-ui text-base text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+              />
+            </label>
+            {missing === "password" && (
+              <p id="sign-in-password-hint" className="font-ui text-sm text-danger">
+                Enter your password.
+              </p>
+            )}
+          </div>
           <button
             type="submit"
             disabled={pending}

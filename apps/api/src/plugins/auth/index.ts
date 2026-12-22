@@ -5,7 +5,7 @@ import { getDefaultProfile, getProfile, type ProfileRow } from "../../db/profile
 import { getSelectedProfileId } from "../../db/profile-selection-store.js";
 import { ensureDefaultProfile } from "../../db/bootstrap.js";
 import { API_PREFIX, APP_PREFIX, PUBLIC_ORIGIN } from "../../config.js";
-import { wardAuth, type Accounts, type WardClient } from "../../../vendor/ward/ward-auth.js";
+import { sameOrigin, wardAuth, type Accounts, type WardClient } from "../../../vendor/ward/ward-auth.js";
 
 declare module "fastify" {
   interface FastifyRequest {
@@ -25,6 +25,14 @@ const AUTH_ROUTE_PREFIX = "/auth";
 export function roleForWardRole(wardRole: string): string {
   return wardRole === JUKEBOX_ROLE ? JUKEBOX_ROLE : MEMBER_ROLE;
 }
+
+const SAFE_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
+
+const CROSS_SITE_REFUSAL = {
+  statusCode: 403,
+  error: "Forbidden",
+  message: "Atrium only accepts changes from its own pages.",
+} as const;
 
 const JUKEBOX_LIBRARY_ROUTES = new Set(["/library/:id/file", "/library/:id/cover"]);
 
@@ -58,6 +66,13 @@ async function authGuardPlugin(app: FastifyInstance, options: AuthGuardOptions):
         roleFor: roleForWardRole,
       },
     }),
+  });
+
+  app.addHook("onRequest", async (request: FastifyRequest, reply: FastifyReply) => {
+    const onAuthRoute = request.routeOptions.url?.startsWith(`${AUTH_ROUTE_PREFIX}/`) ?? false;
+    if (SAFE_METHODS.has(request.method) || onAuthRoute || sameOrigin(request, PUBLIC_ORIGIN)) return;
+    request.log.warn({ method: request.method, url: request.url }, "refused a write from another origin");
+    return reply.status(403).send(CROSS_SITE_REFUSAL);
   });
 
   app.decorateRequest("jukeboxOnly", false);

@@ -17,7 +17,7 @@ import { useAuthStore } from "../lib/auth";
 import { useOfflineDownload } from "../lib/use-library";
 import { formatBytes } from "../latex/latex-paths";
 import { useApplyTheme } from "../reader/chrome/use-apply-theme";
-import { authMessage, currentPasswordMessage } from "./messages";
+import { accountMessage } from "./messages";
 
 export function AccountSettings() {
   useApplyTheme();
@@ -127,7 +127,7 @@ function WardResult() {
       : result === "reauthenticated"
         ? "Ward confirmed it's you. Set your password below."
         : error
-          ? authMessage(error)
+          ? accountMessage(error)
           : "";
   return (
     <div className="flex items-start justify-between gap-4 rounded-card border border-line-soft/70 bg-paper-low/60 px-4 py-3">
@@ -163,7 +163,7 @@ function ChangePassword() {
       <form onSubmit={(e) => void submit(e)} className="flex flex-col gap-4">
         <PasswordField label="Current password" autoComplete="current-password" value={current} onChange={setCurrent} />
         <PasswordField label="New password" autoComplete="new-password" value={next} onChange={setNext} />
-        {error && <Alert>{currentPasswordMessage(error)}</Alert>}
+        {error && <Alert>{accountMessage(error)}</Alert>}
         {done && !error && <Done>Password changed.</Done>}
         <button type="submit" disabled={pending} className={PRIMARY}>
           {pending ? "Saving…" : "Change password"}
@@ -190,7 +190,7 @@ function FirstPassword() {
     >
       <form onSubmit={(e) => void submit(e)} className="flex flex-col gap-4">
         <PasswordField label="New password" autoComplete="new-password" value={next} onChange={setNext} />
-        {local.error && <Alert>{authMessage(local.error)}</Alert>}
+        {local.error && <Alert>{accountMessage(local.error)}</Alert>}
         {local.done && !local.error && <Done>Password set.</Done>}
         <div className="flex flex-wrap items-center gap-3">
           <button type="submit" disabled={local.pending} className={PRIMARY}>
@@ -250,7 +250,7 @@ function WardLink({ linked, hasPassword }: { linked: boolean; hasPassword: boole
             value={password}
             onChange={setPassword}
           />
-          {action.error && <Alert>{currentPasswordMessage(action.error)}</Alert>}
+          {action.error && <Alert>{accountMessage(action.error)}</Alert>}
           <button type="submit" disabled={pending} className={SECONDARY}>
             {label}
           </button>
@@ -279,7 +279,7 @@ function ChangeUsername({ current }: { current: string }) {
     if (!(await rename.renameUser(next))) field.current?.focus();
   }
 
-  const error = empty ? "Enter a username." : rename.error ? authMessage(rename.error) : null;
+  const error = empty ? "Enter a username." : rename.error ? accountMessage(rename.error) : null;
   return (
     <Section title="Username" description="What you sign in with. Your profiles and library stay as they are.">
       <form onSubmit={(e) => void submit(e)} className="flex flex-col gap-4" noValidate>
@@ -350,7 +350,7 @@ function SignOut({ wardSession }: { wardSession: boolean }) {
           </button>
         )}
       </div>
-      {failure && <Alert>{authMessage(failure)}</Alert>}
+      {failure && <Alert>{accountMessage(failure)}</Alert>}
     </Section>
   );
 }

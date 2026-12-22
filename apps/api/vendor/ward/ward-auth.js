@@ -1,4 +1,4 @@
-// ward-auth 1.1.0 — built from https://github.com/gandolh/ward-auth (shared-library/).
+// ward-auth 1.3.0 — built from https://github.com/gandolh/ward-auth (shared-library/).
 // MIT licensed; see LICENSE beside this file. Do not edit a vendored copy: copy a newer build in.
 import { randomBytes as randomBytes$1, createHash, scrypt as scrypt$1, timingSafeEqual, webcrypto, randomUUID } from 'node:crypto';
 import { promisify } from 'node:util';
@@ -14,14 +14,6 @@ import { isIP } from 'node:net';
  * carried usernames over).
  */
 const MAX_USERNAME_LENGTH = 256;
-/**
- * Ward's username rule, unchanged: runs of visible characters joined by single
- * spaces. `foldUsername` collapses case and Unicode *form*, so `Alice` and
- * `ａlice` cannot become two accounts; what it does not collapse is whitespace
- * and invisible characters, and two accounts that render identically in a
- * user list are a way to grant the wrong person access by clicking the wrong
- * row. So control characters and unusual space-likes are refused outright.
- */
 const USERNAME_PATTERN = /^[^\p{C}\p{Zs}]+(?: [^\p{C}\p{Zs}]+)*$/u;
 /** Thrown for a username that must never reach the database. */
 class UsernamePolicyError extends Error {
@@ -101,64 +93,12 @@ function hashSessionToken(token) {
     return createHash("sha256").update(token, "utf8").digest("hex");
 }
 
-/**
- * Password hashing and verification — `node:crypto` scrypt, no dependency.
- *
- * Ported from Ward's `api/src/auth/password.ts` unchanged in behaviour, so a
- * hash written by either verifies in the other.
- *
- * **scrypt rather than argon2id is a recorded decision** (Ward's
- * `corpus/wiki/decisions-implementation.md`, "node:crypto scrypt for passwords,
- * not argon2id"). The short version: argon2id is the better primitive and
- * resists GPU attack more strongly, but it is a native build. This file ships
- * inside a bundle every app copies in, and a native addon cannot be bundled at
- * all — it would put an install step back into a copy whose whole point is
- * having none, and a failed compile on a Node upgrade would take that app's
- * login with it. Do not swap this out without reopening that decision.
- *
- * Two hard rules for anything that edits this file:
- *
- *  1. **Every comparison goes through `timingSafeEqual`.** A `===` on two hex
- *     strings leaks the length of the matching prefix, one byte at a time, to
- *     anyone who can measure the response.
- *  2. **Never short-circuit before the KDF runs.** `verifyPassword` derives a
- *     key even when the stored value is unparseable, and `spendDummyHash`
- *     exists so the *unknown username* path costs the same as the wrong
- *     password path. Skipping the work when the answer is already known is
- *     exactly how a login endpoint becomes an account-enumeration oracle.
- */
 const scrypt = promisify(scrypt$1);
-/**
- * The scrypt work factors.
- *
- * `N = 2^14` at `r = 8` needs `128 * N * r` = 16 MiB of memory per hash and
- * lands around 40–70 ms on the VPS this runs on. That is the useful shape: slow
- * enough to make offline guessing expensive, fast enough that a login does not
- * hold a connection open long enough to become its own denial of service.
- *
- * `maxmem` is passed explicitly rather than left to default. Node's default is
- * 32 MiB, which `128 * N * r` sits *exactly* at for `N = 2^15` — so raising `N`
- * one notch without touching this line fails at runtime with an opaque OpenSSL
- * error rather than simply being slower. Naming a ceiling with headroom means
- * the next person to turn the dial gets a hash that works.
- *
- * **These parameters are not stored in the hash string.** The stored format is
- * `saltHex:hashHex` and nothing else, as Ward stores it. The consequence is that
- * changing any constant below invalidates every existing hash: a stored value
- * derived at the old cost will simply stop matching, and the only migration
- * available is rehash-on-next-login (verify with the old parameters, then
- * `setPasswordHash` with the new ones). If that day comes, add a version prefix
- * to the format first — the parse below already rejects anything that is not
- * exactly two colon-separated fields, so a versioned value cannot be mistaken
- * for a valid one.
- */
 const SCRYPT_N = 16_384;
 const SCRYPT_R = 8;
 const SCRYPT_P = 1;
 const SCRYPT_MAXMEM = 64 * 1024 * 1024;
-/** Derived key length in bytes. */
 const KEY_BYTES = 64;
-/** Per-password salt length in bytes. 128 bits from the OS CSPRNG. */
 const SALT_BYTES = 16;
 /**
  * The shortest password the library will hash.
@@ -235,16 +175,9 @@ async function hashPassword(password) {
  */
 async function verifyPassword(password, stored) {
     const parsed = parseStored(stored);
-    // A parse failure still gets a salt and an expected digest of the right
-    // length, so the work below is identical either way. `parsed !== undefined`
-    // is re-tested at the end rather than here so that no early `return` can
-    // skip the KDF.
     const salt = parsed?.salt ?? randomBytes$1(SALT_BYTES);
     const expected = parsed?.hash ?? Buffer.alloc(KEY_BYTES);
     const actual = await derive(password, salt);
-    // `timingSafeEqual` throws on a length mismatch rather than returning false,
-    // so the lengths have to agree before it is called. Comparing lengths is not
-    // a leak: the digest length is a constant of this module, not a secret.
     if (actual.length !== expected.length) {
         return false;
     }
@@ -280,12 +213,6 @@ async function spendDummyHash(password) {
     return false;
 }
 async function derive(password, salt) {
-    // The password is passed as a string and encoded UTF-8 by the binding.
-    // Deliberately NOT Unicode-normalised: normalising would change the hash of
-    // every password containing a composed character, and Ward never normalised
-    // either, so hashes stay portable between the two. `foldUsername`
-    // normalises the *username* because two usernames that look identical is a
-    // real problem; two byte-different passwords are not.
     return scrypt(password, salt, KEY_BYTES, {
         N: SCRYPT_N,
         r: SCRYPT_R,
@@ -293,17 +220,6 @@ async function derive(password, salt) {
         maxmem: SCRYPT_MAXMEM,
     });
 }
-/**
- * Split `saltHex:hashHex` into buffers, or `undefined` if it is not that.
- *
- * Strict on purpose: exactly two fields, both non-empty valid hex, and the
- * digest exactly `KEY_BYTES` long. `Buffer.from(s, "hex")` silently truncates
- * at the first non-hex character — `"zz"` parses as an empty buffer and
- * `"ab!cd"` as a single byte — so the round-trip length check below is what
- * actually rejects junk. Without it a stored value of `"z:z"` would produce two
- * empty buffers, and an empty-vs-empty `timingSafeEqual` returns **true**:
- * every password would match.
- */
 function parseStored(stored) {
     const parts = stored.split(":");
     if (parts.length !== 2)
@@ -317,7 +233,6 @@ function parseStored(stored) {
         return undefined;
     return { salt, hash };
 }
-/** `Buffer.from(value, "hex")`, but `undefined` rather than a silent truncation. */
 function fromHex(value) {
     const buffer = Buffer.from(value, "hex");
     return buffer.length * 2 === value.length ? buffer : undefined;
@@ -6945,24 +6860,11 @@ A7CF;A7CE
 1F514;1FBFA
 6138;2B73F`;
 
-/**
- * What a username looks like, as a key: the rule that two names which read the
- * same can't belong to two accounts. Ward keys its own accounts the same way
- * (its `usernameSkeleton`), from the same Unicode table.
- */
-/** Each confusable character and the prototype it reads as, from `./confusables.ts`. */
 const PROTOTYPES = new Map(CONFUSABLES.split("\n").map((line) => {
     const [from = "", to = ""] = line.split(";");
     const codePoints = (hex) => hex.split(" ").map((point) => Number.parseInt(point, 16));
     return [String.fromCodePoint(...codePoints(from)), String.fromCodePoint(...codePoints(to))];
 }));
-/**
- * Characters that render as nothing, or as a blank, and so drop out of a
- * skeleton: Unicode's default-ignorable code points (a combining grapheme
- * joiner, a variation selector, the Hangul fillers), plus U+2800 BRAILLE
- * PATTERN BLANK, which renders as a blank and which Unicode lists as neither
- * ignorable nor confusable.
- */
 const INVISIBLE = /[\p{Default_Ignorable_Code_Point}⠀]/gu;
 /**
  * The key `auth_users.username_skeleton` holds: two names with the same key
@@ -7000,7 +6902,6 @@ const INVISIBLE = /[\p{Default_Ignorable_Code_Point}⠀]/gu;
 function usernameSkeleton(username) {
     return skeleton(foldUsername(skeleton(username)));
 }
-/** UTS #39's skeleton of `text`, with the invisible characters above dropped. */
 function skeleton(text) {
     let mapped = "";
     for (const char of text.normalize("NFD").replace(INVISIBLE, "")) {
@@ -7089,26 +6990,15 @@ function createAccounts(options) {
     }
     async function verifyCredentials(username, password) {
         const user = await store.findUserByFoldedUsername(foldUsername(username));
-        // The unknown-username branch and the no-local-password branch both spend
-        // a hash. Without it this answers in under a millisecond for a name that
-        // does not exist and in ~50 ms for one that does: an account-enumeration
-        // oracle that needs no error message and leaves nothing in a log.
         const ok = user === undefined || user.passwordHash === null
             ? await spendDummyHash(password)
             : await verifyPassword(password, user.passwordHash);
-        // `user === undefined` is repeated rather than inferred from `ok`, so a
-        // future edit that makes the dummy path succeed cannot type-check its way
-        // into a sign-in. A disabled user is refused only here, after the hash
-        // ran: a right and a wrong password cost the same, and both answer as an
-        // unknown name does.
         if (user === undefined || !ok || user.disabledAt !== null)
             return undefined;
         return toAuthUser(user);
     }
     async function checkPassword(userId, password) {
         const user = await store.findUserById(userId);
-        // The same one cost on every path as `verifyCredentials`, and the same
-        // repeated `user === undefined` before a true can come out.
         const ok = user === undefined || user.passwordHash === null
             ? await spendDummyHash(password)
             : await verifyPassword(password, user.passwordHash);
@@ -7167,8 +7057,6 @@ function createAccounts(options) {
             await store.deleteSession(idHash);
             return undefined;
         }
-        // A disabled user's sessions were ended by `disableUser`; one minted in a
-        // race with it is refused and removed here.
         const user = await store.findUserById(session.userId);
         if (user === undefined || user.disabledAt !== null) {
             await store.deleteSession(idHash);
@@ -7180,7 +7068,6 @@ function createAccounts(options) {
         const ceiling = session.createdAt + SESSION_ABSOLUTE_SECONDS * 1000;
         const expiresAt = Math.min(at + SESSION_IDLE_SECONDS * 1000, ceiling);
         if (expiresAt <= session.expiresAt) {
-            // Already at the absolute ceiling: nothing to push out, nothing to write.
             return { user: toAuthUser(user), session, renewed: false };
         }
         await store.renewSession(idHash, at, expiresAt);
@@ -7221,8 +7108,6 @@ function createAccounts(options) {
             const disabledAt = user.disabledAt ?? now();
             if (user.disabledAt === null)
                 await store.setDisabled(userId, disabledAt, now());
-            // Every time, not only the first: a session minted in a race with an
-            // earlier call ends here too.
             await store.deleteUserSessions(userId);
             return toAuthUser({ ...user, disabledAt });
         },
@@ -7327,7 +7212,6 @@ async function seedUsers(accounts, users) {
  */
 const COOKIE_NAME_PATTERN = /^[!#$%&'*+\-.^_`|~0-9A-Za-z]+$/;
 const COOKIE_VALUE_PATTERN = /^[!#-+\--:<-[\]-~]*$/;
-/** A `Path` attribute: absolute, and nothing that would end the attribute early. */
 const COOKIE_PATH_PATTERN = /^\/[^;\s,]*$/;
 /** Whether `name` can be a cookie name. The plugin checks its option at boot. */
 function isValidCookieName(name) {
@@ -7347,8 +7231,6 @@ function serializeCookie(options) {
         throw new TypeError(`serializeCookie: unsafe cookie name ${JSON.stringify(options.name)}`);
     }
     if (!COOKIE_VALUE_PATTERN.test(options.value)) {
-        // The value is deliberately not in the message: it is a session token, and
-        // the message ends up in a log.
         throw new TypeError(`serializeCookie: unsafe cookie value for ${options.name}`);
     }
     if (!isValidCookiePath(options.path)) {
@@ -7444,66 +7326,6 @@ function secureCookiesFor(publicOrigin) {
 }
 
 /**
- * Failed-attempt lockout, keyed on the client address.
- *
- * Ported from Ward's `api/src/auth/lockout.ts`. The rules are Ward's and each
- * one was paid for by a finding there; the only structural change is that the
- * state lives in an **instance** (`createLockout()`) rather than in module
- * scope, so a test needs no reset function and two plugins in one process do
- * not share counters by accident.
- *
- * ## Keyed on the address, never on the username
- *
- * A username-keyed lockout hands any stranger a way to lock a real person out
- * of their own account, for free, by submitting wrong passwords for a name they
- * read off the page. The measure that was supposed to protect the account
- * becomes the attack. An address-keyed counter costs the attacker their own
- * connectivity instead, and the people using these apps are the owner plus a
- * few known people, so a shared address being throttled together is a cost
- * worth paying.
- *
- * ## The decision is on the address; the *forgiveness* is on the account
- *
- * The counter that trips a `429` is keyed on `(surface, address)` and nothing
- * else. But `clearFailures` may only forgive the failures **attributable to
- * the account that just authenticated**, which is why an entry carries a
- * per-account breakdown. Without that split one valid account buys unlimited
- * guessing: interleave four wrong guesses at somebody else with one correct
- * login as yourself and the address never reaches the limit. Ward measured
- * that at ~35 guesses a second before fixing it.
- *
- * ## Attempts still in flight count
- *
- * The budget is recorded failures **plus attempts still running**. A route
- * whose verdict waits on a password hash or a store call takes one of the
- * address's five slots at the gate (`reserveAttempt`) and holds it until the
- * attempt ends, so twenty requests sent at once from one address get five
- * verdicts and fifteen `429`s, not twenty verdicts.
- *
- * ## Per-surface budgets
- *
- * Login, registration, password change and rename hold **independent**
- * budgets. Spending the password-change budget (which needs a session first)
- * must never lock the same address out of login, which is how the person would
- * recover, and a registration flood must not stop existing users signing in.
- *
- * ## No artificial delay
- *
- * There is no `sleep` anywhere here or in the callers. Holding a connection
- * open per failed attempt **is** the denial of service the lockout exists to
- * prevent. Refuse immediately with a `429` and a `Retry-After`.
- *
- * ## In-memory, and it resets on restart
- *
- * A restart forgives every counter, which is fine: the window is 15 minutes
- * and a restart is not something an attacker can cause. Do not grow this into
- * a table without thinking — a write per failed login on an app's only
- * anonymous endpoint is a better amplification target than a bounded map.
- *
- * Its two imports, `node:net`'s `isIP` and `node:crypto`'s `createHash`, have
- * no side effects.
- */
-/**
  * Failures tolerated before the next attempt is refused. Attempts 1–5 get a
  * `401`; the **sixth** request earns the `429`, because the check runs before
  * the attempt rather than after it.
@@ -7538,38 +7360,11 @@ const LOCKOUT_MAX_ENTRIES = 10_000;
 const LOCKOUT_MAX_ACCOUNTS_PER_ADDRESS = 32;
 /** The shortest interval between two "no client address" warnings, in seconds. */
 const LOCKOUT_AMBIGUOUS_ADDRESS_WARN_INTERVAL_SECONDS = 5 * 60;
-/**
- * Each lockout's failure map, read by `lockoutStoredKeyLengthForTests` alone.
- * Weak, so a dropped lockout is collected as before.
- */
 const storedEntries = new WeakMap();
-/** Reserved breakdown key past `LOCKOUT_MAX_ACCOUNTS_PER_ADDRESS`. */
 const OVERFLOW_ACCOUNT_KEY = "+";
-/**
- * The bucket key. NUL cannot appear in a surface or an address, so no address
- * can be crafted to land in another surface's bucket.
- */
 function bucketKey(target) {
     return `${target.surface}\u0000${addressGroup(target.address)}`;
 }
-/**
- * The part of an address its budget belongs to: an IPv4 address whole, an
- * IPv6 address by its /64.
- *
- * One IPv6 host is routinely handed a whole /64 and picks its own address
- * inside it (privacy addresses rotate on their own), so keyed on all 128 bits
- * one machine could give every request a fresh address and never meet the
- * fifth failure. A /64 is the smallest subnet address autoconfiguration
- * works in, so a home or a server that has IPv6 at all holds at least one.
- * Every address in it shares one budget, in whatever spelling it arrives
- * (`2001:db8:1:2::a` and `2001:0db8:1:2:0:0:0:a` are one key).
- *
- * Only the counter is grouped. `lockoutKeyFor` still returns the full address,
- * which is what the trusted-peer check compares and what an app logs. An
- * IPv4-mapped address is the IPv4 address it carries, never the mapped
- * prefix's /64: grouped by that, every IPv4 client would share one budget. A
- * string that is not an address is its own key, unchanged.
- */
 function addressGroup(address) {
     const bytes = addressBytes(address);
     if (bytes === undefined)
@@ -7579,21 +7374,6 @@ function addressGroup(address) {
         return ipv4.join(".");
     return `${formatBytes(bytes.slice(0, 8))}::/64`;
 }
-/**
- * The breakdown key. Named accounts are prefixed so a username — arbitrary
- * user input — can never collide with the reserved `"*"` (no account named)
- * and `"+"` (overflow) buckets.
- *
- * The name is stored as a digest, never as text: the first 128 bits of its
- * SHA-256, 22 base64url characters, so every named key is 24 characters.
- * A submitted username is capped before folding, and NFKC can lengthen it
- * eighteenfold (U+FDFA folds to 18 characters), so stored as text one failed
- * login could pin kilobytes per name. Cut to a fixed length instead, two long
- * names sharing their first characters would become one account, and a success
- * as one would forgive the failures aimed at the other; at 128 bits two names
- * never meet by accident. `recordFailure` and `clearFailures` both come here,
- * so the digest a failure is filed under is the one a success subtracts.
- */
 function accountKey(target) {
     if (target.account === undefined)
         return "*";
@@ -7601,23 +7381,8 @@ function accountKey(target) {
     return `a:${digest.toString("base64url")}`;
 }
 function createLockout(options = {}) {
-    // Wrapped rather than captured, so a test's fake clock is seen.
     const now = options.now ?? (() => Date.now());
-    /**
-     * Insertion-ordered, which makes eviction an O(1) `next()` on the iterator
-     * rather than a scan for the oldest key.
-     */
     const entries = new Map();
-    /**
-     * Attempts let through by `reserveAttempt` that have not ended yet, by the
-     * same key as `entries`.
-     *
-     * Kept apart from `entries` on purpose: a slot is not a failure, so it never
-     * slides a window, never takes a place under `LOCKOUT_MAX_ENTRIES`, and
-     * evicting or expiring a failure entry cannot lose one. A key is here only
-     * while a request holding it is running, so the map is never larger than the
-     * number of requests in flight.
-     */
     const inFlight = new Map();
     function check(target) {
         const at = now();
@@ -7630,13 +7395,8 @@ function createLockout(options = {}) {
         const failures = entry?.failures ?? 0;
         if (failures + (inFlight.get(key) ?? 0) < LOCKOUT_MAX_FAILURES)
             return { allowed: true };
-        // Refused only because of attempts still running: they end in tens of
-        // milliseconds, and if they fail the next request meets the full window
-        // anyway, so a second is the honest wait.
         if (entry === undefined || failures < LOCKOUT_MAX_FAILURES)
             return { allowed: false, retryAfterSeconds: 1 };
-        // `Math.max(1, ...)` because `Retry-After: 0` reads as "retry immediately",
-        // and a sub-second remainder floors to zero.
         const retryAfterSeconds = Math.max(1, Math.ceil((entry.expiresAt - at) / 1000));
         return { allowed: false, retryAfterSeconds };
     }
@@ -7649,8 +7409,6 @@ function createLockout(options = {}) {
         const { surface, address } = target;
         const withAccount = (account) => account === undefined ? { surface, address } : { surface, address, account };
         let open = true;
-        // Gives the slot back, once. The bookkeeping lives here so `fail` and
-        // `succeed` cannot double-count it either.
         const end = () => {
             if (!open)
                 return false;
@@ -7666,8 +7424,6 @@ function createLockout(options = {}) {
             allowed: true,
             attempt: {
                 fail: (account) => {
-                    // Slot out, failure in, in one synchronous step: the budget the next
-                    // check reads never dips in between.
                     if (end())
                         recordFailure(withAccount(account));
                 },
@@ -7689,10 +7445,6 @@ function createLockout(options = {}) {
             attribute(existing, accountKey(target));
             existing.failures += 1;
             existing.expiresAt = at + LOCKOUT_WINDOW_SECONDS * 1000;
-            // Re-inserted, not merely mutated. A `Map` keeps an existing key's
-            // original position and `makeRoom` evicts from the front, so without
-            // this the address failing *longest* would be the first counter a flood
-            // drops. Delete-then-set makes eviction order least recently failed.
             entries.delete(key);
             entries.set(key, existing);
             return;
@@ -7719,12 +7471,9 @@ function createLockout(options = {}) {
         const attributable = entry.byAccount.get(account) ?? 0;
         entry.byAccount.delete(account);
         entry.failures -= attributable;
-        // Zero means the breakdown is empty; drop it rather than leave a live
-        // zero-count entry occupying a slot under the cap.
         if (entry.failures <= 0)
             entries.delete(key);
     }
-    /** Evict until there is space for one more entry: expired first, then oldest. */
     function makeRoom(at) {
         if (entries.size < LOCKOUT_MAX_ENTRIES)
             return;
@@ -7750,17 +7499,11 @@ function attribute(entry, account) {
         return;
     }
     if (entry.byAccount.size >= LOCKOUT_MAX_ACCOUNTS_PER_ADDRESS) {
-        // Past the cap the attribution is lost but the count is not.
         entry.byAccount.set(OVERFLOW_ACCOUNT_KEY, (entry.byAccount.get(OVERFLOW_ACCOUNT_KEY) ?? 0) + 1);
         return;
     }
     entry.byAccount.set(account, 1);
 }
-/**
- * Epoch milliseconds of the last "no client address" and "ignored
- * X-Forwarded-For" warnings. Process-wide, because the misconfigurations they
- * report are too.
- */
 let lastAmbiguousWarnAt = 0;
 let lastIgnoredForwardedWarnAt = 0;
 /**
@@ -7811,20 +7554,9 @@ function lockoutKeyFor(socketAddress, forwardedFor, options = {}) {
             warnIgnoredForwarded(options.warn, peer);
         return peer;
     }
-    // Only an address is a client. The proxy appends the address it saw, so a
-    // last element that is anything else (a name, `unknown`, a port glued on)
-    // did not come from it, and keying on it would let whoever wrote it name the
-    // counter and the address an app logs. Such a request is keyed as if nothing
-    // was forwarded. Never an earlier element instead: those are the client's
-    // own.
     if (forwarded !== undefined && isIP(forwarded) !== 0) {
         return forwarded;
     }
-    // No usable address at all — a trusted caller with no forwarding header or
-    // one whose last element is not an address, a Unix socket, or a peer the
-    // runtime did not report. One shared bucket is the safe fallback: it
-    // throttles rather than letting the attempt through uncounted. Say so, once
-    // per interval.
     const bucket = peer ?? "unknown";
     warnAmbiguousAddress(options.warn, peer, bucket);
     return bucket;
@@ -7873,7 +7605,6 @@ function parseRange(source) {
         }
         prefix = Number(prefixText);
     }
-    // Stored the way peers are compared: an IPv4-mapped entry is an IPv4 range.
     const mapped = mappedIpv4(bytes);
     if (mapped !== undefined) {
         if (prefix < 96)
@@ -7890,16 +7621,11 @@ function parseRange(source) {
     }
     return { source, bytes, prefix };
 }
-/** Always trusted, listed or not: a loopback peer on the VPS is the proxy. */
 const LOOPBACK = parseTrustedProxies(["127.0.0.0/8", "::1"]);
 function isTrustedPeer(peer, trusted) {
     const parsed = addressBytes(peer);
-    // A peer that is not an address at all (a runtime oddity) is trusted by
-    // nobody; it becomes its own bucket, which is the behaviour from before trusted proxies.
     if (parsed === undefined)
         return false;
-    // `normaliseAddress` already unwraps both mapped spellings; this keeps the
-    // check right for a peer that did not come through it.
     const bytes = mappedIpv4(parsed) ?? parsed;
     return LOOPBACK.some((range) => inRange(bytes, range)) || trusted.some((range) => inRange(bytes, range));
 }
@@ -7915,18 +7641,12 @@ function maskBytes(bytes, prefix) {
         return byte & ((0xff << (8 - bits)) & 0xff);
     });
 }
-/**
- * 4 bytes for an IPv4 address, 16 for IPv6, `undefined` for anything else.
- * `isIP` decides what is an address, so leading zeros, short forms like `1.2.3`
- * and stray characters are refused by the same rules Node's sockets use.
- */
 function addressBytes(address) {
     const family = isIP(address);
     if (family === 4)
         return address.split(".").map(Number);
     if (family !== 6 || address.includes("%"))
         return undefined;
-    // A dotted IPv4 tail (`::ffff:10.1.2.3`) becomes two hex groups first.
     let text = address;
     const tail = /(\d+)\.(\d+)\.(\d+)\.(\d+)$/.exec(text);
     if (tail !== null) {
@@ -7943,7 +7663,6 @@ function addressBytes(address) {
         return [value >> 8, value & 0xff];
     });
 }
-/** The IPv4 address inside an IPv4-mapped IPv6 one (`::ffff:a.b.c.d`). */
 function mappedIpv4(bytes) {
     if (bytes.length !== 16)
         return undefined;
@@ -7986,16 +7705,9 @@ function warnIgnoredForwarded(warn, peer) {
         "and five failures anywhere will answer 429 to everybody; add the proxy's network to " +
         "AUTH_TRUSTED_PROXIES.");
 }
-/**
- * The last non-blank `X-Forwarded-For` element, normalised. Not yet known to
- * be an address: `lockoutKeyFor` checks that, so an untrusted peer that sent
- * any header at all is still warned about.
- */
 function lastForwardedElement(forwardedFor) {
     if (forwardedFor === undefined)
         return undefined;
-    // Node collapses repeated headers into an array for most headers; joining and
-    // re-splitting handles both shapes with one code path.
     const flat = Array.isArray(forwardedFor) ? forwardedFor.join(",") : forwardedFor;
     const parts = flat
         .split(",")
@@ -8003,34 +7715,18 @@ function lastForwardedElement(forwardedFor) {
         .filter((part) => part !== undefined);
     return parts.length > 0 ? parts[parts.length - 1] : undefined;
 }
-/**
- * Trim, lowercase, strip brackets and an IPv6 zone, and unwrap an IPv4-mapped
- * address in either spelling.
- *
- * `::ffff:127.0.0.1`, `::ffff:7f00:1` and `127.0.0.1` are the same address and
- * must not be three counters, or one client gets three budgets by choosing how
- * to write its address. The same normalisation is why an IPv4-mapped peer
- * matches an IPv4 trusted range. Anything else keeps its full text: an IPv6
- * address is grouped into its /64 only where the counter is keyed
- * (`addressGroup`), never here.
- */
 function normaliseAddress(address) {
     if (address === undefined || address === null)
         return undefined;
     let value = address.trim().toLowerCase();
     if (value.length === 0)
         return undefined;
-    // `[::1]:1234` and `[::1]` — some proxies bracket IPv6 in X-Forwarded-For.
     const bracketed = /^\[([^\]]+)\](?::\d+)?$/.exec(value);
     if (bracketed?.[1] !== undefined)
         value = bracketed[1];
-    // An IPv6 scope id (`fe80::1%eth0`) is not part of the address identity.
-    // Stripped before the mapped check, so a mapped address with a zone unwraps.
     const percent = value.indexOf("%");
     if (percent !== -1)
         value = value.slice(0, percent);
-    // Read as bytes, so the dotted (`::ffff:203.0.113.9`) and the hex
-    // (`::ffff:cb00:7109`) spellings unwrap alike.
     const bytes = addressBytes(value);
     const mapped = bytes === undefined ? undefined : mappedIpv4(bytes);
     if (mapped !== undefined)
@@ -8137,19 +7833,6 @@ const SQLITE_MIGRATIONS = [
         run: fillUsernameSkeletons,
     },
 ];
-/**
- * Migration 5's step: give every existing user its username key. It changes
- * nothing else on the row, `updated_at` included: the user did not change.
- *
- * Users that share a key when this runs (an `alice` and a Cyrillic `аlice`)
- * all stay as they are, and each such group gets one warning, naming the
- * users' ids, on the boot that runs this. Whether they are
- * one person is the app owner's call; from then on no new user or rename can
- * take that key, so a group never grows. To list the groups later:
- *
- *     SELECT username_skeleton, group_concat(id, ' ')
- *       FROM auth_users GROUP BY username_skeleton HAVING count(*) > 1;
- */
 function fillUsernameSkeletons(db) {
     const rows = db.prepare("SELECT id, username FROM auth_users ORDER BY created_at, id").all();
     const fill = db.prepare("UPDATE auth_users SET username_skeleton = ? WHERE id = ?");
@@ -8277,8 +7960,6 @@ function migrateSqlite(db, migrations = SQLITE_MIGRATIONS) {
     const row = db.prepare("SELECT MAX(version) AS version FROM auth_migrations").get();
     const current = Number(row?.version ?? 0);
     const known = migrations.at(-1)?.version ?? 0;
-    // An older copy over a newer database would run against tables it does not
-    // understand. Refuse at boot rather than fail somewhere stranger later.
     if (current > known)
         throw new SchemaTooNewError(current, known);
     const record = db.prepare("INSERT INTO auth_migrations (version, name, applied_at) VALUES (?, ?, ?)");
@@ -8321,7 +8002,6 @@ function toSession(row) {
     return {
         idHash: row.id_hash,
         userId: row.user_id,
-        // The CHECK constraint keeps anything else out of the column.
         origin: row.origin,
         wardSid: row.ward_sid,
         createdAt: Number(row.created_at),
@@ -8336,8 +8016,6 @@ function toSession(row) {
  */
 function createSqliteStore(db, options = {}) {
     migrateSqlite(db, options.migrations ?? SQLITE_MIGRATIONS);
-    // Prepared once. Both drivers keep a prepared statement valid for the life
-    // of the connection.
     const s = {
         userById: db.prepare("SELECT * FROM auth_users WHERE id = ?"),
         userByFolded: db.prepare("SELECT * FROM auth_users WHERE username_folded = ?"),
@@ -8368,10 +8046,6 @@ function createSqliteStore(db, options = {}) {
         reauthenticatedAt: db.prepare("SELECT reauthenticated_at FROM auth_sessions WHERE id_hash = ?"),
     };
     function insertUser(user) {
-        // Checked inside the caller's savepoint rather than by catching the
-        // constraint error: the two drivers report a UNIQUE violation with
-        // different error shapes, and an explicit check gives one typed error on
-        // both.
         if (s.userById.get(user.id) !== undefined)
             throw new UserIdTakenError();
         if (s.userByFolded.get(user.usernameFolded) !== undefined)
@@ -8380,14 +8054,6 @@ function createSqliteStore(db, options = {}) {
         refuseSkeletonHeldByAnother(user.usernameSkeleton, user.id);
         return toUser(s.userById.get(user.id));
     }
-    /**
-     * The look-alike rule: throws `UsernameTakenError` when a user other than
-     * `userId` has this key. Called after the write, inside the caller's
-     * savepoint, so the write has taken SQLite's write lock and no other
-     * connection's write lands between the two; a throw rolls the write back.
-     * The column is not UNIQUE, because users that shared a key when migration
-     * 5 ran all stay, so this is a lookup rather than a constraint.
-     */
     function refuseSkeletonHeldByAnother(usernameSkeleton, userId) {
         if (s.otherWithSkeleton.get(usernameSkeleton, userId) !== undefined)
             throw new UsernameTakenError();
@@ -8422,7 +8088,6 @@ function createSqliteStore(db, options = {}) {
         },
         setUsername(userId, username, usernameFolded, usernameSkeleton, now) {
             inSavepoint(db, () => {
-                // Checked rather than caught, for the reason `insertUser` gives.
                 const holder = s.userByFolded.get(usernameFolded);
                 if (holder !== undefined && holder.id !== userId)
                     throw new UsernameTakenError();
@@ -10507,6 +10172,10 @@ function retryable(err, options) {
 }
 const retry = Symbol();
 
+const DENIAL_DESCRIPTIONS = {
+    cancelled: "the person cancelled the sign-in",
+};
+
 /**
  * The errors the Ward half throws, shaped like `client/`'s so an app moving
  * off that package keeps its `instanceof` checks.
@@ -10584,12 +10253,10 @@ class WardSignInError extends Error {
  */
 /** The `client_assertion_type` for `private_key_jwt`. */
 const CLIENT_ASSERTION_TYPE = "urn:ietf:params:oauth:client-assertion-type:jwt-bearer";
-/** How long a hand-built assertion is good for. Ward allows 15 s of clock skew. */
 const ASSERTION_LIFETIME_SECONDS = 60;
 /** Thrown at boot for a `WARD_OIDC_CLIENT_KEY` that is not an Ed25519 private JWK. */
 class InvalidClientKeyError extends Error {
     constructor(detail) {
-        // Never echo the value: it is the app's private key.
         super(`WARD_OIDC_CLIENT_KEY is not usable: ${detail}`);
         this.name = "InvalidClientKeyError";
     }
@@ -10725,15 +10392,11 @@ async function createWardClient(options) {
     const timeoutMs = options.timeoutMs ?? DEFAULT_WARD_TIMEOUT_MS;
     const notifyTimeoutMs = options.notifyTimeoutMs ?? DEFAULT_NOTIFY_TIMEOUT_MS;
     const now = options.now ?? (() => Date.now());
-    // -------------------------------------------------------------------------
-    // Discovery, once
-    // -------------------------------------------------------------------------
     let configuration;
     function discover() {
         if (configuration !== undefined)
             return configuration;
         const attempt = discovery(new URL(issuerString), clientId, { id_token_signed_response_alg: "EdDSA" }, PrivateKeyJwt({ key: key.privateKey, kid: key.kid }), {
-            // Plain HTTP is allowed only for a loopback issuer, checked above.
             execute: insecure ? [allowInsecureRequests] : [],
             [customFetch]: fetchImpl,
             timeout: Math.max(1, Math.ceil(timeoutMs / 1000)),
@@ -10743,7 +10406,6 @@ async function createWardClient(options) {
             return config;
         })
             .catch((error) => {
-            // Not cached: the next request tries again.
             if (configuration === attempt)
                 configuration = undefined;
             throw discoveryError(error);
@@ -10751,9 +10413,6 @@ async function createWardClient(options) {
         configuration = attempt;
         return attempt;
     }
-    // -------------------------------------------------------------------------
-    // The 30-second check
-    // -------------------------------------------------------------------------
     const statusCache = new Map();
     const statusInflight = new Map();
     async function askSessionStatus(wardSid, subject) {
@@ -10787,8 +10446,6 @@ async function createWardClient(options) {
             return pending;
         const request = askSessionStatus(wardSid, subject)
             .then((status) => {
-            // Only answers are cached. A failure is not: the next request asks
-            // again, so a session resumes as soon as Ward is back.
             statusCache.set(cacheKey, {
                 status,
                 expiresAt: now() + SESSION_STATUS_CACHE_SECONDS * 1000,
@@ -10800,7 +10457,6 @@ async function createWardClient(options) {
         statusInflight.set(cacheKey, request);
         return request;
     }
-    /** Keep the cache bounded on a long-lived server: drop expired entries now and then. */
     function pruneStatusCache() {
         if (statusCache.size < 1_000)
             return;
@@ -10810,9 +10466,6 @@ async function createWardClient(options) {
                 statusCache.delete(cacheKey);
         }
     }
-    // -------------------------------------------------------------------------
-    // HTTP to Ward's own endpoints
-    // -------------------------------------------------------------------------
     async function post(url, body, ms, what) {
         try {
             return await fetchImpl(url, {
@@ -10846,8 +10499,6 @@ async function createWardClient(options) {
     }
     function discoveryError(error) {
         if (error instanceof ClientError && error.code === "OAUTH_JSON_ATTRIBUTE_COMPARISON_FAILED") {
-            // Ward answered, but its metadata names another issuer: WARD_OIDC_ISSUER
-            // is not what Ward was configured with.
             return new WardConfigurationError("Ward's discovery document names a different issuer. Check WARD_OIDC_ISSUER " +
                 "against Ward's own WARD_OIDC_ISSUER.", { cause: error });
         }
@@ -10855,7 +10506,6 @@ async function createWardClient(options) {
             cause: error,
         });
     }
-    // -------------------------------------------------------------------------
     return {
         issuer: issuerString,
         clientId,
@@ -10886,10 +10536,6 @@ async function createWardClient(options) {
             catch (error) {
                 throw signInErrorFor(error);
             }
-            // The URL the browser was sent to, as the browser saw it: the configured
-            // redirect URI plus the query Fastify received. `openid-client` derives
-            // the token request's `redirect_uri` from it, which must match the
-            // authorization request's exactly.
             const currentUrl = new URL(redirectUri);
             currentUrl.search = search;
             let tokens;
@@ -10936,7 +10582,6 @@ async function createWardClient(options) {
             const body = JSON.stringify({
                 client_assertion_type: CLIENT_ASSERTION_TYPE,
                 client_assertion: await signClientAssertion(key, clientId, issuerString),
-                // Exactly these three beside the credential: Ward refuses any other key.
                 subject: input.subject,
                 mailSubject: input.mailSubject,
                 text: input.text,
@@ -10968,9 +10613,13 @@ async function createWardClient(options) {
 /**
  * Map whatever the round trip threw to the code the browser is told.
  *
- * - The provider's own `error` (`access_denied` for no grant, a disabled
- *   account or "Back to the app"; anything else it may send) passes through,
- *   if it looks like an OAuth error code.
+ * - "Back to the app" at Ward: `cancelled`. Ward answers it with
+ *   `access_denied`, as it does a refusal, and tells the two apart in the
+ *   description, which is compared with Ward's own constant
+ *   (`api/src/oidc/denials.ts`) rather than matched as text.
+ * - The provider's own `error` otherwise (`access_denied` for no grant or a
+ *   disabled account; anything else it may send) passes through, if it looks
+ *   like an OAuth error code.
  * - Ward unreachable, or answering outside the protocol: `ward_unavailable`.
  * - Ward refusing the client credential: `ward_misconfigured`.
  * - Everything about the response itself — a `state`, `nonce` or `iss` that
@@ -10987,6 +10636,9 @@ function signInErrorFor(error) {
         return new WardSignInError("ward_unavailable", error.message, { cause: error });
     }
     if (error instanceof AuthorizationResponseError) {
+        if (error.error === "access_denied" && error.error_description === DENIAL_DESCRIPTIONS.cancelled) {
+            return new WardSignInError("cancelled", "the sign-in was cancelled at Ward", { cause: error });
+        }
         const code = /^[a-z_]{1,64}$/.test(error.error) ? error.error : "ward_error";
         return new WardSignInError(code, `Ward answered ${code}`, { cause: error });
     }
@@ -11012,8 +10664,6 @@ function signInErrorFor(error) {
         }
         return new WardSignInError("invalid_callback", error.message, { cause: error });
     }
-    // A failed `fetch` is a bare TypeError ("fetch failed"); an argument error
-    // from the library carries an ERR_ code and is a bug, reported as such.
     if (error instanceof TypeError && !("code" in error)) {
         return new WardSignInError("ward_unavailable", error.message, { cause: error });
     }
@@ -11067,10 +10717,6 @@ function parseHttpUrl(value, name) {
     }
     return url;
 }
-/**
- * `localhost`, `::1`, or an IPv4 literal in 127.0.0.0/8. Never a prefix match
- * on the name: `127.evil.example` is a public host.
- */
 function isLoopback(hostname) {
     const host = hostname.toLowerCase();
     if (host === "localhost" || host === "[::1]" || host === "::1")
@@ -11120,7 +10766,6 @@ class NotLinkedError extends Error {
         this.name = "NotLinkedError";
     }
 }
-/** The highest numeric suffix tried before falling back to a random one. */
 const MAX_NAME_SUFFIX = 99;
 /**
  * The shortest `usernameMaxLength` accepted. The last-resort name is a letter,
@@ -11195,7 +10840,6 @@ function createWardIdentities(options) {
                 if (error instanceof UsernameTakenError)
                     continue;
                 if (error instanceof WardSubjectTakenError) {
-                    // Two first sign-ins for one subject raced; the other one won.
                     const winner = await findUserBySubject(identity.subject);
                     if (winner?.disabled === true)
                         throw new UserDisabledError();
@@ -11229,8 +10873,6 @@ function createWardIdentities(options) {
             if (!user.hasPassword)
                 throw new NoLocalPasswordError();
             await store.deleteWardLink(userId);
-            // A session that began with Ward is tied to the link: without it there
-            // is no subject to ask Ward about, and no revoke-everywhere.
             const endedSessions = await store.deleteUserWardSessions(userId);
             return { endedSessions };
         },
@@ -11242,28 +10884,7 @@ function createWardIdentities(options) {
         },
     };
 }
-/** The name a Ward user gets when `preferred_username` cannot be used. */
 const FALLBACK_USERNAME = "ward-user";
-/**
- * Names to try for a new Ward user: `preferred_username` as Ward has it (or
- * as the app's `usernameFor` shaped it), then `name-2`, `name-3`, …, then a
- * random suffix, then `ward-user-<random>`. A name that fails the local policy
- * (Ward's rules are not this library's) falls back to `ward-user`. Every name
- * yielded passes the policy, so a strange `preferred_username` can cost a
- * person their preferred name, never their sign-in.
- *
- * ## `maxLength`, and why the hook is not run again on each candidate
- *
- * Every name yielded is at most `maxLength` UTF-16 units: the base is cut to
- * it, and a suffix takes its room from the base, so an app that stores 16
- * characters gets `alice.smith-wi-2`, not `alice.smith-with-2`. The
- * alternative, running `usernameFor` again on each suffixed name, fails for
- * the hook most apps write: one that cuts to a length cuts the suffix off
- * again, every `-2` folds back into the taken base, and the person ends up as
- * `ward-user-…`. A hook can't tell the base from the suffix; the library can.
- * The suffixes are `-`, digits and lowercase hex, which survive a hook that
- * lowercases, so they keep that shape too.
- */
 function* candidateUsernames(preferred, maxLength) {
     const seen = new Set();
     for (const name of rawCandidates(preferred, maxLength)) {
@@ -11283,7 +10904,6 @@ function* rawCandidates(preferred, maxLength) {
     for (let attempt = 0; attempt < 5; attempt += 1) {
         yield withSuffix(base, `-${generateUserId().slice(0, 8)}`, maxLength);
     }
-    // Whatever the base was, these always fit the policy.
     for (let attempt = 0; attempt < 5; attempt += 1) {
         yield withSuffix(FALLBACK_USERNAME, `-${generateUserId().slice(0, 8)}`, maxLength);
     }
@@ -11298,12 +10918,6 @@ function validUsername(name) {
         throw error;
     }
 }
-/**
- * `base` cut to leave room for `suffix` within `maxLength` UTF-16 units, then
- * the suffix. Cut by code point, never through a surrogate pair, and with any
- * trailing space dropped (a cut can land just after one, and `name -2` is not
- * the name with a suffix).
- */
 function withSuffix(base, suffix, maxLength) {
     const room = maxLength - suffix.length;
     let kept = "";
@@ -11329,12 +10943,9 @@ function credentialsBody(body) {
     const { username, password } = body;
     if (typeof username !== "string" || typeof password !== "string")
         return undefined;
-    // Trimmed: a trailing space in a username is invisible and never intended.
     const trimmed = username.trim();
     if (trimmed.length === 0 || trimmed.length > MAX_USERNAME_LENGTH)
         return undefined;
-    // NOT trimmed: a space is a legitimate password character. Capped so an
-    // anonymous endpoint cannot be handed a multi-megabyte string.
     if (password.length === 0 || password.length > MAX_PASSWORD_LENGTH)
         return undefined;
     return { username: trimmed, password };
@@ -11347,7 +10958,6 @@ function passwordChangeBody(body) {
         return undefined;
     if (currentPassword.length === 0 || currentPassword.length > MAX_PASSWORD_LENGTH)
         return undefined;
-    // The new password's length rules are the policy's, answered with its codes.
     if (newPassword.length === 0)
         return undefined;
     return { currentPassword, newPassword };
@@ -11381,6 +10991,12 @@ function usernameBody(body) {
  * said the request came from elsewhere. `Sec-Fetch-Site` must be exactly
  * `same-origin`; an unparseable `Origin` (including the literal `null`) is a
  * mismatch.
+ *
+ * The server bundle exports it (1.3.0) for an app's own routes: refuse a
+ * write when the method is not `GET`, `HEAD` or `OPTIONS` and
+ * `!sameOrigin(request, publicOrigin)`, with the bare origin given to
+ * `wardAuth` (`https://example.com`), and answer with the app's own error
+ * body. The plugin's own routes already run this check.
  */
 function sameOrigin(request, publicOrigin) {
     const fetchSite = request.headers["sec-fetch-site"];
@@ -11457,13 +11073,7 @@ function isFreshReauthentication(identity) {
     const age = issuedAt - authTime;
     return age >= -5 && age <= REAUTHENTICATION_MAX_AGE_SECONDS;
 }
-/** The flow cookie's life: one Ward interaction's span. */
 const FLOW_MAX_AGE_SECONDS = 10 * 60;
-/**
- * The most link starts held for their callback at once. Each one needed the
- * account's password, so an app holds a handful; the cap keeps the map
- * bounded whatever happens. The oldest goes first.
- */
 const MAX_PENDING_LINKS = 1000;
 /** Check the `ward` option at boot. Every path is a browser path on the app's origin. */
 function validateWardOptions(ward, cookiePath, routePrefix) {
@@ -11482,8 +11092,6 @@ function validateWardOptions(ward, cookiePath, routePrefix) {
     const expectedTail = `${routePrefix}/ward/callback`;
     const underCookiePath = callback === cookiePath || callback.startsWith(cookiePath.endsWith("/") ? cookiePath : `${cookiePath}/`);
     if (!callback.endsWith(expectedTail) || !underCookiePath) {
-        // The callback must reach this plugin's route, and the session cookie
-        // must be sent to it (a link callback needs the session that started it).
         throw new TypeError(`wardAuth: WARD_OIDC_REDIRECT_URI's path is ${callback}; it must end in ${expectedTail} ` +
             `and sit under the cookie path ${cookiePath}, i.e. be the plugin's callback route ` +
             `as the browser reaches it through the app's API prefix.`);
@@ -11514,7 +11122,6 @@ function wardSessionValidator(ward) {
             return { ok: false, reason: "ward_unavailable" };
         const subject = await ward.identities.subjectOf(user.id);
         if (subject === undefined) {
-            // Unlinked since: there is no Ward account left to vouch for it.
             return { ok: false, reason: "ward_session_ended", endSession: true };
         }
         try {
@@ -11551,14 +11158,6 @@ function registerWardRoutes(routes, context) {
     }
     const flowCookieName = `${context.cookieName}_ward`;
     const flowCookiePath = new URL(client.redirectUri).pathname;
-    /**
-     * The link starts that carried the account's password (`POST /ward/link`),
-     * by their flow's `state`: the session that started each one, and when it
-     * lapses. The callback finishes a link only for a start held here, and
-     * takes it. In memory, like the lockout: a link still waiting for its
-     * callback when the app restarts lands as `invalid_callback`, and the
-     * person starts it again.
-     */
     const pendingLinks = new Map();
     function holdLink(state, sessionIdHash) {
         const at = now();
@@ -11573,7 +11172,6 @@ function registerWardRoutes(routes, context) {
         }
         pendingLinks.set(state, { sessionIdHash, expiresAt: at + FLOW_MAX_AGE_SECONDS * 1000 });
     }
-    /** Whether the flow's start is held, for its session, and not lapsed. Takes it either way. */
     function takeLink(flow) {
         const pending = pendingLinks.get(flow.state);
         if (pending === undefined)
@@ -11612,14 +11210,12 @@ function registerWardRoutes(routes, context) {
         }
         if (typeof flow.startedAt !== "number")
             return undefined;
-        // The cookie's Max-Age is the browser's promise; this is the server's.
         if (now() - flow.startedAt > FLOW_MAX_AGE_SECONDS * 1000)
             return undefined;
         if (flow.returnTo !== undefined && !isLocalPath(flow.returnTo))
             return undefined;
         return flow;
     }
-    /** Start a round trip: the flow cookie, and the URL for the browser. */
     async function start(reply, mode, extra) {
         let started;
         try {
@@ -11629,7 +11225,6 @@ function registerWardRoutes(routes, context) {
             return wardDown(reply, error);
         }
         const flow = { ...started.flow, mode, startedAt: now(), ...extra };
-        // Only `POST /ward/link` starts a link, and only after the password.
         if (mode === "link" && extra.sessionIdHash !== undefined)
             holdLink(flow.state, extra.sessionIdHash);
         reply.header("set-cookie", flowCookie(flow));
@@ -11647,11 +11242,6 @@ function registerWardRoutes(routes, context) {
         }
         throw error;
     }
-    /**
-     * Where a failed round trip lands: a sign-in on the login page, carrying
-     * the start's `returnTo` as `ward_return_to`; a link or reauthentication on
-     * settings.
-     */
     function landFailure(reply, flow, code) {
         if (flow.mode !== "sign_in")
             return land(reply, ward.settingsPath, { ward_error: code });
@@ -11661,30 +11251,23 @@ function registerWardRoutes(routes, context) {
         }
         return land(reply, ward.loginPath, query);
     }
-    /** A `303` to an app page, on the app's own origin. */
     function land(reply, path, query) {
         const target = new URL(path, publicOrigin);
         for (const [name, value] of Object.entries(query))
             target.searchParams.set(name, value);
-        return (reply
+        return reply
             .code(303)
             .header("location", target.href)
             .header("cache-control", "no-store")
-            // The callback URL carried an authorization code; do not hand it on.
             .header("referrer-policy", "no-referrer")
-            .send());
+            .send();
     }
-    /** Start a Ward-originated session and set its cookie. Returns its id hash. */
     async function startSession(reply, userId, wardSid, idToken) {
         const { token, session } = await accounts.startSession(userId, { origin: "ward", wardSid });
         await store.setSessionWardIdToken(session.idHash, idToken);
         reply.header("set-cookie", context.sessionCookie(token, session.expiresAt));
         return session.idHash;
     }
-    /**
-     * The live session the request's cookie names, without running the checks.
-     * None when the request carries the cookie more than once (`core/cookie.ts`).
-     */
     async function currentSession(request) {
         const token = readCookie(request.headers.cookie, context.cookieName);
         if (token === undefined)
@@ -11692,7 +11275,6 @@ function registerWardRoutes(routes, context) {
         const resolved = await accounts.resolveSession(token);
         return resolved === undefined ? undefined : { token, ...resolved };
     }
-    // ---------------------------------------------------------------------------
     routes.post("/ward/start", async (request, reply) => {
         if (!sameOrigin(request, publicOrigin))
             return crossSite(reply);
@@ -11706,14 +11288,6 @@ function registerWardRoutes(routes, context) {
         }
         return start(reply, "sign_in", returnTo === undefined ? {} : { returnTo });
     });
-    /**
-     * Hear the account's current password again, from the body's
-     * `currentPassword`, as `POST <prefix>/password` does. `undefined` when it is
-     * right; otherwise the refusal for the route to send: `400 invalid_request`
-     * without one, `401 invalid_credentials` for a wrong one, which fails the
-     * attempt. It answers data, not a sent reply: a reply is a thenable, so an
-     * async function that returns one resolves to `undefined`.
-     */
     async function passwordRefusal(request, user, attempt) {
         const body = currentPasswordBody(request.body);
         if (body === undefined)
@@ -11726,12 +11300,6 @@ function registerWardRoutes(routes, context) {
         attempt.succeed(account);
         return undefined;
     }
-    /**
-     * Link Ward: `{ currentPassword }`, the account's local password. Checked
-     * under the password-change budget, with a slot held until the attempt
-     * ends, as `POST <prefix>/password` holds one. A `409` judges no credential,
-     * so it, like a missing password, ends through `release`.
-     */
     routes.post("/ward/link", async (request, reply) => {
         if (!sameOrigin(request, publicOrigin))
             return crossSite(reply);
@@ -11746,8 +11314,6 @@ function registerWardRoutes(routes, context) {
             if ((await identities.subjectOf(auth.user.id)) !== undefined) {
                 return reply.code(409).send({ error: "already_linked" });
             }
-            // No password to ask for. A user created from Ward is linked, and
-            // answered above; this is one the app created without a password.
             if (!auth.user.hasPassword)
                 return reply.code(409).send({ error: "no_local_password" });
             const refusal = await passwordRefusal(request, auth.user, attempt);
@@ -11770,11 +11336,6 @@ function registerWardRoutes(routes, context) {
         }
         return start(reply, "reauthenticate", { sessionIdHash: auth.session.idHash });
     });
-    /**
-     * The redirect URI. Public: on a sign-in there is no session yet. Every
-     * outcome is a `303` to one of the app's pages, and the flow cookie is
-     * cleared on all of them.
-     */
     routes.get("/ward/callback", async (request, reply) => {
         reply.header("set-cookie", clearedCookie(flowCookieName, flowCookiePath, context.secure));
         const flow = readFlow(request);
@@ -11799,13 +11360,10 @@ function registerWardRoutes(routes, context) {
             return await finishCallback(request, reply, flow, identity);
         }
         catch (error) {
-            // A top-level navigation: a raw 500 JSON page helps nobody. Log it and
-            // send the person back where they can try again.
             request.log.error({ err: error }, "Ward callback failed after the code exchange");
             return landFailure(reply, flow, "sign_in_failed");
         }
     });
-    /** The callback after a verified code exchange: act on the flow's mode. */
     async function finishCallback(request, reply, flow, identity) {
         if (flow.mode === "sign_in") {
             let user;
@@ -11813,15 +11371,10 @@ function registerWardRoutes(routes, context) {
                 ({ user } = await identities.userForSignIn(identity, ward.roleFor, ward.usernameFor, ward.usernameMaxLength));
             }
             catch (error) {
-                // The app disabled the linked user (0.6.0). The answer Ward gives when
-                // it refuses a sign-in itself, so a switched-off user and one with no
-                // grant look the same, and no error is logged for a deliberate no.
                 if (error instanceof UserDisabledError)
                     return landFailure(reply, flow, "access_denied");
                 throw error;
             }
-            // Signing in on top of an old session replaces it, as a password sign-in
-            // does; with the cookie there more than once, there is none to replace.
             const previous = readCookie(request.headers.cookie, context.cookieName);
             if (previous !== undefined)
                 await accounts.endSession(previous);
@@ -11829,7 +11382,6 @@ function registerWardRoutes(routes, context) {
             await startSession(reply, user.id, identity.wardSid, identity.idToken);
             return land(reply, flow.returnTo ?? ward.afterSignInPath, {});
         }
-        // Link and reauthenticate finish only for the session that started them.
         const current = await currentSession(request);
         if (current === undefined || current.session.idHash !== flow.sessionIdHash) {
             return land(reply, ward.settingsPath, { ward_error: "unauthorized" });
@@ -11850,10 +11402,6 @@ function registerWardRoutes(routes, context) {
             }
             return land(reply, ward.settingsPath, { ward: "linked" });
         }
-        // Reauthenticate: the same Ward account must come back, having typed its
-        // password for this round trip. The session is replaced by a fresh
-        // Ward-originated one, stamped as reauthenticated: what "set a local
-        // password" checks for.
         if ((await identities.subjectOf(current.user.id)) !== identity.subject) {
             return land(reply, ward.settingsPath, { ward_error: "ward_account_mismatch" });
         }
@@ -11866,14 +11414,6 @@ function registerWardRoutes(routes, context) {
         await store.setSessionReauthenticatedAt(idHash, now());
         return land(reply, ward.settingsPath, { ward: "reauthenticated" });
     }
-    /**
-     * Unlink Ward: `{ currentPassword }`, checked as a link checks it. Refused
-     * while the user has no local password, which would lock them out, and
-     * then whatever the body says. Ends every Ward-originated session the user
-     * holds — this one too, if it began with Ward — and says so:
-     * `{ signedOut: true }` means the person must now sign in with their
-     * password.
-     */
     routes.post("/ward/unlink", async (request, reply) => {
         if (!sameOrigin(request, publicOrigin))
             return crossSite(reply);
@@ -11885,8 +11425,6 @@ function registerWardRoutes(routes, context) {
             return tooManyAttempts(reply, gate.retryAfterSeconds);
         const { attempt } = gate;
         try {
-            // The two `409`s first, in the order `identities.unlink` answers them,
-            // so nothing is asked of a user who could not unlink anyway.
             if ((await identities.subjectOf(auth.user.id)) === undefined) {
                 return reply.code(409).send({ error: "not_linked" });
             }
@@ -11899,7 +11437,6 @@ function registerWardRoutes(routes, context) {
                 await identities.unlink(auth.user.id);
             }
             catch (error) {
-                // Unlinked, or the password gone, since the checks above.
                 if (error instanceof NoLocalPasswordError || error instanceof NotLinkedError) {
                     return reply.code(409).send({ error: error.code });
                 }
@@ -11914,24 +11451,12 @@ function registerWardRoutes(routes, context) {
             attempt.release();
         }
     });
-    /**
-     * Set a local password. A user who has one must give it (this is then a
-     * password change). A user created from Ward has none, and this session
-     * must have come back from `POST /ward/reauthenticate` within the last ten
-     * minutes, so a session left open on a shared machine cannot be turned
-     * into a permanent password — not even by a silent Ward sign-in on top of
-     * it. Ends the user's other sessions.
-     */
     routes.post("/ward/set-password", async (request, reply) => {
         if (!sameOrigin(request, publicOrigin))
             return crossSite(reply);
         const auth = request.auth;
         if (auth === null)
             return reply.code(401).send({ error: "unauthorized" });
-        // The password-change budget, with a slot held until the attempt ends, as
-        // `POST <prefix>/password` holds one. Only a wrong current password fails
-        // it; a first password set after a reauthentication judges no credential,
-        // so that branch, like a malformed body, ends through `release`.
         const address = context.lockoutKey(request);
         const gate = context.lockout.reserveAttempt({ surface: "change_password", address });
         if (!gate.allowed)
@@ -11971,14 +11496,6 @@ function registerWardRoutes(routes, context) {
             attempt.release();
         }
     });
-    /**
-     * "Sign out of Ward too": end this session, and answer the URL of Ward's
-     * end-session endpoint with this session's ID token as the hint, which
-     * makes Ward revoke the Ward session it began with. `{ url: null }` for a
-     * session that did not begin with Ward: it is signed out here, and there is
-     * nothing at Ward to name. When Ward's URL cannot be built (discovery
-     * failing), nothing is ended and the answer is `503 ward_unavailable`.
-     */
     routes.post("/ward/logout", async (request, reply) => {
         if (!sameOrigin(request, publicOrigin))
             return crossSite(reply);
@@ -12036,8 +11553,6 @@ const wardAuthPlugin = async (app, options) => {
     const publicOrigin = parseOrigin(options.publicOrigin);
     const secure = secureCookiesFor(publicOrigin);
     const { cookieName, cookiePath } = options;
-    // The Ward half, when configured. Its session check runs first, before the
-    // app's own: it is the one that decides whether the session is live at all.
     let identities;
     if (options.ward !== undefined) {
         validateWardOptions(options.ward, cookiePath, routePrefix);
@@ -12088,15 +11603,6 @@ const wardAuthPlugin = async (app, options) => {
             warn: (detail, message) => request.log.warn(detail, message),
         });
     }
-    /**
-     * Resolve the request's cookie to a live session, run the session checks,
-     * and re-send the cookie when the sliding expiry moved. Clears a cookie that
-     * names nothing, so a browser stops presenting a dead token.
-     *
-     * A request carrying the cookie more than once is signed out, whichever
-     * value would resolve, and nothing is cleared (`readCookie`,
-     * `core/cookie.ts`).
-     */
     async function authenticate(request, reply) {
         const token = readCookie(request.headers.cookie, cookieName);
         if (token === undefined)
@@ -12128,7 +11634,6 @@ const wardAuthPlugin = async (app, options) => {
         }
         return { kind: "ok", context: { user: resolved.user, session: resolved.session } };
     }
-    /** The body every route that reports a session answers with. */
     async function sessionBody(user, session, reason) {
         const body = {
             user,
@@ -12157,37 +11662,23 @@ const wardAuthPlugin = async (app, options) => {
         routes.post("/login", async (request, reply) => {
             if (!sameOrigin(request, publicOrigin))
                 return crossSite(reply);
-            // Takes one of the address's five slots until this attempt ends, so
-            // requests sent together cannot all reach the hash before the first
-            // failure is recorded (`Lockout.reserveAttempt`).
             const address = lockoutKey(request);
             const gate = lockout.reserveAttempt({ surface: "login", address });
             if (!gate.allowed)
                 return tooManyAttempts(reply, gate.retryAfterSeconds);
             const { attempt } = gate;
-            // Every way out below ends the attempt; this frees the slot of the ones
-            // that end without a verdict (a malformed body, a thrown error).
             try {
                 const body = credentialsBody(request.body);
                 if (body === undefined) {
-                    // Not a lockout failure: a malformed body is a client bug, not a
-                    // guess. And terse: echoing the fields back would echo the password.
                     return reply.code(400).send({ error: "invalid_request" });
                 }
-                // Folded from the *submitted* name, so a guess at an account that
-                // does not exist still gets its own bucket, which a success as some
-                // other account must not forgive.
                 const account = foldUsername(body.username);
                 const user = await accounts.verifyCredentials(body.username, body.password);
                 if (user === undefined) {
                     attempt.fail(account);
-                    // One answer for "no such user" and "wrong password".
                     return reply.code(401).send({ error: "invalid_credentials" });
                 }
                 attempt.succeed(account);
-                // Signing in on top of an old session replaces it rather than leaving
-                // a second live row behind. A request carrying the cookie more than
-                // once has no earlier session to replace (`core/cookie.ts`).
                 const previous = readCookie(request.headers.cookie, cookieName);
                 if (previous !== undefined)
                     await accounts.endSession(previous);
@@ -12200,17 +11691,6 @@ const wardAuthPlugin = async (app, options) => {
                 attempt.release();
             }
         });
-        /**
-         * Answers `204` whatever was presented. The cookie is cleared **only when
-         * one was presented**: a cross-site page that could make the browser
-         * clear it would sign the person out in a loop (Ward's finding), and the
-         * same-origin check closes the rest.
-         *
-         * Ends the session of **every** value the request carries. With more than
-         * one, the browser's order cannot say which is the library's
-         * (`core/cookie.ts`), and signing out has to end the person's own session
-         * whichever it is.
-         */
         routes.post("/logout", async (request, reply) => {
             if (!sameOrigin(request, publicOrigin))
                 return crossSite(reply);
@@ -12222,11 +11702,6 @@ const wardAuthPlugin = async (app, options) => {
             }
             return reply.code(204).send();
         });
-        /**
-         * "Who am I". Public, so a signed-out browser gets `200 { user: null }`
-         * rather than an error to handle — the React hooks rely on that. `reason`
-         * is present when a cookie named a session that a check rejected.
-         */
         routes.get("/session", async (request, reply) => {
             const result = await authenticate(request, reply);
             if (result.kind === "ok") {
@@ -12234,10 +11709,6 @@ const wardAuthPlugin = async (app, options) => {
             }
             return sessionBody(null, null, result.kind === "rejected" ? result.reason : undefined);
         });
-        /**
-         * Change one's own password. Guarded, so `request.auth` is set. Ends every
-         * other session the user holds; the one making the change stays.
-         */
         routes.post("/password", async (request, reply) => {
             if (!sameOrigin(request, publicOrigin))
                 return crossSite(reply);
@@ -12249,8 +11720,6 @@ const wardAuthPlugin = async (app, options) => {
             if (!gate.allowed)
                 return tooManyAttempts(reply, gate.retryAfterSeconds);
             const { attempt } = gate;
-            // A malformed body, a policy refusal (checked before the current
-            // password is) and a thrown error end here without a verdict.
             try {
                 const body = passwordChangeBody(request.body);
                 if (body === undefined)
@@ -12277,21 +11746,12 @@ const wardAuthPlugin = async (app, options) => {
             }
         });
         if (options.allowRename !== false) {
-            /**
-             * Rename oneself. Guarded, so `request.auth` is set. The id and every
-             * session stay. A taken name is the one answer that says something
-             * about other accounts, so each `409` counts against the address's
-             * rename budget; a policy failure or a success does not.
-             */
             routes.post("/username", async (request, reply) => {
                 if (!sameOrigin(request, publicOrigin))
                     return crossSite(reply);
                 const auth = request.auth;
                 if (auth === null)
                     return reply.code(401).send({ error: "unauthorized" });
-                // The rename waits on the store, so the gate holds a slot until it
-                // ends. Only a taken name fails it; a success forgives nothing, so
-                // it ends through `release` alone, never `succeed`.
                 const address = lockoutKey(request);
                 const gate = lockout.reserveAttempt({ surface: "rename", address });
                 if (!gate.allowed)
@@ -12315,7 +11775,6 @@ const wardAuthPlugin = async (app, options) => {
                         }
                         throw error;
                     }
-                    // The guard found the user a moment ago; gone now means signed out.
                     if (user === undefined)
                         return reply.code(401).send({ error: "unauthorized" });
                     return reply.code(200).send(await sessionBody(user, auth.session));
@@ -12327,20 +11786,10 @@ const wardAuthPlugin = async (app, options) => {
         }
         if (options.registration !== undefined) {
             const { role } = options.registration;
-            /**
-             * Create a local account and sign it in. **Every** attempt that parses
-             * counts against the address's register budget, successes included: it
-             * is the app's only anonymous write, so five accounts per address per
-             * window is the ceiling, and a taken-name probe costs the same hash as a
-             * real registration (the password is hashed before the uniqueness
-             * check) so it is no cheaper an oracle.
-             */
             routes.post("/register", async (request, reply) => {
                 if (!sameOrigin(request, publicOrigin))
                     return crossSite(reply);
                 const address = lockoutKey(request);
-                // `check`, not `reserveAttempt`: the attempt is recorded below
-                // before the first `await`, so no other request runs in between.
                 const gate = lockout.check({ surface: "register", address });
                 if (!gate.allowed)
                     return tooManyAttempts(reply, gate.retryAfterSeconds ?? 1);
@@ -12387,10 +11836,6 @@ const wardAuthPlugin = async (app, options) => {
         }
     }, { prefix: routePrefix });
 };
-/**
- * Escape encapsulation, exactly as `fastify-plugin` does, so the guard lands on
- * the instance the app registered this on.
- */
 Object.assign(wardAuthPlugin, {
     [Symbol.for("skip-override")]: true,
     [Symbol.for("fastify.display-name")]: "ward-auth",
@@ -12424,11 +11869,6 @@ function parseOrigin(value) {
     }
     return url.origin;
 }
-/**
- * The option if it was given, else `AUTH_TRUSTED_PROXIES`, parsed once. A bad
- * entry throws here, at registration, naming where it came from — so a typo
- * stops the boot instead of quietly trusting the wrong peers.
- */
 function resolveTrustedProxies(option) {
     const [entries, source] = option === undefined
         ? [process.env["AUTH_TRUSTED_PROXIES"] ?? "", "AUTH_TRUSTED_PROXIES"]
@@ -12447,7 +11887,6 @@ function normaliseRoutePrefix(prefix) {
     }
     return trimmed;
 }
-/** `"GET /health"` stays as it is; `"/health"` becomes `"* /health"` (any method). */
 function normalisePublicRoute(entry) {
     const match = /^(?:([A-Z]+)\s+)?(\/\S*)$/.exec(entry.trim());
     if (match === null) {
@@ -12456,4 +11895,4 @@ function normalisePublicRoute(entry) {
     return `${match[1] ?? "*"} ${match[2]}`;
 }
 
-export { AlreadyLinkedError, DEFAULT_NOTIFY_TIMEOUT_MS, DEFAULT_WARD_TIMEOUT_MS, FRESH_SIGN_IN_SECONDS, InvalidClientKeyError, InvalidUserIdError, LOCKOUT_MAX_FAILURES, LOCKOUT_WINDOW_SECONDS, MAX_PASSWORD_LENGTH, MAX_USERNAME_LENGTH, MIN_PASSWORD_LENGTH, NoLocalPasswordError, NotLinkedError, PasswordPolicyError, SESSION_ABSOLUTE_SECONDS, SESSION_IDLE_SECONDS, SESSION_RENEW_INTERVAL_SECONDS, SESSION_STATUS_CACHE_SECONDS, SQLITE_MIGRATIONS, SchemaTooNewError, UserDisabledError, UserIdTakenError, UsernamePolicyError, UsernameTakenError, WardConfigurationError, WardSignInError, WardSubjectTakenError, WardUnavailableError, clearedCookie, createAccounts, createLockout, createSqliteStore, createWardClient, createWardIdentities, foldUsername, generateSessionToken, hashPassword, hashSessionToken, isUsernameMaxLength, isWardAuthStore, lockoutKeyFor, migrateSqlite, normaliseUsername, parseTrustedProxies, readCookie, requireRole, secureCookiesFor, seedUsers, serializeCookie, spendDummyHash, toAuthUser, usernameSkeleton, verifyPassword, wardAuth, wardClientOptionsFromEnv };
+export { AlreadyLinkedError, DEFAULT_NOTIFY_TIMEOUT_MS, DEFAULT_WARD_TIMEOUT_MS, FRESH_SIGN_IN_SECONDS, InvalidClientKeyError, InvalidUserIdError, LOCKOUT_MAX_FAILURES, LOCKOUT_WINDOW_SECONDS, MAX_PASSWORD_LENGTH, MAX_USERNAME_LENGTH, MIN_PASSWORD_LENGTH, NoLocalPasswordError, NotLinkedError, PasswordPolicyError, SESSION_ABSOLUTE_SECONDS, SESSION_IDLE_SECONDS, SESSION_RENEW_INTERVAL_SECONDS, SESSION_STATUS_CACHE_SECONDS, SQLITE_MIGRATIONS, SchemaTooNewError, UserDisabledError, UserIdTakenError, UsernamePolicyError, UsernameTakenError, WardConfigurationError, WardSignInError, WardSubjectTakenError, WardUnavailableError, clearedCookie, createAccounts, createLockout, createSqliteStore, createWardClient, createWardIdentities, foldUsername, generateSessionToken, hashPassword, hashSessionToken, isUsernameMaxLength, isWardAuthStore, lockoutKeyFor, migrateSqlite, normaliseUsername, parseTrustedProxies, readCookie, requireRole, sameOrigin, secureCookiesFor, seedUsers, serializeCookie, spendDummyHash, toAuthUser, usernameSkeleton, verifyPassword, wardAuth, wardClientOptionsFromEnv };

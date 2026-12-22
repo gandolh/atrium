@@ -1,14 +1,7 @@
-// ward-auth 1.1.0 — built from https://github.com/gandolh/ward-auth (shared-library/).
+// ward-auth 1.3.0 — built from https://github.com/gandolh/ward-auth (shared-library/).
 // MIT licensed; see LICENSE beside this file. Do not edit a vendored copy: copy a newer build in.
-/**
- * The browser half, without React: a small client for the plugin's routes and
- * an observable session state the hooks subscribe to.
- *
- * Kept free of React so it can be tested in Node with a fake `fetch`, and so
- * the hooks stay thin enough to read at a glance. Nothing here imports the
- * server bundle: `ward-auth-react.js` must load in a browser. `core/paths.ts`
- * is framework-free, so the rule it holds is bundled in here too.
- */
+import { RefObject, FormEvent } from 'react';
+
 /** The user the server reports. Mirrors the server's `AuthUser`. */
 interface SessionUser {
     id: string;
@@ -38,9 +31,12 @@ interface WardStatus {
  *
  * The Ward codes, and where they appear:
  *
- * - `access_denied` — Ward said no: no grant for this app, a disabled
- *   account, or the person pressed "Back to the app". (Ward may send other
- *   OAuth error codes; they pass through as they are.)
+ * - `access_denied` — Ward said no: no grant for this app, or a disabled
+ *   account. (Ward may send other OAuth error codes; they pass through as
+ *   they are.)
+ * - `cancelled` — the person pressed "Back to the app" at Ward (1.2.0; before
+ *   it, a cancel arrived as `access_denied`). Nothing went wrong, so a quiet
+ *   word or none at all fits.
  * - `ward_unavailable` — Ward could not be reached. Also a session `reason`:
  *   a Ward-originated session is refused while Ward cannot vouch for it.
  *   Suggested words: "Ward is unreachable, sign in with your password".
@@ -66,7 +62,7 @@ interface WardStatus {
  *   reauthentication (`reauthenticate()`) from the last ten minutes. A plain
  *   Ward sign-in does not count, however recent.
  */
-type AuthErrorCode = "invalid_request" | "invalid_credentials" | "invalid_username" | "password_too_short" | "password_too_long" | "username_taken" | "too_many_attempts" | "unauthorized" | "forbidden" | "cross_site" | "network" | "unknown" | "access_denied" | "ward_unavailable" | "ward_misconfigured" | "ward_session_ended" | "invalid_callback" | "sign_in_failed" | "already_linked" | "ward_account_in_use" | "ward_account_mismatch" | "not_linked" | "no_local_password" | "reauthentication_required" | (string & {});
+type AuthErrorCode = "invalid_request" | "invalid_credentials" | "invalid_username" | "password_too_short" | "password_too_long" | "username_taken" | "too_many_attempts" | "unauthorized" | "forbidden" | "cross_site" | "network" | "unknown" | "access_denied" | "cancelled" | "ward_unavailable" | "ward_misconfigured" | "ward_session_ended" | "invalid_callback" | "sign_in_failed" | "already_linked" | "ward_account_in_use" | "ward_account_mismatch" | "not_linked" | "no_local_password" | "reauthentication_required" | (string & {});
 interface AuthError {
     code: AuthErrorCode;
     /** The HTTP status, when there was a response. */
@@ -81,12 +77,7 @@ type SessionState = {
     user: SessionUser;
     session: SessionInfo;
     ward: WardStatus;
-}
-/**
- * `reason` is set when a cookie was presented and a session check refused
- * it — `ward_unavailable` and `ward_session_ended` among them.
- */
- | {
+} | {
     status: "signed_out";
     reason?: string;
     ward: WardStatus;
@@ -229,7 +220,6 @@ interface HookOptions {
 declare function useSession(options?: HookOptions): SessionState & {
     refresh: () => Promise<void>;
 };
-/** The shared shape of a one-shot action: pending, the last error, and a reset. */
 interface ActionState {
     pending: boolean;
     error: AuthError | null;
@@ -291,8 +281,9 @@ declare function useWardResult(options?: HookOptions): WardResult & {
  *
  * When Ward sends the person back with a failure, the page loads with
  * `?ward_error=<code>` and `error` starts as that: `access_denied` (no grant,
- * a disabled account, or they pressed "Back to the app"), `invalid_callback`,
- * `ward_unavailable`, `sign_in_failed`. `reset()` dismisses it. Show the button only when
+ * or a disabled account), `cancelled` (they pressed "Back to the app", 1.2.0),
+ * `invalid_callback`, `ward_unavailable`, `sign_in_failed`. `reset()`
+ * dismisses it. Show the button only when
  * `useSession().ward.enabled`.
  *
  * `returnTo` (0.7.0) is the `returnTo` that failed attempt was started with,
@@ -312,7 +303,7 @@ declare function useWardSignIn(options?: HookOptions): ActionState & {
  * `too_many_attempts` (with `retryAfterSeconds`), `already_linked` or
  * `no_local_password`, when the server refuses the start. After Ward the
  * settings page loads with `linked` true, or with `error` set to
- * `already_linked`, `ward_account_in_use`, `access_denied`,
+ * `already_linked`, `ward_account_in_use`, `access_denied`, `cancelled`,
  * `invalid_callback`, `sign_in_failed` or `unauthorized` (the session that
  * started the link had ended). Show it, with a password field, when
  * `useSession().ward.enabled && !ward.linked`.
@@ -343,7 +334,7 @@ declare function useWardUnlink(options?: HookOptions): ActionState & {
  * count, however recent, so offer `reauthenticate()` first, or on
  * `reauthentication_required`. A failed reauthentication lands on settings
  * with `?ward_error=` (`invalid_callback`, `ward_account_mismatch`,
- * `access_denied`, `sign_in_failed`), which `useWardResult` reads; this
+ * `access_denied`, `cancelled`, `sign_in_failed`), which `useWardResult` reads; this
  * hook's `error` does not. Other errors: `invalid_credentials`,
  * `password_too_short`, `password_too_long`, `too_many_attempts`.
  */
@@ -364,5 +355,65 @@ declare function useWardSignOut(options?: HookOptions): ActionState & {
     signOut: () => Promise<boolean>;
 };
 
-export { configureAuth, createAuthClient, getAuthClient, useChangePassword, useLogin, useLogout, useRegister, useRenameUser, useSession, useSetLocalPassword, useWardLink, useWardResult, useWardSignIn, useWardSignOut, useWardUnlink };
-export type { ActionResult, AuthClient, AuthClientOptions, AuthError, AuthErrorCode, HookOptions, SessionInfo, SessionState, SessionUser, WardResult, WardStatus };
+/**
+ * The words a person reads for each error code, on the sign-in page and in
+ * account settings: one set for every app, with the app's own name in it.
+ * Each function stands alone, so an app can destructure the set and export
+ * the functions under their own names.
+ */
+interface AuthMessages {
+    /** How long to wait: "1 second", "59 seconds", then "2 minutes" from 90 seconds on. */
+    waitText(seconds: number): string;
+    /** A refused password sign-in (`useLogin().error`). */
+    loginMessage(error: AuthError): string;
+    /** A refused "Sign in with Ward" (`useWardSignIn().error`), `cancelled` included. */
+    wardSignInMessage(error: AuthError): string;
+    /** Why a signed-out session ended (`session.reason`), or `null` when there is nothing to say. */
+    sessionReasonMessage(reason: string | undefined): string | null;
+    /** A refused settings action: a rename, a password change, linking or unlinking Ward. */
+    accountMessage(error: AuthError): string;
+}
+/**
+ * The shared sign-in words for the app called `appName` (1.3.0). A code a
+ * function does not list gets that function's own fallback, so a code a
+ * later version adds still reads as something.
+ */
+declare function authMessages(appName: string): AuthMessages;
+
+interface SignInFormOptions {
+    /** A sign-in is running (`useLogin().pending`): a submit meanwhile does nothing. */
+    pending: boolean;
+    /** Sends the trimmed name and the password; true when signed in (`useLogin().login`). Without it nothing is sent. */
+    login?: (username: string, password: string) => Promise<boolean>;
+    /** Runs after `login` answers true, for instance to clear a Ward error (`useWardSignIn().reset`). */
+    onSignedIn?: () => void;
+}
+/**
+ * The sign-in form's state and its submit. It renders nothing: the app keeps
+ * its own markup, puts `usernameRef` and `passwordRef` on its two inputs and
+ * shows its own hint for the field `missing` names.
+ */
+interface SignInForm {
+    username: string;
+    password: string;
+    /** Also clears `missing` when it is `"username"`. */
+    setUsername(value: string): void;
+    /** Also clears `missing` when it is `"password"`. */
+    setPassword(value: string): void;
+    /** The first empty field at the last submit, or `null`. */
+    missing: "username" | "password" | null;
+    usernameRef: RefObject<HTMLInputElement | null>;
+    passwordRef: RefObject<HTMLInputElement | null>;
+    /**
+     * The form's `onSubmit`. It trims the name, then marks and focuses the
+     * first empty field and stops there. Otherwise it calls `login`; after a
+     * refusal it clears the password and focuses its field, and after a
+     * sign-in it calls `onSignedIn`.
+     */
+    submit(event: FormEvent): void;
+}
+/** The sign-in form's state and its submit (1.3.0). See `SignInForm`. */
+declare function useSignInForm({ pending, login, onSignedIn }: SignInFormOptions): SignInForm;
+
+export { authMessages, configureAuth, createAuthClient, getAuthClient, useChangePassword, useLogin, useLogout, useRegister, useRenameUser, useSession, useSetLocalPassword, useSignInForm, useWardLink, useWardResult, useWardSignIn, useWardSignOut, useWardUnlink };
+export type { ActionResult, AuthClient, AuthClientOptions, AuthError, AuthErrorCode, AuthMessages, HookOptions, SessionInfo, SessionState, SessionUser, SignInForm, SignInFormOptions, WardResult, WardStatus };

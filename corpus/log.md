@@ -3306,3 +3306,7 @@ db9b762, 49f3f4c, 2022f32, 034207e, 1f1a989. A supported file put in `INBOX_DIR`
 ## [2026-12-22] todo | The music fetch: a hard kill and long names
 
 Two gaps from brief 52, in [a todo](todos/a-music-fetch-leaves-nothing-behind-and-takes-long-names.md). `wiki/status.md` has today's test counts and open briefs.
+
+## [2026-12-22] todo | Brief 55 filed: a checked model of notes and conversions, and charts of the main flows
+
+My-personal-skills read this repo for code whose steps can happen in more than one order. What qualifies: saving a note and converting a book. The reading left two suspicions, none run yet. The brief also asks for `docs/user-flows.md` and takes house-style 1.11.0. See [the brief](briefs/todo/55-a-checked-model-of-notes-and-conversions.md).

@@ -8,6 +8,7 @@
     "build": "tsc -p tsconfig.json",
     "start": "node dist/server.js",
     "seed:user": "tsx src/scripts/seed-user.ts",
+    "music:fetch": "tsx src/scripts/fetch-music.ts",
     "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.test.json",
     "test": "node --import tsx --import ./test/setup.ts --test 'test/**/*.test.ts'"
   },

@@ -1,6 +1,7 @@
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, relative, isAbsolute } from "node:path";
+import { fileURLToPath } from "node:url";
 
 export const SCRATCH = mkdtempSync(join(tmpdir(), "atrium-api-test-"));
 process.on("exit", () => {
@@ -26,6 +27,7 @@ Object.assign(process.env, {
   MAX_UPLOAD_MB: "50",
   CONVERT_JOB_TIMEOUT_MS: "60000",
   PUBLIC_ORIGIN: "http://localhost:5173",
+  YTDLP_PATH: fileURLToPath(new URL("./fixtures/fake-yt-dlp.ts", import.meta.url)),
 });
 
 const config = await import("../src/config.js");

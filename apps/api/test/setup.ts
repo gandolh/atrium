@@ -13,6 +13,7 @@ const ROOTS = {
   THUMBNAILS_DIR: "images/thumbnails",
   LATEX_PROJECTS_DIR: "latex",
   DOCUMENT_VERSIONS_DIR: "versions",
+  INBOX_DIR: "inbox",
 } as const;
 
 for (const [name, sub] of Object.entries(ROOTS)) {
@@ -36,6 +37,7 @@ const resolved = {
   THUMBNAILS_DIR: config.THUMBNAILS_DIR,
   LATEX_PROJECTS_DIR: config.LATEX_PROJECTS_DIR,
   DOCUMENT_VERSIONS_DIR: config.DOCUMENT_VERSIONS_DIR,
+  INBOX_DIR: config.INBOX_DIR,
 };
 const escaped = Object.entries(resolved).filter(([, path]) => {
   const rel = relative(SCRATCH, path);

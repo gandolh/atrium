@@ -71,15 +71,17 @@ ENV NODE_ENV=production \
     PORT=8788 \
     MALLOC_ARENA_MAX=2
 RUN mkdir -p /app/apps/api/data /app/apps/api/library /app/apps/api/images/thumbnails \
-      /app/apps/api/latex /app/apps/api/versions \
+      /app/apps/api/latex /app/apps/api/versions /app/apps/api/inbox \
  && chown -R node:node /app/apps/api/data /app/apps/api/library /app/apps/api/images \
-      /app/apps/api/latex /app/apps/api/versions
+      /app/apps/api/latex /app/apps/api/versions /app/apps/api/inbox
 ENV LIBRARY_DATA_DIR=/app/apps/api/data \
     LIBRARY_FILES_DIR=/app/apps/api/library \
     THUMBNAILS_DIR=/app/apps/api/images/thumbnails \
     LATEX_PROJECTS_DIR=/app/apps/api/latex \
-    DOCUMENT_VERSIONS_DIR=/app/apps/api/versions
-VOLUME /app/apps/api/data /app/apps/api/library /app/apps/api/images /app/apps/api/latex /app/apps/api/versions
+    DOCUMENT_VERSIONS_DIR=/app/apps/api/versions \
+    INBOX_DIR=/app/apps/api/inbox
+VOLUME /app/apps/api/data /app/apps/api/library /app/apps/api/images /app/apps/api/latex /app/apps/api/versions \
+       /app/apps/api/inbox
 EXPOSE 8788
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s \
   CMD wget -qO- "http://127.0.0.1:${PORT}/health" || exit 1

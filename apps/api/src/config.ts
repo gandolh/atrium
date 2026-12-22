@@ -86,6 +86,8 @@ export const DOCUMENT_VERSIONS_DIR = process.env.DOCUMENT_VERSIONS_DIR
   ? resolve(process.env.DOCUMENT_VERSIONS_DIR)
   : resolve(API_ROOT, "versions");
 
+export const INBOX_DIR = process.env.INBOX_DIR ? resolve(process.env.INBOX_DIR) : resolve(API_ROOT, "inbox");
+
 function numericOverride(name: string, fallback: number, integer = false): number {
   const raw = process.env[name];
   if (raw === undefined || raw.trim() === "") return fallback;

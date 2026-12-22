@@ -49,3 +49,4 @@ apps/api/images/
 # LaTeX drafts and published version artifacts — same rule
 apps/api/latex/
 apps/api/versions/
+apps/api/inbox/

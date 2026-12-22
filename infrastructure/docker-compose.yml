@@ -19,6 +19,7 @@ services:
       - ${ATRIUM_IMAGES_DIR:-../apps/api/images}:/app/apps/api/images
       - ${ATRIUM_LATEX_DIR:-../apps/api/latex}:/app/apps/api/latex
       - ${ATRIUM_VERSIONS_DIR:-../apps/api/versions}:/app/apps/api/versions
+      - ${ATRIUM_INBOX_DIR:-../apps/api/inbox}:/app/apps/api/inbox
     restart: unless-stopped
     healthcheck:
       test: ["CMD-SHELL", 'wget -qO- "http://127.0.0.1:${PORT:-8788}/health"']

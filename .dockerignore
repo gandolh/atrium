@@ -12,5 +12,6 @@ apps/api/library
 apps/api/images
 apps/api/latex
 apps/api/versions
+apps/api/inbox
 testing_files
 **/*.map

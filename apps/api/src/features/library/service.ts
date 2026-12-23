@@ -213,6 +213,8 @@ export async function deleteBookWithArtifacts(row: BookRow, log: FastifyBaseLogg
     } else {
       await deleteBook(id);
     }
+    // A Convert that was still claiming its slot at the first look has started Calibre by now.
+    if (isConverting(id)) await cancelConvert(id);
     await rm(filePathFor(row.id, row.format), { force: true });
     await rm(coverPathFor(row.id), { force: true });
     if (linkedConverted) {

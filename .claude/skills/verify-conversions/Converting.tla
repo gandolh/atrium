@@ -291,16 +291,20 @@ ResetAfterDelete(r) ==
   /\ told' = IF q.job # 0 THEN told \cup {q.job} ELSE told
   /\ UNCHANGED <<job, asked, begun, stops, active, parked, book, copy, disk>>
 
-(* deleteBookWithArtifacts: the row goes, and its converted book with it (ON DELETE CASCADE). *)
+(* deleteBookWithArtifacts: the row goes, and its converted book with it (ON DELETE CASCADE). In the same turn *)
+(* it looks into the jobs map again, and stops a conversion that started since the first look. That one's reset *)
+(* finds no row, so it isn't a step here.                                                                      *)
 DeleteBook(r) ==
-  LET b == req[r].book IN
+  LET b == req[r].book
+      j == active[b] IN
   /\ Turn(<<"req", r>>, "delete book")
   /\ book' = [book EXCEPT ![b] = FALSE]
   /\ copy' = [copy EXCEPT ![b] = 0]
   /\ status' = [status EXCEPT ![b] = "none"]
   /\ req' = [req EXCEPT ![r].at = "rm files"]
   /\ line' = Tail(line)
-  /\ UNCHANGED <<job, counts, active, parked, disk, told>>
+  /\ job' = IF j # 0 /\ ~job[j].finishing THEN [job EXCEPT ![j].cancelled = TRUE] ELSE job
+  /\ UNCHANGED <<counts, active, parked, disk, told>>
 
 (* deleteBookWithArtifacts: then the files, the converted one if it was seen before. *)
 RmFiles(r) ==

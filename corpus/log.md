@@ -3401,3 +3401,12 @@ The commit ending in "(brief 79)". Cancel in the few milliseconds in which a con
 ## [2026-12-22] done | Brief 80: a converted book and its status change together
 
 The commit ending in "(brief 80)". A server that stopped in the few milliseconds in which a converted book is added or deleted left the original on "failed" for good, a file nobody could see, or a "Ready" that opened nothing. The row and the status are now one transaction, an empty `.adding` file marks the converted file until they agree, and the server sweeps what is marked before it takes a connection. A start also puts right the books an older server left stuck. The conversions model holds with the code of today. API deploy only, the owner's. See [the brief](briefs/done/80-a-converted-book-and-its-status-change-together.md) and [conversion-end.md](wiki/conversion-end.md).
+
+## [2026-12-23] fix | Deleting a book stops a conversion that was still starting
+
+From a review of briefs 61, 79 and 80. A Convert that waited on its claim when Delete looked started Calibre for a book
+that was then gone: nobody could cancel it and the only slot stayed taken. `deleteBookWithArtifacts` looks again after
+the row is deleted, and the model (`Converting.tla`, `DeleteBook`) does the same. The flush of kept status writes skips
+an entry that was cleared while an earlier one was written; `FlushPending` already re-checked, so the model needed no
+change for that. New tests: a deletion that fails, a kept write at a conversion's success, and both fixes. The replay of
+"Convert, Delete and another Convert" now expects the first to be started and then stopped, the second to be busy.

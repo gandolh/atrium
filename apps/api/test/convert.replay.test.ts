@@ -1,6 +1,7 @@
 import { after, before, describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
+import { randomUUID } from "node:crypto";
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
@@ -28,9 +29,17 @@ const { buildTestApp } = await import("./harness.js");
 const { convertedFileOf, holdConnection, waitFor } = await import("./connection.js");
 const { LIBRARY_FILES_DIR } = await import("../src/config.js");
 const { knex } = await import("../src/db/knex.js");
-const { getBook, getConvertedBook } = await import("../src/db/library-store.js");
-const { cancelAllConverts, deleteConversion, inProgressPath, isConverting, startConvert, sweepInterruptedOutputs } =
-  await import("../src/features/library/convert.service.js");
+const { getBook, getConvertedBook, insertConvertedBook } = await import("../src/db/library-store.js");
+const { filePathFor } = await import("../src/lib/paths.js");
+const {
+  cancelAllConverts,
+  cancelConvert,
+  deleteConversion,
+  inProgressPath,
+  isConverting,
+  startConvert,
+  sweepInterruptedOutputs,
+} = await import("../src/features/library/convert.service.js");
 const { cancelOrDeleteConversion, deleteBookWithArtifacts } = await import("../src/features/library/service.js");
 const { present } = await import("../src/lib/present.js");
 
@@ -226,10 +235,116 @@ describe("a conversion, step by step", () => {
     });
   });
 
-  describe("Convert, Delete and another Convert at the same moment", () => {
-    let running = 0;
+  describe("Delete while a Convert is still claiming the slot", () => {
+    it("stops the conversion that starts meanwhile", async () => {
+      const book = await row(await upload("Deleted while claiming"));
+      writeFileSync(HOLD, "");
+      try {
+        const connection = await holdConnection();
+        const all = Promise.all([startConvert(book), deleteBookWithArtifacts(book, t.app.log)]);
+        await connection.letGo();
+        const [started] = await all;
+        assert.equal(started.kind, "started");
+        await waitFor(() => !isConverting(book.id), "the end of a conversion nobody can cancel any more", 5_000);
+        assert.deepEqual(await filesNoBookHas(), []);
+      } finally {
+        rmSync(HOLD);
+      }
+    });
+  });
 
-    it("both conversions are asked for", async () => {
+  describe("a converted book whose deletion fails", () => {
+    it("stays, with its file and without a marker", async () => {
+      const id = await converted("Not deleted");
+      const copy = present(await getConvertedBook(id), "the converted book");
+      await knex.raw(
+        "CREATE TRIGGER fail_delete BEFORE DELETE ON books WHEN OLD.converted_from IS NOT NULL " +
+          "BEGIN SELECT RAISE(ABORT, 'forced'); END",
+      );
+      try {
+        await assert.rejects(deleteConversion(id, copy), /forced/);
+      } finally {
+        await knex.raw("DROP TRIGGER fail_delete");
+      }
+      assert.deepEqual(await conversionOf(id), { convertStatus: "ready", convertedTo: copy.id });
+      const files = readdirSync(LIBRARY_FILES_DIR).filter((name) => name.startsWith(copy.id));
+      assert.deepEqual(files, [`${copy.id}.${copy.format}`]);
+    });
+  });
+
+  describe("a status that is kept for later", () => {
+    const refuse = (name: string, status: string) =>
+      knex.raw(
+        `CREATE TRIGGER ${name} BEFORE UPDATE OF convert_status ON books WHEN NEW.convert_status = '${status}' ` +
+          "BEGIN SELECT RAISE(ABORT, 'forced'); END",
+      );
+    // Cancel's "none" can't be written, so it is kept, and the row is taken out of "running" by hand.
+    const cancelledAndKept = async (title: string) => {
+      const id = await upload(title);
+      writeFileSync(HOLD, "");
+      await start(id);
+      await cancelOrDeleteConversion(id);
+      rmSync(HOLD);
+      await waitFor(() => !isConverting(id), "the end of the cancelled conversion");
+      await knex("books").where({ id }).update({ convert_status: "failed" });
+      return id;
+    };
+    const flush = () => cancelConvert("no-such-book");
+
+    it("is dropped when the book's next conversion succeeds", async () => {
+      await refuse("fail_none", "none");
+      let id: string;
+      try {
+        id = await cancelledAndKept("Kept, then converted");
+        await start(id);
+        await waitFor(() => !isConverting(id), "the conversion");
+      } finally {
+        await knex.raw("DROP TRIGGER fail_none");
+      }
+      await flush();
+      assert.equal((await shown(id)).convertStatus, "ready");
+    });
+
+    it("isn't written once it was cleared while another was", async () => {
+      await refuse("fail_none", "none");
+      let first: string;
+      let second: string;
+      try {
+        first = await cancelledAndKept("Kept first");
+        second = await upload("Kept second");
+        await knex.raw(
+          "CREATE TRIGGER fail_converted_insert BEFORE INSERT ON books WHEN NEW.converted_from IS NOT NULL " +
+            "BEGIN SELECT RAISE(ABORT, 'forced'); END",
+        );
+        await refuse("fail_failed", "failed");
+        await start(second);
+        await waitFor(() => !isConverting(second), "the conversion that can't be saved");
+      } finally {
+        await knex.raw("DROP TRIGGER IF EXISTS fail_converted_insert");
+        await knex.raw("DROP TRIGGER IF EXISTS fail_failed");
+        await knex.raw("DROP TRIGGER fail_none");
+      }
+      const copy = { id: randomUUID(), format: "epub" as const };
+      writeFileSync(filePathFor(copy.id, copy.format), "converted");
+      const now = new Date().toISOString();
+      await insertConvertedBook({ ...copy, sourceBookId: second, sizeBytes: 9, now, status: "ready" });
+
+      const added = await row(copy.id);
+      const connection = await holdConnection();
+      const deleted = deleteConversion(second, added);
+      await connection.waiting(1);
+      const flushed = flush();
+      await connection.letGo();
+      await Promise.all([deleted, flushed]);
+      assert.equal((await shown(second)).convertStatus, "none");
+      assert.equal((await shown(first)).convertStatus, "none");
+    });
+  });
+
+  describe("Convert, Delete and another Convert at the same moment", () => {
+    let answers: string[] = [];
+
+    it("starts the deleted book's conversion and stops it again", async () => {
       const [first, second] = [await row(await upload("Deleted at once")), await row(await upload("Converted next"))];
       writeFileSync(HOLD, "");
       const connection = await holdConnection();
@@ -239,15 +354,14 @@ describe("a conversion, step by step", () => {
         startConvert(first),
       ]);
       await connection.letGo();
-      await all;
-      running = [first, second].filter((book) => isConverting(book.id)).length;
+      const [, other, deleted] = await all;
+      answers = [deleted.kind, other.kind];
+      await waitFor(() => !isConverting(first.id) && !isConverting(second.id), "the end of both", 5_000);
       rmSync(HOLD);
-      await waitFor(() => !isConverting(first.id) && !isConverting(second.id), "the end of both");
-      assert.ok(running > 0);
     });
 
     it("one conversion runs at a time", () => {
-      assert.equal(running, 1);
+      assert.deepEqual(answers, ["started", "busy"]);
     });
   });
 

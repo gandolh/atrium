@@ -128,7 +128,8 @@ async function recordStatusWrite(sourceBookId: string, write: StatusWrite): Prom
 
 async function flushPendingStatusWrites(): Promise<void> {
   for (const [sourceBookId, write] of [...pendingStatusWrites]) {
-    if (jobs.has(sourceBookId)) continue;
+    // The loop goes over a copy, so an entry may have been cleared or replaced while an earlier one was written.
+    if (jobs.has(sourceBookId) || pendingStatusWrites.get(sourceBookId) !== write) continue;
     try {
       await applyStatusWrite(sourceBookId, write);
       pendingStatusWrites.delete(sourceBookId);

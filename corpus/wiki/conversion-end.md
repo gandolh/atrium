@@ -22,6 +22,8 @@ same turn, with no `await` in between.
 | The server stops | Kills Calibre | Waits for the job, and the converted book stays |
 
 - **Delete looks for the converted book after the job is over**, never before. Until then there may be none yet.
+- **Delete looks for a job twice.** A Convert that waits on its claim at the first look starts Calibre before the row
+  goes. The second look, right after the delete, stops it.
 - **A free slot isn't enough to start.** Deleting a book gives its slot in the database back while its conversion still
   runs. So `startConvert` looks at the running jobs again once it has the slot. If there is one, it gives the slot back
   and answers "busy".
@@ -48,6 +50,9 @@ part of a transaction, so an empty file beside it, `<id>.<format>.adding`, says 
 
 A transaction that fails is undone whole: the file goes, and the status says "failed". Only "failed" and
 "none" are ever kept for later (`pendingStatusWrites`), and neither can promise a book that isn't there.
+
+The table covers a killed process, not a power cut or a crashed machine. There SQLite can lose its last commit while the
+files keep theirs, so a row and its file can disagree in ways no marker records.
 
 ## At the start
 

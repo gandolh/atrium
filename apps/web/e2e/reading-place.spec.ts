@@ -76,18 +76,8 @@ test.describe("a page read without a network", () => {
     devices.libraryNetwork("refuses");
     expect(await devices.turnPages(2)).toBe("3");
 
-    // The two become a pair in what the phone hears, and what it sends takes longer than what it asks for.
-    await phone.route(/\/atrium-api\/library(\/[^/]+)?(\?.*)?$/, async (route) => {
-      const answer = await route.fetch();
-      const paired = (row: Book): Book =>
-        row.id === book.id
-          ? ({ ...row, convertedTo: copy.id } as Book)
-          : row.id === copy.id
-            ? ({ ...row, convertedFrom: book.id } as Book)
-            : row;
-      const body = (await answer.json()) as Book | Book[];
-      await route.fulfill({ response: answer, json: Array.isArray(body) ? body.map(paired) : paired(body) });
-    });
+    await devices.pair(book, copy);
+    // What the phone sends takes longer than what it asks for.
     await phone.route("**/progress", async (route) => {
       if (route.request().postData()?.includes("readAt")) await new Promise((done) => setTimeout(done, 700));
       await route.fallback();
@@ -161,6 +151,39 @@ test.describe("a page of a LaTeX document read without a network", () => {
     expect(await devices.settledPage()).toBe("3");
   });
 
+  it("gives way to a page that was read while the phone was still asking about the versions", async ({ devices }) => {
+    const { phone } = devices;
+    await devices.setPhoneClock(-30);
+    const book = await devices.publish("First", "Second");
+    const newest = (await devices.versionsOf(book)).versions[0]?.id;
+    await devices.readElsewhere(book, "2", newest, 60);
+    await devices.download(book);
+    devices.libraryNetwork("refuses");
+    await devices.openByAddress(book);
+
+    let answer = () => undefined as void;
+    const isAnswered = new Promise<void>((resolve) => (answer = resolve));
+    const asked: string[] = [];
+    await phone.route(`**/library/${book.id}/versions`, async (route) => {
+      asked.push(route.request().url());
+      await isAnswered;
+      await route.fallback();
+    });
+    devices.libraryNetwork("works");
+    await devices.goToPage("5");
+    expect(asked).not.toEqual([]);
+    expect(devices.writes).toEqual([]);
+    await devices.readElsewhere(book, "3", newest);
+    answer();
+    await expect.poll(() => devices.writes).toHaveLength(1);
+    await phone.waitForTimeout(PAST_THE_DEBOUNCE_MS);
+    expect(await devices.placeOnServer(book)).toBe("3");
+
+    devices.libraryNetwork("refuses");
+    await devices.openByAddress(book);
+    expect(await devices.settledPage(), "the phone knows the later page too").toBe("3");
+  });
+
   it("is not sent before a page turn when the server's word came too late", async ({ devices }) => {
     const book = await devices.publish("First", "Second");
     const newest = (await devices.versionsOf(book)).versions[0]?.id;
@@ -181,6 +204,70 @@ test.describe("a page of a LaTeX document read without a network", () => {
     expect(await devices.settledPage()).toBe("2");
     expect(await devices.placeOnServer(book), "the later page is still the server's").toBe("6");
   });
+});
+
+test.describe("a book saved for offline reading", () => {
+  async function openAlone(devices: Devices, book: Book, page: string): Promise<void> {
+    await devices.saveForOffline(book);
+    devices.libraryNetwork("refuses");
+    await devices.openByAddress(book);
+    expect(await devices.settledPage()).toBe(page);
+  }
+
+  it("opens where another device was, which Home hadn't heard", async ({ devices }) => {
+    const book = await devices.upload("pdf");
+    await devices.phone.goto("");
+    await expect(devices.phone.getByRole("button", { name: `Open ${book.title}` }).first()).toBeVisible();
+    await devices.readElsewhere(book, "7");
+    await openAlone(devices, book, "7");
+  });
+
+  it("opens where another device was in an older version of a document", async ({ devices }) => {
+    const { phone } = devices;
+    const book = await devices.publish("First", "Second");
+    await phone.goto("");
+    await expect(phone.getByRole("button", { name: `Open ${book.title}` }).first()).toBeVisible();
+    await devices.readElsewhere(book, "3", (await devices.versionsOf(book)).versions[1]?.id);
+    await openAlone(devices, book, "3");
+    await expect(phone.getByText("First edition, sheet 3.").first()).toBeVisible();
+  });
+});
+
+test.describe("a book with a converted copy", () => {
+  for (const isDownloaded of [true, false]) {
+    it(`opens where it was read last after its copy was open, ${isDownloaded ? "downloaded" : "only loaded"}`, async ({
+      devices,
+    }) => {
+      const { phone } = devices;
+      const book = await devices.upload("pdf");
+      const copy = await devices.upload("epub");
+      await devices.pair(book, copy);
+      await devices.readElsewhere(book, "2");
+      if (isDownloaded) await devices.download(book);
+      else {
+        await phone.goto("");
+        await devices.openFromHome(book);
+        await devices.backToHome(book);
+      }
+      await devices.openFromHome(book);
+      expect(await devices.settledPage()).toBe("2");
+      await devices.goToPage("6");
+
+      const switchTo = async (name: string) => {
+        await phone.keyboard.press("Shift");
+        await phone.getByRole("button", { name }).click();
+        await phone.getByRole("dialog", { name }).getByRole("button", { name }).click();
+      };
+      await switchTo("Switch to EPUB");
+      await expect(phone.getByRole("button", { name: "Show original PDF" })).toBeVisible();
+      await devices.settledPage();
+      await switchTo("Show original PDF");
+      await expect(phone.getByRole("button", { name: "Switch to EPUB" })).toBeVisible();
+      expect(await devices.settledPage()).toBe("6");
+      await expect(phone.locator("canvas").first(), "it is a page of the PDF").toBeVisible();
+      expect(await devices.placeOnServer(book)).toBe("6");
+    });
+  }
 });
 
 test.describe("a downloaded book opened by its address", () => {

@@ -82,19 +82,25 @@ export function useProgressSync({
     }
     lastSent.current = p.signature;
     const updatedAt = Date.now();
-    void putLocalProgress(p.bookId, {
+    const place = {
       progress: p.fraction,
       locator: p.locator,
       updatedAt,
       profileId: p.profileId,
       versionId: p.versionId,
-    });
+    };
+    void putLocalProgress(p.bookId, place, { onlyForItsCopy: p.isUnsure });
     const send = async () => {
       if (p.isUnsure && !(await isInVersionStillRead(p.bookId, p.versionId))) return;
       if (lastSent.current !== p.signature) return;
       const reader = p.profileId ?? undefined;
-      await updateProgress(p.bookId, p.fraction, p.locator, reader, p.versionId, { keepalive: exit });
-      await markLocalProgressSynced(p.bookId, p.profileId, updatedAt);
+      // The answer about the versions may have taken long, and another device may have read on meanwhile.
+      const readAt = p.isUnsure ? new Date(updatedAt).toISOString() : undefined;
+      const onServer = await updateProgress(p.bookId, p.fraction, p.locator, reader, p.versionId, {
+        keepalive: exit,
+        readAt,
+      });
+      await markLocalProgressSynced(p.bookId, p.profileId, updatedAt, onServer);
     };
     send().catch(() => {
       // Offline / server down: the local record stays pending and is sent later, with the time it was read.
@@ -109,7 +115,9 @@ export function useProgressSync({
     // opened, unless it is past that place already.
     const cfi = typeof location === "string" && typeof initialLocation === "string" ? initialLocation : null;
     if (opening.current?.bookId !== bookId)
-      opening.current = { bookId, place: cfi === null ? place : null, turned: !isOwnPlace };
+      opening.current = { bookId, place: cfi === null ? place : null, turned: false };
+    // The server said where, or the reader picked another version since.
+    if (!isOwnPlace) opening.current.turned = true;
     if (!opening.current.turned) {
       if (opening.current.place === place) return;
       opening.current.turned = opening.current.place !== null || (cfi !== null && isAfter(locator ?? "", cfi));

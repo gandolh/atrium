@@ -427,10 +427,22 @@ export async function getLocalProgress(
   }
 }
 
-export async function putLocalProgress(id: string, record: LocalProgress): Promise<void> {
+/**
+ * With `onlyForItsCopy` nothing is kept when the downloaded copy is another version by now: the place here is that one's,
+ * and the next opening without a network needs it.
+ */
+export async function putLocalProgress(
+  id: string,
+  record: LocalProgress,
+  { onlyForItsCopy = false } = {},
+): Promise<void> {
   if (!isOfflineSupported()) return;
   try {
-    await tx(PROFILE_PROGRESS_STORE, "readwrite", async (getStore) => {
+    await tx([BOOKS_STORE, PROFILE_PROGRESS_STORE], "readwrite", async (getStore) => {
+      if (onlyForItsCopy) {
+        const copy = (await reqDone(getStore(BOOKS_STORE).get(id))) as StoredBookMeta | undefined;
+        if (copy?.versionId && copy.versionId !== record.versionId) return;
+      }
       const store = getStore(PROFILE_PROGRESS_STORE);
       const key = progressKey(id, record.profileId);
       const existing = (await reqDone(store.get(key))) as StoredProgress | undefined;
@@ -450,6 +462,17 @@ export async function putLocalProgress(id: string, record: LocalProgress): Promi
   } catch {
     // Best-effort: a failed local write just means offline progress lags a turn.
   }
+}
+
+/** Keeps the server's place, unless a page that was read here is still to be sent. */
+export async function putServerPlace(id: string, place: LocalProgress): Promise<void> {
+  await tx(PROFILE_PROGRESS_STORE, "readwrite", async (getStore) => {
+    const store = getStore(PROFILE_PROGRESS_STORE);
+    const key = progressKey(id, place.profileId);
+    const existing = (await reqDone(store.get(key))) as StoredProgress | undefined;
+    if (existing && existing.updatedAt > existing.syncedAt) return;
+    await reqDone(store.put({ ...place, key, id, syncedAt: place.updatedAt } satisfies StoredProgress));
+  });
 }
 
 export async function markLocalProgressSynced(

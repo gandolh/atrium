@@ -2,8 +2,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import type { LibraryBook, LibrarySort } from "@ebook-reader/shared";
 
-import { useActiveProfileId } from "./auth";
-import { fetchVersion, versionToOpen } from "./document-version";
+import { useActiveProfileId, useAuthStore } from "./auth";
+import { askForPlace, fetchVersion, versionToOpen } from "./document-version";
 import {
   cancelConvert,
   deleteBook,
@@ -20,6 +20,7 @@ import {
   isOfflineSupported,
   listOfflineBooks,
   putOfflineBook,
+  putServerPlace,
   refreshOfflineSnapshots,
   type OfflineBookSummary,
   type StorageEstimate,
@@ -221,6 +222,14 @@ export function useLibraryList(sort: LibrarySort): LibraryListResult {
   };
 }
 
+// The list on the screen may be older than what was read elsewhere, and the copy may be opened before there is another.
+async function keepPlaceForCopy(book: LibraryBook, copyVersionId: string | null): Promise<void> {
+  const profileId = useAuthStore.getState().activeProfileId;
+  const { versionId, locator, progress } = await askForPlace(book.id, book.source === "latex");
+  if (versionId !== copyVersionId || useAuthStore.getState().activeProfileId !== profileId) return;
+  await putServerPlace(book.id, { progress, locator, versionId, profileId, updatedAt: Date.now() });
+}
+
 export type OfflineDownloadStatus = "idle" | "downloading" | "downloaded" | "error";
 
 export interface OfflineDownloadManager {
@@ -269,6 +278,7 @@ export function useOfflineDownload(): OfflineDownloadManager {
             setInFlight((m) => ({ ...m, [book.id]: { status: "downloading", progress: fraction } }));
           });
           await putOfflineBook(book, file, versionId);
+          await keepPlaceForCopy(book, versionId).catch(() => undefined);
           setInFlight((m) => {
             const next = { ...m };
             delete next[book.id];

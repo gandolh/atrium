@@ -93,7 +93,8 @@ export function PdfReader({ file, book }: { file: File; book?: LibraryBook | nul
     if (numPages && numPages > 0) {
       useReaderStore.getState().setProgressFraction(Math.min(currentPage / numPages, 1));
     }
-  }, [currentPage, numPages]);
+    // Another version may open at the same page and have as many.
+  }, [currentPage, numPages, pdfDoc]);
 
   useEffect(() => {
     const el = containerRef.current;
@@ -278,7 +279,7 @@ export function PdfReader({ file, book }: { file: File; book?: LibraryBook | nul
     );
     slotRefs.current.forEach((el) => observer.observe(el));
     return () => observer.disconnect();
-  }, [isScroll, numPages, setCurrentLocation]);
+  }, [isScroll, numPages, pdfDoc, setCurrentLocation]);
 
   useEffect(() => {
     if (!isScroll || !numPages) return;
@@ -298,7 +299,7 @@ export function PdfReader({ file, book }: { file: File; book?: LibraryBook | nul
       cancelAnimationFrame(raf);
       if (release !== undefined) window.clearTimeout(release);
     };
-  }, [isScroll, numPages, pageAspect]);
+  }, [isScroll, numPages, pdfDoc, pageAspect]);
 
   const onZoomIn = useCallback(
     () => setZoom(Math.min(MAX_ZOOM, Math.round((zoom + ZOOM_STEP) * 100) / 100)),

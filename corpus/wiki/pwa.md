@@ -71,15 +71,20 @@ The later reading, not the later sending. Only the server compares times, becaus
 - **A pending row is sent with `readAt`,** the time kept on the phone (`sendPendingPlace` in `use-progress-sync.ts`).
   The server stores it with that time unless its own row is later, and answers 200 with the place it has either way. A
   `readAt` in the future counts as now. The phone takes the place in the answer, unless a page was turned meanwhile.
+- **So is a page of a document that opened without the server's word** ([below](#which-version-of-a-document-opens-2026-12-23)).
 - **Every other write has no `readAt`** and counts as read now. An API from before this ignores the field, and a phone
   app from before this doesn't send it: for both the later sending wins, as it did.
 - **A book whose file is in the browser asks for its place when it opens,** downloaded or still loaded from before. A
   pending row is sent first, and its answer is the place. It waits two seconds at most, the list of books included
   (`useOpening`), then opens at the phone's own place. A server that refuses at once costs no wait.
-- **After such an opening nothing is sent before the first page turn** (`isOwnPlace`): the place on the screen may be
-  the older one. The write that remembers which of two converted copies was open waits too. An EPUB moves a little
-  while it is laid out, so it opened where it first stands still, unless that is past the place it was given. Moving
-  after that counts as a page turn, also when a resize or continuous scrolling caused it.
+- **An answer is for one opening.** After another book was open, a converted copy too, the server is asked again, because
+  this one may have been read on since the last answer.
+- **Saving a book for offline reading asks for its place too,** once the file is here. The list on the screen may be older
+  than what was read elsewhere, and the copy may be opened before there is another list.
+- **After an opening at the phone's own place nothing is sent before the first page turn** (`isOwnPlace`): the place on
+  the screen may be the older one. The write that remembers which of two converted copies was open waits too. An EPUB
+  moves a little while it is laid out, so it opened where it first stands still, unless that is past the place it was
+  given. Moving after that counts as a page turn, also when a resize or continuous scrolling caused it.
 - **A place read without a network goes first,** also when the book isn't downloaded and Home wasn't open in between.
 - **The reader sends only for a book it has opened itself** (`isOpen`). While Home is on its way in, the router draws the
   reader once more, and that one would send the place again with the time of leaving.
@@ -99,13 +104,17 @@ rules, `use-hydrate-book.ts` uses them in one place, and the version menu only s
   open, its file is fetched and takes the copy's place. When it's the same one, no file is asked for.
 - **The new file is asked for once the server has said version and page,** so a new version never opens at a guessed
   page. It gets a second more than the two, and three between two pieces of it. When it comes too late the copy opens,
-  and the file goes on coming for the next opening, which joins it. After half a minute of silence it is given up.
+  and the file goes on coming for the next opening, which joins it.
+- **Silence ends no download.** One that has been silent for half a minute isn't joined: the next opening starts it anew.
+  Books go by the same rule.
 - **A page read without a network is sent when its version is still the newest, or the one the server has.** Otherwise
   a new version came out since, and that starts at its own page, like for everybody who was in the version before.
 - **A copy from before 2026-12-23 doesn't say its version.** Its bytes are compared with the versions of the same size,
   once, before its place is sent.
 - **After an opening without the server's word** a page turn asks for the versions first: the copy may be an old one,
-  whose pages no longer count.
+  whose pages no longer count. That answer may take long, so the page is sent with the time it was turned. When the new
+  file has replaced the copy meanwhile, the page of the old one isn't kept here: the place here is the new version's.
+- **Another version that is picked counts like a page turn,** also when it opens at the same page.
 
 | The copy | The server has a place in | Read on without a network | Not read |
 |---|---|---|---|
@@ -121,8 +130,11 @@ rules, `use-hydrate-book.ts` uses them in one place, and the version menu only s
 
 ## Known edges
 
-- Without a network a document's old copy may stand at a page of the newer version, when Home has heard of that place
-  and not the version it is in. Nothing read there is sent.
+- Without a network a document's copy may stand at a page of another version, when Home has heard of that place and not
+  the version it is in. What is read on there is sent only when the copy is the newest version, and then it replaces the
+  place in the older one. Pages read on in an old copy are not sent.
+- When a document's newest version is deleted and one is left, a profile that was in the deleted one opens the other at
+  that page. The server drops the version of a place then and keeps its page, so the web app can't tell.
 - With zero downloads, going offline shows the plain error state (there's
   nothing cached to fall back to) — `isOffline` only flips when cached rows
   exist.

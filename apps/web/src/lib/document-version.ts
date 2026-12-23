@@ -1,7 +1,13 @@
 import type { LibraryBook } from "@ebook-reader/shared";
 
 import { useReaderStore } from "../store/reader-store";
-import { fetchBookFile, type LibraryVersionsResult, type OnProgress } from "./library-api";
+import {
+  fetchBookById,
+  fetchBookFile,
+  fetchBookVersions,
+  type LibraryVersionsResult,
+  type OnProgress,
+} from "./library-api";
 import { getOfflineBook, nameOfflineCopy } from "./offline-store";
 
 // A document published from LaTeX has versions. A page belongs to the version it was read in and is never used in
@@ -20,6 +26,18 @@ export function pageInVersion(
   { versions, currentVersionId }: LibraryVersionsResult,
 ): string | null {
   return versionId === currentVersionId || versions.length <= 1 ? onServer.locator : null;
+}
+
+const NO_VERSIONS: LibraryVersionsResult = { versions: [], currentVersionId: null };
+
+/** Where the server says this reader is, and of a document the version too, because the page is only that one's. */
+export async function askForPlace(id: string, isDocument: boolean, sent?: LibraryBook | null) {
+  const [book, versions] = await Promise.all([
+    sent ?? fetchBookById(id),
+    isDocument ? fetchBookVersions(id) : NO_VERSIONS,
+  ]);
+  const versionId = versionToOpen(versions);
+  return { versions, versionId, locator: pageInVersion(book, versionId, versions), progress: book.progress };
 }
 
 /**
@@ -66,6 +84,8 @@ interface UnderWay {
   versionId: string | null;
   file: Promise<File>;
   hearers: Set<OnProgress>;
+  /** On the clock of `performance.now()`. */
+  heardAt: number;
   stop: AbortController;
 }
 
@@ -73,12 +93,12 @@ const underWay = new Map<string, UnderWay>();
 const DEAD_AFTER_MS = 30_000;
 
 /**
- * One download at a time for a document. An opening that stops waiting leaves it running for the next one, which joins
- * it. One of another version takes its place, and one that has been silent for long is given up.
+ * One download at a time for a book. An opening that stops waiting leaves it running for the next one, which joins it.
+ * That one starts anew when it wants another version, or when nothing has come for long. Silence alone ends nothing.
  */
 export function fetchVersion(book: LibraryBook, versionId: string | null, onProgress?: OnProgress): Promise<File> {
   const running = underWay.get(book.id);
-  if (running?.versionId === versionId) {
+  if (running?.versionId === versionId && performance.now() - running.heardAt < DEAD_AFTER_MS) {
     if (onProgress) running.hearers.add(onProgress);
     return running.file;
   }
@@ -86,17 +106,14 @@ export function fetchVersion(book: LibraryBook, versionId: string | null, onProg
 
   const stop = new AbortController();
   const hearers = new Set(onProgress ? [onProgress] : []);
-  const giveUp = () => stop.abort();
-  let silence = setTimeout(giveUp, DEAD_AFTER_MS);
   const heard: OnProgress = (fraction) => {
-    clearTimeout(silence);
-    silence = setTimeout(giveUp, DEAD_AFTER_MS);
+    download.heardAt = performance.now();
     for (const hear of hearers) hear(fraction);
   };
   const file = fetchBookFile(book, heard, versionId, stop.signal).finally(() => {
-    clearTimeout(silence);
-    if (underWay.get(book.id)?.stop === stop) underWay.delete(book.id);
+    if (underWay.get(book.id) === download) underWay.delete(book.id);
   });
-  underWay.set(book.id, { versionId, file, hearers, stop });
+  const download: UnderWay = { versionId, file, hearers, heardAt: performance.now(), stop };
+  underWay.set(book.id, download);
   return file;
 }

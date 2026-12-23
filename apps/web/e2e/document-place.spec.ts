@@ -186,20 +186,14 @@ test.describe("a document with versions", () => {
     const book = await devices.publish("First", "Second");
     await devices.openByAddress(book);
     await devices.goToPage("4");
-    const menu = phone.getByRole("button", { name: "Choose a version" });
-    const choose = async (version: string) => {
-      await phone.keyboard.press("Shift");
-      await menu.click();
-      await phone.getByRole("button", { name: new RegExp(`^${version}`) }).click();
-    };
-    await choose("Version 1");
+    await devices.chooseVersion(1);
     await expectOpened(devices, book, first("1"));
     await devices.goToPage("3");
-    await choose("Version 2");
+    await devices.chooseVersion(2);
     await expectOpened(devices, book, second("4"));
 
     await phone.keyboard.press("Shift");
-    await menu.click();
+    await phone.getByRole("button", { name: "Choose a version" }).click();
     await phone.getByRole("button", { name: "Delete version 2" }).click();
     await phone.getByRole("button", { name: "Delete?" }).click();
     await expectOpened(devices, book, first("3"));
@@ -214,13 +208,43 @@ test.describe("a document with versions", () => {
     await devices.openByAddress(book);
     await expectEdition(phone, "Second");
     await phone.unroute(row);
-    await phone.keyboard.press("Shift");
-    await phone.getByRole("button", { name: "Choose a version" }).click();
-    await phone.getByRole("button", { name: /^Version 1/ }).click();
+    await devices.chooseVersion(1);
     await expectEdition(phone, "First");
     await devices.goToPage("3");
     await devices.openByAddress(book);
     await expectOpened(devices, book, first("3"));
+  });
+
+  for (const heard of ["with", "without"] as const) {
+    it(`tells the server which version was picked at the same page, opened ${heard} its word`, async ({ devices }) => {
+      const book = await devices.publish("First", "Second");
+      await devices.download(book);
+      if (heard === "without") devices.libraryNetwork("refuses");
+      await devices.openByAddress(book);
+      await expectEdition(devices.phone, "Second");
+      devices.libraryNetwork("works");
+      await devices.chooseVersion(1);
+      await expectOpened(devices, book, first("1"));
+    });
+  }
+
+  it("keeps up with scrolling in a version that was picked in scroll view", async ({ devices }) => {
+    const { phone } = devices;
+    // The view is the profile's, and other specs use the same one.
+    await phone.route("**/profiles/*/preferences", (route) => route.abort());
+    const book = await devices.publish("First", "Second");
+    await devices.openByAddress(book);
+    await phone.keyboard.press("Shift");
+    await phone.getByRole("button", { name: "Switch to scroll view" }).click();
+    await devices.goToPage("3");
+    await devices.chooseVersion(1);
+    await expectOpened(devices, book, first("1"));
+    await phone.locator('[data-page="4"]').evaluate((sheet) => sheet.scrollIntoView({ block: "start" }));
+    await expectOpened(devices, book, first("4"));
+
+    await devices.chooseVersion(2);
+    await expectOpened(devices, book, second("3"));
+    await expect(phone.locator('[data-page="3"]')).toBeInViewport();
   });
 
   it("sends a page that was turned after it opened without the server", async ({ devices }) => {

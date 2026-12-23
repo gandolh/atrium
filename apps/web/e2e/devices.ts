@@ -66,6 +66,21 @@ export class Devices {
     });
   }
 
+  /**
+   * The phone's clock is that far from the server's, and never goes back. So who read last doesn't hang on the clock of
+   * the machine that runs this. From the next page that is loaded.
+   */
+  async setPhoneClock(minutes: number): Promise<void> {
+    await this.phone.addInitScript((off) => {
+      const now = Date.now;
+      Date.now = () => {
+        const time = Math.max(now() + off, Number(localStorage.getItem("e2e-clock")) + 1);
+        localStorage.setItem("e2e-clock", String(time));
+        return time;
+      };
+    }, minutes * 60_000);
+  }
+
   libraryNetwork(network: Network): void {
     this.network = network;
   }
@@ -150,10 +165,25 @@ export class Devices {
     for (const id of this.projects) await this.phone.context().request.delete(this.api(`/latex/${id}`), { headers });
   }
 
-  async readElsewhere(book: Book, locator: string, versionId?: string): Promise<void> {
+  /** The two become a book and its converted copy in what the phone hears. The list hides a copy. */
+  async pair(book: Book, copy: Book): Promise<void> {
+    await this.phone.route(/\/atrium-api\/library(\/[^/]+)?(\?.*)?$/, async (route) => {
+      const answer = await route.fetch();
+      const paired = (row: Book): Book => {
+        if (row.id === book.id) return { ...row, convertedTo: copy.id, convertStatus: "ready" } as Book;
+        return row.id === copy.id ? ({ ...row, convertedFrom: book.id } as Book) : row;
+      };
+      const body = (await answer.json()) as Book | Book[];
+      const json = Array.isArray(body) ? body.filter((row) => row.id !== copy.id).map(paired) : paired(body);
+      await route.fulfill({ response: answer, json });
+    });
+  }
+
+  async readElsewhere(book: Book, locator: string, versionId?: string, minutesAgo = 0): Promise<void> {
+    const readAt = minutesAgo > 0 ? new Date(Date.now() - minutesAgo * 60_000).toISOString() : undefined;
     const answer = await this.phone.context().request.patch(this.api(`/library/${book.id}/progress`), {
       headers: this.headers,
-      data: { progress: 0.5, locator, versionId },
+      data: { progress: 0.5, locator, versionId, readAt },
     });
     expect(answer.ok(), "the other device saves its place").toBe(true);
   }
@@ -164,6 +194,11 @@ export class Devices {
 
   async download(book: Book): Promise<void> {
     await this.phone.goto("");
+    await this.saveForOffline(book);
+  }
+
+  /** While Home is on the screen. */
+  async saveForOffline(book: Book): Promise<void> {
     await this.phone.getByRole("button", { name: `Save ${book.title} for offline reading` }).click();
     await expect(this.phone.getByRole("button", { name: `Remove ${book.title} from offline downloads` })).toBeVisible();
   }
@@ -222,6 +257,12 @@ export class Devices {
     }
     await this.phone.waitForTimeout(PAST_THE_DEBOUNCE_MS);
     return field.inputValue();
+  }
+
+  async chooseVersion(no: number): Promise<void> {
+    await this.phone.keyboard.press("Shift");
+    await this.phone.getByRole("button", { name: "Choose a version" }).click();
+    await this.phone.getByRole("button", { name: new RegExp(`^Version ${no}`) }).click();
   }
 
   async backToHome(book: Book): Promise<void> {

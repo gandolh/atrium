@@ -4,8 +4,8 @@ import type { Format, LibraryBook, MediaKind } from "@ebook-reader/shared";
 
 import { useReaderStore } from "../store/reader-store";
 import { useActiveProfileId } from "./auth";
-import { fetchVersion, isStillRead, pageInVersion, versionOfCopy, versionToOpen } from "./document-version";
-import { fetchBookById, fetchBookVersions, fetchLibrary, type LibraryVersionsResult } from "./library-api";
+import { askForPlace, fetchVersion, isStillRead, versionOfCopy } from "./document-version";
+import { fetchBookById, fetchLibrary } from "./library-api";
 import { queryClient } from "./query-client";
 import { bookVersionsKey, libraryKey, libraryProfileKey } from "./use-library";
 import {
@@ -81,21 +81,15 @@ interface ToOpen extends Copy {
   isOwnPlace: boolean;
 }
 
-const NO_VERSIONS: LibraryVersionsResult = { versions: [], currentVersionId: null };
-
 type OwnPlace = Awaited<ReturnType<typeof getLocalProgress>>;
 
 // Another device may have read on, so the server says where to open. A place it hasn't heard of goes first, and the
-// answer is the later one. Of a document it says the version too, because the page is only that one's.
+// answer is the later one.
 async function placeOnServer(id: string, own: OwnPlace, isDocument: boolean) {
   const sent = own?.pending ? await sendPendingPlace({ ...own, id }, isDocument) : null;
-  const [book, versions] = await Promise.all([
-    sent ?? fetchBookById(id),
-    isDocument ? fetchBookVersions(id) : NO_VERSIONS,
-  ]);
-  if (isDocument) queryClient.setQueryData(bookVersionsKey(id), versions);
-  const versionId = versionToOpen(versions);
-  return { versions, versionId, locator: pageInVersion(book, versionId, versions), progress: book.progress };
+  const place = await askForPlace(id, isDocument, sent);
+  if (isDocument) queryClient.setQueryData(bookVersionsKey(id), place.versions);
+  return place;
 }
 
 interface FromHere {
@@ -255,6 +249,8 @@ export function useHydrateBook(
   } else status = settled?.run === run ? settled.status : "loading";
 
   useEffect(() => {
+    // An answer is for one opening. The book may have been read on since, here or on another device.
+    if (!needsHydrate || asked.current?.run !== run) asked.current = null;
     if (!needsHydrate || !bookId || isMedia) return;
 
     let cancelled = false;
@@ -265,12 +261,12 @@ export function useHydrateBook(
     async function openFileThatIsHere(id: string): Promise<boolean> {
       const record = await getOfflineBook(id);
       if (cancelled) return false;
-      const { loadedBookId, loadedFile, loadedFormat, loadedVersionId } = useReaderStore.getState();
+      const { loadedBookId, loadedFile, loadedVersionId } = useReaderStore.getState();
       const book = record?.book ?? cachedLibraryRow(queryClient, profileId, id);
-      const format = record ? (record.format as Format) : loadedFormat;
-      if (!book || !format) return false;
+      if (!book) return false;
+      const format = book.format as Format;
       if (record) setOfflineBook(record.book);
-      if (asked.current?.run !== run) {
+      if (!asked.current) {
         asked.current = {
           run,
           answer: openFromHere({

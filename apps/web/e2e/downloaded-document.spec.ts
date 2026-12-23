@@ -110,6 +110,40 @@ test.describe("a downloaded document", () => {
     expect(await devices.settledPage(), "where the server said, when it was heard last").toBe("3");
   });
 
+  for (const elsewhere of [null, "6"]) {
+    it(`goes on in the new version after a page was turned in the old file, ${elsewhere ? "and gives way to a later page" : "and sends its page"}`, async ({
+      devices,
+    }) => {
+      const { phone } = devices;
+      await devices.setPhoneClock(-30);
+      const book = await devices.publish("First");
+      await devices.download(book);
+      const newest = await publishAgain(devices, book, "Second");
+      await devices.readElsewhere(book, "3", newest, 60);
+      const answers = answersForTheFile(phone, book);
+      await delayTheFile(phone, book, FILE_WAIT_MS + 2500);
+      await devices.openByAddress(book);
+      await expectEdition(phone, "First");
+      await expect.poll(() => answers, { timeout: 10_000 }).toEqual([200]);
+      await phone.waitForTimeout(PAST_THE_DEBOUNCE_MS);
+      await devices.goToPage("5");
+      await expectEdition(phone, "First");
+
+      devices.libraryNetwork("refuses");
+      await devices.openByAddress(book);
+      await expectEdition(phone, "Second");
+      expect(await devices.settledPage(), "where the server said, when it was heard last").toBe("3");
+      await devices.goToPage("4");
+
+      if (elsewhere) await devices.readElsewhere(book, elsewhere, newest);
+      devices.libraryNetwork("works");
+      await devices.openByAddress(book);
+      await expectEdition(phone, "Second");
+      expect(await devices.settledPage()).toBe(elsewhere ?? "4");
+      expect(await devices.placeOnServer(book)).toBe(elsewhere ?? "4");
+    });
+  }
+
   it("downloads a new version once, however often it is opened meanwhile", async ({ devices }) => {
     const { phone } = devices;
     const book = await devices.publish("First");
@@ -260,6 +294,14 @@ it("a document that isn't downloaded opens at its new version when it was open b
   await devices.openFromHome(book);
   await expectEdition(phone, "Second");
   await expect(phone.getByRole("button", { name: "Choose a version" })).toContainText("Version 2");
+});
+
+it("a book still opens after half a minute in which nothing of it came", async ({ devices }) => {
+  const { phone } = devices;
+  const book = await devices.upload("pdf");
+  await delayTheFile(phone, book, 32_000);
+  await phone.goto(`read?book=${book.id}`);
+  await expect(pageField(phone)).toBeVisible({ timeout: 45_000 });
 });
 
 it("a downloaded book opens without a request for its file", async ({ devices }) => {

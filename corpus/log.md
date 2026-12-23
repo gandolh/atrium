@@ -3458,3 +3458,19 @@ the page and the file to open are decided together from what the server says at 
 and switches. A slow download is joined by the next opening. A page read without a network also goes first when the book
 isn't downloaded. A tab that was frozen tells the server only the last switch. Web deploy only, the owner's. See
 [pwa.md](wiki/pwa.md).
+
+## [2026-12-23] fix | A book opens where it was read last after its converted copy was open
+
+From a review of the entry above. Each fault was seen in a test first.
+
+- Going from a book to its converted copy and back took the answer of the first opening again: an old page, sent as read
+  now, or the PDF in the reader for EPUBs. An answer is for one opening now.
+- A page turned in the old file, after the new version had replaced the copy, wrote over the new version's place here.
+- A page turned after an opening without the server's word went without its time, and could replace a later one.
+- Saving a book for offline reading didn't ask for its place, so it could open at page 1 without a network.
+- A version picked at the same page, with as many pages, wasn't told to the server, and in scroll view it wasn't followed.
+- A download that was silent for half a minute was ended, a book's too, and the next one began from zero. Silence ends
+  none now, as before that entry. An opening joins one that still comes and replaces one that doesn't.
+
+Left, because it needs the API: the page of a deleted version is used in the one that is left. Web deploy only, the
+owner's. See [pwa.md](wiki/pwa.md).

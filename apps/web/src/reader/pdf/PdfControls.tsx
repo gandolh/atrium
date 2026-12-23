@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 
-import { ToolbarButton } from "../chrome";
+import { PageModeToggle, PhoneSettings, ToolbarButton } from "../chrome";
 
 export function PdfNavControls({
   hasToc,
@@ -25,44 +25,70 @@ export function PdfNavControls({
   );
 }
 
-export function PdfViewControls({
-  zoom,
-  onZoomIn,
-  onZoomOut,
-  onFitWidth,
-  inverted,
-  onToggleInvert,
-  settingsTrigger,
-}: {
+interface PdfView {
   zoom: number;
   onZoomIn: () => void;
   onZoomOut: () => void;
-  onFitWidth: () => void;
   inverted: boolean;
   onToggleInvert: () => void;
-  settingsTrigger?: ReactNode;
-}) {
+}
+
+// The bar is as wide as it gets from 896 px on. Below that the percentage would cut the page field.
+export function PdfViewControls({
+  onFitWidth,
+  settingsTrigger,
+  ...view
+}: PdfView & { onFitWidth: () => void; settingsTrigger?: ReactNode }) {
   return (
-    <div className="flex items-center gap-1">
+    <>
+      <div className="hidden items-center gap-1 sm:flex">
+        <ZoomControls {...view} percentClass="hidden min-[896px]:inline" />
+        <ToolbarButton label="Fit width" onClick={onFitWidth}>
+          <FitWidthIcon />
+        </ToolbarButton>
+        <InvertControl {...view} />
+      </div>
+      {settingsTrigger}
+    </>
+  );
+}
+
+export function PdfPhoneSettings(view: PdfView) {
+  return (
+    <PhoneSettings>
+      <div className="flex items-center justify-between gap-3 pl-2">
+        <span className="text-sm">Zoom</span>
+        <span className="flex items-center gap-1">
+          <ZoomControls {...view} />
+        </span>
+      </div>
+      <InvertControl {...view} isRow />
+      <PageModeToggle isRow />
+    </PhoneSettings>
+  );
+}
+
+function ZoomControls({ zoom, onZoomIn, onZoomOut, percentClass = "" }: PdfView & { percentClass?: string }) {
+  return (
+    <>
       <ToolbarButton label="Zoom out" onClick={onZoomOut} disabled={zoom <= 0.5}>
         <MinusIcon />
       </ToolbarButton>
-      <span className="hidden min-w-12 text-center text-xs text-reader-fg/80 tabular-nums sm:inline">
+      <span className={`min-w-12 text-center text-xs text-reader-fg/80 tabular-nums ${percentClass}`}>
         {Math.round(zoom * 100)}%
       </span>
       <ToolbarButton label="Zoom in" onClick={onZoomIn} disabled={zoom >= 3}>
         <PlusIcon />
       </ToolbarButton>
-      <span className="hidden sm:block">
-        <ToolbarButton label="Fit width" onClick={onFitWidth}>
-          <FitWidthIcon />
-        </ToolbarButton>
-      </span>
-      <ToolbarButton label="Invert colors (dark)" onClick={onToggleInvert} active={inverted}>
-        <InvertIcon />
-      </ToolbarButton>
-      {settingsTrigger}
-    </div>
+    </>
+  );
+}
+
+function InvertControl({ inverted, onToggleInvert, isRow }: PdfView & { isRow?: boolean }) {
+  return (
+    <ToolbarButton label="Invert colors (dark)" onClick={onToggleInvert} active={inverted} isRow={isRow}>
+      <InvertIcon />
+    </ToolbarButton>
   );
 }
 

@@ -8,7 +8,7 @@ export { PageModeToggle } from "./PageModeToggle";
 export { ProgressRail, type RailTick } from "./ProgressRail";
 export { TocDrawer, type TocEntry } from "./TocDrawer";
 export { TocSidebar } from "./TocSidebar";
-export { SettingsPopover } from "./SettingsPopover";
+export { PhoneSettings, SettingsPopover } from "./SettingsPopover";
 export { ConvertControl } from "./ConvertControl";
 export { VersionPicker } from "./VersionPicker";
 export { SearchPanel } from "./SearchPanel";

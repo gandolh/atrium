@@ -11,6 +11,7 @@ import {
   pageTurnFor,
   PageJumpInput,
   PageModeToggle,
+  PhoneSettings,
   ProgressIndicator,
   ProgressRail,
   ReaderHeader,
@@ -727,10 +728,15 @@ function EpubReaderView({ file, book }: { file: File; book?: LibraryBook | null 
                     }
                   >
                     <EpubSettings />
+                    <PhoneSettings>
+                      <PageModeToggle isRow />
+                    </PhoneSettings>
                   </SettingsPopover>
                 }
               />
-              <PageModeToggle />
+              <span className="hidden sm:block">
+                <PageModeToggle />
+              </span>
               {book ? <ConvertControl book={book} /> : null}
             </>
           }

@@ -34,7 +34,7 @@ import {
   useChromeToggle,
   usePageNavKeys,
 } from "../chrome";
-import { PdfNavControls, PdfViewControls } from "./PdfControls";
+import { PdfNavControls, PdfPhoneSettings, PdfViewControls } from "./PdfControls";
 import { usePdfOutline } from "./use-pdf-outline";
 import { createPdfSearchProvider } from "./pdf-search";
 
@@ -311,6 +311,7 @@ export function PdfReader({ file, book }: { file: File; book?: LibraryBook | nul
   const onFitWidth = useCallback(() => setZoom(1), [setZoom]);
 
   const onToggleInvert = useCallback(() => setTheme(inverted ? "light" : "dark"), [inverted, setTheme]);
+  const view = { zoom, onZoomIn, onZoomOut, inverted, onToggleInvert };
 
   const onNavigateToc = useCallback(
     (entry: TocEntry) => {
@@ -488,12 +489,8 @@ export function PdfReader({ file, book }: { file: File; book?: LibraryBook | nul
           formatControls={
             <>
               <PdfViewControls
-                zoom={zoom}
-                onZoomIn={onZoomIn}
-                onZoomOut={onZoomOut}
+                {...view}
                 onFitWidth={onFitWidth}
-                inverted={inverted}
-                onToggleInvert={onToggleInvert}
                 settingsTrigger={
                   <SettingsPopover
                     title="Reader settings"
@@ -507,10 +504,13 @@ export function PdfReader({ file, book }: { file: File; book?: LibraryBook | nul
                     <p className="text-xs text-reader-fg/80">
                       PDF is fixed-layout: "Dark" inverts the page colours; font controls are EPUB-only.
                     </p>
+                    <PdfPhoneSettings {...view} />
                   </SettingsPopover>
                 }
               />
-              <PageModeToggle />
+              <span className="hidden sm:block">
+                <PageModeToggle />
+              </span>
               {book ? <ConvertControl book={book} /> : null}
             </>
           }

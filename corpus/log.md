@@ -3352,7 +3352,7 @@ brief. Nothing was built.
   not overwritten: a save made from an old copy of a LaTeX file is refused, and the person chooses which text stays.
 - [Brief 68](briefs/done/68-an-old-place-does-not-replace-a-newer-one.md), An old reading place does not replace a
   newer one: a downloaded book opens at the newest place, and a place read offline no longer replaces a later one.
-- [Brief 69](briefs/todo/69-the-readers-bar-fits-on-a-phone.md), The reader's bar fits on a phone: on a phone the
+- [Brief 69](briefs/done/69-the-readers-bar-fits-on-a-phone.md), The reader's bar fits on a phone: on a phone the
   zoom, the inversion and the scroll switch sit in the reader's settings, and nothing overlaps.
 - [Brief 70](briefs/todo/70-a-dot-is-kept-and-a-text-box-shows-every-line.md), A dot is kept and a text box shows
   every line: a tap with the pen draws a dot, and a text box in a note grows with its text.
@@ -3444,3 +3444,7 @@ leaves. Web deploy only, the owner's. See [pwa.md](wiki/pwa.md) and [profile-swi
 ## [2026-12-23] done | Brief 73: a downloaded document follows its new version
 
 The commit ending in "(brief 73)". A document published from LaTeX and downloaded stayed on its first version for ever, and the reader called it the newest. Opening it asks the server now whether the file changed, takes the new one and replaces the download. Without an answer in three seconds the copy opens. A document that was only still loaded from before had the same fault. Web deploy only, the owner's. See [the brief](briefs/done/73-a-downloaded-document-follows-its-new-version.md) and [pwa.md](wiki/pwa.md).
+
+## [2026-12-23] done | Brief 69: the reader's bar fits on a phone
+
+The commit ending in "(brief 69)". On a phone the search button of a PDF lay under "Zoom out" and the page field was cut off. Below 640 px zoom, "Invert colors" and the paged or scrolled switch are rows in "Reader settings" now, and every button in the bar can be pressed from 360 px up, also with a table of contents. The bar is 896 px wide at most. Web deploy only, the owner's. See [the brief](briefs/done/69-the-readers-bar-fits-on-a-phone.md) and [reader.md](wiki/reader.md).

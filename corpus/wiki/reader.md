@@ -1,6 +1,6 @@
 ---
 summary: The reader experience — PDF + EPUB renderers sharing one Kindle-style frame: nav, TOC, search, themes, progress rail, resume, a paged⇄scroll mode toggle, and a shared running header.
-updated: 2026-12-02
+updated: 2026-12-23
 ---
 
 # Reader
@@ -67,16 +67,16 @@ The chrome is shared, but the toolbar's controls swap by format:
 - EPUB → font controls (size/family/spacing/margins), full themes.
 - PDF → zoom/fit, invert-only "dark" hack.
 
-Both bottom bars cluster identically (2026-07-13): `ReaderToolbar` is a
-**`grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]`** shell with three slots —
-**Home** / **actions + settings gear** / **page number + progress**. The grid
-(not the old `justify-between`) pins the middle cluster to its content width
-between two equal side tracks, so the bar doesn't shift when the chapter label or
-page-digit count changes. Side tracks are `minmax(0,1fr)` and the right slot
-fills its track (no `justify-self-end`, `min-w-0 overflow-hidden`), so a long
-chapter label truncates instead of overflowing onto the middle actions.
-The paged⇄scroll `PageModeToggle` and the settings popover both live in the
-middle actions for both formats.
+Both bottom bars cluster identically (2026-07-13): `ReaderToolbar` is a grid of three slots,
+`grid-cols-[minmax(max-content,1fr)_auto_minmax(0,1fr)]`: **Home** / **actions + settings gear** / **page number +
+progress**. Two equal side tracks keep the middle still when the chapter label or the page's digits change. The left one
+is never narrower than its buttons, and the right one hides what doesn't fit, such as a long chapter label.
+
+**Below 640 px the bar keeps Home, Contents, Search, Settings, Convert and the page field** (2026-12-23). Zoom out, zoom
+in, "Invert colors" and the paged⇄scroll `PageModeToggle` are rows in "Reader settings" there (`PhoneSettings`), and CSS
+alone decides which of the two is shown. From 640 px up they stand in the bar, which is 896 px wide at most; the zoom
+percentage, which cut the page field on a narrower bar, shows from there on. `apps/web/e2e/reader-bar.spec.ts` asks at
+twelve widths which button lies under the middle of each one.
 
 ## Reading modes: paged ⇄ scroll (2026-07-13)
 A `pageMode` toggle in the bottom bar switches the current reader between

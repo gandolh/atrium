@@ -1,7 +1,7 @@
 import { useReaderStore } from "../../store/reader-store";
 import { ToolbarButton } from "./ReaderToolbar";
 
-export function PageModeToggle() {
+export function PageModeToggle({ isRow }: { isRow?: boolean }) {
   const pageMode = useReaderStore((s) => s.pageMode);
   const togglePageMode = useReaderStore((s) => s.togglePageMode);
   const isScroll = pageMode === "scroll";
@@ -11,6 +11,7 @@ export function PageModeToggle() {
       label={isScroll ? "Switch to paged view" : "Switch to scroll view"}
       onClick={togglePageMode}
       active={isScroll}
+      isRow={isRow}
     >
       {isScroll ? <PagedIcon /> : <ScrollIcon />}
     </ToolbarButton>

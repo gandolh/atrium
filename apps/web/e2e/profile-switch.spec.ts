@@ -105,10 +105,10 @@ class Home {
     return book;
   }
 
-  async writeMain(projectId: string): Promise<void> {
+  async writeMain(projectId: string, text = MAIN): Promise<void> {
     const answer = await this.context.request.put(api(this.baseURL, `/latex/${projectId}/files/main.tex`), {
       headers: { ...this.headers, "Content-Type": "text/plain; charset=utf-8" },
-      data: MAIN,
+      data: text,
     });
     expect(answer.ok(), "main.tex is written").toBe(true);
   }
@@ -567,6 +567,42 @@ it.describe("a switch in another tab", () => {
       await expect(banner(first)).toHaveCount(0);
     });
   }
+
+  it("keeps a LaTeX save that was refused before it from the new person", async ({ home }) => {
+    const id = await home.make("/latex", "Ana's paper");
+    await home.writeMain(id);
+    const first = await home.tab(`latex?project=${id}`);
+    const second = await home.tab("notes");
+    await expect(source(first)).toContainText("The paragraph.");
+    await home.writeMain(id, MAIN.replace("The paragraph.", "The paragraph, from the phone."));
+    let answer: (() => Promise<void>) | undefined;
+    await first.route(/\/files\/main\.tex$/, async (route) => {
+      if (route.request().method() !== "PUT") return route.fallback();
+      const response = await route.fetch();
+      answer = () => route.fulfill({ response }).catch(() => undefined);
+    });
+    await source(first).getByText("The paragraph.").click();
+    await first.keyboard.press("End");
+    await first.keyboard.type(" Before the switch.");
+    await expect.poll(() => answer !== undefined).toBe(true);
+
+    await switchTo(second, home.bogdan);
+    await expect(rail(first)).toHaveText("Bogdan");
+    await answer?.();
+    await first.waitForTimeout(1500);
+    await expect(first).toHaveURL(/\/latex$/);
+    await expect(first.getByText(/changed somewhere else/)).toHaveCount(0);
+    await expect(first.getByText(/main\.tex|Ana's paper/)).toHaveCount(0);
+
+    await switchTo(second, home.ana);
+    await first
+      .getByRole("button", { name: /Ana's paper/ })
+      .first()
+      .click();
+    await expect(source(first)).toContainText("The paragraph, from the phone.");
+    await banner(first).getByRole("button", { name: "Restore them" }).click();
+    await expect(source(first)).toContainText("The paragraph. Before the switch.");
+  });
 
   it("drops an answer that was asked for before it", async ({ home }) => {
     await home.make("/notes", "Ana's note");

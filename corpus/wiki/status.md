@@ -46,7 +46,8 @@ in `briefs/todo/`, and briefs 53 and 54 wait in `briefs/blocked/`.
   versions, on Atrium's own TypeScript typesetting engine (D38): a declared
   subset of LaTeX, figures, tables, bibliography and math (2026-08-26 to
   2026-08-29), compiled on a worker thread ([latex.md](latex.md),
-  [typeset.md](typeset.md), [typeset-scope.md](typeset-scope.md)).
+  [typeset.md](typeset.md), [typeset-scope.md](typeset-scope.md)). Since 2026-12-23 an old
+  tab doesn't write over what another device saved ([latex-saving.md](latex-saving.md)); not deployed.
 - **Profiles** (2026-08-25). An identity boundary inside an account, not a
   security one (D35). Since 2026-12-23 the profile on the screen and the one the
   server answers for stay the same, also in a second tab and after a pick

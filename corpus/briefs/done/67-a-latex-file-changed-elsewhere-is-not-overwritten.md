@@ -76,3 +76,37 @@ one keeps its promise that neither text is lost. They were read in the LaTeX cod
   them. Otherwise it asks about its own words.
 - **The version in the answer is the one this save wrote.** Read it in the same turn as the write. Read later, it can be
   another save's, and the next save then replaces that text without asking.
+
+## Outcome (2026-12-23)
+
+Built in the commit whose subject ends in "(brief 67)". How it works now is in
+[latex-saving.md](../../wiki/latex-saving.md).
+
+- **Server:** `PUT /latex/:id/files/*` takes `If-Match`, answers with `X-File-Version`, and refuses another version with
+  412 `{ error: "FILE_CHANGED", message, file: { version, text } }`. The check and the write of one file run one at a
+  time, and the version in the answer is read from the file this save wrote. Two saves in one tick of the clock get two
+  versions.
+- **Editor:** each opened text holds the version it was made from and what was sent without an answer. The banner is
+  the one notes have, `ChangedElsewhereBanner`.
+- **"Load that text"** puts the typed text on offer as a recovered copy. What is typed next is stored on top of it, with
+  the set-aside text in `before`, so the next letter no longer writes over it, and a save leaves it there until it is
+  restored or discarded.
+- **Added beside the decisions:**
+  - "Keep mine" keeps the text it saves over in the browser too, offered as "The text you replaced", because the
+    acceptance says neither text is lost, whichever button is pressed.
+  - Every open editor has its own unsaved copy, as notes have. With one per file, a good save in a second tab deleted
+    the refused text of the first.
+  - A new file is only made where none is (`If-None-Match: *`). Two tabs that made one name emptied each other's file.
+  - A file that was deleted or renamed elsewhere is written again with what was typed, as before this brief.
+  - Undo starts again from a text that came from the server (`SourceEditor.tsx`). It would have taken the other
+    device's line off the page and saved that.
+  - A save that is refused after another file was opened says so in a line.
+- **Changed against the brief:** the write doesn't go through `writeAtomic`. That one puts `main.tex.tmp` beside the
+  file, where the list of files and a compile take it for a file of the project; a test showed both. The text is
+  written into the compiler's folder and renamed into place, so a stop leaves the old file whole all the same.
+- Tests: `apps/api/test/latex-save.test.ts`, `unsaved-stash.test.ts`, and the second half of `apps/web/e2e/latex.spec.ts`,
+  which needs a running server.
+- `verify-notes` covers `unsaved-stash.ts`. None of the notes' steps changed, so its record was only confirmed again.
+- **Left open:** typing in a file, opening another one and coming back before the save is answered shows the old text
+  for that moment. Typed into right then, the editor asks about its own words; nothing is lost.
+- **Deploy:** the API, then the web app, the owner's. A new page with an old API saves as before this brief.

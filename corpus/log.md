@@ -3348,7 +3348,7 @@ brief. Nothing was built.
 
 - [Brief 66](briefs/done/66-the-profile-on-screen-gets-the-writes.md), The profile on screen gets the writes: picking
   the default profile now tells the server, and a second tab follows a switch.
-- [Brief 67](briefs/todo/67-a-latex-file-changed-elsewhere-is-not-overwritten.md), A LaTeX file changed elsewhere is
+- [Brief 67](briefs/done/67-a-latex-file-changed-elsewhere-is-not-overwritten.md), A LaTeX file changed elsewhere is
   not overwritten: a save made from an old copy of a LaTeX file is refused, and the person chooses which text stays.
 - [Brief 68](briefs/done/68-an-old-place-does-not-replace-a-newer-one.md), An old reading place does not replace a
   newer one: a downloaded book opens at the newest place, and a place read offline no longer replaces a later one.
@@ -3496,3 +3496,12 @@ again in the code, and the keys and the resize were measured. Nothing was built.
   that is behind or a change of reader no longer replaces a page read since.
 
 Build order: 84, 86, 87, then 81, whose model describes the code after them; its "Depends on" line says so now.
+
+## [2026-12-23] done | A LaTeX file changed elsewhere is not overwritten (brief 67)
+
+[Brief 67](briefs/done/67-a-latex-file-changed-elsewhere-is-not-overwritten.md). A LaTeX project left open in a tab wrote
+its old text over what another device had saved, one letter was enough. A save names the version it was made from now, and
+the server refuses it when the file has another text. The editor then asks: "Load that text" keeps yours as a recovered
+copy, "Keep mine" keeps the other one. With nothing unsaved it takes a newer text when the window gets the focus. Every
+open editor has its own unsaved copy, and two tabs that make a file of one name no longer empty it. Needs the API deploy,
+then the web deploy, the owner's. See [latex-saving.md](wiki/latex-saving.md).

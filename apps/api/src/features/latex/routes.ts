@@ -55,14 +55,19 @@ import {
   confinedOr400,
   contentTypeFor,
   createProjectSchema,
+  fileChangedSchema,
+  fileVersion,
+  inTurn,
   latexFileListSchema,
   latexProjectListSchema,
   listProjectFiles,
+  openStoredFile,
   pid,
   pruneEmptyDirs,
   refuseUnaccountablePath,
   renameSchema,
   requireProject,
+  saveProjectFile,
   sendFile,
   toDocumentVersion,
   toLatexProject,
@@ -72,6 +77,7 @@ import {
   versionToWire,
   writeLibraryArtifacts,
   zipProjectTree,
+  type ExpectedFile,
 } from "./service.js";
 import { removeProjectTree } from "./project-tree.service.js";
 import { present } from "../../lib/present.js";
@@ -205,15 +211,11 @@ export const latexRoutes: FastifyPluginAsyncZod = async (app) => {
       return reply.status(404).send({ error: "NOT_FOUND" });
     }
 
-    let info;
-    try {
-      info = await stat(confined.absolutePath);
-    } catch {
-      return reply.status(404).send({ error: "NOT_FOUND" });
-    }
-    if (!info.isFile()) return reply.status(404).send({ error: "NOT_FOUND" });
+    const stored = await openStoredFile(confined.absolutePath);
+    if (!stored) return reply.status(404).send({ error: "NOT_FOUND" });
 
-    return sendFile(request, reply, confined.absolutePath, info, contentTypeFor(confined.relativePath));
+    reply.header("X-File-Version", fileVersion(stored.info));
+    return sendFile(request, reply, stored.handle, stored.info, contentTypeFor(confined.relativePath));
   });
 
   app.put(
@@ -228,6 +230,7 @@ export const latexRoutes: FastifyPluginAsyncZod = async (app) => {
           400: errorBody,
           404: errorBody,
           409: errorBody,
+          412: fileChangedSchema,
           413: errorBody,
         },
       },
@@ -260,19 +263,22 @@ export const latexRoutes: FastifyPluginAsyncZod = async (app) => {
         });
       }
 
-      await mkdir(dirname(confined.absolutePath), { recursive: true });
-      await writeFile(confined.absolutePath, content, "utf8");
-      const now = new Date().toISOString();
-      await touchLatexProject(project.id, now);
+      const madeFrom = request.headers["if-match"];
+      const isNew = request.headers["if-none-match"] === "*";
+      const expected: ExpectedFile = isNew ? "none" : madeFrom === undefined ? "any" : { version: madeFrom };
+      const saved = await saveProjectFile(project.id, confined, content, expected);
+      if (!saved.ok) {
+        const message = isNew
+          ? "A file already exists at that path."
+          : `This file was ${saved.current ? "changed" : "deleted or renamed"} somewhere else.`;
+        return reply.status(412).send({ error: "FILE_CHANGED", message, file: saved.current });
+      }
+      await touchLatexProject(project.id, new Date().toISOString());
 
-      const info = await stat(confined.absolutePath);
-      return reply.status(existing ? 200 : 201).send(
-        latexFileSchema.parse({
-          path: confined.relativePath,
-          sizeBytes: info.size,
-          updatedAt: new Date(info.mtimeMs).toISOString(),
-        }),
-      );
+      return reply
+        .status(saved.created ? 201 : 200)
+        .header("X-File-Version", saved.version)
+        .send(saved.file);
     },
   );
 
@@ -313,7 +319,7 @@ export const latexRoutes: FastifyPluginAsyncZod = async (app) => {
           message: "This file would push the project past its size limit.",
         });
       }
-      await rename(temp, confined.absolutePath);
+      await inTurn(confined.absolutePath, () => rename(temp, confined.absolutePath));
     } catch (err) {
       await rm(temp, { force: true }).catch(() => {});
       throw err;

@@ -16,6 +16,7 @@ import { useSession } from "../../vendor/ward/ward-auth-react.js";
 import { AppHeader } from "../components/AppHeader";
 import { BUTTON } from "../components/button-styles";
 import { PAGE_TITLE } from "../components/page-frame";
+import { ChangedElsewhereBanner } from "../components/ChangedElsewhereBanner";
 import { RecoveredBanner } from "../components/RecoveredBanner";
 import { ApiError } from "../lib/api-client";
 import { useActiveProfileId, useAuthStore } from "../lib/auth";
@@ -23,7 +24,7 @@ import { ReaderChunkErrorBoundary } from "../reader/ReaderChunkErrorBoundary";
 import { useApplyTheme, useResolvedTheme, type ResolvedTheme } from "../reader/chrome/use-apply-theme";
 import { CompileButton, useAutoCompile } from "./CompileButton";
 import { ExportMenu } from "./ExportMenu";
-import { latexErrorMessage } from "./latex-api";
+import { latexErrorMessage, type LatexText } from "./latex-api";
 import type { LatexJumpTarget } from "./jump-target";
 import { LatexFileTree } from "./LatexFileTree";
 import { basename, formatBytes, isTextPath } from "./latex-paths";
@@ -35,6 +36,7 @@ import {
   latexCompileRunning,
   useCancelLatexProject,
   useCompileLatexProject,
+  useCreateLatexFile,
   useDeleteLatexFile,
   useLatexCompileLog,
   useLatexFiles,
@@ -45,7 +47,15 @@ import {
   useUpdateLatexProject,
   useWriteLatexFile,
 } from "./use-latex";
-import { clearStash, readStash, writeStash, type StashOwner, type StashedSource } from "../lib/unsaved-stash";
+import {
+  adoptStash,
+  clearStash,
+  readStash,
+  withoutText,
+  writeStash,
+  type StashOwner,
+  type StashedSource,
+} from "../lib/unsaved-stash";
 
 const SourceEditor = lazy(() => import("./SourceEditor").then((m) => ({ default: m.SourceEditor })));
 
@@ -54,14 +64,18 @@ const AUTO_COMPILE_IDLE_MS = 2000;
 const AUTO_COMPILE_RETRY_MS = 5000;
 const DOUBLE_CLICK_MS = 500;
 
-function keepOnly(owner: StashOwner, path: string, copy: StashedSource | undefined): void {
-  if (copy) writeStash(owner, path, copy);
-  else clearStash(owner, path);
-}
-
 type Pane = "files" | "source" | "preview";
-type Draft = { path: string; text: string };
+type Draft = { path: string; text: string; opening: number };
 type Recovered = { path: string; copy: StashedSource };
+
+/** The stored text that the one on the screen was made from. */
+interface Opening {
+  path: string;
+  text: string;
+  version: string | null | undefined;
+  /** Sent since the last answer. The server may have stored each of them. */
+  unanswered: string[];
+}
 
 // A project belongs to one profile. When another one takes over, here or in another tab, the project closes before
 // anything of it is asked for again, and what wasn't saved stays in this browser for its owner.
@@ -79,6 +93,7 @@ function OpenProject({ id }: { id: string }) {
   const files = useLatexFiles(id);
   const updateProject = useUpdateLatexProject(id);
   const write = useWriteLatexFile(id);
+  const createFile = useCreateLatexFile(id);
   const renameFile = useRenameLatexFile(id);
   const deleteFile = useDeleteLatexFile(id);
   const compile = useCompileLatexProject(id);
@@ -97,6 +112,7 @@ function OpenProject({ id }: { id: string }) {
   const editable = openPath !== null && isTextPath(openPath);
   const text = useLatexFileText(id, editable ? openPath : null);
 
+  const openingRef = useRef<Opening | null>(null);
   const [draft, setDraftState] = useState<Draft | null>(null);
   const draftRef = useRef(draft);
   const setDraft = useCallback((next: Draft | null) => {
@@ -118,6 +134,16 @@ function OpenProject({ id }: { id: string }) {
   useEffect(() => {
     ownerRef.current = owner;
   }, [owner]);
+  const [editorId] = useState(() => crypto.randomUUID());
+  const keepOnly = useCallback(
+    (path: string, copy: StashedSource | undefined) => {
+      const who = ownerRef.current;
+      if (!who) return;
+      if (copy) writeStash(who, path, editorId, copy);
+      else clearStash(who, path, editorId);
+    },
+    [editorId],
+  );
   const [recovered, setRecoveredState] = useState<Recovered | null>(null);
   const recoveredRef = useRef(recovered);
   const setRecovered = useCallback((next: Recovered | null) => {
@@ -126,16 +152,43 @@ function OpenProject({ id }: { id: string }) {
   }, []);
   const answeredAtRef = useRef(-Infinity);
 
+  const [theirs, setTheirsState] = useState<LatexText | null>(null);
+  const theirsRef = useRef(theirs);
+  const setTheirs = useCallback((next: LatexText | null) => {
+    theirsRef.current = next;
+    setTheirsState(next);
+  }, []);
+  const [leftBehind, setLeftBehind] = useState<string | null>(null);
+
   const writeQueueRef = useRef<Promise<boolean>>(Promise.resolve(true));
-  const queuedRef = useRef<{ path: string; text: string } | null>(null);
+  const queuedRef = useRef<{ opening: Opening; text: string } | null>(null);
+
+  const show = useCallback(
+    (path: string, stored: LatexText) => {
+      openingRef.current = { path, ...stored, unanswered: [] };
+      setDraft({ path, text: stored.text, opening: (draftRef.current?.opening ?? 0) + 1 });
+      dirtyRef.current = false;
+      setDirty(false);
+      setTheirs(null);
+      setLeftBehind((left) => (left === path ? null : left));
+    },
+    [setDraft, setTheirs],
+  );
 
   useEffect(() => {
     if (!editable || !openPath || text.data === undefined) return;
-    if (draftRef.current?.path === openPath) return;
-    setDraft({ path: openPath, text: text.data });
-    dirtyRef.current = false;
-    setDirty(false);
-  }, [editable, openPath, text.data, setDraft]);
+    if (draftRef.current?.path !== openPath) {
+      show(openPath, text.data);
+      return;
+    }
+    if (dirtyRef.current || text.data.version === openingRef.current?.version) return;
+    show(openPath, text.data);
+    const offered = recoveredRef.current;
+    if (offered?.path !== openPath) return;
+    const copy = withoutText(offered.copy, text.data.text);
+    setRecovered(copy ? { path: openPath, copy } : null);
+    keepOnly(openPath, copy);
+  }, [editable, openPath, text.data, show, setRecovered, keepOnly]);
 
   const draftPath = draft?.path ?? null;
   const checkedRef = useRef<string | null>(null);
@@ -144,55 +197,79 @@ function OpenProject({ id }: { id: string }) {
     const checked = JSON.stringify([owner.accountId, owner.profileId, draftPath]);
     if (checkedRef.current === checked) return;
     checkedRef.current = checked;
-    let copy = readStash(owner, draftPath) ?? undefined;
-    while (copy?.text === text.data) copy = copy.before;
-    keepOnly(owner, draftPath, copy);
+    const copy = withoutText(readStash(owner, draftPath), text.data.text);
+    adoptStash(owner, draftPath, editorId, copy);
     setRecovered(copy ? { path: draftPath, copy } : null);
-  }, [owner, draftPath, openPath, text.data, setRecovered]);
+  }, [owner, draftPath, openPath, text.data, setRecovered, editorId]);
 
   useEffect(() => {
     if (!dirty || !draft || !owner) return;
     const before = recovered?.path === draft.path ? recovered.copy : undefined;
-    writeStash(owner, draft.path, { text: draft.text, at: Date.now(), before });
-  }, [draft, dirty, owner, recovered]);
+    writeStash(owner, draft.path, editorId, { text: draft.text, at: Date.now(), before });
+  }, [draft, dirty, owner, recovered, editorId]);
 
   // Nothing is sent once another profile is active: the server would look for the project among that one's.
   const isStillMine = useCallback(() => useAuthStore.getState().activeProfileId === profileId, [profileId]);
 
   const flush = useCallback((): Promise<boolean> => {
     const pending = draftRef.current;
-    if (!pending || !dirtyRef.current) return writeQueueRef.current;
-    const { path, text: content } = pending;
-    const inFlight = queuedRef.current;
-    if (inFlight && inFlight.path === path && inFlight.text === content) {
-      return writeQueueRef.current;
-    }
-    queuedRef.current = { path, text: content };
-    const run = (): Promise<boolean> => {
-      if (!isStillMine()) return Promise.resolve(false);
-      return writeFile({ path, content }).then(
-        () => {
-          queuedRef.current = null;
-          const current = draftRef.current;
-          if (current && current.path === path && current.text === content) {
+    const opening = openingRef.current;
+    if (!pending || !opening || !dirtyRef.current) return writeQueueRef.current;
+    const content = pending.text;
+    if (queuedRef.current?.opening === opening && queuedRef.current.text === content) return writeQueueRef.current;
+    const queued = { opening, text: content };
+    queuedRef.current = queued;
+    let isRefused = false;
+    const send = async (): Promise<boolean> => {
+      for (;;) {
+        if (!isStillMine()) return false;
+        isRefused = openingRef.current === opening && theirsRef.current !== null;
+        if (isRefused) return false;
+        const { path, version } = opening;
+        const answer = await writeFile({ path, content, madeFrom: version });
+        if (answer.ok) {
+          opening.version = answer.version;
+          opening.text = content;
+          opening.unanswered = [];
+          if (openingRef.current === opening && draftRef.current?.text === content) {
             dirtyRef.current = false;
             setDirty(false);
-            const who = ownerRef.current;
             const onOffer = recoveredRef.current;
-            if (who) keepOnly(who, path, onOffer?.path === path ? onOffer.copy : undefined);
+            keepOnly(path, onOffer?.path === path ? onOffer.copy : undefined);
           }
           return isStillMine();
-        },
-        () => {
-          queuedRef.current = null;
-          return false;
-        },
-      );
+        }
+        if (!isStillMine()) return false;
+        // A file that is gone is written again: what was typed has no other place.
+        const now = answer.theirs?.version ?? null;
+        const isOwn = !answer.theirs || [opening.text, content, ...opening.unanswered].includes(answer.theirs.text);
+        if (isOwn && now !== version) {
+          opening.version = now;
+          continue;
+        }
+        isRefused = true;
+        if (openingRef.current === opening) setTheirs(answer.theirs);
+        else setLeftBehind(path);
+        return false;
+      }
     };
-    const next = writeQueueRef.current.then(run, run);
+    const run = async (): Promise<boolean> => {
+      try {
+        return await send();
+      } catch {
+        opening.unanswered.push(content);
+        return false;
+      } finally {
+        if (queuedRef.current === queued) queuedRef.current = null;
+      }
+    };
+    const next = writeQueueRef.current.then(run);
     writeQueueRef.current = next;
+    void next.then(() => {
+      if (isRefused && writeQueueRef.current === next) writeQueueRef.current = Promise.resolve(true);
+    });
     return next;
-  }, [writeFile, isStillMine]);
+  }, [writeFile, isStillMine, setTheirs, keepOnly]);
 
   const sourceEditedRef = useRef(false);
   const onSourceChange = useCallback(
@@ -206,29 +283,75 @@ function OpenProject({ id }: { id: string }) {
     [setDraft],
   );
 
+  const isSecondClick = useCallback((): boolean => {
+    const now = performance.now();
+    if (now - answeredAtRef.current < DOUBLE_CLICK_MS) return true;
+    answeredAtRef.current = now;
+    return false;
+  }, []);
+
   const takeOffer = useCallback((): Recovered | null => {
     const offer = recoveredRef.current;
-    const now = performance.now();
-    if (!offer || now - answeredAtRef.current < DOUBLE_CLICK_MS) return null;
-    answeredAtRef.current = now;
+    if (!offer || isSecondClick()) return null;
     const next = offer.copy.before;
     setRecovered(next ? { path: offer.path, copy: next } : null);
     return offer;
-  }, [setRecovered]);
+  }, [setRecovered, isSecondClick]);
 
   const restoreRecovered = useCallback(() => {
     const offer = takeOffer();
-    if (!offer || draftRef.current?.path !== offer.path) return;
-    setDraft({ path: offer.path, text: offer.copy.text });
+    const current = draftRef.current;
+    if (!offer || current?.path !== offer.path) return;
+    setDraft({ ...current, text: offer.copy.text });
     dirtyRef.current = true;
     setDirty(true);
   }, [setDraft, takeOffer]);
 
   const discardRecovered = useCallback(() => {
     const offer = takeOffer();
-    const who = ownerRef.current;
-    if (offer && who) keepOnly(who, offer.path, offer.copy.before);
-  }, [takeOffer]);
+    if (offer) keepOnly(offer.path, offer.copy.before);
+  }, [takeOffer, keepOnly]);
+
+  const setAside = useCallback(
+    (path: string, copy: Pick<StashedSource, "text" | "replaced">): StashedSource => {
+      const onOffer = recoveredRef.current;
+      const kept = { ...copy, at: Date.now(), before: onOffer?.path === path ? onOffer.copy : undefined };
+      setRecovered({ path, copy: kept });
+      return kept;
+    },
+    [setRecovered],
+  );
+
+  const { refetch: readText } = text;
+  const loadTheirs = useCallback(() => {
+    const stored = theirsRef.current;
+    const mine = draftRef.current;
+    if (!stored || !mine || isSecondClick()) return;
+    keepOnly(mine.path, setAside(mine.path, { text: mine.text }));
+    show(mine.path, stored);
+    void readText({ cancelRefetch: false });
+  }, [isSecondClick, setAside, show, readText, keepOnly]);
+
+  const keepMine = useCallback(() => {
+    const stored = theirsRef.current;
+    const opening = openingRef.current;
+    if (!stored || !opening || isSecondClick()) return;
+    setAside(opening.path, { text: stored.text, replaced: true });
+    opening.text = stored.text;
+    opening.version = stored.version;
+    setTheirs(null);
+    void flush();
+  }, [isSecondClick, setAside, setTheirs, flush]);
+
+  const { refetch: readFiles } = files;
+  useEffect(() => {
+    const onFocus = () => {
+      void readFiles({ cancelRefetch: false });
+      if (editable && !dirtyRef.current) void readText({ cancelRefetch: false });
+    };
+    window.addEventListener("focus", onFocus);
+    return () => window.removeEventListener("focus", onFocus);
+  }, [editable, readFiles, readText]);
 
   useEffect(() => {
     if (!dirty) return;
@@ -386,17 +509,14 @@ function OpenProject({ id }: { id: string }) {
   const onCreate = useCallback(
     (path: string) => {
       void flush();
-      write.mutate(
-        { path, content: "" },
-        {
-          onSuccess: (file) => {
-            setOpenPath(file.path);
-            setPane("source");
-          },
+      createFile.mutate(path, {
+        onSuccess: ({ file }) => {
+          setOpenPath(file.path);
+          setPane("source");
         },
-      );
+      });
     },
-    [flush, write],
+    [flush, createFile],
   );
 
   const onRename = useCallback(
@@ -407,16 +527,23 @@ function OpenProject({ id }: { id: string }) {
           {
             onSuccess: (file) => {
               const who = ownerRef.current;
-              if (who) clearStash(who, from);
+              const onOffer = recoveredRef.current;
+              const mine = draftRef.current?.path === from ? draftRef.current.text : null;
+              let kept = (who && readStash(who, from)) ?? (onOffer?.path === from ? onOffer.copy : undefined);
+              if (mine !== null) kept = withoutText(kept, mine);
+              if (onOffer?.path === from) setRecovered(kept ? { path: file.path, copy: kept } : null);
+              if (who) adoptStash(who, from, editorId, undefined);
+              if (kept) keepOnly(file.path, kept);
               const prev = draftRef.current;
               if (prev?.path === from) setDraft({ ...prev, path: file.path });
+              if (openingRef.current?.path === from) openingRef.current.path = file.path;
               setOpenPath((open) => (open === from ? file.path : open));
             },
           },
         );
       });
     },
-    [flush, renameFile, setDraft],
+    [flush, renameFile, setDraft, setRecovered, keepOnly, editorId],
   );
 
   const onDelete = useCallback(
@@ -429,12 +556,12 @@ function OpenProject({ id }: { id: string }) {
       void writeQueueRef.current.then(() => {
         deleteFile.mutate(path, {
           onSuccess: () => {
-            const who = ownerRef.current;
-            if (who) clearStash(who, path);
+            if (ownerRef.current) adoptStash(ownerRef.current, path, editorId, undefined);
             if (draftRef.current?.path === path) {
               dirtyRef.current = false;
               setDirty(false);
               setDraft(null);
+              setTheirs(null);
             }
             setOpenPath((open) =>
               open === path ? pickDefault((fileList ?? []).filter((f) => f.path !== path)) : open,
@@ -443,7 +570,7 @@ function OpenProject({ id }: { id: string }) {
         });
       });
     },
-    [deleteFile, fileList, pickDefault, setDraft],
+    [deleteFile, fileList, pickDefault, setDraft, setTheirs, editorId],
   );
 
   const onSetEntrypoint = useCallback((path: string) => updateProject.mutate({ entrypoint: path }), [updateProject]);
@@ -452,20 +579,27 @@ function OpenProject({ id }: { id: string }) {
     autoRun && compile.error instanceof ApiError && compile.error.status === 409 ? null : compile.error;
   const actionError =
     write.error ??
+    createFile.error ??
     renameFile.error ??
     deleteFile.error ??
     updateProject.error ??
     quietCompileError ??
     cancelCompile.error ??
     null;
+  const alertText = actionError
+    ? latexErrorMessage(actionError)
+    : leftBehind &&
+      `${basename(leftBehind)} was changed somewhere else before your last lines in it were saved. Open it to get them back.`;
   const dismissError = useCallback(() => {
+    setLeftBehind(null);
     write.reset();
+    createFile.reset();
     renameFile.reset();
     deleteFile.reset();
     updateProject.reset();
     compile.reset();
     cancelCompile.reset();
-  }, [write, renameFile, deleteFile, updateProject, compile, cancelCompile]);
+  }, [write, createFile, renameFile, deleteFile, updateProject, compile, cancelCompile]);
 
   const openFileRow = useMemo(() => fileList?.find((f) => f.path === openPath) ?? null, [fileList, openPath]);
 
@@ -519,7 +653,7 @@ function OpenProject({ id }: { id: string }) {
             open={draft !== null}
             dirty={dirty}
             saving={write.isPending}
-            failed={write.isError}
+            failed={write.isError || theirs !== null}
             savedAt={openFileRow?.updatedAt}
           />
 
@@ -565,12 +699,12 @@ function OpenProject({ id }: { id: string }) {
         </nav>
       </div>
 
-      {actionError && (
+      {alertText && (
         <div
           role="alert"
           className="flex shrink-0 items-start gap-3 border-b border-line-soft/50 bg-danger-soft px-page py-2"
         >
-          <p className="flex-1 font-ui text-sm text-ink">{latexErrorMessage(actionError)}</p>
+          <p className="flex-1 font-ui text-sm text-ink">{alertText}</p>
           <button
             type="button"
             onClick={dismissError}
@@ -581,10 +715,20 @@ function OpenProject({ id }: { id: string }) {
         </div>
       )}
 
-      {recovered && recovered.path === openPath && (
+      {theirs && draftPath !== null && draftPath === openPath && (
+        <ChangedElsewhereBanner
+          subject={basename(draftPath)}
+          onLoad={loadTheirs}
+          onKeep={keepMine}
+          className="border-b border-line-soft/50 px-page"
+        />
+      )}
+
+      {recovered && recovered.path === openPath && !theirs && (
         <RecoveredBanner
           subject={basename(recovered.path)}
           at={recovered.copy.at}
+          replaced={recovered.copy.replaced}
           onRestore={restoreRecovered}
           onDiscard={discardRecovered}
           className="border-b border-line-soft/50 px-page"
@@ -674,7 +818,7 @@ function SourcePane({
   onChange,
 }: {
   docKey: string | null;
-  draft: { path: string; text: string } | null;
+  draft: Draft | null;
   editable: boolean;
   loading: boolean;
   error: unknown;
@@ -720,6 +864,7 @@ function SourcePane({
       <Suspense fallback={<PaneNotice title={basename(docKey)}>Loading the editor…</PaneNotice>}>
         <SourceEditor
           docKey={docKey}
+          opening={draft.opening}
           value={draft.text}
           onChange={onChange}
           theme={theme}

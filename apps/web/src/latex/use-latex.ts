@@ -5,6 +5,7 @@ import { useActiveProfileId } from "../lib/auth";
 import {
   cancelLatexProject,
   compileLatexProject,
+  createLatexFile,
   createLatexProject,
   deleteLatexFile,
   deleteLatexProject,
@@ -18,6 +19,7 @@ import {
   renameLatexFile,
   updateLatexProject,
   writeLatexFile,
+  type LatexText,
 } from "./latex-api";
 
 const latexProjectsKey = (profileId: string | null) => ["latex-projects", profileId] as const;
@@ -92,7 +94,6 @@ export function useLatexFileText(projectId: string | undefined, path: string | n
     queryKey: latexFileKey(profileId, projectId, path),
     queryFn: () => fetchLatexFileText(projectId as string, path as string),
     enabled: Boolean(projectId) && Boolean(path),
-    staleTime: Infinity,
     gcTime: 5 * 60_000,
     retry: false,
   });
@@ -102,11 +103,19 @@ export function useWriteLatexFile(projectId: string) {
   const qc = useQueryClient();
   const profileId = useActiveProfileId();
   return useMutation({
-    mutationFn: ({ path, content }: { path: string; content: string }) => writeLatexFile(projectId, path, content),
-    onSuccess: (file, { path, content }) => {
-      qc.setQueryData<string>(latexFileKey(profileId, projectId, file.path), content);
+    mutationFn: (save: { path: string; content: string; madeFrom: string | null | undefined }) =>
+      writeLatexFile(projectId, save.path, save.content, save.madeFrom),
+    onSuccess: async (answer, { path, content }) => {
+      // A read that started before this save would put the older text back.
+      await qc.cancelQueries({ queryKey: latexFileKey(profileId, projectId, path) });
+      if (!answer.ok) {
+        if (answer.theirs) qc.setQueryData<LatexText>(latexFileKey(profileId, projectId, path), answer.theirs);
+        return;
+      }
+      const { file, version } = answer;
+      qc.setQueryData<LatexText>(latexFileKey(profileId, projectId, file.path), { text: content, version });
       if (path !== file.path) {
-        qc.setQueryData<string>(latexFileKey(profileId, projectId, path), content);
+        qc.setQueryData<LatexText>(latexFileKey(profileId, projectId, path), { text: content, version });
       }
 
       const key = latexFilesKey(profileId, projectId);
@@ -123,6 +132,18 @@ export function useWriteLatexFile(projectId: string) {
   });
 }
 
+export function useCreateLatexFile(projectId: string) {
+  const qc = useQueryClient();
+  const profileId = useActiveProfileId();
+  return useMutation({
+    mutationFn: (path: string) => createLatexFile(projectId, path),
+    onSuccess: ({ file, version }) => {
+      qc.setQueryData<LatexText>(latexFileKey(profileId, projectId, file.path), { text: "", version });
+    },
+    onSettled: () => void qc.invalidateQueries({ queryKey: latexFilesKey(profileId, projectId) }),
+  });
+}
+
 export function useRenameLatexFile(projectId: string) {
   const qc = useQueryClient();
   const profileId = useActiveProfileId();
@@ -130,10 +151,10 @@ export function useRenameLatexFile(projectId: string) {
     mutationFn: ({ from, to }: { from: string; to: string }) => renameLatexFile(projectId, from, to),
     onSuccess: (file, { from }) => {
       const fromKey = latexFileKey(profileId, projectId, from);
-      const text = qc.getQueryData<string>(fromKey);
+      const text = qc.getQueryData<LatexText>(fromKey);
       qc.removeQueries({ queryKey: fromKey });
       if (text !== undefined) {
-        qc.setQueryData<string>(latexFileKey(profileId, projectId, file.path), text);
+        qc.setQueryData<LatexText>(latexFileKey(profileId, projectId, file.path), text);
       }
       void qc.invalidateQueries({ queryKey: latexFilesKey(profileId, projectId) });
       void qc.invalidateQueries({ queryKey: latexProjectKey(profileId, projectId) });

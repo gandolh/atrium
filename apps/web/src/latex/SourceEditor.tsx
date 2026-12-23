@@ -28,6 +28,8 @@ export interface RevealTarget {
 
 interface SourceEditorProps {
   docKey: string;
+  /** A new number for a text that didn't come from this editor. */
+  opening: number;
   value: string;
   onChange: (next: string) => void;
   theme: ResolvedTheme;
@@ -84,6 +86,7 @@ function baseExtensions(theme: ResolvedTheme, readOnly: boolean, label: string):
 
 export function SourceEditor({
   docKey,
+  opening,
   value,
   onChange,
   theme,
@@ -117,13 +120,21 @@ export function SourceEditor({
     };
   }, []);
 
+  // Undo starts again from a text that came from the server, or it would take that text off the page.
   const mountedDoc = useRef(docKey);
+  const mountedOpening = useRef(opening);
   useEffect(() => {
     const instance = view.current;
-    if (!instance || mountedDoc.current === docKey) return;
+    const isSameFile = mountedDoc.current === docKey;
+    if (!instance || (isSameFile && mountedOpening.current === opening)) return;
     mountedDoc.current = docKey;
+    mountedOpening.current = opening;
+    const place = instance.scrollSnapshot();
+    const { head } = instance.state.selection.main;
     instance.setState(createState());
-  }, [docKey]);
+    if (!isSameFile) return;
+    instance.dispatch({ selection: { anchor: Math.min(head, instance.state.doc.length) }, effects: place });
+  }, [docKey, opening]);
 
   useEffect(() => {
     const instance = view.current;

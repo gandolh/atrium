@@ -1,5 +1,18 @@
+import { randomUUID } from "node:crypto";
 import { createReadStream } from "node:fs";
-import { mkdir, readFile, readdir, rmdir, stat } from "node:fs/promises";
+import {
+  mkdir,
+  open,
+  readFile,
+  readdir,
+  rename,
+  rm,
+  rmdir,
+  stat,
+  utimes,
+  writeFile,
+  type FileHandle,
+} from "node:fs/promises";
 import { dirname, extname, join, relative, sep } from "node:path";
 import AdmZip from "adm-zip";
 import type { FastifyReply, FastifyRequest } from "fastify";
@@ -15,7 +28,7 @@ import { LATEX_MAX_PROJECT_BYTES, LIBRARY_FILES_DIR, THUMBNAILS_DIR } from "../.
 import { coverPathFor, filePathFor, projectDirFor, versionPdfPathFor } from "../../lib/paths.js";
 import { extractMeta } from "../library/index.js";
 import { updatePublishedBook } from "../../db/library-store.js";
-import { isBuildArtifactPath, writeAtomic } from "./compile.service.js";
+import { isBuildArtifactPath, latexBuildDirFor, writeAtomic } from "./compile.service.js";
 import { confineProjectPath, type ConfinedPath } from "./latex-paths.js";
 import { getLatexProject, type DocumentVersionRow, type LatexProjectRow } from "../../db/latex-store.js";
 import { present } from "../../lib/present.js";
@@ -210,18 +223,107 @@ export function contentTypeFor(relativePath: string): string {
   return BINARY_CONTENT_TYPES[ext] ?? "application/octet-stream";
 }
 
-export function sendFile(
+interface FileInfo {
+  size: number;
+  mtimeMs: number;
+}
+
+export function fileVersion(info: FileInfo): string {
+  return `"${info.size.toString(16)}-${Math.floor(info.mtimeMs).toString(16)}"`;
+}
+
+export async function sendFile(
   request: FastifyRequest,
   reply: FastifyReply,
-  path: string,
-  info: { size: number; mtimeMs: number },
+  file: string | FileHandle,
+  info: FileInfo,
   contentType: string,
 ) {
-  const etag = `"${info.size.toString(16)}-${Math.floor(info.mtimeMs).toString(16)}"`;
+  const etag = fileVersion(info);
   reply.header("Cache-Control", "private, no-cache").header("ETag", etag).header("X-Content-Type-Options", "nosniff");
-  if (request.headers["if-none-match"] === etag) return reply.status(304).send();
+  if (request.headers["if-none-match"] === etag) {
+    if (typeof file !== "string") await file.close();
+    return reply.status(304).send();
+  }
   reply.header("Content-Type", contentType).header("Content-Length", String(info.size));
-  return reply.send(createReadStream(path));
+  return reply.send(typeof file === "string" ? createReadStream(file) : file.createReadStream());
+}
+
+// A save puts a new file in the old one's place, so what is read through one handle is one version of it.
+export async function openStoredFile(path: string): Promise<{ handle: FileHandle; info: FileInfo } | null> {
+  const handle = await open(path, "r").catch(() => null);
+  if (!handle) return null;
+  const info = await handle.stat();
+  if (info.isFile()) return { handle, info };
+  await handle.close();
+  return null;
+}
+
+const turns = new Map<string, Promise<unknown>>();
+
+export async function inTurn<T>(path: string, work: () => Promise<T>): Promise<T> {
+  const run = (turns.get(path) ?? Promise.resolve()).then(work);
+  const turn = run.catch(() => undefined);
+  turns.set(path, turn);
+  try {
+    return await run;
+  } finally {
+    if (turns.get(path) === turn) turns.delete(path);
+  }
+}
+
+export const fileChangedSchema = z.object({
+  error: z.literal("FILE_CHANGED"),
+  message: z.string(),
+  file: z.object({ version: z.string(), text: z.string() }).nullable(),
+});
+
+/** What a save expects to find: a version, no file yet, or whatever is there. */
+export type ExpectedFile = { version: string } | "none" | "any";
+
+type SavedFile =
+  | { ok: true; created: boolean; version: string; file: LatexFile }
+  | { ok: false; current: { version: string; text: string } | null };
+
+export async function saveProjectFile(
+  projectId: string,
+  { relativePath, absolutePath }: { relativePath: string; absolutePath: string },
+  content: string,
+  expected: ExpectedFile,
+): Promise<SavedFile> {
+  return inTurn(absolutePath, async () => {
+    const stored = await openStoredFile(absolutePath);
+    try {
+      const version = stored ? fileVersion(stored.info) : null;
+      if (expected !== "any" && version !== (expected === "none" ? null : expected.version)) {
+        const text = await stored?.handle.readFile("utf8");
+        return { ok: false, current: version === null || text === undefined ? null : { version, text } };
+      }
+    } finally {
+      await stored?.handle.close();
+    }
+
+    // Written among the compiler's files: a compile, a zip or the list of files would take one beside the real file for
+    // a file of the project.
+    const staged = join(latexBuildDirFor(projectId), `save-${randomUUID()}`);
+    await mkdir(dirname(staged), { recursive: true });
+    await mkdir(dirname(absolutePath), { recursive: true });
+    try {
+      await writeFile(staged, content, "utf8");
+      let info = await stat(staged);
+      if (stored && Math.floor(info.mtimeMs) <= Math.floor(stored.info.mtimeMs)) {
+        const later = (Math.floor(stored.info.mtimeMs) + 1.5) / 1000;
+        await utimes(staged, later, later);
+        info = await stat(staged);
+      }
+      await rename(staged, absolutePath);
+      const file = { path: relativePath, sizeBytes: info.size, updatedAt: new Date(info.mtimeMs).toISOString() };
+      return { ok: true, created: stored === null, version: fileVersion(info), file };
+    } catch (cause) {
+      await rm(staged, { force: true }).catch(() => {});
+      throw cause;
+    }
+  });
 }
 
 export const pid = (request: FastifyRequest): string =>

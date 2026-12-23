@@ -61,18 +61,66 @@ export async function fetchLatexFiles(projectId: string): Promise<LatexFile[]> {
   return latexFileListSchema.parse(await res.json());
 }
 
-export async function fetchLatexFileText(projectId: string, path: string): Promise<string> {
-  const res = await apiFetch(`/latex/${projectId}/files/${encodeProjectPath(path)}`);
-  return res.text();
+/** A text with the version the server gave it. An older server names none. */
+export interface LatexText {
+  text: string;
+  version: string | undefined;
 }
 
-export async function writeLatexFile(projectId: string, path: string, content: string): Promise<LatexFile> {
+function versionIn(res: Response): string | undefined {
+  return res.headers.get("X-File-Version") ?? undefined;
+}
+
+export async function fetchLatexFileText(projectId: string, path: string): Promise<LatexText> {
+  const res = await apiFetch(`/latex/${projectId}/files/${encodeProjectPath(path)}`);
+  return { text: await res.text(), version: versionIn(res) };
+}
+
+async function putLatexFile(
+  projectId: string,
+  path: string,
+  content: string,
+  condition: Record<string, string>,
+): Promise<{ file: LatexFile; version: string | undefined }> {
   const res = await apiFetch(`/latex/${projectId}/files/${encodeProjectPath(path)}`, {
     method: "PUT",
-    headers: { "Content-Type": "text/plain; charset=utf-8" },
+    headers: { "Content-Type": "text/plain; charset=utf-8", ...condition },
     body: content,
   });
-  return latexFileSchema.parse(await res.json());
+  return { file: latexFileSchema.parse(await res.json()), version: versionIn(res) };
+}
+
+const ONLY_IF_NEW = { "If-None-Match": "*" };
+
+export function createLatexFile(projectId: string, path: string) {
+  return putLatexFile(projectId, path, "", ONLY_IF_NEW);
+}
+
+const fileChangedSchema = z.object({
+  error: z.literal("FILE_CHANGED"),
+  file: z.object({ text: z.string(), version: z.string() }).nullable(),
+});
+
+/** `theirs` is what the server has instead, and null when the file is gone. */
+export type LatexSave =
+  { ok: true; file: LatexFile; version: string | undefined } | { ok: false; theirs: LatexText | null };
+
+/** `madeFrom` is the version the text was made from, and null when there was no file any more. */
+export async function writeLatexFile(
+  projectId: string,
+  path: string,
+  content: string,
+  madeFrom: string | null | undefined,
+): Promise<LatexSave> {
+  const condition: Record<string, string> =
+    madeFrom === null ? ONLY_IF_NEW : madeFrom === undefined ? {} : { "If-Match": madeFrom };
+  try {
+    return { ok: true, ...(await putLatexFile(projectId, path, content, condition)) };
+  } catch (error) {
+    const refusal = error instanceof ApiError && error.status === 412 ? fileChangedSchema.safeParse(error.body) : null;
+    if (!refusal?.success) throw error;
+    return { ok: false, theirs: refusal.data.file };
+  }
 }
 
 export async function deleteLatexFile(projectId: string, path: string): Promise<void> {

@@ -13,23 +13,40 @@ export interface StashedSource {
   at: number;
   /** The copy that was still on offer when this one was written. */
   before?: StashedSource;
+  /** It was on the server, and "Keep mine" saved another text over it. */
+  replaced?: boolean;
 }
 
 const MOST_BEFORE = 3;
 
 function newestOf(copy: StashedSource | undefined, count: number): StashedSource | undefined {
-  return copy && count > 0 ? { text: copy.text, at: copy.at, before: newestOf(copy.before, count - 1) } : undefined;
+  if (!copy || count === 0) return undefined;
+  return { text: copy.text, at: copy.at, before: newestOf(copy.before, count - 1), replaced: copy.replaced };
 }
 
-function keyFor(owner: StashOwner, path: string): string {
-  return PREFIX + JSON.stringify([owner.accountId, owner.profileId, owner.projectId, path]);
+function keyFor(owner: StashOwner, path: string, editorId?: string): string {
+  const file = [owner.accountId, owner.profileId, owner.projectId, path];
+  return PREFIX + JSON.stringify(editorId === undefined ? file : [...file, editorId]);
 }
 
-export function writeStash(owner: StashOwner, path: string, { text, at, before }: StashedSource): void {
+/** Every open editor has its own entry. The ones from before 2026-12-23 name no editor. */
+function keysOf(owner: StashOwner, path: string): string[] {
+  const file = keyFor(owner, path);
+  const start = `${file.slice(0, -1)},`;
+  const keys = Array.from({ length: localStorage.length }, (_, i) => localStorage.key(i) ?? "");
+  return keys.filter((key) => key === file || key.startsWith(start));
+}
+
+export function writeStash(
+  owner: StashOwner,
+  path: string,
+  editorId: string,
+  { text, at, before, replaced }: StashedSource,
+): void {
   // The newest text matters most: where there is no room for the older ones too, it is kept alone.
   for (const older of [newestOf(before, MOST_BEFORE), undefined]) {
     try {
-      localStorage.setItem(keyFor(owner, path), JSON.stringify({ text, at, before: older }));
+      localStorage.setItem(keyFor(owner, path, editorId), JSON.stringify({ text, at, before: older, replaced }));
       return;
     } catch {
       /* the copy is best-effort */
@@ -40,21 +57,55 @@ export function writeStash(owner: StashOwner, path: string, { text, at, before }
 function toSource(value: unknown): StashedSource | null {
   const raw = value as Partial<StashedSource> | null | undefined;
   if (typeof raw?.text !== "string" || typeof raw.at !== "number") return null;
-  return { text: raw.text, at: raw.at, before: toSource(raw.before) ?? undefined };
+  const before = toSource(raw.before) ?? undefined;
+  return { text: raw.text, at: raw.at, before, ...(raw.replaced === true ? { replaced: true } : {}) };
 }
 
-export function readStash(owner: StashOwner, path: string): StashedSource | null {
+function readEntry(key: string): StashedSource | null {
   try {
-    const raw = localStorage.getItem(keyFor(owner, path));
-    return raw === null ? null : toSource(JSON.parse(raw));
+    return toSource(JSON.parse(localStorage.getItem(key) ?? "null"));
   } catch {
     return null;
   }
 }
 
-export function clearStash(owner: StashOwner, path: string): void {
+function listOf(copy: StashedSource | undefined): StashedSource[] {
+  return copy ? [copy, ...listOf(copy.before)] : [];
+}
+
+/** The copies of every editor that had the file open, the newest first and each text once. */
+export function readStash(owner: StashOwner, path: string): StashedSource | null {
   try {
-    localStorage.removeItem(keyFor(owner, path));
+    const entries = keysOf(owner, path).flatMap((key) => readEntry(key) ?? []);
+    const copies = entries.sort((a, b) => b.at - a.at).flatMap(listOf);
+    const once = copies.filter((copy, i) => copies.findIndex((other) => other.text === copy.text) === i);
+    return once.reduceRight<StashedSource | null>((before, copy) => ({ ...copy, before: before ?? undefined }), null);
+  } catch {
+    return null;
+  }
+}
+
+export function withoutText(copy: StashedSource | null | undefined, text: string): StashedSource | undefined {
+  if (!copy) return undefined;
+  const before = withoutText(copy.before, text);
+  return copy.text === text ? before : { ...copy, before };
+}
+
+/** One editor takes over what every editor kept of the file. Without the room for that, all of it stays where it is. */
+export function adoptStash(owner: StashOwner, path: string, editorId: string, copy: StashedSource | undefined): void {
+  try {
+    const own = keyFor(owner, path, editorId);
+    const doomed = keysOf(owner, path).filter((key) => !copy || key !== own);
+    if (copy) localStorage.setItem(own, JSON.stringify(newestOf(copy, MOST_BEFORE + 1)));
+    for (const key of doomed) localStorage.removeItem(key);
+  } catch {
+    /* best-effort */
+  }
+}
+
+export function clearStash(owner: StashOwner, path: string, editorId: string): void {
+  try {
+    localStorage.removeItem(keyFor(owner, path, editorId));
   } catch {
     /* best-effort */
   }

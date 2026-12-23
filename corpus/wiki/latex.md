@@ -99,7 +99,7 @@ defect spanned files owned by different chunks, and none tripped the gates**:
 - the compile preview mounts a second `PdfReader` against the **shared reader
   store**, so scrolling it overwrote the last-read book's saved position (since
   2026-12-02 the preview has its own viewer and never touches that store);
-- the editor's file-text cache was `staleTime: Infinity` and writes never
+- the editor's file-text cache never went stale and writes never
   updated it, so switching files and back reverted a saved edit;
 - `flush()` was fire-and-forget, so compile and publish could run against the
   previous autosave — and for publish those stale bytes become a version;
@@ -108,26 +108,10 @@ defect spanned files owned by different chunks, and none tripped the gates**:
 
 Budget the scoped review accordingly on anything this size.
 
-## Unsaved source survives a sign-out
+## Saving a file
 
-A 401 replaces the editor with the login page in place (D58), which unmounts it
-with whatever the last autosave did not carry. So every unsaved edit is also
-copied to localStorage
-([`lib/unsaved-stash.ts`](../../apps/web/src/lib/unsaved-stash.ts), the unsaved-LaTeX stash of 2026-10-19),
-one entry per file, keyed by account, profile, project and path. While an older
-copy is still on offer, the entry carries it too (`before`, 2026-12-23), and it is
-offered next. It carries three at most, and none where the browser has no room for
-them beside the newest text. A save that lands removes the copy. Another profile that takes over
-closes the editor and keeps the copy ([profile-switch.md](profile-switch.md)).
-Opening the file again as the same account and profile offers it back ("Recovered unsaved changes", Restore or Discard, the shared
-`components/RecoveredBanner.tsx`), never silently, because the server's copy
-may be newer. Whenever an account signs in, `lib/auth.ts` deletes every copy
-that belongs to another account.
-
-The Notes editor follows the same rules (2026-10-21) with two differences: the
-copy goes to IndexedDB (a note can be 16 MiB, past localStorage's limit), and
-it is written once per save, just before the request, rather than on every
-edit.
+What a save names, what happens when a file was changed on another device, and the unsaved copies in the browser are in
+[latex-saving.md](latex-saving.md).
 
 ## Downloads
 

@@ -5,6 +5,12 @@ import type { NoteSaveStatus } from "./use-notes";
 const TIME = new Intl.DateTimeFormat(undefined, { hour: "2-digit", minute: "2-digit" });
 const DAY = new Intl.DateTimeFormat(undefined, { dateStyle: "long" });
 
+const FAILURE: Record<Exclude<NoteSaveStatus, "saved">, string> = {
+  failing: "Not saved, retrying",
+  "too-large": "Not saved, too large",
+  changed: "Not saved",
+};
+
 function SpinnerIcon() {
   return (
     <svg
@@ -58,7 +64,7 @@ export function SaveButton({
   return (
     <>
       <span role="status" className={failing && !saving ? "font-ui text-xs text-danger" : "sr-only"}>
-        {failing && !saving ? (status === "changed" ? "Not saved" : "Not saved, retrying") : confirmed ? label : ""}
+        {failing && !saving ? FAILURE[status] : confirmed ? label : ""}
       </span>
       <button
         type="button"

@@ -3324,7 +3324,7 @@ before it became a brief. Nothing was built.
   deleted a book and its files for everyone.
 - [Brief 57](briefs/todo/57-an-action-that-failed-says-so.md), An action that failed says so: with the server away,
   delete, rename and new note did nothing, in silence.
-- [Brief 58](briefs/todo/58-an-open-note-stays-open-when-the-server-blinks.md), An open note stays open when the
+- [Brief 58](briefs/done/58-an-open-note-stays-open-when-the-server-blinks.md), An open note stays open when the
   server blinks: a failed refresh in the background replaced an open note or LaTeX project with an error page.
 - [Brief 59](briefs/todo/59-the-readers-keys-leave-the-buttons-alone.md), The reader's keys leave the buttons alone:
   Space on a button turned the page, and Escape in the page field jumped anyway.
@@ -3410,3 +3410,7 @@ the row is deleted, and the model (`Converting.tla`, `DeleteBook`) does the same
 an entry that was cleared while an earlier one was written; `FlushPending` already re-checked, so the model needed no
 change for that. New tests: a deletion that fails, a kept write at a conversion's success, and both fixes. The replay of
 "Convert, Delete and another Convert" now expects the first to be started and then stopped, the second to be busy.
+
+## [2026-12-23] done | Brief 58: an open note stays open when the server blinks
+
+The commit ending in "(brief 58)". A read of the open document that failed while the server restarted took the note or the LaTeX editor off the screen, and LaTeX said that the project was not found. The editor now stays, with its text and cursor. A first load that fails says so and offers "Try again", and "not found" is said only for a 404. A note too large to save no longer says that it is retrying. Web deploy only, the owner's. See [the brief](briefs/done/58-an-open-note-stays-open-when-the-server-blinks.md).

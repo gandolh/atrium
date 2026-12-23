@@ -3,6 +3,7 @@ import { Link, useNavigate } from "@tanstack/react-router";
 import type { Note, NotePage } from "@ebook-reader/shared";
 
 import { useSession } from "../../vendor/ward/ward-auth-react.js";
+import { BUTTON } from "../components/button-styles";
 import { ChangedElsewhereBanner } from "../components/ChangedElsewhereBanner";
 import { RecoveredBanner } from "../components/RecoveredBanner";
 import { useActiveProfileId } from "../lib/auth";
@@ -359,20 +360,25 @@ export function NoteEditor({ id }: { id: string }) {
     }
   }
 
-  if (query.isLoading || !loaded) {
+  if (!loaded && !query.isError) {
     return (
       <main className="grid min-h-[calc(100vh-var(--dock-height,0px))] place-items-center bg-reader-bg text-ink">
         <p className="text-ink-variant">Opening note…</p>
       </main>
     );
   }
-  if (query.isError) {
+  if (!loaded) {
     return (
       <main className="mx-auto flex max-w-2xl flex-col gap-4 px-4 py-12 text-ink">
         <h1 className="font-display text-2xl font-semibold">Couldn't open this note</h1>
-        <Link to="/notes" className="w-fit rounded-sm border border-line-soft px-4 py-2 text-sm font-medium">
-          Back to notes
-        </Link>
+        <div className="flex flex-wrap gap-2">
+          <button type="button" onClick={() => void query.refetch()} className={BUTTON}>
+            Try again
+          </button>
+          <Link to="/notes" className={BUTTON}>
+            Back to notes
+          </Link>
+        </div>
       </main>
     );
   }

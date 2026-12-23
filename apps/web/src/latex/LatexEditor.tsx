@@ -441,21 +441,31 @@ export function LatexEditor({ id }: { id: string }) {
 
   const openFileRow = useMemo(() => fileList?.find((f) => f.path === openPath) ?? null, [fileList, openPath]);
 
-  if (project.isLoading) {
+  if (!project.data) {
+    if (!project.isError) {
+      return (
+        <Shell>
+          <p className="text-ink-variant">Opening project…</p>
+        </Shell>
+      );
+    }
+    const gone = project.error instanceof ApiError && project.error.status === 404;
     return (
       <Shell>
-        <p className="text-ink-variant">Opening project…</p>
-      </Shell>
-    );
-  }
-  if (project.isError || !project.data) {
-    return (
-      <Shell>
-        <h1 className={PAGE_TITLE}>Project not found</h1>
-        <p className="max-w-md text-ink-variant">It may have been deleted, or it belongs to another profile.</p>
-        <Link to="/latex" className={`${BUTTON} w-fit`}>
-          All projects
-        </Link>
+        <h1 className={PAGE_TITLE}>{gone ? "Project not found" : "The server didn't answer"}</h1>
+        <p className="max-w-md text-ink-variant">
+          {gone ? "It may have been deleted, or it belongs to another profile." : "This project couldn't be loaded."}
+        </p>
+        <div className="flex flex-wrap gap-2">
+          {!gone && (
+            <button type="button" onClick={() => void project.refetch()} className={BUTTON}>
+              Try again
+            </button>
+          )}
+          <Link to="/latex" className={BUTTON}>
+            All projects
+          </Link>
+        </div>
       </Shell>
     );
   }
@@ -562,7 +572,7 @@ export function LatexEditor({ id }: { id: string }) {
         >
           {files.isLoading ? (
             <p className="px-3 py-4 font-ui text-xs text-ink-variant">Loading files…</p>
-          ) : files.isError ? (
+          ) : files.isError && !files.data ? (
             <p className="px-3 py-4 font-ui text-xs text-ink-variant">
               {latexErrorMessage(files.error, "Couldn't load this project's files.")}
             </p>
@@ -656,7 +666,7 @@ function SourcePane({
       </PaneNotice>
     );
   }
-  if (error) {
+  if (error && draft?.path !== docKey) {
     return (
       <PaneNotice title="Couldn't open that file">{latexErrorMessage(error, "The file could not be read.")}</PaneNotice>
     );

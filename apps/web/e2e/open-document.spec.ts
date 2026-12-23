@@ -1,0 +1,145 @@
+import type { Page, Route } from "@playwright/test";
+
+import { expect, test } from "./fixtures";
+
+const TITLE = "Stays open";
+const MAIN = "\\documentclass{article}\n\\begin{document}\nThe paragraph.\n\\end{document}\n";
+// A failed load is asked for three times, a second and then two seconds apart.
+const GIVEN_UP = { timeout: 15_000 };
+
+function api(baseURL: string, path: string): string {
+  return `${process.env.E2E_API_URL ?? new URL("/atrium-api", baseURL).toString()}${path}`;
+}
+
+function origin(baseURL: string): Record<string, string> {
+  return { Origin: new URL(baseURL).origin };
+}
+
+async function make(page: Page, baseURL: string, path: "/notes" | "/latex"): Promise<string> {
+  const created = await page.context().request.post(api(baseURL, path), {
+    headers: origin(baseURL),
+    data: { title: TITLE },
+  });
+  expect(created.ok(), "the document is created").toBe(true);
+  return ((await created.json()) as { id: string }).id;
+}
+
+async function answerGets(page: Page, pattern: RegExp, status: number): Promise<{ asked: number }> {
+  const count = { asked: 0 };
+  await page.route(pattern, (route: Route) => {
+    if (route.request().method() !== "GET" || route.request().resourceType() === "document") return route.fallback();
+    count.asked += 1;
+    return route.fulfill({ status, json: { error: "FORCED" } });
+  });
+  return count;
+}
+
+// The app reads its open document again when the window comes back.
+async function comeBack(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    window.dispatchEvent(new Event("visibilitychange"));
+    window.dispatchEvent(new Event("focus"));
+  });
+}
+
+test.describe("a note", () => {
+  let id: string;
+  const reads = () => new RegExp(`/atrium-api/notes/${id}$`);
+  test.beforeEach(async ({ page, baseURL }) => {
+    id = await make(page, baseURL ?? "", "/notes");
+  });
+  test.afterEach(async ({ page, baseURL }) => {
+    await page.context().request.delete(api(baseURL ?? "", `/notes/${id}`), { headers: origin(baseURL ?? "") });
+  });
+
+  test("whose first load fails says so, and Try again opens it", async ({ page }) => {
+    await answerGets(page, reads(), 500);
+    await page.goto(`notes?note=${id}`);
+    await expect(page.getByRole("heading", { name: "Couldn't open this note" })).toBeVisible(GIVEN_UP);
+    await page.unroute(reads());
+    await page.getByRole("button", { name: "Try again" }).click();
+    await expect(page.getByRole("textbox", { name: "Note title" })).toHaveValue(TITLE);
+  });
+
+  test("that is gone says that it couldn't be opened", async ({ page }) => {
+    await answerGets(page, reads(), 404);
+    await page.goto(`notes?note=${id}`);
+    await expect(page.getByRole("heading", { name: "Couldn't open this note" })).toBeVisible(GIVEN_UP);
+  });
+
+  test("stays open, with its cursor, when a second load fails", async ({ page }) => {
+    await page.goto(`notes?note=${id}`);
+    const title = page.getByRole("textbox", { name: "Note title" });
+    await expect(title).toHaveValue(TITLE);
+    await title.focus();
+    await title.evaluate((input: HTMLInputElement) => input.setSelectionRange(5, 5));
+    const count = await answerGets(page, reads(), 500);
+    await comeBack(page);
+    await expect.poll(() => count.asked, GIVEN_UP).toBe(3);
+    await page.waitForTimeout(500);
+    await expect(title).toBeFocused();
+    await page.keyboard.type("!");
+    await expect(title).toHaveValue("Stays! open");
+  });
+
+  test("that is too large to save says so, not that it is trying again", async ({ page }) => {
+    await page.goto(`notes?note=${id}`);
+    const title = page.getByRole("textbox", { name: "Note title" });
+    await expect(title).toHaveValue(TITLE);
+    await page.route(reads(), (route) =>
+      route.request().method() === "GET"
+        ? route.fallback()
+        : route.fulfill({ status: 413, json: { error: "NOTE_TOO_LARGE" } }),
+    );
+    await title.fill("Far too large");
+    await expect(page.getByRole("status").filter({ hasText: "Not saved" })).toHaveText("Not saved, too large");
+  });
+});
+
+test.describe("a LaTeX project", () => {
+  let id: string;
+  const everyRead = () => new RegExp(`/atrium-api/latex/${id}(/files(/[^?]*)?)?$`);
+  test.beforeEach(async ({ page, baseURL }) => {
+    id = await make(page, baseURL ?? "", "/latex");
+    const written = await page.context().request.put(api(baseURL ?? "", `/latex/${id}/files/main.tex`), {
+      headers: { ...origin(baseURL ?? ""), "Content-Type": "text/plain; charset=utf-8" },
+      data: MAIN,
+    });
+    expect(written.ok(), "main.tex is written").toBe(true);
+  });
+  test.afterEach(async ({ page, baseURL }) => {
+    await page.context().request.delete(api(baseURL ?? "", `/latex/${id}`), { headers: origin(baseURL ?? "") });
+  });
+
+  test("whose first load fails says that the server didn't answer, and Try again opens it", async ({ page }) => {
+    await answerGets(page, everyRead(), 500);
+    await page.goto(`latex?project=${id}`);
+    await expect(page.getByRole("heading", { name: "The server didn't answer" })).toBeVisible(GIVEN_UP);
+    await expect(page.getByRole("heading", { name: "Project not found" })).toHaveCount(0);
+    await page.unroute(everyRead());
+    await page.getByRole("button", { name: "Try again" }).click();
+    await expect(page.getByRole("textbox", { name: "Project title" })).toHaveValue(TITLE);
+  });
+
+  test("that is gone is not found", async ({ page }) => {
+    await answerGets(page, everyRead(), 404);
+    await page.goto(`latex?project=${id}`);
+    await expect(page.getByRole("heading", { name: "Project not found" })).toBeVisible(GIVEN_UP);
+  });
+
+  test("stays open, with its text, files and cursor, when a second load fails", async ({ page }) => {
+    await page.goto(`latex?project=${id}`);
+    const source = page.getByRole("textbox", { name: "main.tex source" });
+    await source.getByText("The paragraph.").click();
+    await page.keyboard.press("End");
+    const count = await answerGets(page, everyRead(), 500);
+    await comeBack(page);
+    // The project and its files, three times each. The open file is not read again.
+    await expect.poll(() => count.asked, GIVEN_UP).toBe(6);
+    await page.waitForTimeout(500);
+    await expect(source).toBeFocused();
+    await page.keyboard.type(" More.");
+    await expect(source).toContainText("The paragraph. More.");
+    await expect(page.getByRole("complementary", { name: "Project files" })).toContainText("main.tex");
+  });
+});

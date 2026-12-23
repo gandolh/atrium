@@ -46,3 +46,17 @@ All settled. None is open.
 
 - After a failed second load the editor, its text and the cursor are as before.
 - `npm run check` exits 0. Deploy step: web only, the owner's.
+
+## Outcome (2026-12-23)
+
+Done. The commit ending in "(brief 58)".
+
+- Both editors draw the error page only when they have no document. A first load that fails says so, with "Try again".
+- LaTeX says "Project not found" only for a 404, and "The server didn't answer" for anything else.
+- The same rule for two more places in the LaTeX editor: the file tree and the open file's notice no longer replace what
+  is already there when a later load fails.
+- A note that is too large to save now says "Not saved, too large". It said "retrying", which never succeeds.
+- Tests: `apps/web/e2e/open-document.spec.ts` walks each editor through a failed first load, a failed second load and a
+  404. It needs a running server, like the other browser tests. Six of its seven failed on the code from before; the
+  seventh, a gone LaTeX project, was already right.
+- **Deploy:** web only, the owner's.

@@ -51,6 +51,12 @@ readable offline without re-auth, upload/delete online-only.
 - Open path: `useHydrateBook` checks the offline store first (even online);
   miss → network as before. The file comes from there, the place from the server (below). Reader renderers unchanged — they still consume an
   in-memory `File`.
+- **A document published from LaTeX asks whether its file is still the newest** (2026-12-23), because publishing again
+  replaces it. The copy keeps the `ETag` of its download, and opening sends it as `If-None-Match` together with the
+  question for the place (`newerFileToOpen` in `use-hydrate-book.ts`). On 304, on a failure, or after three seconds of
+  silence, also in the middle of the file, the copy opens. A newer file opens at the page the server has, and replaces
+  the copy. One that comes too late replaces the copy only, for the next opening. A copy without an `ETag` is fetched
+  once more. A document that is only still loaded from before, and not downloaded, asks too. Books never do.
 - Library: `useLibraryList` serves cached rows + `isOffline` when `GET /library`
   fails; `useOfflineDownload` powers the cover toggle
   ([OfflineToggle.tsx](../../apps/web/src/library/OfflineToggle.tsx), top-left
@@ -86,9 +92,12 @@ The later reading, not the later sending. Only the server compares times, becaus
   reader once more, and that one would send the place again with the time of leaving.
 
 `apps/api/test/reading-place.test.ts` has the server's half and `apps/web/e2e/reading-place.spec.ts` the phone's.
+`downloaded-document.spec.ts` beside it has the new version of a document.
 
 ## Known edges
 
+- When the server is slow and a document's old copy opened, the version menu still names the newest version, because it
+  goes by the server's list. The next opening is right.
 - With zero downloads, going offline shows the plain error state (there's
   nothing cached to fall back to) — `isOffline` only flips when cached rows
   exist.

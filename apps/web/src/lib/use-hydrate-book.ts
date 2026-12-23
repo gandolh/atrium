@@ -4,13 +4,24 @@ import type { Format, LibraryBook, MediaKind } from "@ebook-reader/shared";
 
 import { useReaderStore } from "../store/reader-store";
 import { useActiveProfileId } from "./auth";
-import { fetchBookById, fetchBookFile, fetchLibrary } from "./library-api";
+import { fetchBookById, fetchBookFile, fetchLibrary, fetchNewerFile } from "./library-api";
 import { libraryKey, libraryProfileKey } from "./use-library";
-import { getLocalProgress, getOfflineBook, hasOfflineBook, laterPage, offlineRecordToFile } from "./offline-store";
+import {
+  getLocalProgress,
+  getOfflineBook,
+  hasOfflineBook,
+  laterPage,
+  offlineRecordToFile,
+  replaceOfflineFile,
+} from "./offline-store";
 import { sendPendingPlace } from "./use-progress-sync";
 
 // A book whose file is in this browser opens without the server after this long, counted from when it is asked for.
 const SERVER_WAIT_MS = 2000;
+
+// The file of a published document may be a newer one. That is worth a second more, and three between two pieces of it.
+const FILE_WAIT_MORE_MS = 1000;
+const FILE_SILENCE_MS = 3000;
 
 export type HydrateStatus = "idle" | "loading" | "not-found" | "error";
 
@@ -55,6 +66,13 @@ export function useOpening(bookId: string | undefined): Opening {
   return { until, isFileHere: downloadedId === bookId, isOver: overId === bookId };
 }
 
+interface PlaceToOpen {
+  locator: string | null;
+  /** Where a newer file opens. A page that only this device has was read in the older one. */
+  locatorInNewer: string | null;
+  isOwn: boolean;
+}
+
 // Another device may have read on, so the server says where to open. A place it hasn't heard of goes first, and the
 // answer is the later one.
 async function placeToOpen(
@@ -62,15 +80,53 @@ async function placeToOpen(
   profileId: string | null,
   versioned: boolean,
   until: number,
-): Promise<{ locator: string | null; isOwn: boolean }> {
+): Promise<PlaceToOpen> {
   const own = await getLocalProgress(id, profileId);
-  const answer = own?.pending ? sendPendingPlace({ ...own, id }, versioned) : fetchBookById(id).catch(() => null);
+  const ask = async () => {
+    if (own?.pending) return sendPendingPlace({ ...own, id }, versioned);
+    const onServer = await fetchBookById(id);
+    return { onServer, page: own ? laterPage(own, onServer) : onServer.locator };
+  };
   const tooLate = new Promise<null>((resolve) => {
     setTimeout(resolve, Math.max(0, until - performance.now()), null);
   });
-  const onServer = await Promise.race([answer, tooLate]);
-  if (!onServer) return { locator: own?.locator ?? null, isOwn: true };
-  return { locator: own ? laterPage(own, onServer) : onServer.locator, isOwn: false };
+  const answer = await Promise.race([ask().catch(() => null), tooLate]);
+  if (!answer) return { locator: own?.locator ?? null, locatorInNewer: null, isOwn: true };
+  return { locator: answer.page, locatorInNewer: answer.onServer.locator, isOwn: false };
+}
+
+// A book's file never changes, a published document's does. The newer file takes the place of the downloaded one, also
+// when it comes too late for this opening. Null when the file in this browser is the one to open.
+function newerFileToOpen(
+  book: LibraryBook,
+  etag: string | null,
+  until: number,
+  onProgress: (fraction: number | null) => void,
+): Promise<File | null> {
+  return new Promise((resolve) => {
+    let isTooLate = false;
+    const giveUp = () => {
+      isTooLate = true;
+      resolve(null);
+    };
+    let timer = setTimeout(giveUp, Math.max(0, until - performance.now()));
+    const heard = (fraction: number | null) => {
+      if (isTooLate) return;
+      clearTimeout(timer);
+      timer = setTimeout(giveUp, FILE_SILENCE_MS);
+      onProgress(fraction);
+    };
+    fetchNewerFile(book, etag, heard)
+      .then(
+        (newer) => {
+          resolve(newer?.file ?? null);
+          return newer && replaceOfflineFile(book.id, newer);
+        },
+        () => resolve(null),
+      )
+      .catch(() => undefined)
+      .finally(() => clearTimeout(timer));
+  });
 }
 
 function resumeLocation(locator: string | null, format: LibraryBook["format"]): number | string | null {
@@ -114,7 +170,7 @@ export function useHydrateBook(
 
   const [opened, setOpened] = useState<{ id: string; isOwnPlace: boolean } | null>(null);
   const isOpen = bookId !== undefined && opened?.id === bookId && loadedBookId === bookId;
-  const asked = useRef<{ run: string; place: ReturnType<typeof placeToOpen> } | null>(null);
+  const asked = useRef<{ run: string; place: Promise<PlaceToOpen>; newer: Promise<File | null> } | null>(null);
 
   const needsHydrate = Boolean(bookId) && (isMedia || !isOpen);
 
@@ -170,14 +226,24 @@ export function useHydrateBook(
       if (!file || !format) return false;
       if (record) setOfflineBook(record.book);
       if (asked.current?.run !== run) {
-        const versioned = record?.book.source === "latex";
+        const row = record?.book ?? cachedLibraryRow(queryClient, profileId, id);
+        const document = row?.source === "latex" ? row : null;
         const waitsUntil = until?.current ?? performance.now() + SERVER_WAIT_MS;
-        asked.current = { run, place: placeToOpen(id, profileId, versioned, waitsUntil) };
+        const showProgress = (fraction: number | null) => {
+          if (asked.current?.run === run) setProgress(fraction);
+        };
+        asked.current = {
+          run,
+          place: placeToOpen(id, profileId, document !== null, waitsUntil),
+          newer: document
+            ? newerFileToOpen(document, record?.etag ?? null, waitsUntil + FILE_WAIT_MORE_MS, showProgress)
+            : Promise.resolve(null),
+        };
       }
-      const { locator, isOwn } = await asked.current.place;
+      const [place, newer] = await Promise.all([asked.current.place, asked.current.newer]);
       if (cancelled) return false;
-      setOpened({ id, isOwnPlace: isOwn });
-      setLoadedBook(file, format, id, resumeLocation(locator, format));
+      setOpened({ id, isOwnPlace: place.isOwn });
+      setLoadedBook(newer ?? file, format, id, resumeLocation(newer ? place.locatorInNewer : place.locator, format));
       setProgress(1);
       settle("idle");
       return true;
@@ -258,6 +324,7 @@ export function useHydrateBook(
     run,
     until,
     profileId,
+    queryClient,
     needsDirectFetch,
     directBook.data,
     directBook.isPending,

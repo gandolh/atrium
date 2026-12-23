@@ -1,0 +1,221 @@
+import { randomUUID } from "node:crypto";
+import { readFileSync } from "node:fs";
+
+import type { Locator, Page } from "@playwright/test";
+
+import { apiJson, expect, signIn, test } from "./fixtures";
+
+export interface Book {
+  id: string;
+  title: string;
+  progress: number;
+  locator: string | null;
+  /** Of a document published by LaTeX. */
+  projectId?: string;
+}
+
+interface Versions {
+  versions: { id: string; versionNo: number }[];
+  currentVersionId: string | null;
+}
+
+type Network = "works" | "refuses" | "is silent";
+type Format = "pdf" | "epub";
+
+const FILES: Record<Format, { file: string; mimeType: string }> = {
+  pdf: { file: "progress-walk.pdf", mimeType: "application/pdf" },
+  epub: { file: "progress-walk.epub", mimeType: "application/epub+zip" },
+};
+const NO_DETAILS = {
+  source: "openlibrary",
+  sourceId: "none",
+  author: null,
+  series: null,
+  seriesIndex: null,
+  year: null,
+  coverRef: null,
+};
+export const PAST_THE_DEBOUNCE_MS = 2000;
+
+export function pageField(page: Page): Locator {
+  return page.getByRole("textbox", { name: /Go to page \(1 to \d+\)/ });
+}
+
+// The phone is the page. The other device is a write to the API, which counts as read now, like every page turned
+// with a network.
+export class Devices {
+  readonly phone: Page;
+  readonly writes: string[] = [];
+  private readonly baseURL: string;
+  private readonly made: string[] = [];
+  private readonly projects: string[] = [];
+  private network: Network = "works";
+
+  constructor(phone: Page, baseURL: string) {
+    this.phone = phone;
+    this.baseURL = baseURL;
+  }
+
+  async start(): Promise<void> {
+    this.phone.on("request", (request) => {
+      if (request.method() === "PATCH") this.writes.push(request.postData() ?? "");
+    });
+    await this.phone.route("**/atrium-api/library**", async (route) => {
+      if (this.network === "works") await route.fallback();
+      else if (this.network === "refuses") await route.abort();
+    });
+  }
+
+  libraryNetwork(network: Network): void {
+    this.network = network;
+  }
+
+  /** While Home is on the screen. */
+  async networkComesBack(): Promise<void> {
+    this.network = "works";
+    await this.phone.evaluate(() => window.dispatchEvent(new Event("online")));
+    await this.phone.waitForTimeout(PAST_THE_DEBOUNCE_MS);
+  }
+
+  private api(path: string): string {
+    return `${process.env.E2E_API_URL ?? new URL("/atrium-api", this.baseURL).toString()}${path}`;
+  }
+
+  private get headers(): Record<string, string> {
+    return { Origin: new URL(this.baseURL).origin };
+  }
+
+  async upload(format: Format, content?: Buffer): Promise<Book> {
+    const { file, mimeType } = FILES[format];
+    const buffer = content ?? readFileSync(new URL(file, import.meta.url));
+    const answer = await this.phone.context().request.post(this.api("/library"), {
+      headers: this.headers,
+      multipart: { file: { name: file, mimeType, buffer } },
+    });
+    expect(answer.ok(), `${file} uploads`).toBe(true);
+    const { id } = (await answer.json()) as Book;
+    this.made.push(id);
+
+    // Specs that run beside this one use the same files, and remove what has the same title.
+    const title = `Two devices ${id.slice(0, 8)}`;
+    const named = await this.phone.context().request.post(this.api(`/library/${id}/lookup`), {
+      headers: this.headers,
+      data: { candidate: { ...NO_DETAILS, title }, fields: { title: true } },
+    });
+    expect(named.ok(), "the book gets a title of its own").toBe(true);
+    return (await named.json()) as Book;
+  }
+
+  /** A new LaTeX project, saved to the gallery once for each edition, six pages each. */
+  async publish(...editions: string[]): Promise<Book> {
+    const request = this.phone.context().request;
+    const { headers } = this;
+    const title = `Document ${randomUUID().slice(0, 8)}`;
+    const created = await request.post(this.api("/latex"), { headers, data: { title } });
+    expect(created.ok(), "the project is made").toBe(true);
+    const { id: projectId } = (await created.json()) as { id: string };
+    this.projects.push(projectId);
+    let book: Book | undefined;
+    for (const edition of editions) book = await this.publishAgain(projectId, edition);
+    if (!book) throw new Error("nothing was published");
+    this.made.push(book.id);
+    return { ...book, projectId };
+  }
+
+  async publishAgain(projectId: string, edition: string): Promise<Book> {
+    const request = this.phone.context().request;
+    const pages = Array.from({ length: 6 }, (_, i) => `${edition} edition, sheet ${i + 1}.`).join("\n\\newpage\n");
+    const written = await request.put(this.api(`/latex/${projectId}/files/main.tex`), {
+      headers: { ...this.headers, "Content-Type": "text/plain; charset=utf-8" },
+      data: `\\documentclass{article}\n\\begin{document}\n${pages}\n\\end{document}\n`,
+    });
+    expect(written.ok(), "main.tex is written").toBe(true);
+    // An account compiles one project at a time, and a spec beside this one may be at it.
+    let answer = await request.post(this.api(`/latex/${projectId}/publish`), { headers: this.headers });
+    await expect(async () => {
+      if (answer.status() === 409)
+        answer = await request.post(this.api(`/latex/${projectId}/publish`), { headers: this.headers });
+      expect(answer.ok(), "the project is saved to the gallery").toBe(true);
+    }).toPass({ timeout: 20_000 });
+    return ((await answer.json()) as { book: Book }).book;
+  }
+
+  async versionsOf(book: Book): Promise<Versions> {
+    return apiJson<Versions>(this.phone, this.baseURL, `/library/${book.id}/versions`);
+  }
+
+  async clear(): Promise<void> {
+    const { headers } = this;
+    for (const id of this.made) await this.phone.context().request.delete(this.api(`/library/${id}`), { headers });
+    for (const id of this.projects) await this.phone.context().request.delete(this.api(`/latex/${id}`), { headers });
+  }
+
+  async readElsewhere(book: Book, locator: string, versionId?: string): Promise<void> {
+    const answer = await this.phone.context().request.patch(this.api(`/library/${book.id}/progress`), {
+      headers: this.headers,
+      data: { progress: 0.5, locator, versionId },
+    });
+    expect(answer.ok(), "the other device saves its place").toBe(true);
+  }
+
+  async placeOnServer(book: Book): Promise<string | null> {
+    return (await apiJson<Book>(this.phone, this.baseURL, `/library/${book.id}`)).locator;
+  }
+
+  async download(book: Book): Promise<void> {
+    await this.phone.goto("");
+    await this.phone.getByRole("button", { name: `Save ${book.title} for offline reading` }).click();
+    await expect(this.phone.getByRole("button", { name: `Remove ${book.title} from offline downloads` })).toBeVisible();
+  }
+
+  async openFromHome(book: Book): Promise<void> {
+    await this.phone
+      .getByRole("button", { name: `Open ${book.title}` })
+      .first()
+      .click();
+    await expect(pageField(this.phone)).toBeVisible({ timeout: 20_000 });
+  }
+
+  /** Resolves to the milliseconds it took. */
+  async openByAddress(book: Book): Promise<number> {
+    const start = performance.now();
+    await this.phone.goto(`read?book=${book.id}`);
+    await expect(pageField(this.phone)).toBeVisible({ timeout: 20_000 });
+    return performance.now() - start;
+  }
+
+  async turnPages(count: number): Promise<string> {
+    const field = pageField(this.phone);
+    for (let i = 0; i < count; i++) {
+      const before = await field.inputValue();
+      await this.phone.keyboard.press("ArrowRight");
+      await expect(field).not.toHaveValue(before);
+    }
+    await this.phone.waitForTimeout(PAST_THE_DEBOUNCE_MS);
+    return field.inputValue();
+  }
+
+  async backToHome(book: Book): Promise<void> {
+    await this.phone.keyboard.press("Shift");
+    await this.phone.getByRole("button", { name: "Back to library" }).click();
+    await expect(this.phone.getByRole("button", { name: `Open ${book.title}` }).first()).toBeVisible();
+  }
+
+  // The page the phone shows, once it had the time to write over the server's.
+  async settledPage(): Promise<string> {
+    await this.phone.waitForTimeout(PAST_THE_DEBOUNCE_MS);
+    return pageField(this.phone).inputValue();
+  }
+}
+
+export const it = test.extend<{ devices: Devices }>({
+  devices: async ({ page, baseURL }, use) => {
+    if (!baseURL) throw new Error("no base URL");
+    await signIn(page, baseURL);
+    const devices = new Devices(page, baseURL);
+    await devices.start();
+    await use(devices);
+    await page.context().setOffline(false);
+    await devices.clear();
+  },
+});

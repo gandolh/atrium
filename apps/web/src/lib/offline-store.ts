@@ -1,5 +1,7 @@
 import type { FileType, LibraryBook } from "@ebook-reader/shared";
 
+import type { FileToKeep } from "./library-api";
+
 const DB_NAME = "ebook-reader:offline";
 const DB_VERSION = 5;
 const BOOKS_STORE = "books";
@@ -49,6 +51,8 @@ export interface OfflineBookRecord {
   book: LibraryBook;
   savedAt: number;
   snapshotAt: number;
+  /** Of the file. A copy from before 2026-12-23 has none. */
+  etag?: string | null;
 }
 
 export type OfflineBookSummary = Omit<OfflineBookRecord, "blob">;
@@ -191,7 +195,7 @@ function reqDone<T>(request: IDBRequest<T>): Promise<T> {
   });
 }
 
-export async function putOfflineBook(book: LibraryBook, file: File): Promise<void> {
+export async function putOfflineBook(book: LibraryBook, { file, etag }: FileToKeep): Promise<void> {
   const now = Date.now();
   await tx([BOOKS_STORE, FILES_STORE], "readwrite", async (getStore) => {
     const books = getStore(BOOKS_STORE);
@@ -205,9 +209,22 @@ export async function putOfflineBook(book: LibraryBook, file: File): Promise<voi
       book: neutralizeSnapshot(book),
       savedAt: existing?.savedAt ?? now,
       snapshotAt: now,
+      etag,
     };
     await reqDone(books.put(meta));
     await reqDone(files.put({ id: book.id, blob: file } satisfies StoredFile));
+  });
+}
+
+/** Does nothing for a book that isn't downloaded, or no longer is. */
+export async function replaceOfflineFile(id: string, { file, etag }: FileToKeep): Promise<void> {
+  await tx([BOOKS_STORE, FILES_STORE], "readwrite", async (getStore) => {
+    const books = getStore(BOOKS_STORE);
+    const existing = (await reqDone(books.get(id))) as StoredBookMeta | undefined;
+    if (!existing) return;
+    const meta: StoredBookMeta = { ...existing, fileName: file.name, mime: file.type, etag };
+    await reqDone(books.put(meta));
+    await reqDone(getStore(FILES_STORE).put({ id, blob: file } satisfies StoredFile));
   });
 }
 

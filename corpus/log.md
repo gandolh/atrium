@@ -3360,7 +3360,7 @@ brief. Nothing was built.
   ă are printed in a note's PDF instead of a question mark.
 - [Brief 72](briefs/todo/72-deleting-a-profile-keeps-its-latex-projects.md), Deleting a profile keeps its LaTeX
   projects: the LaTeX projects of a deleted profile move to the default one, like its notes.
-- [Brief 73](briefs/todo/73-a-downloaded-document-follows-its-new-version.md), A downloaded document follows its new
+- [Brief 73](briefs/done/73-a-downloaded-document-follows-its-new-version.md), A downloaded document follows its new
   version: a LaTeX document kept for offline reading is fetched again after a new version is published.
 - [Brief 74](briefs/todo/74-every-book-has-a-name-and-an-empty-file-is-refused.md), Every book has a name, and an
   empty file is refused: a book without a title takes its file's name, and a file of 0 bytes is refused with a reason.
@@ -3440,3 +3440,7 @@ the server itself. A song in the dock belongs to the next person from when they 
 reads the screen again. The older copies of unsaved LaTeX text are three at most, and give way when the browser is full.
 A place that names its profile doesn't wait for the server to hear of a switch, so the last one of a closing page
 leaves. Web deploy only, the owner's. See [pwa.md](wiki/pwa.md) and [profile-switch.md](wiki/profile-switch.md).
+
+## [2026-12-23] done | Brief 73: a downloaded document follows its new version
+
+The commit ending in "(brief 73)". A document published from LaTeX and downloaded stayed on its first version for ever, and the reader called it the newest. Opening it asks the server now whether the file changed, takes the new one and replaces the download. Without an answer in three seconds the copy opens. A document that was only still loaded from before had the same fault. Web deploy only, the owner's. See [the brief](briefs/done/73-a-downloaded-document-follows-its-new-version.md) and [pwa.md](wiki/pwa.md).

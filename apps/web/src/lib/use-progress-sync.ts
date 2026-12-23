@@ -163,11 +163,11 @@ async function onlyVersionOf(id: string): Promise<string | null> {
 }
 
 // Sends a place that is on this device only, with the time it was read. The server keeps whichever was read later, and
-// its answer is the place here too. Null when it can't be reached.
+// its answer is the place here too, except for a page that is only here (`laterPage`). Null when it can't be reached.
 export async function sendPendingPlace(
   place: LocalProgress & { id: string },
   versioned: boolean,
-): Promise<LibraryBook | null> {
+): Promise<{ onServer: LibraryBook; page: string | null } | null> {
   const { id, progress, updatedAt, profileId } = place;
   const reader = profileId ?? useAuthStore.getState().activeProfileId ?? undefined;
   try {
@@ -186,7 +186,7 @@ export async function sendPendingPlace(
     };
     const page = laterPage(own, onServer);
     await markLocalProgressSynced(id, profileId, updatedAt, { ...own, locator: page });
-    return { ...onServer, locator: page };
+    return { onServer, page };
   } catch (err) {
     if (err instanceof ApiError && err.status === 404) await deleteLocalProgress(id, profileId);
     return null;

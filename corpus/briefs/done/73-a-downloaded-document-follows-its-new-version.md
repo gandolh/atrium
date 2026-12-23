@@ -54,3 +54,24 @@ All settled. None is open.
 - With the server down the old copy opens in about three seconds at most.
 - Opening a downloaded EPUB sends no request for its file.
 - `npm run check` exits 0. Deploy step: web only, the owner's.
+
+## Outcome (2026-12-23)
+
+Done. The commit ending in "(brief 73)". How it works now is in [pwa.md](../../wiki/pwa.md), "Offline reading".
+
+- **The copy keeps the `ETag` of its download,** and opening a document asks for the file with it. 304, a failure or
+  three seconds of silence open the copy. 200 opens the new file and replaces the copy.
+- **It is asked together with the reading place,** so a silent server costs three seconds in all. The three seconds
+  start again with each piece of the new file, so a slow network still gets it, and a file that stops halfway doesn't
+  hold the copy back.
+- **An answer that comes too late** changes nothing on the screen and is kept for the next opening. A download that was
+  removed meanwhile isn't brought back.
+- **The new version opens at the page the server has for it,** not at a page read in the old copy.
+- **More than the brief says:** a document that isn't downloaded, but still loaded from an opening before, had the same
+  fault in the same place. It asks too.
+- Tests: `apps/web/e2e/downloaded-document.spec.ts`, which needs a running server. What it shares with
+  `reading-place.spec.ts` moved to `e2e/devices.ts`.
+- **Left open:** when the server is slow and the old copy opened, the version menu says the newest version over the old
+  text, and a page turned there counts for the newest. `VersionPicker.tsx` was not to be touched. The next opening is
+  right.
+- **Deploy:** the web app only, the owner's.

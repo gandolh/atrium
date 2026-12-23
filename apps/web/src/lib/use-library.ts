@@ -8,7 +8,7 @@ import {
   deleteBook,
   deleteBookVersion,
   fetchBookById,
-  fetchBookFile,
+  fetchFileToKeep,
   fetchBookVersions,
   fetchLibrary,
   startConvert,
@@ -264,7 +264,7 @@ export function useOfflineDownload(): OfflineDownloadManager {
       setInFlight((m) => ({ ...m, [book.id]: { status: "downloading", progress: book.sizeBytes > 0 ? 0 : null } }));
       void (async () => {
         try {
-          const file = await fetchBookFile(book, (fraction) => {
+          const file = await fetchFileToKeep(book, (fraction) => {
             setInFlight((m) => ({ ...m, [book.id]: { status: "downloading", progress: fraction } }));
           });
           await putOfflineBook(book, file);

@@ -168,6 +168,35 @@ export class Devices {
     await expect(this.phone.getByRole("button", { name: `Remove ${book.title} from offline downloads` })).toBeVisible();
   }
 
+  /** Copies from before 2026-12-23 don't say which file they are. */
+  async forgetWhichFileTheCopyIs(book: Book): Promise<void> {
+    await this.phone.evaluate(async (id) => {
+      const db = await new Promise<IDBDatabase>((resolve, reject) => {
+        const request = indexedDB.open("ebook-reader:offline");
+        request.onsuccess = () => resolve(request.result);
+        request.onerror = () => reject(request.error);
+      });
+      const store = db.transaction("books", "readwrite").objectStore("books");
+      const row = await new Promise<Record<string, unknown>>((resolve) => {
+        const request = store.get(id);
+        request.onsuccess = () => resolve(request.result);
+      });
+      if (!row.etag && !row.versionId) throw new Error("the copy already doesn't say which file it is");
+      delete row.etag;
+      delete row.versionId;
+      store.put(row);
+      await new Promise((resolve) => (store.transaction.oncomplete = resolve));
+      db.close();
+    }, book.id);
+  }
+
+  async goToPage(page: string): Promise<void> {
+    await pageField(this.phone).fill(page);
+    await this.phone.keyboard.press("Enter");
+    await expect(pageField(this.phone)).toHaveValue(page);
+    await this.phone.waitForTimeout(PAST_THE_DEBOUNCE_MS);
+  }
+
   async openFromHome(book: Book): Promise<void> {
     await this.phone
       .getByRole("button", { name: `Open ${book.title}` })

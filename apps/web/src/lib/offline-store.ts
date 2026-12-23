@@ -1,7 +1,5 @@
 import type { FileType, LibraryBook } from "@ebook-reader/shared";
 
-import type { FileToKeep } from "./library-api";
-
 const DB_NAME = "ebook-reader:offline";
 const DB_VERSION = 5;
 const BOOKS_STORE = "books";
@@ -31,17 +29,6 @@ interface StoredProgress extends LocalProgress {
   syncedAt: number;
 }
 
-// A document's page stays here when nobody can say which version it was read in. The server then has the time of that
-// reading with an older page, or none, and as long as it has that time the page here is the later one.
-export function laterPage(own: LocalProgress, onServer: LibraryBook): string | null {
-  const isOnlyHere =
-    onServer.source === "latex" &&
-    own.versionId == null &&
-    onServer.lastReadAt !== null &&
-    Date.parse(onServer.lastReadAt) === own.updatedAt;
-  return isOnlyHere ? own.locator : onServer.locator;
-}
-
 export interface OfflineBookRecord {
   id: string;
   blob: Blob;
@@ -51,8 +38,8 @@ export interface OfflineBookRecord {
   book: LibraryBook;
   savedAt: number;
   snapshotAt: number;
-  /** Of the file. A copy from before 2026-12-23 has none. */
-  etag?: string | null;
+  /** Of a document. A copy from before 2026-12-23 doesn't say. */
+  versionId?: string | null;
 }
 
 export type OfflineBookSummary = Omit<OfflineBookRecord, "blob">;
@@ -195,7 +182,7 @@ function reqDone<T>(request: IDBRequest<T>): Promise<T> {
   });
 }
 
-export async function putOfflineBook(book: LibraryBook, { file, etag }: FileToKeep): Promise<void> {
+export async function putOfflineBook(book: LibraryBook, file: File, versionId: string | null): Promise<void> {
   const now = Date.now();
   await tx([BOOKS_STORE, FILES_STORE], "readwrite", async (getStore) => {
     const books = getStore(BOOKS_STORE);
@@ -209,22 +196,50 @@ export async function putOfflineBook(book: LibraryBook, { file, etag }: FileToKe
       book: neutralizeSnapshot(book),
       savedAt: existing?.savedAt ?? now,
       snapshotAt: now,
-      etag,
+      versionId,
     };
     await reqDone(books.put(meta));
     await reqDone(files.put({ id: book.id, blob: file } satisfies StoredFile));
   });
 }
 
-/** Does nothing for a book that isn't downloaded, or no longer is. */
-export async function replaceOfflineFile(id: string, { file, etag }: FileToKeep): Promise<void> {
-  await tx([BOOKS_STORE, FILES_STORE], "readwrite", async (getStore) => {
+/**
+ * The copy becomes another version, and `place` is this reader's place in it. Does nothing for a document that isn't
+ * downloaded, or no longer is.
+ */
+export async function replaceOfflineFile(
+  id: string,
+  file: File,
+  versionId: string | null,
+  place: LocalProgress | null,
+): Promise<void> {
+  await tx([BOOKS_STORE, FILES_STORE, PROFILE_PROGRESS_STORE], "readwrite", async (getStore) => {
     const books = getStore(BOOKS_STORE);
     const existing = (await reqDone(books.get(id))) as StoredBookMeta | undefined;
     if (!existing) return;
-    const meta: StoredBookMeta = { ...existing, fileName: file.name, mime: file.type, etag };
+    const meta: StoredBookMeta = { ...existing, fileName: file.name, mime: file.type, versionId };
     await reqDone(books.put(meta));
     await reqDone(getStore(FILES_STORE).put({ id, blob: file } satisfies StoredFile));
+    if (!place) return;
+    const key = progressKey(id, place.profileId);
+    const row: StoredProgress = { ...place, key, id, syncedAt: place.updatedAt };
+    await reqDone(getStore(PROFILE_PROGRESS_STORE).put(row));
+  });
+}
+
+/** Says which version the copy is, and with it the places that were read in it and not sent yet. */
+export async function nameOfflineCopy(id: string, versionId: string): Promise<void> {
+  await tx([BOOKS_STORE, PROFILE_PROGRESS_STORE], "readwrite", async (getStore) => {
+    const books = getStore(BOOKS_STORE);
+    const existing = (await reqDone(books.get(id))) as StoredBookMeta | undefined;
+    if (!existing || existing.versionId) return;
+    await reqDone(books.put({ ...existing, versionId } satisfies StoredBookMeta));
+    const places = getStore(PROFILE_PROGRESS_STORE);
+    const rows = (await reqDone(places.index(PROGRESS_BOOK_INDEX).getAll(id))) as StoredProgress[];
+    for (const row of rows) {
+      if (row.versionId || row.updatedAt <= row.syncedAt) continue;
+      await reqDone(places.put({ ...row, versionId } satisfies StoredProgress));
+    }
   });
 }
 
@@ -360,8 +375,10 @@ export async function refreshOfflineSnapshots(books: LibraryBook[], profileId: s
         const key = progressKey(id, profileId);
         const existing = (await reqDone(store.get(key))) as StoredProgress | undefined;
         if (existing && existing.updatedAt > existing.syncedAt) continue;
-        const locator = existing ? laterPage(existing, fresh) : fresh.locator;
+        const { locator } = fresh;
         if (!existing && locator === null && fresh.progress <= 0) continue;
+        // A new version was published. The copy here is still the one before, and so is the page in it.
+        if (existing?.versionId && locator === null) continue;
         if (existing && existing.locator === locator && Math.abs(existing.progress - fresh.progress) < 1e-4) {
           continue;
         }
@@ -439,7 +456,7 @@ export async function markLocalProgressSynced(
   id: string,
   profileId: string | null,
   updatedAt: number,
-  settled?: LocalProgress,
+  onServer?: Pick<LibraryBook, "progress" | "locator">,
 ): Promise<void> {
   if (!isOfflineSupported()) return;
   try {
@@ -449,8 +466,10 @@ export async function markLocalProgressSynced(
       const existing = (await reqDone(store.get(key))) as StoredProgress | undefined;
       if (!existing) return;
       const syncedAt = Math.max(existing.syncedAt, updatedAt);
-      const place = existing.updatedAt === updatedAt ? settled : undefined;
-      await reqDone(store.put({ ...existing, ...place, key, id, syncedAt } satisfies StoredProgress));
+      const { progress, locator } = (existing.updatedAt === updatedAt && onServer) || existing;
+      // The server may have kept a later place, in whichever version that was.
+      const versionId = locator === existing.locator ? existing.versionId : null;
+      await reqDone(store.put({ ...existing, progress, locator, versionId, syncedAt } satisfies StoredProgress));
     });
   } catch {
     /* best-effort */

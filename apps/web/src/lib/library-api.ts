@@ -8,7 +8,7 @@ import {
   type LibrarySort,
 } from "@ebook-reader/shared";
 import { z } from "zod";
-import { ApiError, apiFetch, apiUrl } from "./api-client";
+import { apiFetch, apiUrl } from "./api-client";
 
 export async function fetchLibrary(sort: LibrarySort): Promise<LibraryBook[]> {
   const res = await apiFetch(`/library?sort=${sort}`);
@@ -98,47 +98,16 @@ export async function uploadCover(id: string, image: Blob): Promise<void> {
   await apiFetch(`/library/${id}/cover`, { method: "POST", body: form });
 }
 
-type OnProgress = (fraction: number | null) => void;
-
-export interface FileToKeep {
-  file: File;
-  /** Names these bytes, so the server can say later whether it has others. */
-  etag: string | null;
-}
+export type OnProgress = (fraction: number | null) => void;
 
 export async function fetchBookFile(
   book: LibraryBook,
   onProgress?: OnProgress,
   versionId?: string | null,
+  signal?: AbortSignal,
 ): Promise<File> {
   const qs = versionId ? `?version=${encodeURIComponent(versionId)}` : "";
-  return readFile(await apiFetch(`/library/${book.id}/file${qs}`), book, onProgress);
-}
-
-export async function fetchFileToKeep(
-  book: LibraryBook,
-  onProgress?: OnProgress,
-  headers?: HeadersInit,
-): Promise<FileToKeep> {
-  const res = await apiFetch(`/library/${book.id}/file`, { headers });
-  return { file: await readFile(res, book, onProgress), etag: res.headers.get("ETag") };
-}
-
-/** Null when the file is still the one `etag` names. */
-export async function fetchNewerFile(
-  book: LibraryBook,
-  etag: string | null,
-  onProgress?: OnProgress,
-): Promise<FileToKeep | null> {
-  try {
-    return await fetchFileToKeep(book, onProgress, etag === null ? undefined : { "If-None-Match": etag });
-  } catch (err) {
-    if (err instanceof ApiError && err.status === 304) return null;
-    throw err;
-  }
-}
-
-async function readFile(res: Response, book: LibraryBook, onProgress?: OnProgress): Promise<File> {
+  const res = await apiFetch(`/library/${book.id}/file${qs}`, { signal });
   const ext = book.format;
   const mime = ext === "pdf" ? "application/pdf" : "application/epub+zip";
   const safeName = `${book.title || book.id}.${ext}`.replace(/[/\\]/g, "_");

@@ -4,10 +4,10 @@ import type { LibraryBook } from "@ebook-reader/shared";
 import { useReaderStore, type ReaderLocation } from "../store/reader-store";
 import { ApiError } from "./api-client";
 import { useAuthStore } from "./auth";
+import { isStillRead, versionOfCopy } from "./document-version";
 import { fetchBookVersions, updateProgress } from "./library-api";
 import {
   deleteLocalProgress,
-  laterPage,
   listPendingProgress,
   markLocalProgressSynced,
   putLocalProgress,
@@ -43,11 +43,22 @@ interface PendingWrite {
   versionId: string | null;
   place: string;
   signature: string;
+  /** Nobody has said yet whether the version on the screen is still read. */
+  isUnsure: boolean;
 }
 
 // Nothing is sent for a book this reader hasn't opened yet: it may still be loaded from before, at an old place. One that
 // opened at its own place, without the server's word, is sent from the first page turn on.
-export function useProgressSync({ isOpen, isOwnPlace }: { isOpen: boolean; isOwnPlace: boolean }) {
+export function useProgressSync({
+  isOpen,
+  isOwnPlace,
+  book,
+}: {
+  isOpen: boolean;
+  isOwnPlace: boolean;
+  book: LibraryBook | null;
+}) {
+  const isUnsure = isOwnPlace && book?.source === "latex";
   const bookId = useReaderStore((s) => s.loadedBookId);
   const profileId = useReaderStore((s) => s.loadedProfileId);
   const fraction = useReaderStore((s) => s.progressFraction);
@@ -78,11 +89,16 @@ export function useProgressSync({ isOpen, isOwnPlace }: { isOpen: boolean; isOwn
       profileId: p.profileId,
       versionId: p.versionId,
     });
-    void updateProgress(p.bookId, p.fraction, p.locator, p.profileId ?? undefined, p.versionId, { keepalive: exit })
-      .then(() => markLocalProgressSynced(p.bookId, p.profileId, updatedAt))
-      .catch(() => {
-        // Offline / server down: the local record stays pending and is sent later, with the time it was read.
-      });
+    const send = async () => {
+      if (p.isUnsure && !(await isInVersionStillRead(p.bookId, p.versionId))) return;
+      if (lastSent.current !== p.signature) return;
+      const reader = p.profileId ?? undefined;
+      await updateProgress(p.bookId, p.fraction, p.locator, reader, p.versionId, { keepalive: exit });
+      await markLocalProgressSynced(p.bookId, p.profileId, updatedAt);
+    };
+    send().catch(() => {
+      // Offline / server down: the local record stays pending and is sent later, with the time it was read.
+    });
   }, []);
 
   useEffect(() => {
@@ -105,14 +121,14 @@ export function useProgressSync({ isOpen, isOwnPlace }: { isOpen: boolean; isOwn
       return;
     }
 
-    pending.current = { bookId, profileId, fraction, locator, versionId, place, signature };
+    pending.current = { bookId, profileId, fraction, locator, versionId, place, signature, isUnsure };
     if (timer.current) clearTimeout(timer.current);
     timer.current = setTimeout(() => flush(false), DEBOUNCE_MS);
 
     return () => {
       if (timer.current) clearTimeout(timer.current);
     };
-  }, [bookId, profileId, fraction, location, initialLocation, versionId, isOpen, isOwnPlace, flush]);
+  }, [bookId, profileId, fraction, location, initialLocation, versionId, isOpen, isOwnPlace, isUnsure, flush]);
 
   useEffect(() => {
     return () => flush(true);
@@ -146,50 +162,49 @@ export function flushPendingProgress(rows: LibraryBook[]): Promise<void> {
 }
 
 async function doFlushPendingProgress(rows: LibraryBook[]): Promise<void> {
-  const versioned = new Set(rows.filter((r) => r.source === "latex").map((r) => r.id));
+  const documents = new Set(rows.filter((r) => r.source === "latex").map((r) => r.id));
   let sent = false;
   for (const place of await listPendingProgress()) {
-    if (await sendPendingPlace(place, versioned.has(place.id))) sent = true;
+    try {
+      if (await sendPendingPlace(place, documents.has(place.id))) sent = true;
+    } catch {
+      // It stays pending.
+    }
   }
   // The list on the screen is from before.
   if (sent)
     void queryClient.invalidateQueries({ queryKey: libraryProfileKey(useAuthStore.getState().activeProfileId) });
 }
 
-// A document that was opened without a network can't say which version it is. When there is only one, it is that one.
-async function onlyVersionOf(id: string): Promise<string | null> {
-  const { versions } = await fetchBookVersions(id);
-  return versions.length === 1 ? (versions[0]?.id ?? null) : null;
+async function isInVersionStillRead(id: string, versionId: string | null): Promise<boolean> {
+  return isStillRead(versionId, await fetchBookVersions(id));
 }
 
-// Sends a place that is on this device only, with the time it was read. The server keeps whichever was read later, and
-// its answer is the place here too, except for a page that is only here (`laterPage`). Null when it can't be reached.
+/**
+ * Sends a place that is on this device only, with the time it was read. The server keeps whichever was read later, and
+ * its answer is the place here too. Null for a document's page in a version that isn't read any more: it isn't sent.
+ * Throws when the server can't be reached.
+ */
 export async function sendPendingPlace(
   place: LocalProgress & { id: string },
-  versioned: boolean,
-): Promise<{ onServer: LibraryBook; page: string | null } | null> {
-  const { id, progress, updatedAt, profileId } = place;
+  isDocument: boolean,
+): Promise<LibraryBook | null> {
+  const { id, progress, locator, updatedAt, profileId } = place;
   const reader = profileId ?? useAuthStore.getState().activeProfileId ?? undefined;
   try {
-    const versionId = place.versionId ?? (versioned ? await onlyVersionOf(id) : null);
-    const locator = versioned && versionId === null ? null : place.locator;
+    let versionId: string | null = null;
+    if (isDocument) {
+      const versions = await fetchBookVersions(id);
+      versionId = place.versionId ?? (await versionOfCopy(id, versions));
+      if (!isStillRead(versionId, versions)) return null;
+    }
     const readAt = new Date(updatedAt).toISOString();
     const onServer = await updateProgress(id, progress, locator, reader, versionId, { readAt });
-    // The server puts its own time on a reading that is still to come by its clock.
-    const taken = Math.min(updatedAt, Date.parse(onServer.lastReadAt ?? readAt));
-    const own: LocalProgress = {
-      progress: onServer.progress,
-      locator: place.locator,
-      updatedAt: taken,
-      profileId,
-      versionId,
-    };
-    const page = laterPage(own, onServer);
-    await markLocalProgressSynced(id, profileId, updatedAt, { ...own, locator: page });
-    return { onServer, page };
+    await markLocalProgressSynced(id, profileId, updatedAt, onServer);
+    return onServer;
   } catch (err) {
     if (err instanceof ApiError && err.status === 404) await deleteLocalProgress(id, profileId);
-    return null;
+    throw err;
   }
 }
 

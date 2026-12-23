@@ -295,6 +295,28 @@ it.describe("after a day without use", () => {
 });
 
 it.describe("the server that wasn't reached", () => {
+  it("hears only the last switch from a tab that was frozen meanwhile", async ({ home }) => {
+    await home.remember(home.ana, 0);
+    const tab = await home.tab("");
+    await expect(rail(tab)).toHaveText(home.ana.name);
+    const told: string[] = [];
+    tab.on("request", (request) => {
+      if (request.url().endsWith("/activate")) told.push(new URL(request.url()).pathname.split("/").at(-2) ?? "");
+    });
+    // It wakes with both events waiting, and the store has the last one already.
+    await tab.evaluate(
+      ([ana, bogdan]) => {
+        const key = "ebook-reader.profile";
+        window.dispatchEvent(new StorageEvent("storage", { key, oldValue: ana, newValue: bogdan }));
+        window.dispatchEvent(new StorageEvent("storage", { key, oldValue: bogdan, newValue: ana }));
+      },
+      [home.ana.id, home.bogdan.id],
+    );
+    await tab.waitForTimeout(PAST_THE_DEBOUNCE_MS);
+    expect(new Set(told)).toEqual(new Set([home.ana.id]));
+    await expect(rail(tab)).toHaveText(home.ana.name);
+  });
+
   it("is told by the tab that follows a switch", async ({ home }) => {
     await home.serverAnswersFor(home.ana);
     await home.make("/notes", "Ana's note");

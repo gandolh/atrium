@@ -3448,3 +3448,13 @@ The commit ending in "(brief 73)". A document published from LaTeX and downloade
 ## [2026-12-23] done | Brief 69: the reader's bar fits on a phone
 
 The commit ending in "(brief 69)". On a phone the search button of a PDF lay under "Zoom out" and the page field was cut off. Below 640 px zoom, "Invert colors" and the paged or scrolled switch are rows in "Reader settings" now, and every button in the bar can be pressed from 360 px up, also with a table of contents. The bar is 896 px wide at most. Web deploy only, the owner's. See [the brief](briefs/done/69-the-readers-bar-fits-on-a-phone.md) and [reader.md](wiki/reader.md).
+
+## [2026-12-23] fix | The page of a downloaded document no longer goes back
+
+From a review of the repair and brief 73 above. The page of a document read without a network was still replaced by an
+older one, or by page 1, when the document had more than one version. One rule holds now: a page counts in the version it
+was read in, and in no other. The copy says which version it is, in place of the `ETag` of that morning, and the version,
+the page and the file to open are decided together from what the server says at that opening. The version menu only shows
+and switches. A slow download is joined by the next opening. A page read without a network also goes first when the book
+isn't downloaded. A tab that was frozen tells the server only the last switch. Web deploy only, the owner's. See
+[pwa.md](wiki/pwa.md).

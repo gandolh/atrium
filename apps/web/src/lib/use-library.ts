@@ -3,12 +3,12 @@ import { useMutation, useQuery, useQueryClient, type QueryClient } from "@tansta
 import type { LibraryBook, LibrarySort } from "@ebook-reader/shared";
 
 import { useActiveProfileId } from "./auth";
+import { fetchVersion, versionToOpen } from "./document-version";
 import {
   cancelConvert,
   deleteBook,
   deleteBookVersion,
   fetchBookById,
-  fetchFileToKeep,
   fetchBookVersions,
   fetchLibrary,
   startConvert,
@@ -149,7 +149,7 @@ export function useCancelConvert() {
   });
 }
 
-const bookVersionsKey = (bookId: string) => ["library", "book-versions", bookId] as const;
+export const bookVersionsKey = (bookId: string) => ["library", "book-versions", bookId] as const;
 
 export function useBookVersions(bookId: string | undefined, enabled: boolean) {
   return useQuery({
@@ -264,10 +264,11 @@ export function useOfflineDownload(): OfflineDownloadManager {
       setInFlight((m) => ({ ...m, [book.id]: { status: "downloading", progress: book.sizeBytes > 0 ? 0 : null } }));
       void (async () => {
         try {
-          const file = await fetchFileToKeep(book, (fraction) => {
+          const versionId = book.source === "latex" ? versionToOpen(await fetchBookVersions(book.id)) : null;
+          const file = await fetchVersion(book, versionId, (fraction) => {
             setInFlight((m) => ({ ...m, [book.id]: { status: "downloading", progress: fraction } }));
           });
-          await putOfflineBook(book, file);
+          await putOfflineBook(book, file, versionId);
           setInFlight((m) => {
             const next = { ...m };
             delete next[book.id];

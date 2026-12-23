@@ -301,7 +301,9 @@ window.addEventListener("online", () => void telling?.().catch(() => undefined))
 window.addEventListener("storage", (event) => {
   if (event.key !== PROFILE_KEY) return;
   const auth = useAuthStore.getState();
-  if (event.newValue) auth.followSwitch(event.newValue);
+  // Not `event.newValue`: a tab that was frozen hears of each switch when it wakes, and only the last one counts.
+  const id = readStoredProfileId();
+  if (id) auth.followSwitch(id);
   else void auth.refreshProfiles().catch(() => undefined);
 });
 

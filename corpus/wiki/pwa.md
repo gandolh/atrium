@@ -51,12 +51,9 @@ readable offline without re-auth, upload/delete online-only.
 - Open path: `useHydrateBook` checks the offline store first (even online);
   miss → network as before. The file comes from there, the place from the server (below). Reader renderers unchanged — they still consume an
   in-memory `File`.
-- **A document published from LaTeX asks whether its file is still the newest** (2026-12-23), because publishing again
-  replaces it. The copy keeps the `ETag` of its download, and opening sends it as `If-None-Match` together with the
-  question for the place (`newerFileToOpen` in `use-hydrate-book.ts`). On 304, on a failure, or after three seconds of
-  silence, also in the middle of the file, the copy opens. A newer file opens at the page the server has, and replaces
-  the copy. One that comes too late replaces the copy only, for the next opening. A copy without an `ETag` is fetched
-  once more. A document that is only still loaded from before, and not downloaded, asks too. Books never do.
+- **A document published from LaTeX may have another version by now** (2026-12-23). The version that opens is settled
+  with the server at every opening, and its file replaces the copy ([below](#which-version-of-a-document-opens-2026-12-23)).
+  Books never ask.
 - Library: `useLibraryList` serves cached rows + `isOffline` when `GET /library`
   fails; `useOfflineDownload` powers the cover toggle
   ([OfflineToggle.tsx](../../apps/web/src/library/OfflineToggle.tsx), top-left
@@ -83,21 +80,49 @@ The later reading, not the later sending. Only the server compares times, becaus
   the older one. The write that remembers which of two converted copies was open waits too. An EPUB moves a little
   while it is laid out, so it opened where it first stands still, unless that is past the place it was given. Moving
   after that counts as a page turn, also when a resize or continuous scrolling caused it.
-- **A page of a LaTeX document belongs to one version,** and without a network the reader can't say which. When the
-  document has only one, the pending row is sent as that one's. Otherwise the server gets the time and the fraction
-  without the page, and the page stays on the phone: as long as the server's time is that of this reading, the document
-  opens at the phone's page (`laterPage` in `offline-store.ts`). A later reading elsewhere wins like for any book. The
-  version that becomes known after the opening is not a page turn.
+- **A place read without a network goes first,** also when the book isn't downloaded and Home wasn't open in between.
 - **The reader sends only for a book it has opened itself** (`isOpen`). While Home is on its way in, the router draws the
   reader once more, and that one would send the place again with the time of leaving.
 
 `apps/api/test/reading-place.test.ts` has the server's half and `apps/web/e2e/reading-place.spec.ts` the phone's.
 `downloaded-document.spec.ts` beside it has the new version of a document.
 
+## Which version of a document opens (2026-12-23)
+
+**A page counts in the version it was read in, and in no other** ([latex.md](latex.md)). `document-version.ts` has the
+rules, `use-hydrate-book.ts` uses them in one place, and the version menu only shows and switches.
+
+- **The version is the one the server has a place in for this reader, or else the newest.** The server is asked for the
+  place and the versions at every opening, so version, page and file are decided together. A download goes by the same
+  rule.
+- **The copy says which version it is** (`versionId`), and so does every page read in it. When another version is to
+  open, its file is fetched and takes the copy's place. When it's the same one, no file is asked for.
+- **The new file is asked for once the server has said version and page,** so a new version never opens at a guessed
+  page. It gets a second more than the two, and three between two pieces of it. When it comes too late the copy opens,
+  and the file goes on coming for the next opening, which joins it. After half a minute of silence it is given up.
+- **A page read without a network is sent when its version is still the newest, or the one the server has.** Otherwise
+  a new version came out since, and that starts at its own page, like for everybody who was in the version before.
+- **A copy from before 2026-12-23 doesn't say its version.** Its bytes are compared with the versions of the same size,
+  once, before its place is sent.
+- **After an opening without the server's word** a page turn asks for the versions first: the copy may be an old one,
+  whose pages no longer count.
+
+| The copy | The server has a place in | Read on without a network | Not read |
+|---|---|---|---|
+| The only version | that one, or none | the phone's page | the server's page, or the start |
+| The newest of two | the newest | the phone's page | the server's page |
+| The newest of two | none | the phone's page | the start |
+| The newest of two, from before 2026-12-23 | the older | the phone's page in the newest | the older, at the server's page |
+| The older of two, because the reader is in that one | the older | the phone's page in the older | the older, at the server's page |
+| The older, and a newer came out since | the newer | the newer, at the server's page | the same |
+| The older, and a newer came out since | none | the newer, at the start | the same |
+
+`apps/web/e2e/document-place.spec.ts` has each row.
+
 ## Known edges
 
-- When the server is slow and a document's old copy opened, the version menu still names the newest version, because it
-  goes by the server's list. The next opening is right.
+- Without a network a document's old copy may stand at a page of the newer version, when Home has heard of that place
+  and not the version it is in. Nothing read there is sent.
 - With zero downloads, going offline shows the plain error state (there's
   nothing cached to fall back to) — `isOffline` only flips when cached rows
   exist.

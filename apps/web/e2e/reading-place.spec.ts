@@ -45,21 +45,26 @@ test.describe("a page read without a network", () => {
     expect(await devices.placeOnServer(book)).toBe("3");
   });
 
-  it("is sent before the book asks for its place, when Home didn't open in between", async ({ devices }) => {
-    const { phone } = devices;
-    const book = await devices.upload("pdf");
-    await devices.download(book);
-    await devices.openFromHome(book);
-    await devices.readElsewhere(book, "7");
-    devices.libraryNetwork("refuses");
-    expect(await devices.turnPages(2)).toBe("3");
+  for (const isDownloaded of [true, false]) {
+    it(`is sent before ${isDownloaded ? "a downloaded" : "the"} book asks for its place, when Home didn't open in between`, async ({
+      devices,
+    }) => {
+      const { phone } = devices;
+      const book = await devices.upload("pdf");
+      if (isDownloaded) await devices.download(book);
+      else await phone.goto("");
+      await devices.openFromHome(book);
+      await devices.readElsewhere(book, "7");
+      devices.libraryNetwork("refuses");
+      expect(await devices.turnPages(2)).toBe("3");
 
-    devices.libraryNetwork("works");
-    await phone.reload();
-    await expect(pageField(phone)).toBeVisible({ timeout: 20_000 });
-    expect(await devices.settledPage()).toBe("3");
-    expect(await devices.placeOnServer(book)).toBe("3");
-  });
+      devices.libraryNetwork("works");
+      await phone.reload();
+      await expect(pageField(phone)).toBeVisible({ timeout: 20_000 });
+      expect(await devices.settledPage()).toBe("3");
+      expect(await devices.placeOnServer(book)).toBe("3");
+    });
+  }
 
   it("isn't lost when the book has a converted copy", async ({ devices }) => {
     const { phone } = devices;

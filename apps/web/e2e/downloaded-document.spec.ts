@@ -23,6 +23,13 @@ function answersForTheFile(phone: Page, book: Book): number[] {
   return statuses;
 }
 
+async function delayTheFile(phone: Page, book: Book, ms: number): Promise<void> {
+  await phone.route(`**/library/${book.id}/file*`, async (route) => {
+    await new Promise((done) => setTimeout(done, ms));
+    await route.fallback();
+  });
+}
+
 async function publishAgain(devices: Devices, book: Book, edition: string): Promise<string | undefined> {
   await devices.publishAgain(book.projectId ?? "", edition);
   return (await devices.versionsOf(book)).versions[0]?.id;
@@ -36,14 +43,14 @@ test.describe("a downloaded document", () => {
     const answers = answersForTheFile(phone, book);
     await devices.openFromHome(book);
     await expectEdition(phone, "First");
-    expect(answers, "nothing new").toEqual([304]);
+    expect(answers, "nothing new").toEqual([]);
     await devices.backToHome(book);
 
     await publishAgain(devices, book, "Second");
     await devices.openFromHome(book);
     await expectEdition(phone, "Second");
     await expect(phone.getByRole("button", { name: "Choose a version" })).toContainText("Version 2");
-    expect(answers).toEqual([304, 200]);
+    expect(answers).toEqual([200]);
 
     devices.libraryNetwork("refuses");
     await devices.openByAddress(book);
@@ -52,43 +59,21 @@ test.describe("a downloaded document", () => {
 
     devices.libraryNetwork("works");
     await devices.openByAddress(book);
-    expect(answers, "the new copy is known to the server").toEqual([304, 200, 304]);
+    await expectEdition(phone, "Second");
+    expect(answers, "the new copy is the one to open").toEqual([200]);
   });
 
-  it("that was downloaded before copies had a validator is fetched once more", async ({ devices }) => {
+  it("that was downloaded before copies said which version they are is compared once", async ({ devices }) => {
     const { phone } = devices;
     const book = await devices.publish("First");
     await devices.download(book);
-    await phone.evaluate(async (id) => {
-      const db = await new Promise<IDBDatabase>((resolve, reject) => {
-        const request = indexedDB.open("ebook-reader:offline");
-        request.onsuccess = () => resolve(request.result);
-        request.onerror = () => reject(request.error);
-      });
-      const store = db.transaction("books", "readwrite").objectStore("books");
-      const row = await new Promise<{ etag?: string }>((resolve) => {
-        const request = store.get(id);
-        request.onsuccess = () => resolve(request.result);
-      });
-      if (!row.etag) throw new Error("the download kept no validator");
-      delete row.etag;
-      store.put(row);
-      await new Promise((resolve) => (store.transaction.oncomplete = resolve));
-      db.close();
-    }, book.id);
-
-    const asked: (string | null)[] = [];
-    await phone.route(`**/library/${book.id}/file`, async (route) => {
-      asked.push(await route.request().headerValue("if-none-match"));
-      await route.fallback();
-    });
+    await devices.forgetWhichFileTheCopyIs(book);
+    const answers = answersForTheFile(phone, book);
     await devices.openByAddress(book);
     await expectEdition(phone, "First");
     await devices.openByAddress(book);
     await expectEdition(phone, "First");
-    expect(asked).toHaveLength(2);
-    expect(asked[0]).toBeNull();
-    expect(asked[1]).toMatch(/^W\//);
+    expect(answers).toEqual([200]);
   });
 
   it("opens its copy after three seconds when the server is silent", async ({ devices }) => {
@@ -107,13 +92,12 @@ test.describe("a downloaded document", () => {
     const { phone } = devices;
     const book = await devices.publish("First");
     await devices.download(book);
-    await publishAgain(devices, book, "Second");
+    await devices.openByAddress(book);
+    await devices.goToPage("5");
+    await devices.readElsewhere(book, "3", await publishAgain(devices, book, "Second"));
     const answers = answersForTheFile(phone, book);
-    await phone.route(`**/library/${book.id}/file`, async (route) => {
-      await new Promise((done) => setTimeout(done, FILE_WAIT_MS + 2500));
-      await route.fallback();
-    });
-    await devices.openFromHome(book);
+    await delayTheFile(phone, book, FILE_WAIT_MS + 2500);
+    await devices.openByAddress(book);
     await expectEdition(phone, "First");
     expect(answers, "it opened before the answer").toEqual([]);
     await expect.poll(() => answers, { timeout: 10_000 }).toEqual([200]);
@@ -123,6 +107,80 @@ test.describe("a downloaded document", () => {
     devices.libraryNetwork("refuses");
     await devices.openByAddress(book);
     await expectEdition(phone, "Second");
+    expect(await devices.settledPage(), "where the server said, when it was heard last").toBe("3");
+  });
+
+  it("downloads a new version once, however often it is opened meanwhile", async ({ devices }) => {
+    const { phone } = devices;
+    const book = await devices.publish("First");
+    await devices.download(book);
+    await publishAgain(devices, book, "Second");
+    const asked: string[] = [];
+    phone.on("request", (request) => {
+      if (request.url().includes(`/library/${book.id}/file`)) asked.push(request.url());
+    });
+    await delayTheFile(phone, book, FILE_WAIT_MS + 3500);
+    await devices.openFromHome(book);
+    await expectEdition(phone, "First");
+    await devices.backToHome(book);
+    await devices.openFromHome(book);
+    await expectEdition(phone, "Second");
+    expect(asked).toHaveLength(1);
+  });
+
+  it("starts the download again when it has been silent for half a minute", async ({ devices }) => {
+    const { phone } = devices;
+    const book = await devices.publish("First");
+    await devices.download(book);
+    await publishAgain(devices, book, "Second");
+    let asked = 0;
+    await phone.route(`**/library/${book.id}/file*`, async (route) => {
+      asked += 1;
+      if (asked > 1) await route.fallback();
+    });
+    await devices.openFromHome(book);
+    await expectEdition(phone, "First");
+    await phone.waitForTimeout(30_000);
+    await devices.backToHome(book);
+    await devices.openFromHome(book);
+    await expectEdition(phone, "Second");
+    expect(asked).toBe(2);
+  });
+
+  it("opens its copy while the server doesn't say where the new version was read", async ({ devices }) => {
+    const { phone } = devices;
+    const book = await devices.publish("First");
+    await devices.download(book);
+    await devices.readElsewhere(book, "3", await publishAgain(devices, book, "Second"));
+    const row = new RegExp(`/library/${book.id}$`);
+    await phone.route(row, () => undefined);
+    await devices.openFromHome(book);
+    await expectEdition(phone, "First");
+    await devices.turnPages(1);
+    expect(await devices.placeOnServer(book), "a page of the old version changes nothing").toBe("3");
+
+    await phone.unroute(row);
+    await devices.backToHome(book);
+    await devices.openFromHome(book);
+    await expectEdition(phone, "Second");
+    expect(await devices.settledPage()).toBe("3");
+  });
+
+  it("keeps the page of its copy without a network after a new version came out", async ({ devices }) => {
+    const { phone } = devices;
+    const book = await devices.publish("First");
+    await devices.download(book);
+    await devices.openFromHome(book);
+    await devices.goToPage("4");
+    await devices.backToHome(book);
+    await publishAgain(devices, book, "Second");
+    await phone.goto("");
+    await phone.waitForTimeout(PAST_THE_DEBOUNCE_MS);
+
+    devices.libraryNetwork("refuses");
+    await devices.openByAddress(book);
+    await expectEdition(phone, "First");
+    expect(await devices.settledPage()).toBe("4");
   });
 
   it("waits for a new file that comes slowly", async ({ devices }) => {
@@ -134,7 +192,7 @@ test.describe("a downloaded document", () => {
       const send = window.fetch;
       window.fetch = async (input, init) => {
         const answer = await send(input, init);
-        if (!String(input).endsWith(`/library/${id}/file`)) return answer;
+        if (!String(input).includes(`/library/${id}/file`)) return answer;
         const bytes = new Uint8Array(await answer.arrayBuffer());
         const piece = Math.ceil(bytes.length / 5);
         const slowly = new ReadableStream({
@@ -161,7 +219,7 @@ test.describe("a downloaded document", () => {
     await phone.evaluate((id) => {
       const send = window.fetch;
       window.fetch = (input, init) => {
-        if (!String(input).endsWith(`/library/${id}/file`)) return send(input, init);
+        if (!String(input).includes(`/library/${id}/file`)) return send(input, init);
         const half = new ReadableStream({ start: (body) => body.enqueue(new TextEncoder().encode("%PDF-1.7")) });
         return Promise.resolve(new Response(half, { headers: { ETag: '"half"' } }));
       };

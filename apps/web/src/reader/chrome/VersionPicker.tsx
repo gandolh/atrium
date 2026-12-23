@@ -1,19 +1,19 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import type { Format, LibraryBook } from "@ebook-reader/shared";
 
 import { Popover, PopoverPopup, PopoverTitle, PopoverTrigger } from "../../components/ui/Popover";
 import { ApiError } from "../../lib/api-client";
-import { fetchBookFile, type LibraryVersionsResult } from "../../lib/library-api";
+import { versionToOpen } from "../../lib/document-version";
+import { fetchBookById, fetchBookFile, fetchBookVersions } from "../../lib/library-api";
 import { useBookVersions, useDeleteBookVersion } from "../../lib/use-library";
-import { useReaderStore } from "../../store/reader-store";
+import { useReaderStore, type ReaderLocation } from "../../store/reader-store";
 import { useChromeHold } from "./use-auto-hide-chrome";
 import { MOTION_MS } from "../../lib/motion";
 
 export function VersionPicker({ book }: { book: LibraryBook }) {
   const chromeVisible = useReaderStore((s) => s.chromeVisible);
-  const loadedBookId = useReaderStore((s) => s.loadedBookId);
   const loadedVersionId = useReaderStore((s) => s.loadedVersionId);
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -27,6 +27,8 @@ export function VersionPicker({ book }: { book: LibraryBook }) {
   const [deleteError, setDeleteError] = useState<string | null>(null);
   useChromeHold(open);
 
+  // The server keeps one place, so the way back to a version that was open just now is remembered here.
+  const leftAt = useRef(new Map<string, ReaderLocation>());
   const {
     mutate: openVersion,
     variables: opening,
@@ -34,66 +36,32 @@ export function VersionPicker({ book }: { book: LibraryBook }) {
     isError: switchFailed,
     reset: clearSwitchError,
   } = useMutation({
-    mutationFn: async ({ versionId, preserveLocation }: { versionId: string; preserveLocation: boolean }) => {
-      const file = await fetchBookFile(book, undefined, versionId);
-      const initialLocation = preserveLocation ? pageFromLocator(book.locator) : null;
-      useReaderStore.getState().setLoadedBook(file, book.format as Format, book.id, initialLocation, versionId);
+    mutationFn: async (versionId: string) => {
+      const [file, onServer, { currentVersionId }] = await Promise.all([
+        fetchBookFile(book, undefined, versionId),
+        fetchBookById(book.id),
+        fetchBookVersions(book.id),
+      ]);
+      const { currentLocation, loadedVersionId, setLoadedBook } = useReaderStore.getState();
+      if (loadedVersionId) leftAt.current.set(loadedVersionId, currentLocation);
+      const saved = versionId === currentVersionId ? pageFromLocator(onServer.locator) : null;
+      setLoadedBook(file, book.format as Format, book.id, leftAt.current.get(versionId) ?? saved, versionId);
     },
   });
-  const busyId = deletingId ?? (switching ? (opening?.versionId ?? null) : null);
+  const busyId = deletingId ?? (switching ? (opening ?? null) : null);
   const actionError = deleteError ?? (switchFailed ? "Couldn't open that version." : null);
-
-  const switchingRef = useRef(false);
-  const switchToVersion = useCallback(
-    (versionId: string, preserveLocation: boolean) => {
-      if (switchingRef.current) return;
-      switchingRef.current = true;
-      openVersion(
-        { versionId, preserveLocation },
-        {
-          onSettled: () => {
-            switchingRef.current = false;
-          },
-        },
-      );
-    },
-    [openVersion],
-  );
-
-  useEffect(() => {
-    const data = versionsQuery.data;
-    if (!data || data.versions.length <= 1) return;
-    if (loadedBookId !== book.id || loadedVersionId !== null) return;
-    const defaultId = pickDefaultVersion(data);
-    if (defaultId === null) return;
-    const keepLocation = data.currentVersionId !== null && defaultId === data.currentVersionId;
-
-    if (defaultId !== data.versions[0]?.id) {
-      switchToVersion(defaultId, keepLocation);
-      return;
-    }
-
-    const state = useReaderStore.getState();
-    if (keepLocation || !state.loadedFile) {
-      state.setLoadedVersionId(defaultId);
-      return;
-    }
-
-    state.setLoadedBook(state.loadedFile, book.format as Format, book.id, null, defaultId);
-    state.setCurrentLocation(1);
-  }, [versionsQuery.data, book.id, book.format, loadedBookId, loadedVersionId, switchToVersion]);
 
   const data = versionsQuery.data;
   if (!data) return null;
   if (data.versions.length <= 1 && !open) return null;
 
-  const activeId = loadedVersionId ?? pickDefaultVersion(data);
+  const activeId = loadedVersionId;
 
   const onSelect = (versionId: string) => {
     if (versionId === activeId || busyId) return;
     setOpen(false);
     setDeleteError(null);
-    switchToVersion(versionId, versionId === data.currentVersionId);
+    openVersion(versionId);
   };
 
   const onConfirmDelete = async (versionId: string) => {
@@ -116,8 +84,8 @@ export function VersionPicker({ book }: { book: LibraryBook }) {
       if (deletingActive) {
         const refreshed = await versionsQuery.refetch();
         if (refreshed.data) {
-          const nextId = pickDefaultVersion(refreshed.data);
-          if (nextId !== null) switchToVersion(nextId, nextId === refreshed.data.currentVersionId);
+          const nextId = versionToOpen(refreshed.data);
+          if (nextId !== null) openVersion(nextId);
         }
       }
     } catch (err) {
@@ -180,11 +148,6 @@ export function VersionPicker({ book }: { book: LibraryBook }) {
       </Popover>
     </div>
   );
-}
-
-function pickDefaultVersion(data: LibraryVersionsResult): string | null {
-  const stillPresent = data.currentVersionId !== null && data.versions.some((v) => v.id === data.currentVersionId);
-  return stillPresent ? data.currentVersionId : (data.versions[0]?.id ?? null);
 }
 
 function pageFromLocator(locator: string | null): number | null {

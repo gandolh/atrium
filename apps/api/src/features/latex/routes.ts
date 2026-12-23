@@ -701,6 +701,8 @@ export const latexRoutes: FastifyPluginAsyncZod = async (app) => {
       }
 
       const wasLatest = (await getLatestDocumentVersion(id))?.id === version.id;
+      // Once the version is gone a place no longer says which one it was in, and its page would count in another.
+      await resetProgressOnVersion(id, version.id);
       await deleteDocumentVersion(version.id);
       await rm(versionPdfPathFor(version.id), { force: true });
       await rm(versionZipPathFor(version.id), { force: true });

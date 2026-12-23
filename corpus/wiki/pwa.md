@@ -80,7 +80,10 @@ The later reading, not the later sending. Only the server compares times, becaus
 - **An answer is for one opening.** After another book was open, a converted copy too, the server is asked again, because
   this one may have been read on since the last answer.
 - **Saving a book for offline reading asks for its place too,** once the file is here. The list on the screen may be older
-  than what was read elsewhere, and the copy may be opened before there is another list.
+  than what was read elsewhere, and the copy may be opened before there is another list. The download is done after two
+  seconds without an answer, and one that comes later is still kept.
+- **A page that was just read is always still to be sent,** also when the phone's clock was set back since the last one
+  (`putLocalProgress`).
 - **After an opening at the phone's own place nothing is sent before the first page turn** (`isOwnPlace`): the place on
   the screen may be the older one. The write that remembers which of two converted copies was open waits too. An EPUB
   moves a little while it is laid out, so it opened where it first stands still, unless that is past the place it was
@@ -114,7 +117,10 @@ rules, `use-hydrate-book.ts` uses them in one place, and the version menu only s
 - **After an opening without the server's word** a page turn asks for the versions first: the copy may be an old one,
   whose pages no longer count. That answer may take long, so the page is sent with the time it was turned. When the new
   file has replaced the copy meanwhile, the page of the old one isn't kept here: the place here is the new version's.
-- **Another version that is picked counts like a page turn,** also when it opens at the same page.
+- **Another version that is picked counts like a page turn,** also when it opens at the same page. No page is cut to a
+  number of pages before the file on the screen has said its own.
+- **Deleting a version ends the places in it.** Whoever was in it opens the newest one that is left, at its
+  start.
 
 | The copy | The server has a place in | Read on without a network | Not read |
 |---|---|---|---|
@@ -133,8 +139,6 @@ rules, `use-hydrate-book.ts` uses them in one place, and the version menu only s
 - Without a network a document's copy may stand at a page of another version, when Home has heard of that place and not
   the version it is in. What is read on there is sent only when the copy is the newest version, and then it replaces the
   place in the older one. Pages read on in an old copy are not sent.
-- When a document's newest version is deleted and one is left, a profile that was in the deleted one opens the other at
-  that page. The server drops the version of a place then and keeps its page, so the web app can't tell.
 - With zero downloads, going offline shows the plain error state (there's
   nothing cached to fall back to) — `isOffline` only flips when cached rows
   exist.

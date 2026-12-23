@@ -243,6 +243,8 @@ export function useLibraryList(sort: LibrarySort): LibraryListResult {
   };
 }
 
+const PLACE_WAIT_MS = 2000;
+
 // The list on the screen may be older than what was read elsewhere, and the copy may be opened before there is another.
 async function keepPlaceForCopy(book: LibraryBook, copyVersionId: string | null): Promise<void> {
   const profileId = useAuthStore.getState().activeProfileId;
@@ -299,7 +301,9 @@ export function useOfflineDownload(): OfflineDownloadManager {
             setInFlight((m) => ({ ...m, [book.id]: { status: "downloading", progress: fraction } }));
           });
           await putOfflineBook(book, file, versionId);
-          await keepPlaceForCopy(book, versionId).catch(() => undefined);
+          // The book is here. Its place is kept when it comes, also when that is later.
+          const place = keepPlaceForCopy(book, versionId).catch(() => undefined);
+          await Promise.race([place, new Promise((done) => setTimeout(done, PLACE_WAIT_MS))]);
           setInFlight((m) => {
             const next = { ...m };
             delete next[book.id];

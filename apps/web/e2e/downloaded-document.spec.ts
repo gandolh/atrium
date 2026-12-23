@@ -6,6 +6,7 @@ import { expect, test } from "./fixtures";
 // A document published from LaTeX has a new file after each publishing. A book's file never changes.
 
 const FILE_WAIT_MS = 3000;
+const DOWNLOAD_WAIT_MS = 2000;
 const ROOM_MS = 900;
 
 test.describe.configure({ timeout: 90_000 });
@@ -315,4 +316,63 @@ it("a downloaded book opens without a request for its file", async ({ devices })
   await devices.openFromHome(book);
   await devices.openByAddress(book);
   expect(asked).toEqual([]);
+});
+
+it("a page read after the phone's clock was set back is still sent", async ({ devices }) => {
+  await devices.setPhoneClock(30);
+  const book = await devices.upload("pdf");
+  await devices.readElsewhere(book, "2", undefined, 60);
+  await devices.download(book);
+  await devices.turnPhoneClockBack(60);
+  devices.libraryNetwork("refuses");
+  await devices.openByAddress(book);
+  expect(await devices.settledPage()).toBe("2");
+  await devices.goToPage("5");
+  expect(await devices.placeOnServer(book)).toBe("2");
+
+  devices.libraryNetwork("works");
+  await devices.phone.goto("");
+  await expect.poll(() => devices.placeOnServer(book)).toBe("5");
+});
+
+it("a download waits two seconds for the place, and keeps one that comes later", async ({ devices }) => {
+  const { phone } = devices;
+  const book = await devices.upload("pdf");
+  let answer = () => undefined as void;
+  const isAnswered = new Promise<void>((resolve) => (answer = resolve));
+  const place = new RegExp(`/library/${book.id}$`);
+  let asked = 0;
+  await phone.route(place, async (route) => {
+    asked += 1;
+    await isAnswered;
+    await route.fallback();
+  });
+
+  await phone.clock.install();
+  await phone.goto("");
+  const save = phone.getByRole("button", { name: `Save ${book.title} for offline reading` });
+  await expect(save).toBeVisible();
+  // Home hasn't heard of it.
+  await devices.readElsewhere(book, "7");
+  await phone.clock.pauseAt((await phone.evaluate(() => Date.now())) + 1000);
+  await save.click();
+  await expect.poll(() => asked, "the file is here, and the place is asked for").toBe(1);
+  await phone.clock.runFor(DOWNLOAD_WAIT_MS - 100);
+  await expect(phone.getByRole("status", { name: `Downloading ${book.title}` })).toBeVisible();
+  await phone.clock.runFor(100);
+  const isDownloaded = phone.getByRole("button", { name: `Remove ${book.title} from offline downloads` });
+  // What draws it needs a moment of the clock too.
+  await expect(async () => {
+    await phone.clock.runFor(10);
+    await expect(isDownloaded).toBeVisible({ timeout: 100 });
+  }).toPass({ timeout: 5000 });
+
+  await phone.clock.resume();
+  const late = phone.waitForResponse(place);
+  answer();
+  await late;
+  await phone.unroute(place);
+  devices.libraryNetwork("refuses");
+  await devices.openByAddress(book);
+  expect(await devices.settledPage()).toBe("7");
 });

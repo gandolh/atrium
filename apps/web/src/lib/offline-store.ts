@@ -455,7 +455,8 @@ export async function putLocalProgress(
           updatedAt: record.updatedAt,
           profileId: record.profileId,
           versionId: record.versionId ?? null,
-          syncedAt: existing?.syncedAt ?? 0,
+          // The clock may have been set back since the last page that was sent. This one is still to be sent.
+          syncedAt: Math.min(existing?.syncedAt ?? 0, record.updatedAt - 1),
         } satisfies StoredProgress),
       );
     });

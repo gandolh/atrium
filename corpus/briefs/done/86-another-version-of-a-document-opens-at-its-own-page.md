@@ -71,3 +71,30 @@ All settled. None is open.
 - With a server that is silent after the file, the card says that the book is downloaded within three seconds.
 - `reading-place.spec.ts`, `document-place.spec.ts` and `profile-switch.spec.ts` pass with today's cases unchanged.
 - `npm run check` exits 0. Deploy step: the API, then the web app, the owner's.
+
+## Outcome (2026-12-23)
+
+Built in the commit whose subject ends in "(brief 86)". All four could be made to fail first. Needs the API deploy, then
+the web deploy, the owner's.
+
+- **A longer version opens at its own page after a shorter one.** The number of pages is kept with its file, and counts
+  for no other. Before, a version of twelve pages came back at page 6 after one of six, and 6 was saved. A version whose
+  file can't be read changed the place too, and doesn't any more. The height of a page is kept with its document for the
+  same reason: in scroll view the reader goes to its page once more when the new document has said it, as at a first
+  opening. Without that it stayed at the top, which `document-place.spec.ts` noticed.
+- **Deleting a version ends the places in it.** Tested on the real route with two readers in the deleted version and one
+  in another. In the browser the version that is left opens at its start, where it opened at page 5 of the deleted one.
+- **A page read after the phone's clock was set back is sent.** Its `syncedAt` is at most one less than its own time.
+- **A download is done two seconds after its file is here,** also when the server doesn't say where the book was read. An
+  answer that comes later is kept.
+- Tests: `publish-positions.test.ts` in the API, four in `document-place.spec.ts` and two in
+  `downloaded-document.spec.ts`. The last one runs on a clock of its own, so nothing in it waits two seconds.
+- **Left for brief 87:** the answer that comes later also replaces a page that was read and sent since (its point 3). The
+  wait makes that easier to meet than before, because the book can be opened while the answer is still on its way.
+- **Left open:** a page that is on its way to the server when the clock is set back marks the next page as sent too, when
+  its answer comes (`markLocalProgressSynced` takes the later of the two times). It needs the clock to go back between two
+  page turns, and it is lost only if sending the second one fails.
+- **Found and not changed, for brief 81:** the place that a download keeps can go again. When Home's list is from before
+  the book was read elsewhere, `refreshOfflineSnapshots` writes that list's older place over it on the way from Home to
+  the reader, and without a network the book opens there. Seen with an answer in time and with a late one. After a reload
+  it opens where it should.

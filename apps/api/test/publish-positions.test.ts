@@ -10,8 +10,12 @@ describe("publishing releases positions on the version it supersedes", () => {
   let project: string;
   let book: string;
 
-  const inject = (method: "GET" | "POST" | "PUT" | "PATCH", url: string, extra: Record<string, unknown> = {}) =>
-    t.app.inject({ method, url, ...extra, headers: { cookie, ...((extra.headers as object) ?? {}) } });
+  const inject = (
+    method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE",
+    url: string,
+    extra: Record<string, unknown> = {},
+    as = cookie,
+  ) => t.app.inject({ method, url, ...extra, headers: { cookie: as, ...((extra.headers as object) ?? {}) } });
   const publish = async (body: string) => {
     await inject("PUT", `/latex/${project}/files/main.tex`, {
       headers: { "content-type": "text/plain" },
@@ -21,11 +25,11 @@ describe("publishing releases positions on the version it supersedes", () => {
     assert.ok([200, 201].includes(res.statusCode), res.body);
     return res.json<{ book: { id: string }; version: { id: string } }>();
   };
-  const readAt = (versionId: string, page: string) =>
-    inject("PATCH", `/library/${book}/progress`, { payload: { progress: 0.5, locator: page, versionId } });
-  const position = async () => {
-    const versions = (await inject("GET", `/library/${book}/versions`)).json();
-    const row = (await inject("GET", `/library/${book}`)).json();
+  const readAt = (versionId: string, page: string, as = cookie) =>
+    inject("PATCH", `/library/${book}/progress`, { payload: { progress: 0.5, locator: page, versionId } }, as);
+  const position = async (as = cookie) => {
+    const versions = (await inject("GET", `/library/${book}/versions`, {}, as)).json();
+    const row = (await inject("GET", `/library/${book}`, {}, as)).json();
     return { versionId: versions.currentVersionId as string | null, locator: row.locator as string | null };
   };
 
@@ -56,6 +60,22 @@ describe("publishing releases positions on the version it supersedes", () => {
     assert.equal((await readAt(oldest, "2")).statusCode, 200);
 
     await publish("Four.");
+    assert.deepEqual(await position(), { versionId: oldest, locator: "2" });
+  });
+
+  it("deleting a version ends the places in it, and leaves the others", async () => {
+    const versions = (await inject("GET", `/library/${book}/versions`)).json().versions as { id: string }[];
+    const newest = versions[0]?.id;
+    const oldest = versions[versions.length - 1]?.id;
+    assert.ok(newest && oldest && newest !== oldest);
+    const [ana, dan] = [await t.signIn("subject-ana"), await t.signIn("subject-dan")];
+    assert.equal((await readAt(newest, "3", ana)).statusCode, 200);
+    assert.equal((await readAt(newest, "4", dan)).statusCode, 200);
+    assert.equal((await readAt(oldest, "2")).statusCode, 200);
+
+    assert.equal((await inject("DELETE", `/library/${book}/versions/${newest}`)).statusCode, 204);
+    assert.deepEqual(await position(ana), { versionId: null, locator: null });
+    assert.deepEqual(await position(dan), { versionId: null, locator: null });
     assert.deepEqual(await position(), { versionId: oldest, locator: "2" });
   });
 });

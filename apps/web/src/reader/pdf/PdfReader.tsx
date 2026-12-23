@@ -61,10 +61,15 @@ export function PdfReader({ file, book }: { file: File; book?: LibraryBook | nul
   const pageMode = useReaderStore((s) => s.pageMode);
   const isScroll = pageMode === "scroll";
 
-  const [numPages, setNumPages] = useState<number | null>(null);
+  // A file has as many pages as it says itself. Until it does, the number of another version cuts no page of this one.
+  const [counted, setCounted] = useState<{ file: File; numPages: number } | null>(null);
+  const numPages = counted?.file === file ? counted.numPages : null;
   const [pdfDoc, setPdfDoc] = useState<PDFDocumentProxy | null>(null);
   const [containerWidth, setContainerWidth] = useState<number | null>(null);
-  const [pageAspect, setPageAspect] = useState<number | null>(null);
+  // Known a moment after the number of pages. Scroll view goes to its page once more then, because the pages above it
+  // have their height by that time.
+  const [measured, setMeasured] = useState<{ doc: PDFDocumentProxy; aspect: number } | null>(null);
+  const pageAspect = measured?.doc === pdfDoc ? measured.aspect : null;
 
   const slotRefs = useRef<Map<number, HTMLElement>>(new Map());
   const visibleTopsRef = useRef<Map<number, number>>(new Map());
@@ -106,10 +111,13 @@ export function PdfReader({ file, book }: { file: File; book?: LibraryBook | nul
     return () => ro.disconnect();
   }, []);
 
-  const onLoadSuccess = useCallback((doc: PDFDocumentProxy) => {
-    setNumPages(doc.numPages);
-    setPdfDoc(doc);
-  }, []);
+  const onLoadSuccess = useCallback(
+    (doc: PDFDocumentProxy) => {
+      setCounted({ file, numPages: doc.numPages });
+      setPdfDoc(doc);
+    },
+    [file],
+  );
 
   useEffect(() => {
     if (!pdfDoc) return;
@@ -119,7 +127,7 @@ export function PdfReader({ file, book }: { file: File; book?: LibraryBook | nul
       .then((page) => {
         if (cancelled) return;
         const viewport = page.getViewport({ scale: 1 });
-        if (viewport.width > 0) setPageAspect(viewport.height / viewport.width);
+        if (viewport.width > 0) setMeasured({ doc: pdfDoc, aspect: viewport.height / viewport.width });
       })
       .catch(() => {
         /* estimate falls back to PDF_EST_PAGE_HEIGHT */

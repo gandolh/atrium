@@ -3489,7 +3489,7 @@ again in the code, and the keys and the resize were measured. Nothing was built.
   missing, or that came out badly, can be deleted from the page, and the original opens again.
 - [Brief 85](briefs/todo/85-the-note-tools-fold-away-on-a-phone.md), The note tools fold away on a phone: the tools
   take one row while you write. It waits for the owner's yes to its drawing.
-- [Brief 86](briefs/todo/86-another-version-of-a-document-opens-at-its-own-page.md), Another version of a document
+- [Brief 86](briefs/done/86-another-version-of-a-document-opens-at-its-own-page.md), Another version of a document
   opens at its own page: a shorter version no longer cuts the page of a longer one, and a deleted version takes its
   places with it.
 - [Brief 87](briefs/todo/87-the-page-you-turned-last-wins.md), The page you turned last wins: a late answer, a clock
@@ -3540,3 +3540,11 @@ EPUB", didn't open, and couldn't be converted again. The popover of a finished c
 asks first, and the "Couldn't open" page has it too for a copy without a file. That page says "Its file isn't on the
 server." when the server answered so, and speaks of the connection only when the download broke off. Web deploy only, the
 owner's.
+
+## [2026-12-23] done | Another version of a document opens at its own page (brief 86)
+
+[Brief 86](briefs/done/86-another-version-of-a-document-opens-at-its-own-page.md), four repairs to the reading place. A long
+version keeps its page after a shorter one was open. Deleting a version ends the places in it, so nobody opens another
+version at that page. A page read after the phone's clock was set back is still sent. A download is done after two seconds
+when the server doesn't say where the book was read. Needs the API deploy, then the web deploy, the owner's. See
+[pwa.md](wiki/pwa.md).

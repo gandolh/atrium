@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 
-import { it, type Book, type Devices } from "./devices";
+import { it, PAST_THE_DEBOUNCE_MS, type Book, type Devices } from "./devices";
 import { expect, test } from "./fixtures";
 
 // Where a downloaded document opens once the server is back. A page counts in the version it was read in, and in no
@@ -197,6 +197,63 @@ test.describe("a document with versions", () => {
     await phone.getByRole("button", { name: "Delete version 2" }).click();
     await phone.getByRole("button", { name: "Delete?" }).click();
     await expectOpened(devices, book, first("3"));
+  });
+
+  it("goes from a long version to a short one and back, each at its own page", async ({ devices }) => {
+    const book = await devices.publish("First");
+    await devices.publishAgain(book.projectId ?? "", "Second", 12);
+    await devices.openByAddress(book);
+    await devices.goToPage("10");
+    await devices.chooseVersion(1);
+    await expectOpened(devices, book, first("1"));
+    await devices.goToPage("4");
+    await devices.chooseVersion(2);
+    await expectOpened(devices, book, second("10"));
+    await devices.chooseVersion(1);
+    await expectOpened(devices, book, first("4"));
+  });
+
+  it("opens at the last page when the server's page is past the end", async ({ devices }) => {
+    const book = await devices.publish("First");
+    await devices.publishAgain(book.projectId ?? "", "Second", 12);
+    const [, older] = (await devices.versionsOf(book)).versions;
+    await devices.readElsewhere(book, "9", older?.id);
+    await devices.openByAddress(book);
+    await expectOpened(devices, book, first("6"));
+  });
+
+  it("changes no place with a version whose file can't be read", async ({ devices }) => {
+    const { phone } = devices;
+    const book = await devices.publish("First");
+    await devices.publishAgain(book.projectId ?? "", "Second", 12);
+    await devices.openByAddress(book);
+    await devices.goToPage("10");
+    await devices.chooseVersion(1);
+    await expectOpened(devices, book, first("1"));
+
+    const file = `**/library/${book.id}/file*`;
+    await phone.route(file, (route) => route.fulfill({ contentType: "application/pdf", body: "not a document" }));
+    await devices.chooseVersion(2);
+    await expect(phone.getByRole("button", { name: "Choose a version" })).toContainText("Version 2");
+    await phone.waitForTimeout(PAST_THE_DEBOUNCE_MS);
+    const { versions, currentVersionId } = await devices.versionsOf(book);
+    expect(currentVersionId, "the server still has the place in the first").toBe(versions[1]?.id);
+
+    await phone.unroute(file);
+    await devices.chooseVersion(1);
+    await expectOpened(devices, book, first("1"));
+    await devices.chooseVersion(2);
+    await expectOpened(devices, book, second("10"));
+  });
+
+  it("opens the version that is left at its start when the one that was read is deleted", async ({ devices }) => {
+    const book = await devices.publish("First", "Second");
+    const [newest] = (await devices.versionsOf(book)).versions;
+    if (!newest) throw new Error("nothing was published");
+    await devices.readElsewhere(book, "5", newest.id);
+    await devices.deleteVersion(book, newest.id);
+    await devices.openByAddress(book);
+    await expectOpened(devices, book, first("1"));
   });
 
   it("keeps the page of an older version that was chosen while the server was slow", async ({ devices }) => {

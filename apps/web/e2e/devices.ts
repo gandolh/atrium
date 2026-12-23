@@ -73,7 +73,7 @@ export class Devices {
   }
 
   /**
-   * The phone's clock is that far from the server's, and never goes back. So who read last doesn't hang on the clock of
+   * The phone's clock is that far from the server's, and doesn't go back by itself. So who read last doesn't hang on the clock of
    * the machine that runs this. From the next page that is loaded.
    */
   async setPhoneClock(minutes: number): Promise<void> {
@@ -82,9 +82,14 @@ export class Devices {
       Date.now = () => {
         const time = Math.max(now() + off, Number(localStorage.getItem("e2e-clock")) + 1);
         localStorage.setItem("e2e-clock", String(time));
-        return time;
+        return time - Number(localStorage.getItem("e2e-clock-back"));
       };
     }, minutes * 60_000);
+  }
+
+  /** Somebody sets the clock back, at once. After `setPhoneClock`, and while a page is loaded. */
+  async turnPhoneClockBack(minutes: number): Promise<void> {
+    await this.phone.evaluate((back) => localStorage.setItem("e2e-clock-back", String(back)), minutes * 60_000);
   }
 
   libraryNetwork(network: Network): void {
@@ -143,9 +148,9 @@ export class Devices {
     return { ...book, projectId };
   }
 
-  async publishAgain(projectId: string, edition: string): Promise<Book> {
+  async publishAgain(projectId: string, edition: string, sheets = 6): Promise<Book> {
     const request = this.phone.context().request;
-    const pages = Array.from({ length: 6 }, (_, i) => `${edition} edition, sheet ${i + 1}.`).join("\n\\newpage\n");
+    const pages = Array.from({ length: sheets }, (_, i) => `${edition} edition, sheet ${i + 1}.`).join("\n\\newpage\n");
     const written = await request.put(this.api(`/latex/${projectId}/files/main.tex`), {
       headers: { ...this.headers, "Content-Type": "text/plain; charset=utf-8" },
       data: `\\documentclass{article}\n\\begin{document}\n${pages}\n\\end{document}\n`,
@@ -159,6 +164,12 @@ export class Devices {
       expect(answer.ok(), "the project is saved to the gallery").toBe(true);
     }).toPass({ timeout: 20_000 });
     return ((await answer.json()) as { book: Book }).book;
+  }
+
+  async deleteVersion(book: Book, versionId: string): Promise<void> {
+    const url = this.api(`/library/${book.id}/versions/${versionId}`);
+    const answer = await this.phone.context().request.delete(url, { headers: this.headers });
+    expect(answer.ok(), "the version is deleted").toBe(true);
   }
 
   async versionsOf(book: Book): Promise<Versions> {

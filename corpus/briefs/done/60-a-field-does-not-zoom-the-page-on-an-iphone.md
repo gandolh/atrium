@@ -46,3 +46,15 @@ All settled. None is open.
 
 - At 390 px wide every field but a note's text box computes to 16 px, and at 1280 px to what it is today.
 - `npm run check` exits 0. Deploy step: web only, the owner's.
+
+## Outcome (2026-12-23)
+
+Done. The commit ending in "(brief 60)".
+
+- One token, `--text-input-phone` (16 px), used by every field below the 821 px breakpoint.
+- Two fields beyond the list: the hex colour field of the note's colour picker, and the LaTeX source editor, which is
+  not an `input` but takes typing and was 13.5 px. It reads `--source-text-size`, set on a phone only.
+- At 1280 px every field walked computes to what it did before.
+- Tests: `apps/web/e2e/field-size.spec.ts` opens the fields at 390 px. It needs a running server. The Jukebox's song
+  filter and the profile and file rename fields are not opened; they share the classes of fields that are.
+- **Deploy:** web only, the owner's.

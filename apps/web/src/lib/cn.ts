@@ -7,7 +7,7 @@ const twMerge = extendTailwindMerge({
       font: ["display", "reading", "ui", "code"],
       radius: ["card", "cover", "tile", "chip"],
       shadow: ["l1", "lift", "float", "bar"],
-      text: ["display", "display-phone", "wordmark", "title", "body", "ui", "micro"],
+      text: ["display", "display-phone", "wordmark", "title", "body", "ui", "micro", "input-phone"],
       ease: ["paper"],
     },
     classGroups: {

@@ -195,7 +195,7 @@ function Voice({
             value={choice}
             onChange={(event) => setChoice(event.target.value)}
             disabled={disabled || channels.length === 0}
-            className="w-full appearance-none rounded-card border border-outline bg-paper-raised py-2 pr-8 pl-3 font-ui text-sm text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:cursor-not-allowed disabled:opacity-50 sm:w-48"
+            className="w-full appearance-none rounded-card border border-outline bg-paper-raised py-2 pr-8 pl-3 font-ui text-sm text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:cursor-not-allowed disabled:opacity-50 max-[820px]:text-input-phone sm:w-48"
           >
             {channels.length === 0 && <option value="">No voice channels reported</option>}
             {channels.map((channel) => (

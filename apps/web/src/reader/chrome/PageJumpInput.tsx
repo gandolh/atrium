@@ -63,7 +63,7 @@ export function PageJumpInput({
               }
             }}
             style={{ width: `${fieldCh + 1.5}ch` }}
-            className="h-10 rounded-card border border-outline bg-reader-surface px-1 text-center text-ui font-medium text-reader-fg tabular-nums transition focus-visible:outline-2 focus-visible:outline-reader-accent max-[820px]:h-11"
+            className="h-10 rounded-card border border-outline bg-reader-surface px-1 text-center text-ui font-medium text-reader-fg tabular-nums transition focus-visible:outline-2 focus-visible:outline-reader-accent max-[820px]:h-11 max-[820px]:text-input-phone"
           />
           <span>/ {total}</span>
           <button

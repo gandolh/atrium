@@ -71,7 +71,7 @@ function Section({ title, description, children }: { title: string; description?
 }
 
 const INPUT =
-  "w-full h-11 rounded-card border border-outline bg-paper-raised px-3 font-ui text-sm text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent";
+  "w-full h-11 rounded-card border border-outline bg-paper-raised px-3 font-ui text-sm text-ink max-[820px]:text-input-phone focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent";
 const PRIMARY =
   "self-start rounded bg-ink-fill px-4 py-1.5 font-ui text-sm font-semibold text-on-ink-fill transition hover:opacity-90 focus-visible:outline-2 focus-visible:outline-accent disabled:opacity-50";
 const SECONDARY =

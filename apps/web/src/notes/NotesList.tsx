@@ -646,7 +646,7 @@ function NameInput({
             onCancel();
           }
         }}
-        className="h-11 min-w-0 flex-1 rounded-card border border-outline bg-paper-raised px-3 font-ui text-ui font-normal text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+        className="h-11 min-w-0 flex-1 rounded-card border border-outline bg-paper-raised px-3 font-ui text-ui font-normal text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent max-[820px]:text-input-phone"
       />
       <button type="submit" disabled={!valid} className={`${BUTTON_SOLID} px-4`}>
         {confirmLabel}

@@ -21,7 +21,7 @@ const FIELD_LABELS: Record<"audio" | "book", Record<LookupField, string>> = {
 
 const CAPS = "font-ui text-micro font-semibold text-ink-variant ";
 const INPUT =
-  "h-9 w-full min-w-0 rounded-card border border-outline bg-paper-raised px-3 font-ui text-sm text-ink transition-colors placeholder:text-ink-variant focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent";
+  "h-9 w-full min-w-0 rounded-card border border-outline bg-paper-raised px-3 font-ui text-sm text-ink transition-colors placeholder:text-ink-variant max-[820px]:text-input-phone focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent";
 const SECONDARY =
   "h-9 shrink-0 rounded-card border border-line px-3 font-ui text-sm font-medium text-ink transition-colors hover:bg-paper-low focus-visible:outline-2 focus-visible:outline-accent disabled:opacity-50";
 const PRIMARY =

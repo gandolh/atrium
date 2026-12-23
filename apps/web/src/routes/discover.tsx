@@ -124,7 +124,7 @@ export function Discover() {
               value={searchInput}
               onChange={(e) => setSearchInput(e.target.value)}
               placeholder="Title or author…"
-              className="h-11 rounded-card border border-outline bg-paper-raised px-3 font-ui text-sm text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+              className="h-11 rounded-card border border-outline bg-paper-raised px-3 font-ui text-sm text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent max-[820px]:text-input-phone"
             />
           </label>
           <button

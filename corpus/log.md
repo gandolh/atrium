@@ -3328,7 +3328,7 @@ before it became a brief. Nothing was built.
   server blinks: a failed refresh in the background replaced an open note or LaTeX project with an error page.
 - [Brief 59](briefs/done/59-the-readers-keys-leave-the-buttons-alone.md), The reader's keys leave the buttons alone:
   Space on a button turned the page, and Escape in the page field jumped anyway.
-- [Brief 60](briefs/todo/60-a-field-does-not-zoom-the-page-on-an-iphone.md), A field does not zoom the page on an
+- [Brief 60](briefs/done/60-a-field-does-not-zoom-the-page-on-an-iphone.md), A field does not zoom the page on an
   iPhone: eight kinds of fields were 14 px, and Safari zooms in below 16.
 - [Brief 61](briefs/done/61-converting-again-no-longer-deletes-first.md), Converting again no longer deletes first: an
   option nobody uses could lose the converted copy.
@@ -3418,3 +3418,7 @@ The commit ending in "(brief 58)". A read of the open document that failed while
 ## [2026-12-23] done | Brief 59: the reader's keys leave the buttons alone
 
 The commit ending in "(brief 59)". In the reader, Space on a button turned the page instead of pressing it, Alt+Left was swallowed, Escape in the page field jumped to the typed number, and Ctrl+Right in an EPUB's text turned the page. One function now decides for both places. Web deploy only, the owner's. See [the brief](briefs/done/59-the-readers-keys-leave-the-buttons-alone.md).
+
+## [2026-12-23] done | Brief 60: a field does not zoom the page on an iPhone
+
+The commit ending in "(brief 60)". Safari on an iPhone zooms the page at a field with text under 16 px. Every field, and the LaTeX source editor, is 16 px on a phone now; a desktop is unchanged. A note's text box follows the page, as before. Web deploy only, the owner's. See [the brief](briefs/done/60-a-field-does-not-zoom-the-page-on-an-iphone.md).

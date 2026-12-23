@@ -13,7 +13,7 @@ function editorTheme(dark: boolean): Extension {
       "&": {
         color: "var(--ink)",
         backgroundColor: "var(--paper-raised)",
-        fontSize: "13.5px",
+        fontSize: "var(--source-text-size, 13.5px)",
         height: "100%",
       },
       "&.cm-focused": { outline: "none" },

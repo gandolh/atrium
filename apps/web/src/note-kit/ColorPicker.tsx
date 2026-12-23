@@ -158,7 +158,7 @@ export function CustomColorSwatch({ color, active, onPick, onActivate }: CustomC
               setDraft(hsvToHex(hsv));
               setBad(false);
             }}
-            className="h-9 min-w-0 flex-1 rounded-card border border-line-soft bg-paper px-2 font-code text-sm text-ink outline-none focus-visible:border-accent aria-invalid:border-danger"
+            className="h-9 min-w-0 flex-1 rounded-card border border-line-soft bg-paper px-2 font-code text-sm text-ink outline-none focus-visible:border-accent aria-invalid:border-danger max-[820px]:text-input-phone"
           />
         </div>
         {bad ? (

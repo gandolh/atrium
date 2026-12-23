@@ -76,7 +76,7 @@ export function PlaylistPanel({
             value={filter}
             onChange={(event) => setFilter(event.target.value)}
             placeholder="Filter by title, artist or album"
-            className="w-full rounded-card border border-line bg-paper-raised px-3 py-2 font-ui text-sm text-ink transition placeholder:text-ink-variant focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent sm:max-w-sm"
+            className="w-full rounded-card border border-line bg-paper-raised px-3 py-2 font-ui text-sm text-ink transition placeholder:text-ink-variant focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent max-[820px]:text-input-phone sm:max-w-sm"
           />
         </label>
       )}

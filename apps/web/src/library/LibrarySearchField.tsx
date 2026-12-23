@@ -54,7 +54,7 @@ export function LibrarySearchField({
         onFocus={() => setFocused(true)}
         onBlur={() => setFocused(false)}
         onKeyDown={onKeyDownInput}
-        className="h-11 w-full rounded-card border border-outline bg-paper-raised pr-12 pl-10 font-ui text-ui font-normal text-ink transition-colors duration-200 ease-paper placeholder:text-ink-variant focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent max-[820px]:h-12 max-[820px]:text-body"
+        className="h-11 w-full rounded-card border border-outline bg-paper-raised pr-12 pl-10 font-ui text-ui font-normal text-ink transition-colors duration-200 ease-paper placeholder:text-ink-variant focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent max-[820px]:h-12 max-[820px]:text-input-phone"
       />
       <div className="pointer-events-none absolute inset-y-0 right-2.5 flex items-center">
         {showClear ? (

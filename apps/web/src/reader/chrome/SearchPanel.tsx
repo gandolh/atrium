@@ -107,7 +107,7 @@ export function SearchPanel({
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Search in book…"
-              className="min-w-0 flex-1 rounded-card border border-reader-border bg-reader-surface px-3 py-1.5 text-sm text-reader-fg outline-none focus-visible:ring-2 focus-visible:ring-reader-accent"
+              className="min-w-0 flex-1 rounded-card border border-reader-border bg-reader-surface px-3 py-1.5 text-sm text-reader-fg outline-none focus-visible:ring-2 focus-visible:ring-reader-accent max-[820px]:text-input-phone"
             />
             <button
               type="submit"

@@ -132,7 +132,7 @@ function ProfileRow({
               value={name}
               onChange={(e) => setName(e.target.value)}
               maxLength={24}
-              className="h-11 w-full rounded-card border border-outline bg-paper-raised px-3 font-ui text-sm text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+              className="h-11 w-full rounded-card border border-outline bg-paper-raised px-3 font-ui text-sm text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent max-[820px]:text-input-phone"
             />
           </label>
         </div>
@@ -258,7 +258,7 @@ function CreateProfileForm({
           onChange={(e) => setName(e.target.value)}
           maxLength={24}
           placeholder="e.g. Sam"
-          className="h-11 w-full rounded-card border border-outline bg-paper-raised px-3 font-ui text-sm text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+          className="h-11 w-full rounded-card border border-outline bg-paper-raised px-3 font-ui text-sm text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent max-[820px]:text-input-phone"
         />
       </label>
 

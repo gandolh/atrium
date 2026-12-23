@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 
 import type { Locator, Page } from "@playwright/test";
@@ -9,6 +10,13 @@ interface Book {
   title: string;
   progress: number;
   locator: string | null;
+  /** Of a document published by LaTeX. */
+  projectId?: string;
+}
+
+interface Versions {
+  versions: { id: string; versionNo: number }[];
+  currentVersionId: string | null;
 }
 
 type Network = "works" | "refuses" | "is silent";
@@ -44,6 +52,7 @@ class Devices {
   readonly writes: string[] = [];
   private readonly baseURL: string;
   private readonly made: string[] = [];
+  private readonly projects: string[] = [];
   private network: Network = "works";
 
   constructor(phone: Page, baseURL: string) {
@@ -63,6 +72,13 @@ class Devices {
 
   libraryNetwork(network: Network): void {
     this.network = network;
+  }
+
+  /** While Home is on the screen. */
+  async networkComesBack(): Promise<void> {
+    this.network = "works";
+    await this.phone.evaluate(() => window.dispatchEvent(new Event("online")));
+    await this.phone.waitForTimeout(PAST_THE_DEBOUNCE_MS);
   }
 
   private api(path: string): string {
@@ -93,15 +109,49 @@ class Devices {
     return (await named.json()) as Book;
   }
 
-  async clear(): Promise<void> {
-    for (const id of this.made)
-      await this.phone.context().request.delete(this.api(`/library/${id}`), { headers: this.headers });
+  /** A new LaTeX project, saved to the gallery once for each edition, six pages each. */
+  async publish(...editions: string[]): Promise<Book> {
+    const request = this.phone.context().request;
+    const { headers } = this;
+    const title = `Document ${randomUUID().slice(0, 8)}`;
+    const created = await request.post(this.api("/latex"), { headers, data: { title } });
+    expect(created.ok(), "the project is made").toBe(true);
+    const { id: projectId } = (await created.json()) as { id: string };
+    this.projects.push(projectId);
+    let book: Book | undefined;
+    for (const edition of editions) book = await this.publishAgain(projectId, edition);
+    if (!book) throw new Error("nothing was published");
+    this.made.push(book.id);
+    return { ...book, projectId };
   }
 
-  async readElsewhere(book: Book, locator: string): Promise<void> {
+  async publishAgain(projectId: string, edition: string): Promise<Book> {
+    const request = this.phone.context().request;
+    const pages = Array.from({ length: 6 }, (_, i) => `${edition} edition, sheet ${i + 1}.`).join("\n\\newpage\n");
+    const written = await request.put(this.api(`/latex/${projectId}/files/main.tex`), {
+      headers: { ...this.headers, "Content-Type": "text/plain; charset=utf-8" },
+      data: `\\documentclass{article}\n\\begin{document}\n${pages}\n\\end{document}\n`,
+    });
+    expect(written.ok(), "main.tex is written").toBe(true);
+    const published = await request.post(this.api(`/latex/${projectId}/publish`), { headers: this.headers });
+    expect(published.ok(), "the project is saved to the gallery").toBe(true);
+    return ((await published.json()) as { book: Book }).book;
+  }
+
+  async versionsOf(book: Book): Promise<Versions> {
+    return apiJson<Versions>(this.phone, this.baseURL, `/library/${book.id}/versions`);
+  }
+
+  async clear(): Promise<void> {
+    const { headers } = this;
+    for (const id of this.made) await this.phone.context().request.delete(this.api(`/library/${id}`), { headers });
+    for (const id of this.projects) await this.phone.context().request.delete(this.api(`/latex/${id}`), { headers });
+  }
+
+  async readElsewhere(book: Book, locator: string, versionId?: string): Promise<void> {
     const answer = await this.phone.context().request.patch(this.api(`/library/${book.id}/progress`), {
       headers: this.headers,
-      data: { progress: 0.5, locator },
+      data: { progress: 0.5, locator, versionId },
     });
     expect(answer.ok(), "the other device saves its place").toBe(true);
   }
@@ -254,6 +304,89 @@ test.describe("a page read without a network", () => {
     await expect(pageField(phone)).toBeVisible({ timeout: 20_000 });
     expect(await devices.settledPage()).toBe("3");
     expect(await devices.placeOnServer(book)).toBe("3");
+  });
+});
+
+test.describe("a page of a LaTeX document read without a network", () => {
+  async function readAlone(devices: Devices, book: Book, pages: number): Promise<string> {
+    await devices.download(book);
+    devices.libraryNetwork("refuses");
+    await devices.openFromHome(book);
+    const page = await devices.turnPages(pages);
+    await devices.backToHome(book);
+    return page;
+  }
+
+  for (const elsewhere of ["2", null]) {
+    it(`reaches the server when the document has one version, over ${elsewhere ? "an earlier page" : "no page"}`, async ({
+      devices,
+    }) => {
+      const book = await devices.publish("First");
+      if (elsewhere) await devices.readElsewhere(book, elsewhere);
+      expect(await readAlone(devices, book, elsewhere ? 3 : 4)).toBe("5");
+
+      if (elsewhere) await devices.networkComesBack();
+      else {
+        devices.libraryNetwork("works");
+        await devices.phone.goto("");
+      }
+      await expect.poll(() => devices.placeOnServer(book)).toBe("5");
+      const { versions, currentVersionId } = await devices.versionsOf(book);
+      expect(currentVersionId).toBe(versions[0]?.id);
+      await devices.openFromHome(book);
+      expect(await devices.settledPage()).toBe("5");
+    });
+  }
+
+  for (const way of ["from Home", "by its address"] as const) {
+    it(`is where the document opens ${way}, when nobody can say which version it was`, async ({ devices }) => {
+      const book = await devices.publish("First", "Second");
+      const newest = (await devices.versionsOf(book)).versions[0]?.id;
+      await devices.readElsewhere(book, "2", newest);
+      expect(await readAlone(devices, book, 3)).toBe("5");
+
+      if (way === "from Home") {
+        await devices.networkComesBack();
+        await devices.openFromHome(book);
+      } else {
+        devices.libraryNetwork("works");
+        await devices.openByAddress(book);
+      }
+      expect(await devices.settledPage()).toBe("5");
+      expect(await devices.placeOnServer(book)).toBe("5");
+    });
+  }
+
+  it("gives way to one that was read later on another device", async ({ devices }) => {
+    const book = await devices.publish("First", "Second");
+    const newest = (await devices.versionsOf(book)).versions[0]?.id;
+    expect(await readAlone(devices, book, 4)).toBe("5");
+    await devices.readElsewhere(book, "3", newest);
+
+    await devices.networkComesBack();
+    await devices.openFromHome(book);
+    expect(await devices.settledPage()).toBe("3");
+  });
+
+  it("is not sent before a page turn when the server's word came too late", async ({ devices }) => {
+    const book = await devices.publish("First", "Second");
+    const newest = (await devices.versionsOf(book)).versions[0]?.id;
+    await devices.readElsewhere(book, "2", newest);
+    await devices.download(book);
+    await devices.openFromHome(book);
+    expect(await devices.settledPage()).toBe("2");
+    await devices.readElsewhere(book, "6", newest);
+
+    const { phone } = devices;
+    await phone.route(new RegExp(`/library/${book.id}$`), () => undefined);
+    await phone.route(`**/library/${book.id}/versions`, async (route) => {
+      await new Promise((done) => setTimeout(done, 5000));
+      await route.fallback();
+    });
+    await devices.openByAddress(book);
+    await expect(phone.getByRole("button", { name: "Choose a version" })).toBeAttached({ timeout: 20_000 });
+    expect(await devices.settledPage()).toBe("2");
+    expect(await devices.placeOnServer(book), "the later page is still the server's").toBe("6");
   });
 });
 

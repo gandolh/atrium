@@ -222,7 +222,11 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     } catch (err) {
       const refused = err instanceof ApiError && err.status < 500;
       const marked = get().activeProfileId;
-      if (!refused && marked) tellBeforeOthers(marked);
+      if (!refused && marked) {
+        tellBeforeOthers(marked);
+        // The server may have switched and only its answer got lost. What it said since is the other profile's.
+        void queryClient.resetQueries();
+      }
       if (refused || id !== marked) throw err;
       writeStoredProfileId(id);
       stampActivity();
@@ -242,13 +246,13 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     }));
   },
 
+  // The other tab may not have reached the server, so this one tells it too. Hearing it twice does no harm.
   followSwitch(id) {
+    tellBeforeOthers(id);
     if (id === get().activeProfileId) {
       set({ pickerRequired: false });
       return;
     }
-    if (navigator.onLine) stopTelling();
-    else tellBeforeOthers(id);
     queryClient.clear();
     const profiles = readStoredProfiles();
     set({
@@ -292,7 +296,7 @@ authClient.subscribe(() => {
 
 window.addEventListener("online", () => void telling?.().catch(() => undefined));
 
-// Another tab changed the stored profile, and told the server. None is stored after a sign-out, or when the profile on
+// Another tab changed the stored profile. None is stored after a sign-out, or when the profile on
 // the screen was deleted: then the server says what is left.
 window.addEventListener("storage", (event) => {
   if (event.key !== PROFILE_KEY) return;

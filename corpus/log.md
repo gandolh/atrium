@@ -3430,3 +3430,13 @@ The commit ending in "(brief 66)". Picking the marked profile told the server no
 ## [2026-12-23] done | Brief 68: an old reading place does not replace a newer one
 
 The commit ending in "(brief 68)". A phone that had read without a network sent its place later, and the server took it as the newest, so every device went back to pages read days ago. A downloaded book also opened at the phone's own place without asking. The phone now says when the place was read, and the server keeps the later one. A downloaded book asks for its place when it opens, for two seconds at most. API and web deploy, the owner's. See [the brief](briefs/done/68-an-old-place-does-not-replace-a-newer-one.md) and [pwa.md](wiki/pwa.md).
+
+## [2026-12-23] fix | A LaTeX document opens where the phone was, and five faults of the profile switch
+
+From a review of briefs 66 and 68. A LaTeX document read without a network went back to the server's older page, or to
+the first one: the page is sent now when the document has one version, and stays the phone's when nobody can say which
+version it was. The version that arrives after the opening no longer sends the place. A tab that follows a switch tells
+the server itself. A song in the dock belongs to the next person from when they open it. A switch whose answer got lost
+reads the screen again. The older copies of unsaved LaTeX text are three at most, and give way when the browser is full.
+A place that names its profile doesn't wait for the server to hear of a switch, so the last one of a closing page
+leaves. Web deploy only, the owner's. See [pwa.md](wiki/pwa.md) and [profile-switch.md](wiki/profile-switch.md).

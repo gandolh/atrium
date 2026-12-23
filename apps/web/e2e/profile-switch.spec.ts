@@ -294,6 +294,124 @@ it.describe("after a day without use", () => {
   });
 });
 
+it.describe("the server that wasn't reached", () => {
+  it("is told by the tab that follows a switch", async ({ home }) => {
+    await home.serverAnswersFor(home.ana);
+    await home.make("/notes", "Ana's note");
+    await home.serverAnswersFor(home.bogdan);
+    await home.make("/notes", "Bogdan's note");
+    await home.remember(home.bogdan, 0);
+    const follower = await home.tab("notes");
+    await expect(follower.getByRole("button", { name: "Open Bogdan's note" })).toBeVisible();
+
+    await home.remember(home.bogdan, 25);
+    const first = await home.tab("notes");
+    await expect(picker(first)).toBeVisible();
+    await first.route("**/activate", (route) => route.abort());
+    await picker(first).getByRole("button", { name: home.ana.name }).click();
+
+    await expect(rail(follower)).toHaveText(home.ana.name);
+    await expect(follower.getByRole("button", { name: "Open Ana's note" })).toBeVisible();
+    await expect(follower.getByRole("button", { name: "Open Bogdan's note" })).toHaveCount(0);
+  });
+
+  it("and one whose answer got lost leave the profile on the screen, with its own notes", async ({ home }) => {
+    await home.serverAnswersFor(home.bogdan);
+    await home.make("/notes", "Bogdan's note");
+    await home.serverAnswersFor(home.ana);
+    await home.make("/notes", "Ana's note");
+    await home.remember(home.ana, 0);
+    const tab = await home.tab("");
+    await expect(rail(tab)).toHaveText(home.ana.name);
+
+    const { promise: isLost, resolve: loseTheAnswer } = Promise.withResolvers<void>();
+    await tab.route(
+      `**/profiles/${home.bogdan.id}/activate`,
+      async (route) => {
+        await route.fetch();
+        await isLost;
+        await route.abort();
+      },
+      { times: 1 },
+    );
+    const asked = tab.waitForResponse((answer) => answer.url().endsWith("/atrium-api/notes"));
+    await rail(tab).click();
+    await tab.getByRole("menuitemradio", { name: home.bogdan.name }).click();
+    await tab.waitForTimeout(500);
+    await tab.getByRole("link", { name: "Notes" }).click();
+    await asked;
+    loseTheAnswer();
+
+    await expect(tab.getByRole("button", { name: "Open Ana's note" })).toBeVisible();
+    await expect(tab.getByRole("button", { name: "Open Bogdan's note" })).toHaveCount(0);
+    await expect(rail(tab)).toHaveText(home.ana.name);
+  });
+});
+
+it.describe("a song in the dock", () => {
+  async function open(tab: Page, title: string): Promise<void> {
+    await tab
+      .getByRole("button", { name: `Open ${title}` })
+      .first()
+      .click();
+    await expect(tab.getByRole("button", { name: /^(Play|Pause)/ }).first()).toBeVisible();
+  }
+
+  async function playFrom(tab: Page, seconds: number): Promise<void> {
+    await tab.evaluate(async (at) => {
+      const audio = document.querySelector("audio");
+      if (!audio) throw new Error("no audio element");
+      audio.muted = true;
+      audio.currentTime = at;
+      await audio.play();
+    }, seconds);
+  }
+
+  it("is the next person's from when they open it, and starts at their own place", async ({ home }) => {
+    const song = await home.upload("silence.mp3", "audio/mpeg", silentMp3(120));
+    await home.serverAnswersFor(home.ana);
+    await home.remember(home.ana, 0);
+    const tab = await home.tab("");
+    await open(tab, song.title);
+    await playFrom(tab, 60);
+    await tab.waitForTimeout(1000);
+    await tab.getByRole("link", { name: "Back to your library" }).click();
+    await switchTo(tab, home.bogdan);
+    await tab.waitForTimeout(2000);
+    await open(tab, song.title);
+    await tab.waitForTimeout(7000);
+    await tab.close();
+
+    const anas = Number((await home.placeOf(home.ana, song.id)).locator);
+    expect(anas, "what Ana heard, up to when Bogdan opened it").toBeGreaterThan(62);
+    expect(anas).toBeLessThan(100);
+    const bogdans = Number((await home.placeOf(home.bogdan, song.id)).locator);
+    expect(bogdans).toBeGreaterThan(4);
+    expect(bogdans).toBeLessThan(30);
+  });
+
+  it("keeps its last place when the page closes before the server has heard of a switch", async ({ home }) => {
+    const song = await home.upload("silence.mp3", "audio/mpeg", silentMp3(120));
+    await home.serverAnswersFor(home.ana);
+    await home.remember(home.ana, 0);
+    const first = await home.tab("");
+    await open(first, song.title);
+    await playFrom(first, 20);
+    await first.route("**/activate", () => undefined);
+    const second = await home.tab("notes");
+    await switchTo(second, home.bogdan);
+    await expect(rail(second)).toHaveText(home.bogdan.name);
+
+    const saved = first.waitForRequest((request) => request.method() === "PATCH");
+    await playFrom(first, 50);
+    await saved;
+    await playFrom(first, 90);
+    await first.close();
+    await expect.poll(async () => Number((await home.placeOf(home.ana, song.id)).locator)).toBeGreaterThanOrEqual(90);
+    expect(await home.placeOf(home.bogdan, song.id)).toEqual({ progress: 0, locator: null });
+  });
+});
+
 it.describe("a switch in another tab", () => {
   it.beforeEach(async ({ home }) => {
     await home.serverAnswersFor(home.ana);

@@ -15,15 +15,25 @@ export interface StashedSource {
   before?: StashedSource;
 }
 
+const MOST_BEFORE = 3;
+
+function newestOf(copy: StashedSource | undefined, count: number): StashedSource | undefined {
+  return copy && count > 0 ? { text: copy.text, at: copy.at, before: newestOf(copy.before, count - 1) } : undefined;
+}
+
 function keyFor(owner: StashOwner, path: string): string {
   return PREFIX + JSON.stringify([owner.accountId, owner.profileId, owner.projectId, path]);
 }
 
 export function writeStash(owner: StashOwner, path: string, { text, at, before }: StashedSource): void {
-  try {
-    localStorage.setItem(keyFor(owner, path), JSON.stringify({ text, at, before }));
-  } catch {
-    /* the copy is best-effort */
+  // The newest text matters most: where there is no room for the older ones too, it is kept alone.
+  for (const older of [newestOf(before, MOST_BEFORE), undefined]) {
+    try {
+      localStorage.setItem(keyFor(owner, path), JSON.stringify({ text, at, before: older }));
+      return;
+    } catch {
+      /* the copy is best-effort */
+    }
   }
 }
 

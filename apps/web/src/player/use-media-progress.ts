@@ -2,7 +2,6 @@ import { useCallback, useEffect, useRef } from "react";
 
 import { ApiError } from "../lib/api-client";
 import { updateProgress } from "../lib/library-api";
-import { usePlaybackStore } from "../store/playback-store";
 
 const THROTTLE_MS = 5000;
 const MIN_RESUME_DURATION_S = 10 * 60;
@@ -10,7 +9,6 @@ const MIN_RESUME_DURATION_S = 10 * 60;
 interface Snapshot {
   currentTime: number;
   duration: number;
-  profileId: string | null;
 }
 
 export interface MediaProgressHandlers<T extends HTMLMediaElement> {
@@ -23,6 +21,7 @@ export interface MediaProgressHandlers<T extends HTMLMediaElement> {
 export function useMediaProgress<T extends HTMLMediaElement>(
   bookId: string,
   resumeLocator: string | null,
+  profileId: string | null,
 ): MediaProgressHandlers<T> {
   const mediaRef = useRef<T | null>(null);
   const lastSentAt = useRef(0);
@@ -31,27 +30,28 @@ export function useMediaProgress<T extends HTMLMediaElement>(
   const refused = useRef(false);
 
   const send = useCallback(
-    (snapshot: Snapshot | null) => {
+    (snapshot: Snapshot | null, isLeaving = false) => {
       if (!snapshot || refused.current) return;
-      const { currentTime, duration, profileId } = snapshot;
+      const { currentTime, duration } = snapshot;
       if (!Number.isFinite(duration) || duration <= 0) return;
       const progress = Math.min(Math.max(currentTime / duration, 0), 1);
       const locator = String(currentTime);
       const signature = `${locator}|${progress.toFixed(4)}`;
       if (signature === lastSignature.current) return;
       lastSignature.current = signature;
-      void updateProgress(bookId, progress, locator, profileId ?? undefined).catch((err: unknown) => {
+      void updateProgress(bookId, progress, locator, profileId ?? undefined, undefined, {
+        keepalive: isLeaving,
+      }).catch((err: unknown) => {
         refused.current = err instanceof ApiError && err.status === 404;
       });
     },
-    [bookId],
+    [bookId, profileId],
   );
 
   const snapshot = useCallback((): Snapshot | null => {
     const el = mediaRef.current;
     if (!el) return null;
-    const { profileId } = usePlaybackStore.getState();
-    const snap = { currentTime: el.currentTime, duration: el.duration, profileId };
+    const snap = { currentTime: el.currentTime, duration: el.duration };
     lastSnapshot.current = snap;
     return snap;
   }, []);
@@ -85,7 +85,7 @@ export function useMediaProgress<T extends HTMLMediaElement>(
   // has nulled `mediaRef.current`, so fall back to the last snapshot; the dedupe
   // in `send` keeps this from double-PATCHing a position already sent on pause.
   useEffect(() => {
-    const flush = () => send(snapshot() ?? lastSnapshot.current);
+    const flush = () => send(snapshot() ?? lastSnapshot.current, true);
     const onVisibility = () => {
       if (document.visibilityState === "hidden") flush();
     };

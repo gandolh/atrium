@@ -19,13 +19,17 @@ don't name a profile (D35), except a progress write, whose body does. The web ap
   reached, the waiting request fails like any other without a network, and the next one tries again.
 - **A start does the same** with the profile it remembers, because the tab may have been closed before the network was
   back. The activation goes out together with `GET /profiles`, so a start doesn't take longer.
-- `GET /profiles` and the activation are the two requests that don't wait (`goesFirst`).
+- **A lost answer may have been a switch,** so the profile on the screen is told again and everything asked for in
+  between is thrown away and read again.
+- `GET /profiles`, the activation and a progress write that names its profile don't wait (`goesFirst`). So the last
+  place of a page that closes still leaves.
 
 ## The other tabs
 
-The stored profile id changes after the server has answered, and its `storage` event reaches the other tabs
-(`followSwitch`). They empty the query cache, which drops the answers still on their way, and take the profile over
-without asking the server. An id that was removed means a sign-out or a deleted profile: the tab reads the list again.
+The stored profile id changes when a profile is picked, and its `storage` event reaches the other tabs
+(`followSwitch`). They empty the query cache, which drops the answers still on their way, take the profile over and tell
+the server too, before their next request: the tab that switched may not have reached it, and hearing it twice does no
+harm. An id that was removed means a sign-out or a deleted profile: the tab reads the list again.
 
 - **An open note or LaTeX project goes back to its list.** `NoteEditor` and `LatexEditor` remember the profile they were
   opened with, and draw the way back instead of the editor in the same render, so nothing of the old profile's is asked
@@ -34,6 +38,8 @@ without asking the server. An id that was removed means a sign-out or a deleted 
 - **A book, a song or a video stays open,** and its progress writes name the profile it was opened with
   (`loadedProfileId` in the reader's store, `profileId` in the playback store). Once a book is closed, the next opening
   asks for the new profile's place. A player whose write is answered with 404 stops sending.
+- **A song in the dock is the next person's from when they open it.** It starts at their own place, and what the first
+  one heard until then is saved to them.
 
 ## What can still go wrong
 

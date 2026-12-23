@@ -4,9 +4,10 @@ import type { LibraryBook } from "@ebook-reader/shared";
 import { useReaderStore, type ReaderLocation } from "../store/reader-store";
 import { ApiError } from "./api-client";
 import { useAuthStore } from "./auth";
-import { updateProgress } from "./library-api";
+import { fetchBookVersions, updateProgress } from "./library-api";
 import {
   deleteLocalProgress,
+  laterPage,
   listPendingProgress,
   markLocalProgressSynced,
   putLocalProgress,
@@ -87,7 +88,7 @@ export function useProgressSync({ isOpen, isOwnPlace }: { isOpen: boolean; isOwn
   useEffect(() => {
     if (!isOpen || !bookId || fraction === null) return;
     const locator = serializeLocator(location);
-    const place = `${locator ?? ""}|${versionId ?? ""}`;
+    const place = locator ?? "";
     // While an EPUB is laid out it shows pages that begin at or before its place. Where it first stands still is where it
     // opened, unless it is past that place already.
     const cfi = typeof location === "string" && typeof initialLocation === "string" ? initialLocation : null;
@@ -155,29 +156,47 @@ async function doFlushPendingProgress(rows: LibraryBook[]): Promise<void> {
     void queryClient.invalidateQueries({ queryKey: libraryProfileKey(useAuthStore.getState().activeProfileId) });
 }
 
+// A document that was opened without a network can't say which version it is. When there is only one, it is that one.
+async function onlyVersionOf(id: string): Promise<string | null> {
+  const { versions } = await fetchBookVersions(id);
+  return versions.length === 1 ? (versions[0]?.id ?? null) : null;
+}
+
 // Sends a place that is on this device only, with the time it was read. The server keeps whichever was read later, and
 // its answer is the place here too. Null when it can't be reached.
 export async function sendPendingPlace(
   place: LocalProgress & { id: string },
   versioned: boolean,
 ): Promise<LibraryBook | null> {
-  const { id, progress, updatedAt, profileId, versionId } = place;
-  const locator = versionId != null || !versioned ? place.locator : null;
+  const { id, progress, updatedAt, profileId } = place;
   const reader = profileId ?? useAuthStore.getState().activeProfileId ?? undefined;
   try {
+    const versionId = place.versionId ?? (versioned ? await onlyVersionOf(id) : null);
+    const locator = versioned && versionId === null ? null : place.locator;
     const readAt = new Date(updatedAt).toISOString();
-    const onServer = await updateProgress(id, progress, locator, reader, versionId ?? undefined, { readAt });
-    await markLocalProgressSynced(id, profileId, updatedAt, onServer);
-    return onServer;
+    const onServer = await updateProgress(id, progress, locator, reader, versionId, { readAt });
+    // The server puts its own time on a reading that is still to come by its clock.
+    const taken = Math.min(updatedAt, Date.parse(onServer.lastReadAt ?? readAt));
+    const own: LocalProgress = {
+      progress: onServer.progress,
+      locator: place.locator,
+      updatedAt: taken,
+      profileId,
+      versionId,
+    };
+    const page = laterPage(own, onServer);
+    await markLocalProgressSynced(id, profileId, updatedAt, { ...own, locator: page });
+    return { ...onServer, locator: page };
   } catch (err) {
     if (err instanceof ApiError && err.status === 404) await deleteLocalProgress(id, profileId);
     return null;
   }
 }
 
-export function useReconnectProgressSync(rows: LibraryBook[] | undefined, isOffline: boolean): void {
+// An empty list is one that hasn't loaded yet: it can't say which of the books have versions.
+export function useReconnectProgressSync(rows: LibraryBook[], isOffline: boolean): void {
   useEffect(() => {
-    if (!rows || isOffline) return;
+    if (rows.length === 0 || isOffline) return;
     void flushPendingProgress(rows);
     const onOnline = () => void flushPendingProgress(rows);
     window.addEventListener("online", onOnline);

@@ -53,12 +53,19 @@ export async function updateProgress(
   versionId?: string | null,
   options?: { keepalive?: boolean; readAt?: string },
 ): Promise<LibraryBook> {
-  const res = await apiFetch(`/library/${id}/progress`, {
-    method: "PATCH",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ progress, locator: locator ?? null, profileId, versionId, readAt: options?.readAt }),
-    keepalive: options?.keepalive,
-  });
+  // It says whose place it is, so it needn't wait until the server has heard who is reading.
+  const goesFirst = profileId !== undefined;
+  const body = { progress, locator: locator ?? null, profileId, versionId, readAt: options?.readAt };
+  const res = await apiFetch(
+    `/library/${id}/progress`,
+    {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+      keepalive: options?.keepalive,
+    },
+    { goesFirst },
+  );
   return libraryBookSchema.parse(await res.json());
 }
 

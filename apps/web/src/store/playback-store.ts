@@ -1,8 +1,6 @@
 import { create } from "zustand";
 import type { FileType, LibraryBook } from "@ebook-reader/shared";
 
-import { useAuthStore } from "../lib/auth";
-
 export type PlaybackMediaKind = "audio" | "video";
 
 export type PlaybackOutput = "dock" | "surface";
@@ -30,7 +28,12 @@ export interface PlaybackState {
   muted: boolean;
   pendingSeek: { time: number; nonce: number } | null;
 
-  load: (item: PlaybackItem, options?: { autoplay?: boolean; output?: PlaybackOutput }) => void;
+  /** The place is kept for `profileId`, whoever has the item open. */
+  load: (
+    item: PlaybackItem,
+    profileId: string | null,
+    options?: { autoplay?: boolean; output?: PlaybackOutput },
+  ) => void;
   play: () => void;
   pause: () => void;
   toggle: () => void;
@@ -67,15 +70,15 @@ const initialState = {
 export const usePlaybackStore = create<PlaybackState>((set) => ({
   ...initialState,
 
-  load: (item, options = {}) =>
+  load: (item, profileId, options = {}) =>
     set((state) => {
-      const same = state.item?.id === item.id;
+      const same = state.item?.id === item.id && state.profileId === profileId;
       if (same) {
         return { item, output: options.output ?? state.output };
       }
       return {
         item,
-        profileId: useAuthStore.getState().activeProfileId,
+        profileId,
         output: options.output ?? "dock",
         playing: options.autoplay ?? false,
         currentTime: 0,

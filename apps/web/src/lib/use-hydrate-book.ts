@@ -6,7 +6,7 @@ import { useReaderStore } from "../store/reader-store";
 import { useActiveProfileId } from "./auth";
 import { fetchBookById, fetchBookFile, fetchLibrary } from "./library-api";
 import { libraryKey, libraryProfileKey } from "./use-library";
-import { getLocalProgress, getOfflineBook, hasOfflineBook, offlineRecordToFile } from "./offline-store";
+import { getLocalProgress, getOfflineBook, hasOfflineBook, laterPage, offlineRecordToFile } from "./offline-store";
 import { sendPendingPlace } from "./use-progress-sync";
 
 // A book whose file is in this browser opens without the server after this long, counted from when it is asked for.
@@ -69,7 +69,8 @@ async function placeToOpen(
     setTimeout(resolve, Math.max(0, until - performance.now()), null);
   });
   const onServer = await Promise.race([answer, tooLate]);
-  return onServer ? { locator: onServer.locator, isOwn: false } : { locator: own?.locator ?? null, isOwn: true };
+  if (!onServer) return { locator: own?.locator ?? null, isOwn: true };
+  return { locator: own ? laterPage(own, onServer) : onServer.locator, isOwn: false };
 }
 
 function resumeLocation(locator: string | null, format: LibraryBook["format"]): number | string | null {

@@ -16,18 +16,21 @@ export interface PlaybackElementBinding<T extends HTMLMediaElement> {
   };
 }
 
-function handoffPositionFor(item: PlaybackItem): number {
+function handoffPositionFor(item: PlaybackItem, profileId: string | null): number {
   const state = usePlaybackStore.getState();
-  return state.item?.id === item.id ? state.currentTime : 0;
+  return state.item?.id === item.id && state.profileId === profileId ? state.currentTime : 0;
 }
 
-export function usePlaybackElement<T extends HTMLMediaElement>(item: PlaybackItem): PlaybackElementBinding<T> {
+export function usePlaybackElement<T extends HTMLMediaElement>(
+  item: PlaybackItem,
+  profileId: string | null,
+): PlaybackElementBinding<T> {
   const {
     mediaRef,
     onLoadedMetadata: progressLoadedMetadata,
     onTimeUpdate: progressTimeUpdate,
     onPause: progressPause,
-  } = useMediaProgress<T>(item.id, item.locator);
+  } = useMediaProgress<T>(item.id, item.locator, profileId);
 
   const playing = usePlaybackStore((s) => s.playing);
   const volume = usePlaybackStore((s) => s.volume);
@@ -38,7 +41,7 @@ export function usePlaybackElement<T extends HTMLMediaElement>(item: PlaybackIte
   const clearPendingSeek = usePlaybackStore((s) => s.clearPendingSeek);
   const pause = usePlaybackStore((s) => s.pause);
 
-  const [handoff] = useState(() => handoffPositionFor(item));
+  const [handoff] = useState(() => handoffPositionFor(item, profileId));
   const handoffAt = useRef(handoff);
   const [canPlay, setCanPlay] = useState(handoff <= 0.5);
 

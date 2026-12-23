@@ -29,6 +29,17 @@ interface StoredProgress extends LocalProgress {
   syncedAt: number;
 }
 
+// A document's page stays here when nobody can say which version it was read in. The server then has the time of that
+// reading with an older page, or none, and as long as it has that time the page here is the later one.
+export function laterPage(own: LocalProgress, onServer: LibraryBook): string | null {
+  const isOnlyHere =
+    onServer.source === "latex" &&
+    own.versionId == null &&
+    onServer.lastReadAt !== null &&
+    Date.parse(onServer.lastReadAt) === own.updatedAt;
+  return isOnlyHere ? own.locator : onServer.locator;
+}
+
 export interface OfflineBookRecord {
   id: string;
   blob: Blob;
@@ -332,7 +343,7 @@ export async function refreshOfflineSnapshots(books: LibraryBook[], profileId: s
         const key = progressKey(id, profileId);
         const existing = (await reqDone(store.get(key))) as StoredProgress | undefined;
         if (existing && existing.updatedAt > existing.syncedAt) continue;
-        const locator = fresh.locator ?? null;
+        const locator = existing ? laterPage(existing, fresh) : fresh.locator;
         if (!existing && locator === null && fresh.progress <= 0) continue;
         if (existing && existing.locator === locator && Math.abs(existing.progress - fresh.progress) < 1e-4) {
           continue;
@@ -411,7 +422,7 @@ export async function markLocalProgressSynced(
   id: string,
   profileId: string | null,
   updatedAt: number,
-  onServer?: Pick<LibraryBook, "progress" | "locator">,
+  settled?: LocalProgress,
 ): Promise<void> {
   if (!isOfflineSupported()) return;
   try {
@@ -421,8 +432,8 @@ export async function markLocalProgressSynced(
       const existing = (await reqDone(store.get(key))) as StoredProgress | undefined;
       if (!existing) return;
       const syncedAt = Math.max(existing.syncedAt, updatedAt);
-      const { progress, locator } = (existing.updatedAt === updatedAt && onServer) || existing;
-      await reqDone(store.put({ ...existing, key, id, progress, locator, syncedAt } satisfies StoredProgress));
+      const place = existing.updatedAt === updatedAt ? settled : undefined;
+      await reqDone(store.put({ ...existing, ...place, key, id, syncedAt } satisfies StoredProgress));
     });
   } catch {
     /* best-effort */

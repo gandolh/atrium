@@ -1,7 +1,8 @@
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import type { LibraryBook } from "@ebook-reader/shared";
 
+import { useActiveProfileId } from "../lib/auth";
 import { captureAndUploadVideoCover } from "../lib/video-cover";
 import { playbackItemFromBook, usePlaybackStore, type PlaybackItem } from "../store/playback-store";
 import { MediaFrame } from "./MediaFrame";
@@ -25,14 +26,16 @@ export function VideoPlayer({ book }: { book: LibraryBook }) {
 function VideoSurface({ item, book }: { item: PlaybackItem; book: LibraryBook }) {
   const load = usePlaybackStore((s) => s.load);
   const releaseSurface = usePlaybackStore((s) => s.releaseSurface);
-  const { mediaRef, handlers } = usePlaybackElement<HTMLVideoElement>(item);
+  const profileId = useActiveProfileId();
+  const [openedAs] = useState(profileId);
+  const { mediaRef, handlers } = usePlaybackElement<HTMLVideoElement>(item, openedAs);
   const qc = useQueryClient();
   const backfillAttempted = useRef<string | null>(null);
 
   useEffect(() => {
-    load(item, { autoplay: true, output: "surface" });
+    load(item, openedAs, { autoplay: true, output: "surface" });
     return () => releaseSurface(item.id);
-  }, [item, load, releaseSurface]);
+  }, [item, openedAs, load, releaseSurface]);
 
   const handlePlay = () => {
     handlers.onPlay();

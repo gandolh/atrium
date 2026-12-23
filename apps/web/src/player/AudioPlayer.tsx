@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import type { LibraryBook } from "@ebook-reader/shared";
 
+import { useActiveProfileId } from "../lib/auth";
 import { coverUrl } from "../lib/library-api";
 import { playbackItemFromBook, usePlaybackStore } from "../store/playback-store";
 import { MediaFrame } from "./MediaFrame";
@@ -10,10 +11,12 @@ export function AudioPlayer({ book }: { book: LibraryBook }) {
   const load = usePlaybackStore((s) => s.load);
   const item = useMemo(() => playbackItemFromBook(book), [book]);
   const isCurrent = usePlaybackStore((s) => s.item?.id === book.id);
+  const profileId = useActiveProfileId();
+  const [openedAs] = useState(profileId);
 
   useEffect(() => {
-    if (item) load(item, { autoplay: true });
-  }, [item, load]);
+    if (item) load(item, openedAs, { autoplay: true });
+  }, [item, openedAs, load]);
 
   return (
     <MediaFrame title={book.title} subtitle={book.author}>

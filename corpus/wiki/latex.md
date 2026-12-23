@@ -116,7 +116,8 @@ copied to localStorage
 ([`lib/unsaved-stash.ts`](../../apps/web/src/lib/unsaved-stash.ts), the unsaved-LaTeX stash of 2026-10-19),
 one entry per file, keyed by account, profile, project and path. While an older
 copy is still on offer, the entry carries it too (`before`, 2026-12-23), and it is
-offered next. A save that lands removes the copy. Another profile that takes over
+offered next. It carries three at most, and none where the browser has no room for
+them beside the newest text. A save that lands removes the copy. Another profile that takes over
 closes the editor and keeps the copy ([profile-switch.md](profile-switch.md)).
 Opening the file again as the same account and profile offers it back ("Recovered unsaved changes", Restore or Discard, the shared
 `components/RecoveredBanner.tsx`), never silently, because the server's copy

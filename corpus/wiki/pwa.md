@@ -77,6 +77,11 @@ The later reading, not the later sending. Only the server compares times, becaus
   the older one. The write that remembers which of two converted copies was open waits too. An EPUB moves a little
   while it is laid out, so it opened where it first stands still, unless that is past the place it was given. Moving
   after that counts as a page turn, also when a resize or continuous scrolling caused it.
+- **A page of a LaTeX document belongs to one version,** and without a network the reader can't say which. When the
+  document has only one, the pending row is sent as that one's. Otherwise the server gets the time and the fraction
+  without the page, and the page stays on the phone: as long as the server's time is that of this reading, the document
+  opens at the phone's page (`laterPage` in `offline-store.ts`). A later reading elsewhere wins like for any book. The
+  version that becomes known after the opening is not a page turn.
 - **The reader sends only for a book it has opened itself** (`isOpen`). While Home is on its way in, the router draws the
   reader once more, and that one would send the place again with the time of leaving.
 

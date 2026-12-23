@@ -45,7 +45,8 @@ export interface Clock {
 }
 
 const realClock: Clock = {
-  now: () => Date.now(),
+  // Not Date.now(): a wall clock that is set back would hold the next request for as long.
+  now: () => performance.now(),
   sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
 };
 

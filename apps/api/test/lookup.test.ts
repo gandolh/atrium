@@ -25,7 +25,7 @@ let sent: Sent[] = [];
 function installFakeNetwork(): void {
   globalThis.fetch = async (input: string | URL | Request, init?: RequestInit) => {
     const url = new URL(typeof input === "string" ? input : input instanceof URL ? input.href : input.url);
-    sent.push({ url, userAgent: new Headers(init?.headers).get("user-agent"), at: Date.now() });
+    sent.push({ url, userAgent: new Headers(init?.headers).get("user-agent"), at: performance.now() });
     const handler = routes[url.hostname];
     if (!handler) throw new Error(`No network in tests: ${url.hostname} was not stubbed`);
     return handler(url, init);

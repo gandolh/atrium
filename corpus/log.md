@@ -3548,3 +3548,10 @@ version keeps its page after a shorter one was open. Deleting a version ends the
 version at that page. A page read after the phone's clock was set back is still sent. A download is done after two seconds
 when the server doesn't say where the book was read. Needs the API deploy, then the web deploy, the owner's. See
 [pwa.md](wiki/pwa.md).
+
+## [2026-12-23] todo | What the converted-copy and document-version briefs left open
+
+Six things the builder of briefs 84 and 86 saw beside its work: Home may never open the copy of a pair that was read
+last, a downloaded book can open at an old page without a network, "Couldn't load the reader" came up twice in six
+walks, a page can be marked as sent that wasn't, a document's missing file reads as a dropped connection, and one rule
+of brief 84 has no test. In [the todo](todos/what-the-converted-copy-and-version-briefs-left.md).

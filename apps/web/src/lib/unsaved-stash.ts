@@ -11,27 +11,32 @@ export interface StashOwner {
 export interface StashedSource {
   text: string;
   at: number;
+  /** The copy that was still on offer when this one was written. */
+  before?: StashedSource;
 }
 
 function keyFor(owner: StashOwner, path: string): string {
   return PREFIX + JSON.stringify([owner.accountId, owner.profileId, owner.projectId, path]);
 }
 
-export function writeStash(owner: StashOwner, path: string, text: string): void {
+export function writeStash(owner: StashOwner, path: string, { text, at, before }: StashedSource): void {
   try {
-    localStorage.setItem(keyFor(owner, path), JSON.stringify({ text, at: Date.now() }));
+    localStorage.setItem(keyFor(owner, path), JSON.stringify({ text, at, before }));
   } catch {
     /* the copy is best-effort */
   }
 }
 
+function toSource(value: unknown): StashedSource | null {
+  const raw = value as Partial<StashedSource> | null | undefined;
+  if (typeof raw?.text !== "string" || typeof raw.at !== "number") return null;
+  return { text: raw.text, at: raw.at, before: toSource(raw.before) ?? undefined };
+}
+
 export function readStash(owner: StashOwner, path: string): StashedSource | null {
   try {
     const raw = localStorage.getItem(keyFor(owner, path));
-    if (raw === null) return null;
-    const parsed = JSON.parse(raw) as Partial<StashedSource>;
-    if (typeof parsed.text !== "string" || typeof parsed.at !== "number") return null;
-    return { text: parsed.text, at: parsed.at };
+    return raw === null ? null : toSource(JSON.parse(raw));
   } catch {
     return null;
   }

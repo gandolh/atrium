@@ -18,6 +18,7 @@ function serializeLocator(location: ReaderLocation): string | null {
 
 interface PendingWrite {
   bookId: string;
+  profileId: string | null;
   fraction: number;
   locator: string | null;
   versionId: string | null;
@@ -26,6 +27,7 @@ interface PendingWrite {
 
 export function useProgressSync() {
   const bookId = useReaderStore((s) => s.loadedBookId);
+  const profileId = useReaderStore((s) => s.loadedProfileId);
   const fraction = useReaderStore((s) => s.progressFraction);
   const location = useReaderStore((s) => s.currentLocation);
   const versionId = useReaderStore((s) => s.loadedVersionId);
@@ -41,16 +43,15 @@ export function useProgressSync() {
     if (!p || p.signature === lastSent.current) return;
     lastSent.current = p.signature;
     const updatedAt = Date.now();
-    const profileId = useAuthStore.getState().activeProfileId;
     void putLocalProgress(p.bookId, {
       progress: p.fraction,
       locator: p.locator,
       updatedAt,
-      profileId,
+      profileId: p.profileId,
       versionId: p.versionId,
     });
-    void updateProgress(p.bookId, p.fraction, p.locator, undefined, p.versionId, { keepalive: exit })
-      .then(() => markLocalProgressSynced(p.bookId, profileId, updatedAt))
+    void updateProgress(p.bookId, p.fraction, p.locator, p.profileId ?? undefined, p.versionId, { keepalive: exit })
+      .then(() => markLocalProgressSynced(p.bookId, p.profileId, updatedAt))
       .catch(() => {
         // Offline / server down: the local record stays pending and is pushed
         // once on reconnect (last-write-wins).
@@ -66,14 +67,14 @@ export function useProgressSync() {
       return;
     }
 
-    pending.current = { bookId, fraction, locator, versionId, signature };
+    pending.current = { bookId, profileId, fraction, locator, versionId, signature };
     if (timer.current) clearTimeout(timer.current);
     timer.current = setTimeout(() => flush(false), DEBOUNCE_MS);
 
     return () => {
       if (timer.current) clearTimeout(timer.current);
     };
-  }, [bookId, fraction, location, versionId, flush]);
+  }, [bookId, profileId, fraction, location, versionId, flush]);
 
   useEffect(() => {
     return () => flush(true);

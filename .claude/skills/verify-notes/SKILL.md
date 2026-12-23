@@ -95,7 +95,7 @@ A change that touches a covered file and none of the steps needs only step 3, af
   arrives after the next save is left out.
 - One question about your own text remains in the fixed model, and it loses nothing: you restore a copy, and an earlier
   save with the same text turns out to have arrived.
+- Another profile that takes over closes the note: the copy is written and nothing is sent. That is `Leave` with a save
+  that gets lost, and has no step of its own.
 - Left out: a note that is too large (it is refused and kept like any other failed save), deleting or moving a note that
-  is open, switching the profile
-  ([brief 66](../../../corpus/briefs/todo/66-the-profile-on-screen-gets-the-writes.md)), a browser that refuses to
-  keep a copy, and what is typed in the last 0.9 seconds before a crash.
+  is open, a browser that refuses to keep a copy, and what is typed in the last 0.9 seconds before a crash.

@@ -3346,7 +3346,7 @@ before it became a brief. Nothing was built.
 An agent read this repo and ran it on made-up data, and each finding was checked again in the code before it became a
 brief. Nothing was built.
 
-- [Brief 66](briefs/todo/66-the-profile-on-screen-gets-the-writes.md), The profile on screen gets the writes: picking
+- [Brief 66](briefs/done/66-the-profile-on-screen-gets-the-writes.md), The profile on screen gets the writes: picking
   the default profile now tells the server, and a second tab follows a switch.
 - [Brief 67](briefs/todo/67-a-latex-file-changed-elsewhere-is-not-overwritten.md), A LaTeX file changed elsewhere is
   not overwritten: a save made from an old copy of a LaTeX file is refused, and the person chooses which text stays.
@@ -3422,3 +3422,7 @@ The commit ending in "(brief 59)". In the reader, Space on a button turned the p
 ## [2026-12-23] done | Brief 60: a field does not zoom the page on an iPhone
 
 The commit ending in "(brief 60)". Safari on an iPhone zooms the page at a field with text under 16 px. Every field, and the LaTeX source editor, is 16 px on a phone now; a desktop is unchanged. A note's text box follows the page, as before. Web deploy only, the owner's. See [the brief](briefs/done/60-a-field-does-not-zoom-the-page-on-an-iphone.md).
+
+## [2026-12-23] done | Brief 66: the profile on screen gets the writes
+
+The commit ending in "(brief 66)". Picking the marked profile told the server nothing, and a switch in one tab didn't reach the others, so a person could read and write another one's notes, places and LaTeX projects. The pick now always asks the server, and without a network everything else waits until it has heard. A place is saved for whoever opened the book. In the other tabs an open note or project goes back to its list, and what wasn't saved is offered to its owner. Web deploy only, the owner's. See [the brief](briefs/done/66-the-profile-on-screen-gets-the-writes.md) and [profile-switch.md](wiki/profile-switch.md).

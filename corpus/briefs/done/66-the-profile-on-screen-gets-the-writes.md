@@ -78,3 +78,24 @@ All settled. None is open.
   leave the stash alone until the person chooses, so the text typed since is kept nowhere
   (`apps/web/src/notes/NoteEditor.tsx`, `copying`, and `apps/web/src/latex/LatexEditor.tsx:137-141`). Brief 77 gives
   every open note a copy of its own. Build it first, or test the way back with a banner open.
+
+## Outcome (2026-12-23)
+
+Done. The commit ending in "(brief 66)". How it works now is in [profile-switch.md](../../wiki/profile-switch.md).
+
+- **The pick always asks the server.** Without an answer the marked profile can still be picked. Every request then waits
+  until the server has heard of the pick, so nothing is read or written for another profile when the network is back. A
+  start does the same with the profile it remembers. A pick the server refuses says so and stays on "Who's reading?".
+- **The progress writes name the profile the book, song or video was opened with.** A song that goes on in the player at
+  the bottom is one of them. A player stops sending after a 404.
+- **A switch reaches the other tabs.** They drop the answers still on their way, and an open note or LaTeX project goes
+  back to its list without one more request for it. A sign-out or a deleted profile makes them read the profiles again.
+- **A recovered copy on the screen.** Notes kept what was typed under it since brief 77. LaTeX didn't, so its one copy
+  per file now carries the one still on offer, and both are offered. Brief 67 has less to do there.
+- **More files than the brief lists:** `api-client.ts` and `profiles-api.ts` (the requests that wait), `use-notes.ts`
+  (a waiting save is dropped), `unsaved-stash.ts` and the two stores (whose book it is).
+- Tests: `apps/web/e2e/profile-switch.spec.ts`, ten walks that need a running server and all fail on the code from
+  before, and one API test for another account's profile in a progress write.
+- **Left open:** two tabs that switch within one request of each other can leave the server on one profile and the
+  screen on the other, until the next switch or start.
+- **Deploy:** web only, the owner's.

@@ -1,5 +1,6 @@
 import { before, after, describe, it } from "node:test";
 import assert from "node:assert/strict";
+import { knex } from "../src/db/knex.js";
 import { buildTestApp, type TestApp } from "./harness.js";
 
 describe("profile scoping", () => {
@@ -59,5 +60,35 @@ describe("profile scoping", () => {
       headers: { cookie: stranger },
     });
     assert.equal(res.statusCode, 404);
+  });
+
+  it("another subject can't write a reading place for this one's profile", async () => {
+    await knex("books").insert({
+      id: "shared-book",
+      title: "A book",
+      format: "pdf",
+      size_bytes: 8,
+      progress: 0,
+      created_at: "2026-12-01T10:00:00.000Z",
+      subjects: "[]",
+      source: "upload",
+      kind: "book",
+    });
+    const profiles = await t.app.inject({ method: "GET", url: "/profiles", headers: { cookie: owner } });
+    const profileId = profiles.json<{ id: string }[]>()[0]?.id;
+    const write = (cookie: string, locator: string) =>
+      t.app.inject({
+        method: "PATCH",
+        url: "/library/shared-book/progress",
+        headers: { cookie },
+        payload: { progress: 0.5, locator, profileId },
+      });
+
+    assert.equal((await write(owner, "7")).statusCode, 200);
+    assert.equal((await write(stranger, "3")).statusCode, 404);
+    const placeOf = async (cookie: string) =>
+      (await t.app.inject({ method: "GET", url: "/library/shared-book", headers: { cookie } })).json().locator;
+    assert.equal(await placeOf(owner), "7");
+    assert.equal(await placeOf(stranger), null);
   });
 });

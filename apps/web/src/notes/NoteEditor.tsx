@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { Link, useNavigate } from "@tanstack/react-router";
+import { Link, Navigate, useNavigate } from "@tanstack/react-router";
 import type { Note, NotePage } from "@ebook-reader/shared";
 
 import { useSession } from "../../vendor/ward/ward-auth-react.js";
@@ -68,7 +68,15 @@ function exportFilename(title: string, suffix: string): string {
   return `${base || "note"}${suffix}`;
 }
 
+// A note belongs to one profile. When another one takes over, here or in another tab, the note closes before anything
+// of it is asked for again, and what wasn't saved stays in this browser for its owner.
 export function NoteEditor({ id }: { id: string }) {
+  const profileId = useActiveProfileId();
+  const [openedAs] = useState(profileId);
+  return profileId === openedAs ? <OpenNote id={id} /> : <Navigate to="/notes" replace />;
+}
+
+function OpenNote({ id }: { id: string }) {
   useApplyTheme();
   const navigate = useNavigate();
   const query = useNote(id);

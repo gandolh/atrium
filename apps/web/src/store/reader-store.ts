@@ -30,6 +30,7 @@ export interface ReaderState {
   loadedFile: File | null;
   loadedFormat: Format | null;
   loadedBookId: string | null;
+  loadedProfileId: string | null;
   initialLocation: ReaderLocation;
   loadedVersionId: string | null;
   progressFraction: number | null;
@@ -94,6 +95,7 @@ const initialState = {
   loadedFile: null as File | null,
   loadedFormat: null as Format | null,
   loadedBookId: null as string | null,
+  loadedProfileId: null as string | null,
   initialLocation: null as ReaderLocation,
   loadedVersionId: null as string | null,
   progressFraction: null as number | null,
@@ -145,20 +147,22 @@ export const useReaderStore = create<ReaderState>((set) => ({
       loadedFile,
       loadedFormat,
       loadedBookId: null,
+      loadedProfileId: null,
       initialLocation: null,
       currentLocation: null,
       loadedVersionId: null,
     }),
   setLoadedBook: (loadedFile, loadedFormat, loadedBookId, initialLocation = null, loadedVersionId = null) =>
-    set({
+    set((state) => ({
       loadedFile,
       loadedFormat,
       loadedBookId,
+      loadedProfileId: state.loadedBookId === loadedBookId ? state.loadedProfileId : activeProfileId(),
       initialLocation,
       currentLocation: null,
       loadedVersionId,
       progressFraction: null,
-    }),
+    })),
   setLoadedVersionId: (loadedVersionId) => set({ loadedVersionId }),
   setProgressFraction: (progressFraction) => set({ progressFraction }),
   setZoom: (zoom) => set({ zoom }),
@@ -167,6 +171,7 @@ export const useReaderStore = create<ReaderState>((set) => ({
       loadedFile: null,
       loadedFormat: null,
       loadedBookId: null,
+      loadedProfileId: null,
       initialLocation: null,
       loadedVersionId: null,
       currentLocation: null,
@@ -188,8 +193,21 @@ initPreferencesSync(
   bootProfileId,
 );
 
+let onScreen = false;
+
+// A book on the screen stays open, for the profile it was opened with, when another tab switches. It goes when it is
+// closed, so the next opening asks for the new profile's place.
+export function keepBookOnScreen(): () => void {
+  onScreen = true;
+  return () => {
+    onScreen = false;
+    const { loadedProfileId, clearLoadedBook } = useReaderStore.getState();
+    if (loadedProfileId !== null && loadedProfileId !== activeProfileId()) clearLoadedBook();
+  };
+}
+
 useAuthStore.subscribe((state, prev) => {
-  if (state.activeProfileId !== prev.activeProfileId) {
+  if (state.activeProfileId !== prev.activeProfileId && !onScreen) {
     useReaderStore.getState().clearLoadedBook();
   }
 });

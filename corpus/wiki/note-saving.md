@@ -1,6 +1,6 @@
 ---
 summary: How a note is saved (2026-12-22) — the autosave's timing, the version each save names with If-Match and the 412 that makes the page ask, the unsaved copies in IndexedDB and when each is offered or deleted, and the checked model (verify-notes) that holds with it.
-updated: 2026-12-22
+updated: 2026-12-23
 ---
 
 # Saving a note
@@ -26,6 +26,9 @@ Each opening of the editor has its own copy (2026-12-22): IndexedDB `atrium-unsa
 read too. An editor writes and clears only its own. On opening, a copy that says the same as the note is deleted, and
 the others are offered one after the other, the newest first. "Restore them" deletes the restored copy once the
 editor has written its own, and "Discard" leaves a copy that changed after it was offered.
+
+When another profile takes over, here or in another tab, the note closes: the copy is written and nothing is sent, also
+not a save that was waiting ([profile-switch.md](profile-switch.md)).
 
 ## The checked model
 

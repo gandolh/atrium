@@ -27,11 +27,18 @@ export function setOnForbidden(handler: () => void): void {
   onForbidden = handler;
 }
 
+let beforeOthers: (() => Promise<void>) | null = null;
+
+export function setBeforeOthers(step: (() => Promise<void>) | null): void {
+  beforeOthers = step;
+}
+
 export async function apiFetch(
   path: string,
   init?: RequestInit,
-  options?: { skipAuthRedirect?: boolean },
+  options?: { skipAuthRedirect?: boolean; goesFirst?: boolean },
 ): Promise<Response> {
+  if (beforeOthers && !options?.goesFirst) await beforeOthers();
   const url = apiUrl(path);
   const headers = new Headers(init?.headers);
 

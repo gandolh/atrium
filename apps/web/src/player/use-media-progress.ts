@@ -1,9 +1,17 @@
 import { useCallback, useEffect, useRef } from "react";
 
+import { ApiError } from "../lib/api-client";
 import { updateProgress } from "../lib/library-api";
+import { usePlaybackStore } from "../store/playback-store";
 
 const THROTTLE_MS = 5000;
 const MIN_RESUME_DURATION_S = 10 * 60;
+
+interface Snapshot {
+  currentTime: number;
+  duration: number;
+  profileId: string | null;
+}
 
 export interface MediaProgressHandlers<T extends HTMLMediaElement> {
   mediaRef: React.RefObject<T | null>;
@@ -19,27 +27,31 @@ export function useMediaProgress<T extends HTMLMediaElement>(
   const mediaRef = useRef<T | null>(null);
   const lastSentAt = useRef(0);
   const lastSignature = useRef<string | null>(null);
-  const lastSnapshot = useRef<{ currentTime: number; duration: number } | null>(null);
+  const lastSnapshot = useRef<Snapshot | null>(null);
+  const refused = useRef(false);
 
   const send = useCallback(
-    (snapshot: { currentTime: number; duration: number } | null) => {
-      if (!snapshot) return;
-      const { currentTime, duration } = snapshot;
+    (snapshot: Snapshot | null) => {
+      if (!snapshot || refused.current) return;
+      const { currentTime, duration, profileId } = snapshot;
       if (!Number.isFinite(duration) || duration <= 0) return;
       const progress = Math.min(Math.max(currentTime / duration, 0), 1);
       const locator = String(currentTime);
       const signature = `${locator}|${progress.toFixed(4)}`;
       if (signature === lastSignature.current) return;
       lastSignature.current = signature;
-      void updateProgress(bookId, progress, locator).catch(() => {});
+      void updateProgress(bookId, progress, locator, profileId ?? undefined).catch((err: unknown) => {
+        refused.current = err instanceof ApiError && err.status === 404;
+      });
     },
     [bookId],
   );
 
-  const snapshot = useCallback((): { currentTime: number; duration: number } | null => {
+  const snapshot = useCallback((): Snapshot | null => {
     const el = mediaRef.current;
     if (!el) return null;
-    const snap = { currentTime: el.currentTime, duration: el.duration };
+    const { profileId } = usePlaybackStore.getState();
+    const snap = { currentTime: el.currentTime, duration: el.duration, profileId };
     lastSnapshot.current = snap;
     return snap;
   }, []);

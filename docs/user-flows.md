@@ -228,6 +228,11 @@ Ana and Bogdan stand for any two profiles of one account.
 | LaTeX projects | The Jukebox and its queue |
 | The theme and the reading settings | The account you are signed in with |
 
-Left out: Manage profiles, where you add, rename and delete them, choosing a profile without a network, and a switch in
-one tab while another tab is open ([brief 66](../corpus/briefs/todo/66-the-profile-on-screen-gets-the-writes.md)). Read
-from `fb2d4d2`.
+A switch reaches the other tabs of the same browser (2026-12-23). An open note or LaTeX project goes back to its list
+there, and what wasn't saved is offered when its owner opens it again. An open book, song or video stays, and its place
+is kept for whoever opened it.
+
+Without a network you can pick the profile that is marked in "Who's reading?", and read what is downloaded. Another one
+needs the server.
+
+Left out: Manage profiles, where you add, rename and delete them. The chart was read from `fb2d4d2`.

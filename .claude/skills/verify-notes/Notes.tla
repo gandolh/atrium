@@ -184,7 +184,8 @@ Retry(e) ==
   /\ ed' = [ed EXCEPT ![e] = Sent(e, ed[e])]
   /\ UNCHANGED <<place, texts, failures, over, content, stored, unseen, thrown, copy, cache>>
 
-(* NoteEditor.tsx, flush, when the editor goes away: "Notes", another page, a closed tab, a login page. *)
+(* NoteEditor.tsx, flush, when the editor goes away: "Notes", another page, a closed tab, a login page. When *)
+(* another profile takes over, use-notes.ts sends nothing: that is this step and then SaveIsLost.            *)
 Leave(e) ==
   LET gone == [ed[e] EXCEPT !.page = "left"] IN
   /\ ed[e].page = "open"

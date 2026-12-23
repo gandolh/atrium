@@ -4,9 +4,9 @@ import { useQuery } from "@tanstack/react-query";
 import { motion } from "motion/react";
 import { kindForFormat, type LibraryBook, type MediaKind } from "@ebook-reader/shared";
 
-import { useReaderStore } from "../store/reader-store";
+import { keepBookOnScreen, useReaderStore } from "../store/reader-store";
 import { coverUrl, fetchBookById, fetchLibrary, updateProgress } from "../lib/library-api";
-import { useActiveProfileId } from "../lib/auth";
+import { useActiveProfileId, useAuthStore } from "../lib/auth";
 import { libraryKey } from "../lib/use-library";
 import { useProgressSync } from "../lib/use-progress-sync";
 import { useHydrateBook } from "../lib/use-hydrate-book";
@@ -93,14 +93,19 @@ function BookReader() {
     if (!row || (row.convertedFrom === null && row.convertedTo === null)) return;
     if (touchedRowRef.current === row.id) return;
     touchedRowRef.current = row.id;
+    const openedAs = useAuthStore.getState().activeProfileId;
     void fetchBookById(row.id)
-      .then((own) => updateProgress(own.id, own.progress, own.locator))
+      .then((own) => {
+        if (useAuthStore.getState().activeProfileId !== openedAs) return;
+        return updateProgress(own.id, own.progress, own.locator, openedAs ?? undefined);
+      })
       .catch(() => {
         // Offline or gone: nothing to keep sticky, and nothing worth retrying.
       });
   }, [hydrate.book]);
 
   useProgressSync();
+  useEffect(() => keepBookOnScreen(), []);
 
   const devWantsEpub = (loadedFormat ?? format) === "epub";
   const devPdf = useDevSampleFile(Boolean(dev) && !devWantsEpub);
@@ -160,23 +165,28 @@ function BookReader() {
 function MediaRoute({ bookId, kind }: { bookId: string | undefined; kind: MediaKind }) {
   const hydrate = useHydrateBook(bookId, kind);
 
+  // The library is read again when another tab switches the profile. The player stays on the screen meanwhile.
+  const [lastRow, setLastRow] = useState<LibraryBook | null>(null);
+  if (hydrate.book && hydrate.book !== lastRow) setLastRow(hydrate.book);
+  const row = hydrate.book ?? lastRow;
+
   if (!bookId) {
     return <NoFileState format={null} />;
   }
 
-  if (!hydrate.book) {
+  if (hydrate.status === "not-found") {
+    return <NoFileState format={null} notFound />;
+  }
+  if (!row) {
     if (hydrate.status === "error") {
-      return <OpeningErrorState book={hydrate.book} onRetry={hydrate.retry} />;
+      return <OpeningErrorState book={null} onRetry={hydrate.retry} />;
     }
-    if (hydrate.status === "not-found") {
-      return <NoFileState format={null} notFound />;
-    }
-    return <OpeningState book={hydrate.book} progress={null} />;
+    return <OpeningState book={null} progress={null} />;
   }
 
   const chunkErrorFallback = (retry: () => void) => (
     <OpeningErrorState
-      book={hydrate.book}
+      book={row}
       onRetry={retry}
       detail="Couldn't load the player. The app may have updated. Reload to try again."
     />
@@ -185,8 +195,8 @@ function MediaRoute({ bookId, kind }: { bookId: string | undefined; kind: MediaK
   const Player = kind === "audio" ? AudioPlayer : VideoPlayer;
   return (
     <ReaderChunkErrorBoundary fallback={chunkErrorFallback}>
-      <Suspense fallback={<OpeningState book={hydrate.book} progress={null} />}>
-        <Player book={hydrate.book} />
+      <Suspense fallback={<OpeningState book={row} progress={null} />}>
+        <Player book={row} />
       </Suspense>
     </ReaderChunkErrorBoundary>
   );

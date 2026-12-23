@@ -11,7 +11,7 @@ import {
 import { apiFetch } from "./api-client";
 
 export async function fetchProfiles(): Promise<Profile[]> {
-  const res = await apiFetch("/profiles");
+  const res = await apiFetch("/profiles", undefined, { goesFirst: true });
   return profileListSchema.parse(await res.json());
 }
 
@@ -39,7 +39,7 @@ export async function deleteProfile(id: string, options?: { reassign?: boolean }
 }
 
 export async function activateProfile(id: string): Promise<Profile> {
-  const res = await apiFetch(`/profiles/${id}/activate`, { method: "POST" });
+  const res = await apiFetch(`/profiles/${id}/activate`, { method: "POST" }, { goesFirst: true });
   return profileSchema.parse(await res.json());
 }
 

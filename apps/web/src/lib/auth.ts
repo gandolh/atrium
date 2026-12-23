@@ -2,7 +2,7 @@ import { create } from "zustand";
 import { profileListSchema, type Profile } from "@ebook-reader/shared";
 
 import { authClient } from "../auth/client";
-import { ApiError, setOnForbidden, setOnUnauthorized } from "./api-client";
+import { ApiError, setBeforeOthers, setOnForbidden, setOnUnauthorized } from "./api-client";
 import { activateProfile, fetchProfiles } from "./profiles-api";
 import { queryClient } from "./query-client";
 import { discardOtherAccounts } from "./unsaved-stash";
@@ -102,6 +102,7 @@ interface AuthState {
   continueWithoutSignIn: () => void;
   signedOut: () => void;
   switchProfile: (id: string) => Promise<void>;
+  followSwitch: (id: string) => void;
   refreshProfiles: () => Promise<void>;
 }
 
@@ -115,6 +116,42 @@ function mergeProfile(profiles: Profile[], profile: Profile): Profile[] {
     : [...profiles, profile];
 }
 
+let telling: (() => Promise<void>) | null = null;
+
+// The server answers for the profile it was told last, whichever one the screen shows. Until it has heard about this
+// one, every other request waits. When it can't be reached, the next request tells it again.
+function tellBeforeOthers(id: string): void {
+  let asked: Promise<void> | null = null;
+  const tell = (): Promise<void> => {
+    asked ??= activateProfile(id).then(
+      (profile) => {
+        if (telling !== tell) return;
+        stopTelling();
+        if (useAuthStore.getState().activeProfileId === id) useAuthStore.setState({ activeProfile: profile });
+      },
+      (err: unknown) => {
+        asked = null;
+        if (!(err instanceof ApiError && err.status === 404)) throw err;
+        if (telling === tell) {
+          stopTelling();
+          writeStoredProfileId(null);
+          void useAuthStore.getState().checkStatus();
+        }
+        throw new Error("This account no longer has the profile on the screen.");
+      },
+    );
+    return asked;
+  };
+  telling = tell;
+  setBeforeOthers(tell);
+  tell().catch(() => undefined);
+}
+
+function stopTelling(): void {
+  telling = null;
+  setBeforeOthers(null);
+}
+
 export const useAuthStore = create<AuthState>((set, get) => ({
   status: "checking",
   username: null,
@@ -125,6 +162,8 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   pickerRequired: !FRESH_CHOICE_AT_BOOT,
 
   async checkStatus() {
+    const picked = FRESH_CHOICE_AT_BOOT ? readStoredProfileId() : null;
+    if (picked) tellBeforeOthers(picked);
     try {
       const profiles = await fetchProfiles();
 
@@ -141,8 +180,6 @@ export const useAuthStore = create<AuthState>((set, get) => ({
         activeProfileId: active?.id ?? null,
         pickerRequired: remembered === undefined,
       });
-
-      if (remembered) void activateProfile(remembered.id).catch(() => undefined);
     } catch (err) {
       if (err instanceof ApiError && err.status === 401) {
         set({ status: "locked", error: null });
@@ -162,6 +199,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   },
 
   signedOut() {
+    stopTelling();
     writeStoredProfileId(null);
     writeStoredProfiles([]);
     queryClient.clear();
@@ -177,18 +215,24 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   },
 
   async switchProfile(id) {
-    if (id === get().activeProfileId) {
+    queryClient.clear();
+    let profile: Profile;
+    try {
+      profile = await activateProfile(id);
+    } catch (err) {
+      const refused = err instanceof ApiError && err.status < 500;
+      const marked = get().activeProfileId;
+      if (!refused && marked) tellBeforeOthers(marked);
+      if (refused || id !== marked) throw err;
       writeStoredProfileId(id);
       stampActivity();
       set({ pickerRequired: false });
       return;
     }
-
+    stopTelling();
     queryClient.clear();
-    const profile = await activateProfile(id);
-    queryClient.clear();
-    writeStoredProfileId(profile.id);
     writeStoredProfiles(mergeProfile(get().profiles, profile));
+    writeStoredProfileId(profile.id);
     stampActivity();
     set((s) => ({
       activeProfile: profile,
@@ -196,6 +240,23 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       profiles: mergeProfile(s.profiles, profile),
       pickerRequired: false,
     }));
+  },
+
+  followSwitch(id) {
+    if (id === get().activeProfileId) {
+      set({ pickerRequired: false });
+      return;
+    }
+    if (navigator.onLine) stopTelling();
+    else tellBeforeOthers(id);
+    queryClient.clear();
+    const profiles = readStoredProfiles();
+    set({
+      activeProfile: profiles.find((p) => p.id === id) ?? null,
+      activeProfileId: id,
+      profiles,
+      pickerRequired: false,
+    });
   },
 
   async refreshProfiles() {
@@ -227,6 +288,17 @@ setOnUnauthorized(() => {
 authClient.subscribe(() => {
   const state = authClient.getState();
   if (state.status === "signed_in") discardOtherAccounts(state.user.id);
+});
+
+window.addEventListener("online", () => void telling?.().catch(() => undefined));
+
+// Another tab changed the stored profile, and told the server. None is stored after a sign-out, or when the profile on
+// the screen was deleted: then the server says what is left.
+window.addEventListener("storage", (event) => {
+  if (event.key !== PROFILE_KEY) return;
+  const auth = useAuthStore.getState();
+  if (event.newValue) auth.followSwitch(event.newValue);
+  else void auth.refreshProfiles().catch(() => undefined);
 });
 
 setOnForbidden(() => {

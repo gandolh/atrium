@@ -1,6 +1,8 @@
 import { create } from "zustand";
 import type { FileType, LibraryBook } from "@ebook-reader/shared";
 
+import { useAuthStore } from "../lib/auth";
+
 export type PlaybackMediaKind = "audio" | "video";
 
 export type PlaybackOutput = "dock" | "surface";
@@ -19,6 +21,7 @@ export interface PlaybackItem {
 
 export interface PlaybackState {
   item: PlaybackItem | null;
+  profileId: string | null;
   output: PlaybackOutput;
   playing: boolean;
   currentTime: number;
@@ -51,6 +54,7 @@ function clampTime(time: number, duration: number): number {
 
 const initialState = {
   item: null as PlaybackItem | null,
+  profileId: null as string | null,
   output: "dock" as PlaybackOutput,
   playing: false,
   currentTime: 0,
@@ -71,6 +75,7 @@ export const usePlaybackStore = create<PlaybackState>((set) => ({
       }
       return {
         item,
+        profileId: useAuthStore.getState().activeProfileId,
         output: options.output ?? "dock",
         playing: options.autoplay ?? false,
         currentTime: 0,

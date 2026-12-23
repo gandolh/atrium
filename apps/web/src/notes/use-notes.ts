@@ -3,7 +3,7 @@ import { hashKey, useMutation, useQuery, useQueryClient } from "@tanstack/react-
 import type { Note, NoteSummary } from "@ebook-reader/shared";
 
 import { ApiError } from "../lib/api-client";
-import { useActiveProfileId } from "../lib/auth";
+import { useActiveProfileId, useAuthStore } from "../lib/auth";
 import {
   createNote,
   createNoteFolder,
@@ -123,6 +123,7 @@ export function useNoteAutosave(id: string, opened: Note | null) {
 
   const isDirty = useCallback(() => versionRef.current !== ackedRef.current, []);
 
+  // Nothing is sent once another profile is active: the server would look for the note among that one's.
   const save = useCallback(
     (options?: { force?: boolean }): Promise<Note | null> => {
       const force = options?.force === true;
@@ -136,6 +137,7 @@ export function useNoteAutosave(id: string, opened: Note | null) {
           if (!draft || !madeFrom || (!force && version === ackedRef.current)) return null;
           if (theirsRef.current) throw new NoteChangedError(theirsRef.current);
           const { id: noteId, qc: client, profileId: pid } = ctxRef.current;
+          if (useAuthStore.getState().activeProfileId !== pid) return null;
           const sent: NoteDraft = { title: storedTitle(draft.title), pages: draft.pages };
           sendingRef.current = true;
           setSaving((n) => n + 1);

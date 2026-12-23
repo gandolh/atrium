@@ -9,7 +9,7 @@ import {
   type CSSProperties,
   type ReactNode,
 } from "react";
-import { Link } from "@tanstack/react-router";
+import { Link, Navigate } from "@tanstack/react-router";
 import type { LatexFile } from "@ebook-reader/shared";
 
 import { useSession } from "../../vendor/ward/ward-auth-react.js";
@@ -18,7 +18,7 @@ import { BUTTON } from "../components/button-styles";
 import { PAGE_TITLE } from "../components/page-frame";
 import { RecoveredBanner } from "../components/RecoveredBanner";
 import { ApiError } from "../lib/api-client";
-import { useActiveProfileId } from "../lib/auth";
+import { useActiveProfileId, useAuthStore } from "../lib/auth";
 import { ReaderChunkErrorBoundary } from "../reader/ReaderChunkErrorBoundary";
 import { useApplyTheme, useResolvedTheme, type ResolvedTheme } from "../reader/chrome/use-apply-theme";
 import { CompileButton, useAutoCompile } from "./CompileButton";
@@ -52,12 +52,26 @@ const SourceEditor = lazy(() => import("./SourceEditor").then((m) => ({ default:
 const AUTOSAVE_MS = 900;
 const AUTO_COMPILE_IDLE_MS = 2000;
 const AUTO_COMPILE_RETRY_MS = 5000;
+const DOUBLE_CLICK_MS = 500;
+
+function keepOnly(owner: StashOwner, path: string, copy: StashedSource | undefined): void {
+  if (copy) writeStash(owner, path, copy);
+  else clearStash(owner, path);
+}
 
 type Pane = "files" | "source" | "preview";
 type Draft = { path: string; text: string };
-type Recovered = { path: string } & StashedSource;
+type Recovered = { path: string; copy: StashedSource };
 
+// A project belongs to one profile. When another one takes over, here or in another tab, the project closes before
+// anything of it is asked for again, and what wasn't saved stays in this browser for its owner.
 export function LatexEditor({ id }: { id: string }) {
+  const profileId = useActiveProfileId();
+  const [openedAs] = useState(profileId);
+  return profileId === openedAs ? <OpenProject id={id} /> : <Navigate to="/latex" replace />;
+}
+
+function OpenProject({ id }: { id: string }) {
   useApplyTheme();
   const theme = useResolvedTheme();
 
@@ -110,6 +124,7 @@ export function LatexEditor({ id }: { id: string }) {
     recoveredRef.current = next;
     setRecoveredState(next);
   }, []);
+  const answeredAtRef = useRef(-Infinity);
 
   const writeQueueRef = useRef<Promise<boolean>>(Promise.resolve(true));
   const queuedRef = useRef<{ path: string; text: string } | null>(null);
@@ -129,16 +144,20 @@ export function LatexEditor({ id }: { id: string }) {
     const checked = JSON.stringify([owner.accountId, owner.profileId, draftPath]);
     if (checkedRef.current === checked) return;
     checkedRef.current = checked;
-    const stashed = readStash(owner, draftPath);
-    if (stashed && stashed.text === text.data) clearStash(owner, draftPath);
-    setRecovered(stashed && stashed.text !== text.data ? { path: draftPath, ...stashed } : null);
+    let copy = readStash(owner, draftPath) ?? undefined;
+    while (copy?.text === text.data) copy = copy.before;
+    keepOnly(owner, draftPath, copy);
+    setRecovered(copy ? { path: draftPath, copy } : null);
   }, [owner, draftPath, openPath, text.data, setRecovered]);
 
   useEffect(() => {
     if (!dirty || !draft || !owner) return;
-    if (recovered?.path === draft.path) return;
-    writeStash(owner, draft.path, draft.text);
+    const before = recovered?.path === draft.path ? recovered.copy : undefined;
+    writeStash(owner, draft.path, { text: draft.text, at: Date.now(), before });
   }, [draft, dirty, owner, recovered]);
+
+  // Nothing is sent once another profile is active: the server would look for the project among that one's.
+  const isStillMine = useCallback(() => useAuthStore.getState().activeProfileId === profileId, [profileId]);
 
   const flush = useCallback((): Promise<boolean> => {
     const pending = draftRef.current;
@@ -149,8 +168,9 @@ export function LatexEditor({ id }: { id: string }) {
       return writeQueueRef.current;
     }
     queuedRef.current = { path, text: content };
-    const run = (): Promise<boolean> =>
-      writeFile({ path, content }).then(
+    const run = (): Promise<boolean> => {
+      if (!isStillMine()) return Promise.resolve(false);
+      return writeFile({ path, content }).then(
         () => {
           queuedRef.current = null;
           const current = draftRef.current;
@@ -158,19 +178,21 @@ export function LatexEditor({ id }: { id: string }) {
             dirtyRef.current = false;
             setDirty(false);
             const who = ownerRef.current;
-            if (who && recoveredRef.current?.path !== path) clearStash(who, path);
+            const onOffer = recoveredRef.current;
+            if (who) keepOnly(who, path, onOffer?.path === path ? onOffer.copy : undefined);
           }
-          return true;
+          return isStillMine();
         },
         () => {
           queuedRef.current = null;
           return false;
         },
       );
+    };
     const next = writeQueueRef.current.then(run, run);
     writeQueueRef.current = next;
     return next;
-  }, [writeFile]);
+  }, [writeFile, isStillMine]);
 
   const sourceEditedRef = useRef(false);
   const onSourceChange = useCallback(
@@ -184,23 +206,29 @@ export function LatexEditor({ id }: { id: string }) {
     [setDraft],
   );
 
+  const takeOffer = useCallback((): Recovered | null => {
+    const offer = recoveredRef.current;
+    const now = performance.now();
+    if (!offer || now - answeredAtRef.current < DOUBLE_CLICK_MS) return null;
+    answeredAtRef.current = now;
+    const next = offer.copy.before;
+    setRecovered(next ? { path: offer.path, copy: next } : null);
+    return offer;
+  }, [setRecovered]);
+
   const restoreRecovered = useCallback(() => {
-    const copy = recoveredRef.current;
-    if (!copy) return;
-    if (draftRef.current?.path === copy.path) {
-      setDraft({ path: copy.path, text: copy.text });
-      dirtyRef.current = true;
-      setDirty(true);
-    }
-    setRecovered(null);
-  }, [setDraft, setRecovered]);
+    const offer = takeOffer();
+    if (!offer || draftRef.current?.path !== offer.path) return;
+    setDraft({ path: offer.path, text: offer.copy.text });
+    dirtyRef.current = true;
+    setDirty(true);
+  }, [setDraft, takeOffer]);
 
   const discardRecovered = useCallback(() => {
-    const copy = recoveredRef.current;
+    const offer = takeOffer();
     const who = ownerRef.current;
-    if (copy && who) clearStash(who, copy.path);
-    setRecovered(null);
-  }, [setRecovered]);
+    if (offer && who) keepOnly(who, offer.path, offer.copy.before);
+  }, [takeOffer]);
 
   useEffect(() => {
     if (!dirty) return;
@@ -556,7 +584,7 @@ export function LatexEditor({ id }: { id: string }) {
       {recovered && recovered.path === openPath && (
         <RecoveredBanner
           subject={basename(recovered.path)}
-          at={recovered.at}
+          at={recovered.copy.at}
           onRestore={restoreRecovered}
           onDiscard={discardRecovered}
           className="border-b border-line-soft/50 px-page"

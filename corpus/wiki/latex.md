@@ -1,6 +1,6 @@
 ---
 summary: The /latex destination — projects, the compile job, publishing into the library as versioned documents, where the sandbox actually lives now that the engine is pure, the worker thread the engine is hosted on, and the editor's panes and its own PDF preview viewer.
-updated: 2026-12-02
+updated: 2026-12-23
 ---
 
 # LaTeX in Atrium
@@ -114,9 +114,11 @@ A 401 replaces the editor with the login page in place (D58), which unmounts it
 with whatever the last autosave did not carry. So every unsaved edit is also
 copied to localStorage
 ([`lib/unsaved-stash.ts`](../../apps/web/src/lib/unsaved-stash.ts), the unsaved-LaTeX stash of 2026-10-19),
-one entry per file, keyed by account, profile, project and path. A save that
-lands removes the copy. Opening the file again as the same account and profile
-offers it back ("Recovered unsaved changes", Restore or Discard, the shared
+one entry per file, keyed by account, profile, project and path. While an older
+copy is still on offer, the entry carries it too (`before`, 2026-12-23), and it is
+offered next. A save that lands removes the copy. Another profile that takes over
+closes the editor and keeps the copy ([profile-switch.md](profile-switch.md)).
+Opening the file again as the same account and profile offers it back ("Recovered unsaved changes", Restore or Discard, the shared
 `components/RecoveredBanner.tsx`), never silently, because the server's copy
 may be newer. Whenever an account signs in, `lib/auth.ts` deletes every copy
 that belongs to another account.

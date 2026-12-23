@@ -1,6 +1,6 @@
 ---
 summary: Convert — the same book in either format, as linked library rows produced by an async Calibre job. Both directions, cancellable, quality-graded, and read in-app.
-updated: 2026-12-22
+updated: 2026-12-23
 ---
 
 # Convert (PDF ⇄ EPUB)
@@ -53,7 +53,8 @@ synchronous cap):
   auto-resume: one bad row would become a boot loop.
 - Output is written under a name derived from the **source** row and renamed into place on success, so boot can name
   and delete what a job killed mid-flight left. The order of the last steps is in [conversion-end.md](conversion-end.md).
-- **To convert again**, delete the conversion and start a new one.
+- **To convert again**, delete the copy first: "Delete the EPUB" in the popover asks, and on the "Couldn't open" page of
+  a copy without its file it doesn't. Nothing goes without a press: an unmounted library folder looks like lost files.
 
 `--enable-heuristics` is passed on PDF→EPUB and nowhere else: line unwrapping is
 what turns fixed-page line breaks back into paragraphs, and it is off by
@@ -182,7 +183,9 @@ it is why the switch matters more than the conversion quality.
   (`none → running → ready|poor`, `failed` escaped only by retry), polling at a
   flat 30s **whenever the row reads `running`** and never otherwise. Server
   status drives it, not a client "I started it" flag — which is what makes
-  "started it, refreshed, came back hours later" behave identically.
+  "started it, refreshed, came back hours later" behave identically. It also deletes a finished copy.
+- `routes/read.tsx` — which of the two opens, and the page for one that can't. The status `file-missing` is the server's
+  404 for a lost file. [converted-copy.spec.ts](../../apps/web/e2e/converted-copy.spec.ts) tests it and needs Calibre.
 
 ## What changed, and why
 

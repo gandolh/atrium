@@ -3,6 +3,7 @@ import { useQuery, type QueryClient } from "@tanstack/react-query";
 import type { Format, LibraryBook, MediaKind } from "@ebook-reader/shared";
 
 import { useReaderStore } from "../store/reader-store";
+import { ApiError, serverSentence } from "./api-client";
 import { useActiveProfileId } from "./auth";
 import { askForPlace, fetchVersion, isStillRead, versionOfCopy } from "./document-version";
 import { fetchBookById, fetchLibrary } from "./library-api";
@@ -24,7 +25,8 @@ const SERVER_WAIT_MS = 2000;
 const FILE_WAIT_MORE_MS = 1000;
 const FILE_SILENCE_MS = 3000;
 
-export type HydrateStatus = "idle" | "loading" | "not-found" | "error";
+/** "file-missing": the server answered, and it has the book without its file. */
+export type HydrateStatus = "idle" | "loading" | "not-found" | "file-missing" | "error";
 
 export interface HydrateState {
   status: HydrateStatus;
@@ -176,6 +178,10 @@ function resumeLocation(locator: string | null, format: LibraryBook["format"]): 
     return Number.isFinite(page) && page >= 1 ? page : null;
   }
   return locator;
+}
+
+function isFileMissing(err: unknown): boolean {
+  return err instanceof ApiError && err.status === 404 && serverSentence(err) === "Book file not found.";
 }
 
 function cachedLibraryRow(client: QueryClient, profileId: string | null, bookId: string): LibraryBook | null {
@@ -344,10 +350,10 @@ export function useHydrateBook(
         setOpened({ id: found.id, file, isOwnPlace: place === null });
         const initialLocation = resumeLocation(locator, found.format);
         setLoadedBook(file, found.format as Format, found.id, initialLocation, place?.versionId);
-      } catch {
+      } catch (err) {
         if (!cancelled) {
           setProgress(null);
-          settle("error");
+          settle(isFileMissing(err) ? "file-missing" : "error");
         }
       }
     })();

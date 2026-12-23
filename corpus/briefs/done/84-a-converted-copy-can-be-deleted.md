@@ -79,3 +79,29 @@ All settled. None is open.
 - With the server away, the page says "The download didn't finish…" as today and offers no delete.
 - A book that isn't converted and whose file is missing gets the new reason, and no delete.
 - `reading-place.spec.ts` passes unchanged. `npm run check` exits 0. Deploy step: web only, the owner's.
+
+## Outcome (2026-12-23)
+
+Built in the commit whose subject ends in "(brief 84)". Needs the web deploy, the owner's.
+
+- **The popover** of a finished conversion has "Delete the EPUB" (or "Delete the PDF") under "Switch to EPUB". It closes
+  the popover and asks in a dialog. The focus is on "Cancel" when the dialog opens, and on the button in the bar after
+  Cancel, Escape and Delete.
+- **The page that can't open a book** says "Its file isn't on the server." for the server's 404 with "Book file not
+  found.", and "The download didn't finish…" for everything else, as before. For a converted copy it also has "Delete
+  the EPUB", in a row of its own under the other two buttons. The original opens after it, in the same tab, and Back
+  leads where it led before. A delete that fails says so on the page.
+- **Repaired beside the brief, in `read.tsx`:** after "Switch to EPUB" with a missing file the original stayed on the
+  screen with the copy's buttons, and nothing said that the copy couldn't be opened. A book that can't be opened now shows
+  that page, whatever was open before.
+- **Done differently:** after the delete the page settles on the original by name, where the brief only forgets which of
+  the two was open. So it opens the original also when the list couldn't be refreshed. `useCancelConvert` refreshes the
+  profile's lists and the book, not the copy's own row, which is gone and would be asked for three times.
+- **Touched beside the list of files:** `components/ui/Popover.tsx` passes on Base UI's close button, and
+  `e2e/devices.ts` can convert a book.
+- **The brief's own premise holds only in part.** With a fresh list, Home opens the original and not the half that was
+  read last: the list gives a pair the later of its two times, so the copy is never newer than that
+  (`listLibraryForProfile`, and `isNewer` in `read.tsx`). Home opens the copy only when its list is from before the copy
+  was read. Not changed here.
+- Test: `apps/web/e2e/converted-copy.spec.ts`, against a running server with Calibre. By hand on a throwaway library:
+  the copy's file deleted, then the original's too, then the server stopped, which gives three different pages.

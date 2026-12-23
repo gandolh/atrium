@@ -3485,7 +3485,7 @@ again in the code, and the keys and the resize were measured. Nothing was built.
   size, and "Go" beside the page field answers a key.
 - [Brief 83](briefs/todo/83-more-in-discover-adds-books.md), "More" in Discover adds books: the next books come under
   the ones on screen instead of taking their place.
-- [Brief 84](briefs/todo/84-a-converted-copy-can-be-deleted.md), A converted copy can be deleted: a copy whose file is
+- [Brief 84](briefs/done/84-a-converted-copy-can-be-deleted.md), A converted copy can be deleted: a copy whose file is
   missing, or that came out badly, can be deleted from the page, and the original opens again.
 - [Brief 85](briefs/todo/85-the-note-tools-fold-away-on-a-phone.md), The note tools fold away on a phone: the tools
   take one row while you write. It waits for the owner's yes to its drawing.
@@ -3532,3 +3532,11 @@ be a second apart were measured 908 ms apart. The gate and the test were read; t
 - [Brief 88](briefs/todo/88-the-musicbrainz-pause-counts-from-the-last-request-let-through.md), The MusicBrainz pause
   counts from the last request let through: a late timer no longer shortens the next pause, and no test in the file
   measures a real second.
+
+## [2026-12-23] done | A converted copy can be deleted (brief 84)
+
+[Brief 84](briefs/done/84-a-converted-copy-can-be-deleted.md). A converted book whose file was gone said "Ready to read as
+EPUB", didn't open, and couldn't be converted again. The popover of a finished conversion now has "Delete the EPUB", which
+asks first, and the "Couldn't open" page has it too for a copy without a file. That page says "Its file isn't on the
+server." when the server answered so, and speaks of the connection only when the download broke off. Web deploy only, the
+owner's.

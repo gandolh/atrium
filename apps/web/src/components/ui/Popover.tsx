@@ -32,3 +32,5 @@ export function PopoverPopup({
 }
 
 export const PopoverTitle = BasePopover.Title;
+
+export const PopoverClose = BasePopover.Close;

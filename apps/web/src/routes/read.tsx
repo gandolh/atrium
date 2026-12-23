@@ -1,13 +1,13 @@
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
-import { getRouteApi, Link } from "@tanstack/react-router";
+import { getRouteApi, Link, useNavigate } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { motion } from "motion/react";
-import { kindForFormat, type LibraryBook, type MediaKind } from "@ebook-reader/shared";
+import { kindForFormat, type FileType, type LibraryBook, type MediaKind } from "@ebook-reader/shared";
 
 import { keepBookOnScreen, useReaderStore } from "../store/reader-store";
 import { coverUrl, fetchBookById, fetchLibrary, updateProgress } from "../lib/library-api";
 import { useActiveProfileId, useAuthStore } from "../lib/auth";
-import { libraryKey } from "../lib/use-library";
+import { libraryKey, useCancelConvert } from "../lib/use-library";
 import { useProgressSync } from "../lib/use-progress-sync";
 import { useHydrateBook, useOpening } from "../lib/use-hydrate-book";
 import { useDevSampleFile } from "../reader/pdf/dev/use-dev-sample-file";
@@ -113,6 +113,18 @@ function BookReader() {
   useProgressSync(hydrate);
   useEffect(() => keepBookOnScreen(), []);
 
+  const navigate = useNavigate();
+  const deletion = useCancelConvert();
+  const deleteCopyOf = (original: string, originalFormat: FileType) => {
+    deletion.mutate(original, {
+      onSuccess: () => {
+        // The address may be the original's already, and then only this lets go of the copy.
+        setSettled({ requested: original, resolved: original });
+        void navigate({ to: "/read", search: { book: original, format: originalFormat }, replace: true });
+      },
+    });
+  };
+
   const devWantsEpub = (loadedFormat ?? format) === "epub";
   const devPdf = useDevSampleFile(Boolean(dev) && !devWantsEpub);
   const devEpub = useDevSampleEpub(Boolean(dev) && devWantsEpub);
@@ -123,7 +135,9 @@ function BookReader() {
   }
 
   const isFromBefore = !hydrate.isOpen && loadedBookId !== null && loadedBookId === (resolvedBookId ?? book);
-  const file = (isFromBefore ? null : loadedFile) ?? devFile;
+  // The book that was open before stays on the screen until this one is there, and not when it can't be opened.
+  const isOpenFailed = hydrate.status !== "idle" && hydrate.status !== "loading";
+  const file = (isFromBefore || isOpenFailed ? null : loadedFile) ?? devFile;
   const effectiveFormat = loadedFormat ?? format ?? (devFile ? (devWantsEpub ? "epub" : "pdf") : null);
 
   if (!file) {
@@ -132,6 +146,30 @@ function BookReader() {
     }
     if (hydrate.status === "error") {
       return <OpeningErrorState book={hydrate.book ?? sourceRow} bookId={book} onRetry={hydrate.retry} />;
+    }
+    if (hydrate.status === "file-missing") {
+      const row = hydrate.book ?? sourceRow;
+      const original = row?.convertedFrom ?? null;
+      const originalFormat: FileType = row?.format === "epub" ? "pdf" : "epub";
+      return (
+        <OpeningErrorState
+          book={row}
+          bookId={book}
+          onRetry={hydrate.retry}
+          detail="Its file isn't on the server."
+          copy={
+            row && original !== null
+              ? {
+                  name: row.format.toUpperCase(),
+                  originalName: originalFormat.toUpperCase(),
+                  onDelete: () => deleteCopyOf(original, originalFormat),
+                  isDeleting: deletion.isPending,
+                  isDeleteFailed: deletion.isError,
+                }
+              : null
+          }
+        />
+      );
     }
     return <NoFileState format={effectiveFormat} notFound={hydrate.status === "not-found"} />;
   }
@@ -272,16 +310,27 @@ function OpeningState({
   );
 }
 
+interface ConvertedCopy {
+  name: string;
+  originalName: string;
+  onDelete: () => void;
+  isDeleting: boolean;
+  isDeleteFailed: boolean;
+}
+
 function OpeningErrorState({
   book,
   bookId,
   onRetry,
   detail = "The download didn't finish. The connection may have dropped.",
+  copy = null,
 }: {
   book: LibraryBook | null;
   bookId?: string;
   onRetry: () => void;
   detail?: string;
+  /** A converted copy that can only be deleted. */
+  copy?: ConvertedCopy | null;
 }) {
   return (
     <main className="grid min-h-[calc(100vh-var(--dock-height,0px))] place-items-center bg-reader-bg px-4">
@@ -292,8 +341,13 @@ function OpeningErrorState({
             Couldn't open {book ? `“${book.title}”` : "your book"}
           </h1>
           <p className="text-sm text-reader-fg/80">{detail}</p>
+          {copy && (
+            <p className="text-sm text-reader-fg/80">
+              This is a converted copy. Delete it to go back to the original {copy.originalName}.
+            </p>
+          )}
         </div>
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center justify-center gap-3">
           <button
             type="button"
             onClick={onRetry}
@@ -307,7 +361,22 @@ function OpeningErrorState({
           >
             Back to library
           </Link>
+          {copy && (
+            <button
+              type="button"
+              disabled={copy.isDeleting}
+              onClick={copy.onDelete}
+              className="rounded-card border border-reader-border px-4 py-2 text-sm font-medium text-danger transition hover:bg-reader-surface disabled:opacity-50"
+            >
+              {copy.isDeleting ? "Deleting…" : `Delete the ${copy.name}`}
+            </button>
+          )}
         </div>
+        {copy?.isDeleteFailed && (
+          <p role="alert" className="text-sm text-danger">
+            Couldn't delete it. Try again.
+          </p>
+        )}
       </div>
     </main>
   );

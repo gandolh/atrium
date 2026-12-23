@@ -19,6 +19,12 @@ interface Versions {
   currentVersionId: string | null;
 }
 
+interface Conversion {
+  convertedTo: string | null;
+  convertStatus: string;
+  convertError: string | null;
+}
+
 type Network = "works" | "refuses" | "is silent";
 type Format = "pdf" | "epub";
 
@@ -163,6 +169,23 @@ export class Devices {
     const { headers } = this;
     for (const id of this.made) await this.phone.context().request.delete(this.api(`/library/${id}`), { headers });
     for (const id of this.projects) await this.phone.context().request.delete(this.api(`/latex/${id}`), { headers });
+  }
+
+  /** Really converts it, which needs Calibre on the server. Resolves to the copy's id. */
+  async convert(book: Book): Promise<string> {
+    const started = await this.phone.context().request.post(this.api(`/library/${book.id}/convert`), {
+      headers: this.headers,
+    });
+    expect(started.ok(), "the conversion starts").toBe(true);
+    const status = async () => (await this.conversionOf(book)).convertStatus;
+    await expect.poll(status, { timeout: 60_000 }).not.toBe("running");
+    const { convertedTo, convertStatus, convertError } = await this.conversionOf(book);
+    if (!convertedTo) throw new Error(`the conversion ended ${convertStatus}: ${convertError}`);
+    return convertedTo;
+  }
+
+  async conversionOf(book: Book): Promise<Conversion> {
+    return apiJson<Conversion>(this.phone, this.baseURL, `/library/${book.id}`);
   }
 
   /** The two become a book and its converted copy in what the phone hears. The list hides a copy. */

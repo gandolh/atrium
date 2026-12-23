@@ -156,13 +156,16 @@ export function useStartConvert() {
   });
 }
 
+/** Stops a conversion that runs, or deletes the copy of one that is done. It ends once the lists know. */
 export function useCancelConvert() {
   const qc = useQueryClient();
   return useMutation({
     meta: { handlesError: true },
     mutationFn: (id: string) => cancelConvert(id),
-    onSuccess: (_result, id) => {
-      void qc.invalidateQueries({ queryKey: bookKey(id) });
+    // The reader finds the copy in the list. The copy's own row isn't asked for again: it is gone.
+    onSuccess: async (_result, id) => {
+      const lists = libraryProfileKey(useAuthStore.getState().activeProfileId);
+      await Promise.all([lists, bookKey(id)].map((queryKey) => qc.invalidateQueries({ queryKey })));
     },
   });
 }

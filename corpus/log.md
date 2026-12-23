@@ -3326,7 +3326,7 @@ before it became a brief. Nothing was built.
   delete, rename and new note did nothing, in silence.
 - [Brief 58](briefs/done/58-an-open-note-stays-open-when-the-server-blinks.md), An open note stays open when the
   server blinks: a failed refresh in the background replaced an open note or LaTeX project with an error page.
-- [Brief 59](briefs/todo/59-the-readers-keys-leave-the-buttons-alone.md), The reader's keys leave the buttons alone:
+- [Brief 59](briefs/done/59-the-readers-keys-leave-the-buttons-alone.md), The reader's keys leave the buttons alone:
   Space on a button turned the page, and Escape in the page field jumped anyway.
 - [Brief 60](briefs/todo/60-a-field-does-not-zoom-the-page-on-an-iphone.md), A field does not zoom the page on an
   iPhone: eight kinds of fields were 14 px, and Safari zooms in below 16.
@@ -3414,3 +3414,7 @@ change for that. New tests: a deletion that fails, a kept write at a conversion'
 ## [2026-12-23] done | Brief 58: an open note stays open when the server blinks
 
 The commit ending in "(brief 58)". A read of the open document that failed while the server restarted took the note or the LaTeX editor off the screen, and LaTeX said that the project was not found. The editor now stays, with its text and cursor. A first load that fails says so and offers "Try again", and "not found" is said only for a 404. A note too large to save no longer says that it is retrying. Web deploy only, the owner's. See [the brief](briefs/done/58-an-open-note-stays-open-when-the-server-blinks.md).
+
+## [2026-12-23] done | Brief 59: the reader's keys leave the buttons alone
+
+The commit ending in "(brief 59)". In the reader, Space on a button turned the page instead of pressing it, Alt+Left was swallowed, Escape in the page field jumped to the typed number, and Ctrl+Right in an EPUB's text turned the page. One function now decides for both places. Web deploy only, the owner's. See [the brief](briefs/done/59-the-readers-keys-leave-the-buttons-alone.md).

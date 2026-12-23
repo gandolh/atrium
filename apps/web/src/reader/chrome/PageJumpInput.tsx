@@ -16,6 +16,8 @@ export function PageJumpInput({
   const [draft, setDraft] = useState<string | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const wasEditingRef = useRef(false);
+  // Escape blurs the field before React has rendered the cleared draft, so the blur has to be told.
+  const cancelledRef = useRef(false);
 
   useEffect(() => {
     const isEditing = draft !== null;
@@ -26,7 +28,8 @@ export function PageJumpInput({
   const canJump = total !== null && total > 0;
 
   function commit() {
-    const raw = draft ?? inputRef.current?.value ?? "";
+    const raw = cancelledRef.current ? "" : (draft ?? inputRef.current?.value ?? "");
+    cancelledRef.current = false;
     setDraft(null);
     if (!total || raw === "") return;
     const n = parseInt(raw, 10);
@@ -55,7 +58,7 @@ export function PageJumpInput({
                 inputRef.current?.blur();
               } else if (e.key === "Escape") {
                 e.preventDefault();
-                setDraft(null);
+                cancelledRef.current = true;
                 inputRef.current?.blur();
               }
             }}

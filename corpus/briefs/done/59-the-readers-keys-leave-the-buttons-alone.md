@@ -49,3 +49,18 @@ All settled. None is open.
 
 - Space on a button presses it once and the page stays. After typing 40 and Escape the page is the old one.
 - `npm run check` exits 0. Deploy step: web only, the owner's.
+
+## Outcome (2026-12-23)
+
+Done. The commit ending in "(brief 59)".
+
+- `pageTurnFor` in `use-page-nav-keys.ts` decides for the page's keys and for those pressed in an EPUB's text.
+- Keys with Alt, Ctrl or the Windows key are left alone, and so is a key that a control already took
+  (`defaultPrevented`).
+- Space is left alone on a button, a link, a tab and inside an open menu, list or dialog. The arrows and Page Up and
+  Down are left alone in fields, sliders, spin buttons, combo boxes and lists.
+- A checkbox or button that is an `input` counts as a button: it keeps Space, and the arrows turn.
+- Escape closes the page field without a jump.
+- Tests: `apps/web/e2e/reader-keys.spec.ts`, five walks that all failed on the code from before. It needs a running
+  server.
+- **Deploy:** web only, the owner's.

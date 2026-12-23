@@ -8,6 +8,7 @@ import {
   ConvertControl,
   HomeButton,
   PageNav,
+  pageTurnFor,
   PageJumpInput,
   PageModeToggle,
   ProgressIndicator,
@@ -432,8 +433,9 @@ function EpubReaderView({ file, book }: { file: File; book?: LibraryBook | null 
   useEffect(() => {
     if (!rendition) return;
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === "ArrowLeft" || event.key === "PageUp") onPrev();
-      else if (event.key === "ArrowRight" || event.key === "PageDown" || event.key === " ") onNext();
+      const turn = pageTurnFor(event);
+      if (turn === "prev") onPrev();
+      else if (turn === "next") onNext();
     };
     rendition.on("keydown", onKey);
     return () => rendition.off("keydown", onKey);

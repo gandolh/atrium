@@ -1,6 +1,8 @@
 import { useMemo, useRef, useState } from "react";
 import type { LibraryBook } from "@ebook-reader/shared";
 
+import type { FailedUpload } from "../lib/use-library";
+import { FailedUploads } from "../library/FailedUploads";
 import { UploadZone, type UploadZoneHandle } from "../library/UploadZone";
 import { formatTime } from "../player/format-time";
 import { PlayIcon } from "../player/transport";
@@ -21,7 +23,7 @@ export function PlaylistPanel({
   tracks: LibraryBook[];
   currentId: string | null;
   offline: boolean;
-  upload: { add: (files: File[]) => void; busy: boolean; busyLabel: string; failed: string[] };
+  upload: { add: (files: File[]) => void; busy: boolean; busyLabel: string; failed: FailedUpload[] };
   onPlay?: (bookId: string) => void;
   onQueue?: (bookId: string, at: "next" | "end") => void;
   onDelete: (book: LibraryBook) => void;
@@ -59,14 +61,10 @@ export function PlaylistPanel({
       </div>
 
       <UploadZone variant="ambient" audioOnly onFiles={upload.add} busy={upload.busy} browseRef={browse} />
-      {upload.failed.length > 0 && (
-        <p
-          role="alert"
-          className="rounded-card border border-danger/40 bg-danger-soft/50 px-4 py-2.5 text-sm text-danger"
-        >
-          Couldn't add: {upload.failed.join(", ")}
-        </p>
-      )}
+      <FailedUploads
+        failed={upload.failed}
+        className="rounded-card border border-danger/40 bg-danger-soft/50 px-4 py-2.5 text-sm text-danger"
+      />
 
       {tracks.length > 0 && (
         <label className="flex flex-col gap-1">

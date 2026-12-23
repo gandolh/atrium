@@ -15,6 +15,7 @@ import { QuietSelect } from "../components/QuietSelect";
 import { KindChips, type KindChoice } from "./LibraryHeader";
 import { LibrarySearchField } from "./LibrarySearchField";
 import { matchesQuery } from "./search";
+import { FailedUploads } from "./FailedUploads";
 import { UploadZone, type UploadZoneHandle } from "./UploadZone";
 import { ContinueReading, pickResumeBooks } from "./ContinueReading";
 import { CoverCard, type CoverDiscordProps } from "./CoverCard";
@@ -215,14 +216,10 @@ export function LibraryHome() {
       )}
 
       {uploads.failed.length > 0 && (
-        <p
-          role="alert"
+        <FailedUploads
+          failed={uploads.failed}
           className="rounded-card border border-danger bg-danger-soft px-4 py-2.5 text-ui font-normal text-danger"
-        >
-          {uploads.failed.length === 1
-            ? `Upload failed: ${uploads.failed[0]}. Is the API running? Try again.`
-            : `Couldn't add ${uploads.failed.length} files: ${uploads.failed.join(", ")}. Is the API running? Try again.`}
-        </p>
+        />
       )}
 
       <ContinueReading books={resumeBooks} onOpen={openBook} />
@@ -267,7 +264,7 @@ export function LibraryHome() {
         ) : isError ? (
           <EmptyState
             title="Couldn't load your library"
-            body="The API may be offline. Start it with npm run dev and refresh."
+            body="The server didn't answer. Try again in a moment."
             action={
               <button type="button" onClick={refetch} className={BUTTON}>
                 Try again

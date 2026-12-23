@@ -41,7 +41,7 @@ export function JukeboxPage() {
   const removeFromQueue = useRemoveFromQueue();
   const moveInQueue = useMoveInQueue();
   const clearQueue = useClearQueue();
-  const deleteBook = useDeleteBook();
+  const deleteBook = useDeleteBook({ handlesError: true });
   const uploads = useUploadQueue();
 
   const report = { onSuccess: () => setError(null), onError: (e: unknown) => setError(jukeboxErrorMessage(e)) };
@@ -96,7 +96,7 @@ export function JukeboxPage() {
         <div className="h-64 rounded-card border border-line-soft bg-paper-container/40" aria-hidden />
       ) : players.isError && !players.data ? (
         <Notice title="Couldn't load the Jukebox">
-          The API may be offline.{" "}
+          The server didn&rsquo;t answer.{" "}
           <button
             type="button"
             onClick={() => void players.refetch()}

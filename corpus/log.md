@@ -3322,7 +3322,7 @@ before it became a brief. Nothing was built.
 
 - [Brief 56](briefs/todo/56-removing-a-book-asks-first.md), Removing a book asks first: one tap in a cover's menu
   deleted a book and its files for everyone.
-- [Brief 57](briefs/todo/57-an-action-that-failed-says-so.md), An action that failed says so: with the server away,
+- [Brief 57](briefs/done/57-an-action-that-failed-says-so.md), An action that failed says so: with the server away,
   delete, rename and new note did nothing, in silence.
 - [Brief 58](briefs/done/58-an-open-note-stays-open-when-the-server-blinks.md), An open note stays open when the
   server blinks: a failed refresh in the background replaced an open note or LaTeX project with an error page.
@@ -3505,3 +3505,11 @@ the server refuses it when the file has another text. The editor then asks: "Loa
 copy, "Keep mine" keeps the other one. With nothing unsaved it takes a newer text when the window gets the focus. Every
 open editor has its own unsaved copy, and two tabs that make a file of one name no longer empty it. Needs the API deploy,
 then the web deploy, the owner's. See [latex-saving.md](wiki/latex-saving.md).
+
+## [2026-12-23] done | An action that failed says so (brief 57)
+
+[Brief 57](briefs/done/57-an-action-that-failed-says-so.md). With the server away, "New note" did nothing and a folder's
+new name was lost. One rule in `query-client.ts` shows a short message for every change that fails, and a change that
+shows its own error opts out. A folder's name stays in its field until it is saved. A refused upload shows the server's
+sentence beside the file's name, and no page tells a reader to start the API with a command. Without a network a change
+fails at once: it used to wait and was made later, unasked. Web deploy only, the owner's.

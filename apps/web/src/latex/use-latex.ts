@@ -57,6 +57,7 @@ export function useUpdateLatexProject(id: string) {
   const qc = useQueryClient();
   const profileId = useActiveProfileId();
   return useMutation({
+    meta: { handlesError: true },
     mutationFn: (fields: { title?: string; entrypoint?: string }) => updateLatexProject(id, fields),
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: latexProjectsKey(profileId) });
@@ -69,6 +70,7 @@ export function useDeleteLatexProject() {
   const qc = useQueryClient();
   const profileId = useActiveProfileId();
   return useMutation({
+    meta: { handlesError: true },
     mutationFn: (project: LatexProject) => deleteLatexProject(project.id),
     onSuccess: () => void qc.invalidateQueries({ queryKey: latexProjectsKey(profileId) }),
   });
@@ -103,6 +105,9 @@ export function useWriteLatexFile(projectId: string) {
   const qc = useQueryClient();
   const profileId = useActiveProfileId();
   return useMutation({
+    meta: { handlesError: true },
+    // The text on the screen is saved by itself, so without a network it waits for one.
+    networkMode: "online",
     mutationFn: (save: { path: string; content: string; madeFrom: string | null | undefined }) =>
       writeLatexFile(projectId, save.path, save.content, save.madeFrom),
     onSuccess: async (answer, { path, content }) => {
@@ -136,6 +141,7 @@ export function useCreateLatexFile(projectId: string) {
   const qc = useQueryClient();
   const profileId = useActiveProfileId();
   return useMutation({
+    meta: { handlesError: true },
     mutationFn: (path: string) => createLatexFile(projectId, path),
     onSuccess: ({ file, version }) => {
       qc.setQueryData<LatexText>(latexFileKey(profileId, projectId, file.path), { text: "", version });
@@ -148,6 +154,7 @@ export function useRenameLatexFile(projectId: string) {
   const qc = useQueryClient();
   const profileId = useActiveProfileId();
   return useMutation({
+    meta: { handlesError: true },
     mutationFn: ({ from, to }: { from: string; to: string }) => renameLatexFile(projectId, from, to),
     onSuccess: (file, { from }) => {
       const fromKey = latexFileKey(profileId, projectId, from);
@@ -167,6 +174,7 @@ export function useDeleteLatexFile(projectId: string) {
   const qc = useQueryClient();
   const profileId = useActiveProfileId();
   return useMutation({
+    meta: { handlesError: true },
     mutationFn: (path: string) => deleteLatexFile(projectId, path),
     onSuccess: (_void, path) => {
       qc.removeQueries({ queryKey: latexFileKey(profileId, projectId, path) });
@@ -206,6 +214,7 @@ export function useCompileLatexProject(projectId: string) {
   const qc = useQueryClient();
   const profileId = useActiveProfileId();
   return useMutation({
+    meta: { handlesError: true },
     mutationFn: () => compileLatexProject(projectId),
     onSuccess: (result) => {
       qc.setQueryData<LatexCompileResult>(latexLogKey(profileId, projectId), result);
@@ -222,6 +231,7 @@ export function useCancelLatexProject(projectId: string) {
   const qc = useQueryClient();
   const profileId = useActiveProfileId();
   return useMutation({
+    meta: { handlesError: true },
     mutationFn: () => cancelLatexProject(projectId),
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: latexLogKey(profileId, projectId) });
@@ -235,6 +245,7 @@ export function usePublishLatexProject(projectId: string) {
   const qc = useQueryClient();
   const profileId = useActiveProfileId();
   return useMutation({
+    meta: { handlesError: true },
     mutationFn: () => publishLatexProject(projectId),
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: latexProjectKey(profileId, projectId) });

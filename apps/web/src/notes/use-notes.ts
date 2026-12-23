@@ -287,6 +287,7 @@ export function useUpdateFolder() {
 export function useDeleteFolder() {
   const invalidate = useInvalidateTree();
   return useMutation({
+    meta: { handlesError: true },
     mutationFn: (id: string) => deleteNoteFolder(id),
     onSuccess: invalidate,
   });

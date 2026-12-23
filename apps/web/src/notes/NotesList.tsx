@@ -9,6 +9,7 @@ import { ConfirmDialog } from "../components/ConfirmDialog";
 import { PAGE_FRAME, PAGE_TITLE } from "../components/page-frame";
 import { FolderPlusIcon, PlusIcon } from "../components/places";
 import { useActiveProfileId } from "../lib/auth";
+import { sayItFailed } from "../lib/query-client";
 import {
   useCreateFolder,
   useCreateNote,
@@ -83,6 +84,10 @@ export function NotesList() {
     create.mutate(undefined, { onSuccess: (note) => openNote(note.id) });
   }
 
+  function newFolder(name: string, parentId: string | null) {
+    createFolder.mutate({ name, parentId }, { onSuccess: () => setCreatingUnder(undefined) });
+  }
+
   const newFolderButton = (
     <button
       type="button"
@@ -134,7 +139,7 @@ export function NotesList() {
         ) : isError ? (
           <EmptyState
             title="Couldn't load your notes"
-            body="The API may be offline. Start it with npm run dev and refresh."
+            body="The server didn't answer. Try again in a moment."
             action={
               <button type="button" onClick={() => void refetch()} className={BUTTON}>
                 Try again
@@ -180,11 +185,9 @@ export function NotesList() {
                 label="New folder name"
                 initial=""
                 confirmLabel="Create"
+                busy={createFolder.isPending}
                 onCancel={() => setCreatingUnder(undefined)}
-                onSubmit={(name) => {
-                  setCreatingUnder(undefined);
-                  createFolder.mutate({ name, parentId: null });
-                }}
+                onSubmit={(name) => newFolder(name, null)}
               />
             )}
 
@@ -211,15 +214,14 @@ export function NotesList() {
                   onToggle={() => toggleCollapsed(row.folder.id)}
                   onStartCreate={() => setCreatingUnder(row.folder.id)}
                   onCancelCreate={() => setCreatingUnder(undefined)}
-                  onCreate={(name) => {
-                    setCreatingUnder(undefined);
-                    createFolder.mutate({ name, parentId: row.folder.id });
-                  }}
-                  onRename={(name) => updateFolder.mutate({ id: row.folder.id, name })}
+                  onCreate={(name) => newFolder(name, row.folder.id)}
+                  onRename={(name, onSuccess) => updateFolder.mutate({ id: row.folder.id, name }, { onSuccess })}
                   onMove={(parentId) => updateFolder.mutate({ id: row.folder.id, parentId })}
                   onDelete={() =>
                     deleteFolder.mutate(row.folder.id, {
                       onSuccess: () => say(`Deleted \u201c${row.folder.name}\u201d.`),
+                      // A folder with notes in it has its question open, which shows the error.
+                      onError: (error) => row.noteCount === 0 && sayItFailed(error),
                     })
                   }
                   deleteError={
@@ -394,7 +396,7 @@ function FolderRow({
   onStartCreate: () => void;
   onCancelCreate: () => void;
   onCreate: (name: string) => void;
-  onRename: (name: string) => void;
+  onRename: (name: string, onSuccess: () => void) => void;
   onMove: (parentId: string | null) => void;
   onDelete: () => void;
   deleteError: string | null;
@@ -409,10 +411,11 @@ function FolderRow({
         initial={folder.name}
         confirmLabel="Rename"
         depth={depth}
+        busy={busy}
         onCancel={() => setMode("idle")}
         onSubmit={(name) => {
-          setMode("idle");
-          if (name !== folder.name) onRename(name);
+          if (name === folder.name) setMode("idle");
+          else onRename(name, () => setMode("idle"));
         }}
       />
     );
@@ -509,6 +512,7 @@ function FolderRow({
           initial=""
           confirmLabel="Create"
           depth={depth + 1}
+          busy={busy}
           onCancel={onCancelCreate}
           onSubmit={onCreate}
         />
@@ -603,6 +607,7 @@ function NameInput({
   initial,
   confirmLabel,
   depth = 0,
+  busy,
   onSubmit,
   onCancel,
 }: {
@@ -610,6 +615,7 @@ function NameInput({
   initial: string;
   confirmLabel: string;
   depth?: number;
+  busy: boolean;
   onSubmit: (name: string) => void;
   onCancel: () => void;
 }) {
@@ -630,7 +636,7 @@ function NameInput({
       style={indentFor(depth)}
       onSubmit={(event) => {
         event.preventDefault();
-        if (valid) onSubmit(trimmed);
+        if (valid && !busy) onSubmit(trimmed);
       }}
     >
       <input
@@ -648,7 +654,7 @@ function NameInput({
         }}
         className="h-11 min-w-0 flex-1 rounded-card border border-outline bg-paper-raised px-3 font-ui text-ui font-normal text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent max-[820px]:text-input-phone"
       />
-      <button type="submit" disabled={!valid} className={`${BUTTON_SOLID} px-4`}>
+      <button type="submit" disabled={!valid || busy} className={`${BUTTON_SOLID} px-4`}>
         {confirmLabel}
       </button>
       <button

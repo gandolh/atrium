@@ -17,6 +17,7 @@ export function useCatalogSearch(query: CatalogQuery) {
 export function useImportBook() {
   const qc = useQueryClient();
   return useMutation({
+    meta: { handlesError: true },
     mutationFn: (gutenbergId: number) => importCatalogBook(gutenbergId),
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: ["library"] });

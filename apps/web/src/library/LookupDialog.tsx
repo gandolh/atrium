@@ -63,6 +63,7 @@ export function LookupDialog({
   });
   const searching = search.isFetching;
   const apply = useMutation({
+    meta: { handlesError: true },
     mutationFn: (candidate: LookupCandidate) =>
       applyLookup(book.id, {
         candidate,

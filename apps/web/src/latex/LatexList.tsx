@@ -64,7 +64,7 @@ export function LatexList() {
         ) : isError ? (
           <EmptyState
             title="Couldn't load your projects"
-            body="The API may be offline. Start it with npm run dev and refresh."
+            body="The server didn't answer. Try again in a moment."
             action={
               <button
                 type="button"

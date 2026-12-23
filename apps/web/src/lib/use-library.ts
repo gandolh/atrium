@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import type { LibraryBook, LibrarySort } from "@ebook-reader/shared";
 
+import { ApiError, serverSentence } from "./api-client";
 import { useActiveProfileId, useAuthStore } from "./auth";
 import { askForPlace, fetchVersion, versionToOpen } from "./document-version";
 import {
@@ -49,6 +50,7 @@ export function useLibrary(sort: LibrarySort) {
 export function useUploadBook() {
   const qc = useQueryClient();
   return useMutation({
+    meta: { handlesError: true },
     mutationFn: (file: File) => uploadBook(file),
     onSuccess: (book, file) => {
       void qc.invalidateQueries({ queryKey: ["library"] });
@@ -62,6 +64,18 @@ export interface UploadQueueProgress {
   total: number;
 }
 
+export interface FailedUpload {
+  name: string;
+  reason: string;
+}
+
+function whyItFailed(error: unknown): string {
+  return (
+    serverSentence(error) ??
+    (error instanceof ApiError ? "Couldn't add it. Try again." : "The server didn't answer. Try again.")
+  );
+}
+
 export function useUploadQueue() {
   const { mutateAsync: uploadFile } = useUploadBook();
 
@@ -69,7 +83,7 @@ export function useUploadQueue() {
   const running = useRef(false);
   const counts = useRef({ done: 0, total: 0 });
   const [progress, setProgress] = useState<UploadQueueProgress | null>(null);
-  const [failed, setFailed] = useState<string[]>([]);
+  const [failed, setFailed] = useState<FailedUpload[]>([]);
 
   const add = useCallback(
     (files: File[]) => {
@@ -86,9 +100,9 @@ export function useUploadQueue() {
           setProgress({ current: counts.current.done + 1, total: counts.current.total });
           try {
             await uploadFile(file);
-          } catch {
-            const name = file.name;
-            setFailed((names) => [...names, name]);
+          } catch (error) {
+            const failure = { name: file.name, reason: whyItFailed(error) };
+            setFailed((all) => [...all, failure]);
           }
           counts.current.done += 1;
         }
@@ -111,9 +125,10 @@ function startUploadCoverCapture(book: LibraryBook, file: File, qc: QueryClient)
   });
 }
 
-export function useDeleteBook() {
+export function useDeleteBook(meta: { handlesError?: boolean } = {}) {
   const qc = useQueryClient();
   return useMutation({
+    meta,
     mutationFn: (book: LibraryBook) => deleteBook(book.id),
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: ["library"] });
@@ -133,6 +148,7 @@ export function useConvertingBook(seed: LibraryBook) {
 export function useStartConvert() {
   const qc = useQueryClient();
   return useMutation({
+    meta: { handlesError: true },
     mutationFn: (id: string) => startConvert(id),
     onSuccess: (_result, id) => {
       void qc.invalidateQueries({ queryKey: bookKey(id) });
@@ -143,6 +159,7 @@ export function useStartConvert() {
 export function useCancelConvert() {
   const qc = useQueryClient();
   return useMutation({
+    meta: { handlesError: true },
     mutationFn: (id: string) => cancelConvert(id),
     onSuccess: (_result, id) => {
       void qc.invalidateQueries({ queryKey: bookKey(id) });
@@ -163,6 +180,7 @@ export function useBookVersions(bookId: string | undefined, enabled: boolean) {
 export function useDeleteBookVersion(bookId: string) {
   const qc = useQueryClient();
   return useMutation({
+    meta: { handlesError: true },
     mutationFn: (versionId: string) => deleteBookVersion(bookId, versionId),
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: bookVersionsKey(bookId) });

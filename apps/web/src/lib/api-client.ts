@@ -16,6 +16,15 @@ export class ApiError extends Error {
   }
 }
 
+/** What the server wrote for a person to read. A code, or the web framework's own message, is not that. */
+export function serverSentence(error: unknown): string | null {
+  if (!(error instanceof ApiError)) return null;
+  const body = error.body as { error?: unknown; message?: unknown; statusCode?: unknown } | null | undefined;
+  if (!body || body.statusCode !== undefined) return null;
+  const sentence = [body.message, body.error].find((text) => typeof text === "string" && text.trim().includes(" "));
+  return typeof sentence === "string" ? sentence : null;
+}
+
 let onUnauthorized: (() => void) | null = null;
 let onForbidden: (() => void) | null = null;
 

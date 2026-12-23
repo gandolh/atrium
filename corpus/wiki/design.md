@@ -1,6 +1,6 @@
 ---
 summary: The enforced "Reading Room" visual language (D33, revised by D63 as "Rail and reading table") — the rail and bottom bar shell, warm neutrals, four stronger kind tints, the Newsreader/Archivo type ladder, radii, motion rules, and the frontend conformance checklist.
-updated: 2026-11-13
+updated: 2026-12-23
 ---
 
 # Design — "Reading Room"
@@ -194,6 +194,8 @@ Any `apps/web` change must, before it's considered done:
 - [ ] **Three themes checked**: light, sepia, dark, *including artwork*; System by flipping the system setting
       (the Playwright theme spec does both).
 - [ ] **Stacking from tokens**: `z-raised` to `z-toast`, never a number.
+- [ ] **A change that fails says so once**: the rule in `lib/query-client.ts` shows a message, or the place that makes
+      the change shows its own and sets `meta: { handlesError: true }`.
 - [ ] **Base UI behind `components/ui/`**: form dialogs ignore an outside tap; side panels are drawers; a saved choice is a guarded toggle group.
 - [ ] **Motion degrades** — a `prefers-reduced-motion` path exists.
 - [ ] **Kind reads without labels** — strip every badge and the tinted grid is

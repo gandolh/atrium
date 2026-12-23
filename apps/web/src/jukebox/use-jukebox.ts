@@ -31,6 +31,7 @@ export function useJukeboxPlayers({ poll }: { poll: boolean }) {
 function usePlayerWrite<A>(write: (guildId: string, args: A) => Promise<Player>) {
   const qc = useQueryClient();
   return useMutation({
+    meta: { handlesError: true },
     mutationFn: ({ guildId, args }: { guildId: string; args: A }) => write(guildId, args),
     onSuccess: (player) => {
       qc.setQueryData<Player[]>(jukeboxPlayersKey, (players) =>

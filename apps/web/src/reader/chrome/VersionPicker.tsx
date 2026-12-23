@@ -36,6 +36,7 @@ export function VersionPicker({ book }: { book: LibraryBook }) {
     isError: switchFailed,
     reset: clearSwitchError,
   } = useMutation({
+    meta: { handlesError: true },
     mutationFn: async (versionId: string) => {
       const [file, onServer, { currentVersionId }] = await Promise.all([
         fetchBookFile(book, undefined, versionId),

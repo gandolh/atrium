@@ -1,6 +1,6 @@
 ---
-summary: The PWA layer (2026-07-16) — installable shell via vite-plugin-pwa/generateSW with prompt-mode updates, cover-only runtime caching, and offline reading via a three-store IndexedDB (metadata/blobs/progress) with explicit per-book downloads and last-write-wins progress sync.
-updated: 2026-11-02
+summary: The PWA layer (2026-07-16) — installable shell via vite-plugin-pwa/generateSW with prompt-mode updates, cover-only runtime caching, and offline reading via a three-store IndexedDB (metadata/blobs/progress) with explicit per-book downloads and a progress sync in which the later reading wins (2026-12-23).
+updated: 2026-12-23
 ---
 
 # PWA & offline reading
@@ -38,7 +38,7 @@ zero connectivity.
 ## Offline reading (2026-07-16)
 
 Locked product decisions: explicit per-book download (no auto-cache), IndexedDB
-storage, last-write-wins progress sync (no mutation queue), cached content
+storage, progress sync without a mutation queue (the later reading wins, below), cached content
 readable offline without re-auth, upload/delete online-only.
 
 - [offline-store.ts](../../apps/web/src/lib/offline-store.ts): typed IndexedDB
@@ -49,7 +49,7 @@ readable offline without re-auth, upload/delete online-only.
   rewrite blobs (a v1 single-store design thrashed ~100s of MB per Home visit).
   v1→v2 upgrade migrates blobs in the versionchange transaction.
 - Open path: `useHydrateBook` checks the offline store first (even online);
-  miss → network as before. Reader renderers unchanged — they still consume an
+  miss → network as before. The file comes from there, the place from the server (below). Reader renderers unchanged — they still consume an
   in-memory `File`.
 - Library: `useLibraryList` serves cached rows + `isOffline` when `GET /library`
   fails; `useOfflineDownload` powers the cover toggle
@@ -60,10 +60,27 @@ readable offline without re-auth, upload/delete online-only.
   (`updatedAt > syncedAt`) **once** on start/`online` — guarded by an in-flight
   latch and identity-stable row arrays (review caught a live 3×-duplicate-PATCH
   bug from unstable references; fixed and re-verified at exactly 1 PATCH).
-  Resume prefers a pending local row so a snapshot refresh can't shadow an
-  offline reading position. The wire `LibraryBook` has no per-user progress
-  timestamp, so pending-ness is local-only — revisit if the API ever returns
-  `updated_at`.
+
+## Which place wins (2026-12-23)
+
+The later reading, not the later sending. Only the server compares times, because a phone's clock can be wrong.
+
+- **A pending row is sent with `readAt`,** the time kept on the phone (`sendPendingPlace` in `use-progress-sync.ts`).
+  The server stores it with that time unless its own row is later, and answers 200 with the place it has either way. A
+  `readAt` in the future counts as now. The phone takes the place in the answer, unless a page was turned meanwhile.
+- **Every other write has no `readAt`** and counts as read now. An API from before this ignores the field, and a phone
+  app from before this doesn't send it: for both the later sending wins, as it did.
+- **A book whose file is in the browser asks for its place when it opens,** downloaded or still loaded from before. A
+  pending row is sent first, and its answer is the place. It waits two seconds at most, the list of books included
+  (`useOpening`), then opens at the phone's own place. A server that refuses at once costs no wait.
+- **After such an opening nothing is sent before the first page turn** (`isOwnPlace`): the place on the screen may be
+  the older one. The write that remembers which of two converted copies was open waits too. An EPUB moves a little
+  while it is laid out, so it opened where it first stands still, unless that is past the place it was given. Moving
+  after that counts as a page turn, also when a resize or continuous scrolling caused it.
+- **The reader sends only for a book it has opened itself** (`isOpen`). While Home is on its way in, the router draws the
+  reader once more, and that one would send the place again with the time of leaving.
+
+`apps/api/test/reading-place.test.ts` has the server's half and `apps/web/e2e/reading-place.spec.ts` the phone's.
 
 ## Known edges
 

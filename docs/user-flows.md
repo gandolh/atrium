@@ -53,8 +53,8 @@ The page checks the kind of file before it sends anything. Several files go up o
 the end names the ones that failed.
 
 Your place is saved while you read, and each profile has its own. Without a network the place stays on the device and is
-sent when you are back. If you read the same book somewhere else meanwhile, the older place can win today
-([brief 68](../corpus/briefs/todo/68-an-old-place-does-not-replace-a-newer-one.md)).
+sent when you are back. If you read the same book somewhere else meanwhile, the place you read last stays (2026-12-23).
+A downloaded book asks for it when you open it, for two seconds at most.
 
 Left out: music and videos, which you add the same way and play, a book from Discover, a file that is broken inside, and
 deleting a book. You can also save a book for offline reading before you open it. Read from `fb2d4d2`.

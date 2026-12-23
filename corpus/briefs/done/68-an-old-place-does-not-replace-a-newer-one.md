@@ -64,3 +64,26 @@ All settled. None is open.
   page.
 - With the server down it opens at the phone's own place in about two seconds at most.
 - `npm run check` exits 0. Deploy step: the API, then the web app, the owner's.
+
+## Outcome (2026-12-23)
+
+Done. The commit ending in "(brief 68)". How it works now is in [pwa.md](../../wiki/pwa.md), "Which place wins".
+
+- **The server keeps the later reading.** `PATCH /library/:id/progress` takes `readAt`. An older one changes nothing, and
+  the answer is 200 with the place the server has. One in the future counts as now. Without it a write works as before.
+- **The phone sends `readAt` with the offline flush only,** takes the place in the answer and reads the list again, so
+  Home shows it.
+- **A book whose file is in the browser asks for its place when it opens** and waits two seconds at most, the list of
+  books included. A place that wasn't sent goes first. Then it opens at its own place, and nothing is sent before the
+  first page turn.
+- **Two more ways to the same mistake,** found on the way. A book opened again in the same visit used the place in
+  memory without asking. And leaving the reader draws it once more, which sent the place again with the time of leaving.
+  The reader now sends only for a book it has opened itself.
+- **Changed against the brief:** the write in `routes/read.tsx` that remembers which of two converted copies was open
+  does what it did, but waits until the book is open. It counts as read now, so a place on its way from the phone lost
+  to it.
+- Tests: `apps/api/test/reading-place.test.ts`, and `apps/web/e2e/reading-place.spec.ts`, which needs a running server.
+- **Left open:** a phone whose clock is slow loses to a place that was read earlier elsewhere. While the phone's own place
+  waits for a page turn, a resize of an EPUB counts as one, and so can the layout of an EPUB in continuous scrolling. A
+  book that isn't downloaded still opens at the server's place and drops one that wasn't sent.
+- **Deploy:** the API, then the web app, the owner's. A new page with an old API works as before this brief.

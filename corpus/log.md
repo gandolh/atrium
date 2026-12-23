@@ -3350,7 +3350,7 @@ brief. Nothing was built.
   the default profile now tells the server, and a second tab follows a switch.
 - [Brief 67](briefs/todo/67-a-latex-file-changed-elsewhere-is-not-overwritten.md), A LaTeX file changed elsewhere is
   not overwritten: a save made from an old copy of a LaTeX file is refused, and the person chooses which text stays.
-- [Brief 68](briefs/todo/68-an-old-place-does-not-replace-a-newer-one.md), An old reading place does not replace a
+- [Brief 68](briefs/done/68-an-old-place-does-not-replace-a-newer-one.md), An old reading place does not replace a
   newer one: a downloaded book opens at the newest place, and a place read offline no longer replaces a later one.
 - [Brief 69](briefs/todo/69-the-readers-bar-fits-on-a-phone.md), The reader's bar fits on a phone: on a phone the
   zoom, the inversion and the scroll switch sit in the reader's settings, and nothing overlaps.
@@ -3426,3 +3426,7 @@ The commit ending in "(brief 60)". Safari on an iPhone zooms the page at a field
 ## [2026-12-23] done | Brief 66: the profile on screen gets the writes
 
 The commit ending in "(brief 66)". Picking the marked profile told the server nothing, and a switch in one tab didn't reach the others, so a person could read and write another one's notes, places and LaTeX projects. The pick now always asks the server, and without a network everything else waits until it has heard. A place is saved for whoever opened the book. In the other tabs an open note or project goes back to its list, and what wasn't saved is offered to its owner. Web deploy only, the owner's. See [the brief](briefs/done/66-the-profile-on-screen-gets-the-writes.md) and [profile-switch.md](wiki/profile-switch.md).
+
+## [2026-12-23] done | Brief 68: an old reading place does not replace a newer one
+
+The commit ending in "(brief 68)". A phone that had read without a network sent its place later, and the server took it as the newest, so every device went back to pages read days ago. A downloaded book also opened at the phone's own place without asking. The phone now says when the place was read, and the server keeps the later one. A downloaded book asks for its place when it opens, for two seconds at most. API and web deploy, the owner's. See [the brief](briefs/done/68-an-old-place-does-not-replace-a-newer-one.md) and [pwa.md](wiki/pwa.md).

@@ -24,7 +24,8 @@ in `briefs/todo/`, and briefs 53 and 54 wait in `briefs/blocked/`.
   fetches a song from YouTube into it ([music-fetch.md](music-fetch.md)), both
   2026-12-22 and not deployed.
 - **The readers** (2026-07-02, Reading Room since 2026-08-24). PDF and EPUB
-  read in the browser, with per-profile progress and resume, offline reading as
+  read in the browser, with per-profile progress and resume (the later reading
+  wins over an older one sent later, 2026-12-23, not deployed), offline reading as
   an installable PWA ([reader.md](reader.md), [pwa.md](pwa.md),
   [design.md](design.md)).
 - **Notes** (2026-07-20, extended 2026-08-30). Per-profile paged notebooks with

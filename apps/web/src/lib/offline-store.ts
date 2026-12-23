@@ -407,7 +407,12 @@ export async function putLocalProgress(id: string, record: LocalProgress): Promi
   }
 }
 
-export async function markLocalProgressSynced(id: string, profileId: string | null, updatedAt: number): Promise<void> {
+export async function markLocalProgressSynced(
+  id: string,
+  profileId: string | null,
+  updatedAt: number,
+  onServer?: Pick<LibraryBook, "progress" | "locator">,
+): Promise<void> {
   if (!isOfflineSupported()) return;
   try {
     await tx(PROFILE_PROGRESS_STORE, "readwrite", async (getStore) => {
@@ -416,7 +421,8 @@ export async function markLocalProgressSynced(id: string, profileId: string | nu
       const existing = (await reqDone(store.get(key))) as StoredProgress | undefined;
       if (!existing) return;
       const syncedAt = Math.max(existing.syncedAt, updatedAt);
-      await reqDone(store.put({ ...existing, key, id, syncedAt } satisfies StoredProgress));
+      const { progress, locator } = (existing.updatedAt === updatedAt && onServer) || existing;
+      await reqDone(store.put({ ...existing, key, id, progress, locator, syncedAt } satisfies StoredProgress));
     });
   } catch {
     /* best-effort */
@@ -454,10 +460,6 @@ export async function deleteLocalProgress(id: string, profileId: string | null):
   } catch {
     /* best-effort */
   }
-}
-
-export function resolveOfflineResume(local: (LocalProgress & { pending?: boolean }) | null): string | null {
-  return local?.locator ?? null;
 }
 
 export async function getStorageEstimate(): Promise<StorageEstimate | null> {

@@ -1,6 +1,6 @@
 ---
 summary: How the app is put together — the npm-workspaces monorepo (web/api/shared), the API's feature folders (routes/service/store, the house code structure), Knex migrations, the auth guard, and the upload→store→read data flow.
-updated: 2026-12-22
+updated: 2026-12-23
 ---
 
 # Architecture
@@ -159,7 +159,7 @@ Tables (created by `src/db/migrations/`, queried by each feature's store):
   session's id hash so switching on one device does not switch the others
   (`db/profile-selection-store.ts`).
 - `reading_progress`: `(profile_id, book_id) PK` → `progress, locator,
-  updated_at`, both FKs `ON DELETE CASCADE` — progress + resume position, keyed
+  updated_at` (when it was read), both FKs `ON DELETE CASCADE` — progress + resume position, keyed
   on the **profile** since D35 (was `user_id`; the composite PK meant SQLite
   could not ALTER it, so the profiles work (2026-08-25) rebuilt the table).
 

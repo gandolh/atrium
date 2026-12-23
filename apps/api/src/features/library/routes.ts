@@ -320,7 +320,14 @@ export const libraryRoutes: FastifyPluginAsyncZod = async (app) => {
         versionId = version.id;
       }
 
-      await upsertProfileProgress(targetProfileId, id, body.progress, body.locator ?? null, nowIso(), versionId);
+      // A place that was read without a network comes later, and gives way to one that was read since. A device whose
+      // clock is ahead can't say that it was read after now.
+      const now = nowIso();
+      const sent = body.readAt === undefined ? now : new Date(body.readAt).toISOString();
+      const readAt = sent < now ? sent : now;
+      await upsertProfileProgress(targetProfileId, id, body.progress, body.locator ?? null, readAt, versionId, {
+        unlessReadSince: body.readAt !== undefined,
+      });
       return reply.send(toLibraryBook(row, await getProfileProgress(targetProfileId, id)));
     },
   );

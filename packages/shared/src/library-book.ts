@@ -100,6 +100,8 @@ export const updateProgressSchema = z.object({
   locator: z.string().min(1).nullish(),
   profileId: z.string().optional(),
   versionId: z.string().nullish(),
+  /** When the place was read, for one that is sent later. Without it the place was read now. */
+  readAt: z.iso.datetime().optional(),
 });
 export type UpdateProgressRequest = z.infer<typeof updateProgressSchema>;
 

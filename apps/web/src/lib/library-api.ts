@@ -51,14 +51,15 @@ export async function updateProgress(
   locator?: string | null,
   profileId?: string,
   versionId?: string | null,
-  options?: { keepalive?: boolean },
-): Promise<void> {
-  await apiFetch(`/library/${id}/progress`, {
+  options?: { keepalive?: boolean; readAt?: string },
+): Promise<LibraryBook> {
+  const res = await apiFetch(`/library/${id}/progress`, {
     method: "PATCH",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ progress, locator: locator ?? null, profileId, versionId }),
+    body: JSON.stringify({ progress, locator: locator ?? null, profileId, versionId, readAt: options?.readAt }),
     keepalive: options?.keepalive,
   });
+  return libraryBookSchema.parse(await res.json());
 }
 
 const libraryVersionsResponseSchema = z.object({

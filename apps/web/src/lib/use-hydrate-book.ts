@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import type { Format, LibraryBook, MediaKind } from "@ebook-reader/shared";
 
@@ -6,7 +6,11 @@ import { useReaderStore } from "../store/reader-store";
 import { useActiveProfileId } from "./auth";
 import { fetchBookById, fetchBookFile, fetchLibrary } from "./library-api";
 import { libraryKey, libraryProfileKey } from "./use-library";
-import { getLocalProgress, getOfflineBook, offlineRecordToFile, resolveOfflineResume } from "./offline-store";
+import { getLocalProgress, getOfflineBook, hasOfflineBook, offlineRecordToFile } from "./offline-store";
+import { sendPendingPlace } from "./use-progress-sync";
+
+// A book whose file is in this browser opens without the server after this long, counted from when it is asked for.
+const SERVER_WAIT_MS = 2000;
 
 export type HydrateStatus = "idle" | "loading" | "not-found" | "error";
 
@@ -14,7 +18,58 @@ export interface HydrateState {
   status: HydrateStatus;
   progress: number | null;
   book: LibraryBook | null;
+  /** This reader has opened the book. One that is still loaded from before is opened anew, for its place may be old. */
+  isOpen: boolean;
+  /** It opened at the place kept in this browser, because the server didn't say in time where it was read last. */
+  isOwnPlace: boolean;
   retry: () => void;
+}
+
+export interface Opening {
+  /** On the clock of `performance.now()`. */
+  until: RefObject<number>;
+  isFileHere: boolean;
+  isOver: boolean;
+}
+
+export function useOpening(bookId: string | undefined): Opening {
+  const until = useRef(0);
+  const [downloadedId, setDownloadedId] = useState<string>();
+  const [overId, setOverId] = useState<string>();
+
+  useLayoutEffect(() => {
+    if (!bookId) return;
+    let left = false;
+    until.current = performance.now() + SERVER_WAIT_MS;
+    const timer = setTimeout(() => setOverId(bookId), SERVER_WAIT_MS);
+    void hasOfflineBook(bookId).then((isDownloaded) => {
+      if (isDownloaded && !left) setDownloadedId(bookId);
+    });
+    return () => {
+      left = true;
+      clearTimeout(timer);
+      setOverId(undefined);
+    };
+  }, [bookId]);
+
+  return { until, isFileHere: downloadedId === bookId, isOver: overId === bookId };
+}
+
+// Another device may have read on, so the server says where to open. A place it hasn't heard of goes first, and the
+// answer is the later one.
+async function placeToOpen(
+  id: string,
+  profileId: string | null,
+  versioned: boolean,
+  until: number,
+): Promise<{ locator: string | null; isOwn: boolean }> {
+  const own = await getLocalProgress(id, profileId);
+  const answer = own?.pending ? sendPendingPlace({ ...own, id }, versioned) : fetchBookById(id).catch(() => null);
+  const tooLate = new Promise<null>((resolve) => {
+    setTimeout(resolve, Math.max(0, until - performance.now()), null);
+  });
+  const onServer = await Promise.race([answer, tooLate]);
+  return onServer ? { locator: onServer.locator, isOwn: false } : { locator: own?.locator ?? null, isOwn: true };
 }
 
 function resumeLocation(locator: string | null, format: LibraryBook["format"]): number | string | null {
@@ -36,11 +91,14 @@ function cachedLibraryRow(client: QueryClient, profileId: string | null, bookId:
   return null;
 }
 
-export function useHydrateBook(bookId: string | undefined, kind: MediaKind = "book"): HydrateState {
+export function useHydrateBook(
+  bookId: string | undefined,
+  kind: MediaKind = "book",
+  until?: RefObject<number>,
+): HydrateState {
   const isMedia = kind !== "book";
   const queryClient = useQueryClient();
   const profileId = useActiveProfileId();
-  const loadedFile = useReaderStore((s) => s.loadedFile);
   const loadedBookId = useReaderStore((s) => s.loadedBookId);
   const setLoadedBook = useReaderStore((s) => s.setLoadedBook);
   const [settled, setSettled] = useState<{ run: string; status: HydrateStatus } | null>(null);
@@ -53,15 +111,11 @@ export function useHydrateBook(bookId: string | undefined, kind: MediaKind = "bo
     setOfflineBook(null);
   }
 
-  useLayoutEffect(() => {
-    const state = useReaderStore.getState();
-    if (!isMedia && bookId && state.loadedBookId === bookId && state.loadedVersionId !== null) {
-      state.clearLoadedBook();
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  const [opened, setOpened] = useState<{ id: string; isOwnPlace: boolean } | null>(null);
+  const isOpen = bookId !== undefined && opened?.id === bookId && loadedBookId === bookId;
+  const asked = useRef<{ run: string; place: ReturnType<typeof placeToOpen> } | null>(null);
 
-  const needsHydrate = isMedia ? Boolean(bookId) : Boolean(bookId) && (!loadedFile || loadedBookId !== bookId);
+  const needsHydrate = Boolean(bookId) && (isMedia || !isOpen);
 
   const library = useQuery({
     queryKey: libraryKey(profileId, "recent"),
@@ -105,15 +159,24 @@ export function useHydrateBook(bookId: string | undefined, kind: MediaKind = "bo
       if (!cancelled) setSettled({ run, status: next });
     };
 
-    async function openFromOfflineStore(id: string): Promise<boolean> {
+    async function openFileThatIsHere(id: string): Promise<boolean> {
       const record = await getOfflineBook(id);
-      if (cancelled || !record) return false;
-      const local = await getLocalProgress(id, profileId);
       if (cancelled) return false;
-      setOfflineBook(record.book);
-      const wireLocator = resolveOfflineResume(local);
-      const initialLocation = resumeLocation(wireLocator, record.format);
-      setLoadedBook(offlineRecordToFile(record), record.format as Format, record.id, initialLocation);
+      const { loadedBookId, loadedFile, loadedFormat, loadedVersionId } = useReaderStore.getState();
+      const isStillLoaded = loadedBookId === id && loadedVersionId === null;
+      const file = record ? offlineRecordToFile(record) : isStillLoaded ? loadedFile : null;
+      const format = record ? (record.format as Format) : loadedFormat;
+      if (!file || !format) return false;
+      if (record) setOfflineBook(record.book);
+      if (asked.current?.run !== run) {
+        const versioned = record?.book.source === "latex";
+        const waitsUntil = until?.current ?? performance.now() + SERVER_WAIT_MS;
+        asked.current = { run, place: placeToOpen(id, profileId, versioned, waitsUntil) };
+      }
+      const { locator, isOwn } = await asked.current.place;
+      if (cancelled) return false;
+      setOpened({ id, isOwnPlace: isOwn });
+      setLoadedBook(file, format, id, resumeLocation(locator, format));
       setProgress(1);
       settle("idle");
       return true;
@@ -121,7 +184,7 @@ export function useHydrateBook(bookId: string | undefined, kind: MediaKind = "bo
 
     void (async () => {
       try {
-        if (await openFromOfflineStore(bookId)) return;
+        if (await openFileThatIsHere(bookId)) return;
       } catch {
         // Offline store unavailable/errored — fall through to the network path.
       }
@@ -169,7 +232,9 @@ export function useHydrateBook(bookId: string | undefined, kind: MediaKind = "bo
         const file = await fetchBookFile(found, (fraction) => {
           if (!cancelled) setProgress(fraction);
         });
-        if (!cancelled) setLoadedBook(file, found.format as Format, found.id, initialLocation);
+        if (cancelled) return;
+        setOpened({ id: found.id, isOwnPlace: false });
+        setLoadedBook(file, found.format as Format, found.id, initialLocation);
       } catch {
         if (!cancelled) {
           setProgress(null);
@@ -190,6 +255,7 @@ export function useHydrateBook(bookId: string | undefined, kind: MediaKind = "bo
     library.data,
     setLoadedBook,
     run,
+    until,
     profileId,
     needsDirectFetch,
     directBook.data,
@@ -202,5 +268,5 @@ export function useHydrateBook(bookId: string | undefined, kind: MediaKind = "bo
     setAttempt((a) => a + 1);
   }, [library]);
 
-  return { status, progress, book, retry };
+  return { status, progress, book, isOpen, isOwnPlace: isOpen && opened.isOwnPlace, retry };
 }

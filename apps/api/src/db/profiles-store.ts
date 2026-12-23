@@ -109,16 +109,17 @@ export async function upsertProfileProgress(
   bookId: string,
   progress: number,
   locator: string | null,
-  now: string,
+  readAt: string,
   versionId: string | null = null,
+  { unlessReadSince = false } = {},
 ): Promise<void> {
-  await knex("reading_progress")
+  const place = knex("reading_progress")
     .insert({
       profile_id: profileId,
       book_id: bookId,
       progress,
       locator,
-      updated_at: now,
+      updated_at: readAt,
       version_id: versionId,
     })
     .onConflict(["profile_id", "book_id"])
@@ -128,4 +129,5 @@ export async function upsertProfileProgress(
       updated_at: knex.raw("excluded.updated_at"),
       version_id: knex.raw("COALESCE(excluded.version_id, reading_progress.version_id)"),
     });
+  await (unlessReadSince ? place.where("reading_progress.updated_at", "<=", readAt) : place);
 }

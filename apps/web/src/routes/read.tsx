@@ -9,7 +9,7 @@ import { coverUrl, fetchBookById, fetchLibrary, updateProgress } from "../lib/li
 import { useActiveProfileId, useAuthStore } from "../lib/auth";
 import { libraryKey } from "../lib/use-library";
 import { useProgressSync } from "../lib/use-progress-sync";
-import { useHydrateBook } from "../lib/use-hydrate-book";
+import { useHydrateBook, useOpening } from "../lib/use-hydrate-book";
 import { useDevSampleFile } from "../reader/pdf/dev/use-dev-sample-file";
 import { useDevSampleEpub } from "../reader/epub/dev/use-dev-sample-epub";
 import { ReaderChunkErrorBoundary } from "../reader/ReaderChunkErrorBoundary";
@@ -80,16 +80,22 @@ function BookReader() {
       candidate = !isExplicitSwitch && partnerIsNewer ? partnerId : book;
     }
   }
+  // The server says which one was read last. Without its word a downloaded book opens itself.
+  const opening = useOpening(book);
+  const isServerAway = [libraryQuery, partnerRowQuery].some((query) => query.failureCount > 0 || query.isPaused);
+  if (candidate === undefined && opening.isFileHere && (opening.isOver || isServerAway)) candidate = book;
   if (book && candidate !== undefined && settled?.requested !== book) {
     setSettled({ requested: book, resolved: candidate });
   }
   const resolvedBookId = !book ? book : settled?.requested === book ? settled.resolved : candidate;
 
-  const hydrate = useHydrateBook(resolvedBookId);
+  const hydrate = useHydrateBook(resolvedBookId, "book", opening.until);
 
+  // Once the book is open: this write counts as read now, and a place on its way to the server would lose to it.
+  const isOpenAsRead = hydrate.isOpen && !hydrate.isOwnPlace;
   const touchedRowRef = useRef<string | null>(null);
   useEffect(() => {
-    const row = hydrate.book;
+    const row = isOpenAsRead ? hydrate.book : null;
     if (!row || (row.convertedFrom === null && row.convertedTo === null)) return;
     if (touchedRowRef.current === row.id) return;
     touchedRowRef.current = row.id;
@@ -102,9 +108,9 @@ function BookReader() {
       .catch(() => {
         // Offline or gone: nothing to keep sticky, and nothing worth retrying.
       });
-  }, [hydrate.book]);
+  }, [hydrate.book, isOpenAsRead]);
 
-  useProgressSync();
+  useProgressSync(hydrate);
   useEffect(() => keepBookOnScreen(), []);
 
   const devWantsEpub = (loadedFormat ?? format) === "epub";
@@ -116,7 +122,8 @@ function BookReader() {
     return <MediaRoute key={book ?? ""} bookId={book} kind={hydrate.book.kind} />;
   }
 
-  const file = loadedFile ?? devFile;
+  const isFromBefore = !hydrate.isOpen && loadedBookId !== null && loadedBookId === (resolvedBookId ?? book);
+  const file = (isFromBefore ? null : loadedFile) ?? devFile;
   const effectiveFormat = loadedFormat ?? format ?? (devFile ? (devWantsEpub ? "epub" : "pdf") : null);
 
   if (!file) {

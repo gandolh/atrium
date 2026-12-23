@@ -3487,7 +3487,7 @@ again in the code, and the keys and the resize were measured. Nothing was built.
   the ones on screen instead of taking their place.
 - [Brief 84](briefs/todo/84-a-converted-copy-can-be-deleted.md), A converted copy can be deleted: a copy whose file is
   missing, or that came out badly, can be deleted from the page, and the original opens again.
-- [Brief 85](briefs/blocked/85-the-note-tools-fold-away-on-a-phone.md), The note tools fold away on a phone: the tools
+- [Brief 85](briefs/todo/85-the-note-tools-fold-away-on-a-phone.md), The note tools fold away on a phone: the tools
   take one row while you write. It waits for the owner's yes to its drawing.
 - [Brief 86](briefs/todo/86-another-version-of-a-document-opens-at-its-own-page.md), Another version of a document
   opens at its own page: a shorter version no longer cuts the page of a longer one, and a deleted version takes its
@@ -3513,3 +3513,13 @@ new name was lost. One rule in `query-client.ts` shows a short message for every
 shows its own error opts out. A folder's name stays in its field until it is saved. A refused upload shows the server's
 sentence beside the file's name, and no page tells a reader to start the API with a command. Without a network a change
 fails at once: it used to wait and was made later, unasked. Web deploy only, the owner's.
+
+## [2026-12-23] unblocked | Brief 85: the owner's yes to the drawing, free to build
+
+The owner answered on 2026-12-23: yes to the drawing as drawn.
+
+- [Brief 85](briefs/todo/85-the-note-tools-fold-away-on-a-phone.md): the note tools fold away on a phone. The pictures,
+  their README and the sketch they came from are in `design/85-the-note-tools-fold-away-on-a-phone/`, and the brief
+  names the drawing.
+
+Moved from `blocked/` to `todo/`.

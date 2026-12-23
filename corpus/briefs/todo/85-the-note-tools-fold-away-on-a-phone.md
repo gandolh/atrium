@@ -1,6 +1,7 @@
 # Brief 85: The note tools fold away on a phone
 
-**Blocked by:** the owner's yes to the drawing
+**Drawing:** design/85-the-note-tools-fold-away-on-a-phone/, approved 2026-12-23. Where a number here and the drawing
+differ, the drawing wins.
 
 **Depends on:** none. Brief 70 changes the sheet, not the tools.
 
@@ -21,14 +22,25 @@ so they wrap into several rows. Most of them are chosen once a note: a backgroun
 
 ## The drawing
 
-Two pictures at 390 x 844 px, light and dark, with a real note: the tools folded and unfolded. Beside them, today's
-screen. They show:
+Drawn and approved on 2026-12-23: the note editor at 390 x 844 px with an invented note, folded and unfolded, light and
+dark, and the screen as it was beside them. What the owner approved with it:
 
-- what stays in the one folded row. It has 358 px between its margins. Four tools of 44 px, two page buttons, "1/3" and
-  a button that unfolds don't fit beside each other, so the drawing decides which go in. The pick to start from: the four
-  tools, one button that shows the colour and the thickness in use, and the button that unfolds;
-- where the rest stands when it is unfolded, and that it lies over the page and doesn't push it down;
-- the button's sign and its name for a screen reader: "More tools" and "Fewer tools".
+- **The folded row:** the pen with its nibs, the highlighter, the eraser and text in their group, then a button that
+  shows the colour and the thickness in use, and at the right end the button that unfolds. The page buttons and "1/3"
+  are behind the fold, so turning a page takes two taps. "New page" stays under the page.
+- **The ink button** shows a dot in the ink's colour, sized by the thickness, on a disc in the sheet's colour
+  (`bg-note-sheet`), so black ink shows in the dark theme too. A tap on it unfolds as well.
+- **The button that unfolds** carries three dots. Its name is "More tools", and "Fewer tools" while it is open. Open, it
+  looks pressed like the toolbar's other pressed buttons.
+- **The panel** stands under the row, over the page and as wide as the screen. From the top: "Color" with the swatches;
+  "Thickness", and beside it "Pages" with the page buttons and "Add page"; "Paper" with the background and the
+  orientation; then "Handwriting to text" as a button with its sign and its words. The four words over the groups are
+  new: a phone has no hover that names a button.
+- **Measured in the drawing:** the header and the tools take 180 px (366 before), the page starts 204 px down (390
+  before), and the panel is 312 px high.
+
+`NoteToolbar.sketch.txt` in the drawing's folder is the patch the pictures came from. It is a sketch, not the build:
+folding at a stroke, Escape, the focus, the two messages and the keyboard order aren't in it.
 
 ## Decisions
 

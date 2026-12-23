@@ -1,6 +1,7 @@
 # Brief 81: A checked model of the reading place kept offline
 
-**Depends on:** 66 and 68, which change how the place is sent. The model describes the code after them.
+**Depends on:** 66 and 68, which change how the place is sent, and 86 and 87, which repair how it is kept. The model
+describes the code after them.
 
 **Builder:** Opus: it reads code where the order of steps matters, writes a model of it and judges what a broken rule
 costs.

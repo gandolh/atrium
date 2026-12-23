@@ -3474,3 +3474,25 @@ From a review of the entry above. Each fault was seen in a test first.
 
 Left, because it needs the API: the page of a deleted version is used in the one that is left. Web deploy only, the
 owner's. See [pwa.md](wiki/pwa.md).
+
+## [2026-12-23] todo | Briefs 82 to 87 filed: small repairs in the reader, Discover and the library
+
+From the owner's answers of the same day and from what the reviews of briefs 59, 66, 69 and 73 left. Each point was read
+again in the code, and the keys and the resize were measured. Nothing was built.
+
+- [Brief 82](briefs/todo/82-a-key-turns-one-page-and-a-resize-keeps-the-place.md), A key turns one page, and a resize
+  keeps the place: Page Down moves one page in a book's text, an EPUB stays where it was when the window changes its
+  size, and "Go" beside the page field answers a key.
+- [Brief 83](briefs/todo/83-more-in-discover-adds-books.md), "More" in Discover adds books: the next books come under
+  the ones on screen instead of taking their place.
+- [Brief 84](briefs/todo/84-a-converted-copy-can-be-deleted.md), A converted copy can be deleted: a copy whose file is
+  missing, or that came out badly, can be deleted from the page, and the original opens again.
+- [Brief 85](briefs/blocked/85-the-note-tools-fold-away-on-a-phone.md), The note tools fold away on a phone: the tools
+  take one row while you write. It waits for the owner's yes to its drawing.
+- [Brief 86](briefs/todo/86-another-version-of-a-document-opens-at-its-own-page.md), Another version of a document
+  opens at its own page: a shorter version no longer cuts the page of a longer one, and a deleted version takes its
+  places with it.
+- [Brief 87](briefs/todo/87-the-page-you-turned-last-wins.md), The page you turned last wins: a late answer, a clock
+  that is behind or a change of reader no longer replaces a page read since.
+
+Build order: 84, 86, 87, then 81, whose model describes the code after them; its "Depends on" line says so now.

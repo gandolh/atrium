@@ -3523,3 +3523,12 @@ The owner answered on 2026-12-23: yes to the drawing as drawn.
   names the drawing.
 
 Moved from `blocked/` to `todo/`.
+
+## [2026-12-23] todo | Brief 88 filed: the MusicBrainz pause counts from the last request let through
+
+`npm run check` failed once in the build of briefs 67 and 57, on `apps/api/test/lookup.test.ts`: two requests that must
+be a second apart were measured 908 ms apart. The gate and the test were read; the failure was not reproduced.
+
+- [Brief 88](briefs/todo/88-the-musicbrainz-pause-counts-from-the-last-request-let-through.md), The MusicBrainz pause
+  counts from the last request let through: a late timer no longer shortens the next pause, and no test in the file
+  measures a real second.

@@ -3582,3 +3582,9 @@ Web deploy only, the owner's. See [pwa.md](wiki/pwa.md).
 busy machine made the next pause shorter than the second that MusicBrainz asks for. The gate now lets one caller through at
 a time and counts from that moment. No test in `lookup.test.ts` measures a real second any more. Needs the API deploy, the
 owner's.
+
+## [2026-12-24] todo | What the reading-place and lookup-pause briefs left open
+
+Six things the builder of briefs 87 and 88 saw and did not change: Home opening the older copy (seen in a browser
+now), a page lost for a book that is not one of a pair, a page lost when the tab closes, and tests that read the real
+clock. [Todo](todos/what-the-reading-place-and-lookup-pause-briefs-left.md).

@@ -115,6 +115,7 @@ test("no field on a phone is small enough to zoom the page", async ({ page, base
   await page.getByRole("button", { name: "New folder" }).click();
   await everyFieldIsBigEnough(page, "a new folder");
   await page.goto(`notes?note=${await make(page, base, "/notes")}`);
+  await page.getByRole("button", { name: "More tools" }).click();
   await page.getByRole("button", { name: "Custom colour" }).click();
   await expect(page.getByRole("textbox", { name: "Hex colour" })).toBeVisible();
   await everyFieldIsBigEnough(page, "the note editor");

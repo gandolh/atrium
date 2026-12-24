@@ -108,9 +108,14 @@ async function drawLine(page: Page, line: InkLine, touch: boolean): Promise<void
 }
 
 async function switchOn(page: Page): Promise<void> {
+  // Below 768 px the switch is behind the fold, and the unfolded tools lie over the top of the page.
+  const more = page.getByRole("button", { name: "More tools" });
+  const folded = await more.isVisible();
+  if (folded) await more.click();
   const toggle = page.getByRole("button", { name: SWITCH });
   await toggle.click();
   await expect(toggle).toHaveAttribute("aria-pressed", "true");
+  if (folded) await page.getByRole("button", { name: "Fewer tools" }).click();
   await expect(page.getByRole("status").filter({ hasText: "Getting the handwriting reader" })).toHaveCount(0, {
     timeout: 60_000,
   });

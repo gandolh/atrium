@@ -1,0 +1,26 @@
+---
+title: What the profile-delete, empty-file and "More" briefs left
+created: 2026-12-24
+status: open
+---
+
+Left by briefs 72 (a deleted profile keeps its LaTeX projects), 74 (every book has a name, an empty file is refused)
+and 83 ("More" in Discover adds books). None of it blocks them.
+
+1. **The delete button names one kind when two move.** With notes and LaTeX projects it reads "Move notes & delete",
+   with projects alone "Move projects & delete" (`apps/web/src/profiles/ManageProfiles.tsx`, `deleteLabel`). Brief 72
+   gave the sentence above it and no words for the button. "Move & delete" would be right in every case. The owner's
+   wording.
+2. **What the web app shows for an empty upload was not looked at.** The API answers 400 "This file is empty." and
+   the test holds that. Whether the upload dialog shows that sentence or its own general one is open.
+3. **A search opened a few minutes ago comes back with all its pages** while the query cache holds it
+   (`apps/web/src/discover/use-catalog.ts`). Brief 83 says a new search starts with one page; a search that comes back
+   is not a new one in the cache's eyes. Decide whether it should be.
+4. **"More" still reads "Loading…" while the next page loads,** as before. Brief 83 didn't ask for a change.
+5. **An empty download from the catalog is answered as a failed download** (`features/catalog/service.ts`). No brief
+   covered the case. The person sees the general sentence for a download that failed.
+6. **Not run after brief 72:** the browser specs other than `discover.spec.ts`. None opens the delete dialog;
+   `profile-switch.spec.ts` deletes a profile without notes or projects through the API when it cleans up.
+7. **A scratch API with an empty data folder fetches the whole public catalog at start.** A builder who wipes that
+   folder between runs fetches it again. Keep one data folder for a run, or give the API a switch that leaves the
+   catalog alone in a test run.

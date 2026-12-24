@@ -3644,3 +3644,9 @@ moved to `rejected/` by the inbox. Needs the API deploy.
 
 The next 32 come under the ones already there, the address holds no page, and a page that can't be loaded leaves the
 books where they are. Needs the web deploy.
+
+## [2026-12-24] todo | What the profile-delete, empty-file and "More" briefs left
+
+Seven items from briefs 72, 74 and 83: the delete button's words, what an empty upload shows, a search that comes
+back with all its pages, and what was not run.
+[Todo](todos/what-the-profile-delete-empty-file-and-more-briefs-left.md).

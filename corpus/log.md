@@ -3791,3 +3791,12 @@ way out of the reader goes with a count that an earlier transaction held back an
 server, and all fifteen give their recorded result. The API is deployed first, then the web app; the other order
 breaks nothing. [The brief](briefs/done/94-the-page-turned-last-wins-when-its-write-arrives-first.md),
 [pwa.md](wiki/pwa.md).
+
+## [2026-12-24] todo | Three things the read of brief 94 found
+
+An auditor read brief 94's migration and its tests before the push, and the migration was tried on a throwaway
+database with invented rows: every row was the same before and after, also at a second start and after going back and
+forward again. Three things are left, items 8 to 10 of
+[the kept-list todo](todos/what-the-kept-list-brief-left.md): a second page on the way out goes without a count, a
+start that stops between a migration's commit and its record can't start again, and the API from before a migration
+doesn't start on a database that ran it.

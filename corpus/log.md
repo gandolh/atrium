@@ -3683,3 +3683,14 @@ the paragraph's last line (304 px early in the fixture), and the anchor is shown
 a new view is early (33 and 919 px). The hook does not scroll the view itself. "Go" works on a click. Not repaired:
 the place saved in scroll view and the place a book opens at there. The numbers are on
 [reader-place.md](wiki/reader-place.md). Web only, not deployed.
+
+## [2026-12-24] todo | Briefs 90 and 91 filed, and what the resize brief left
+
+[Brief 90](briefs/todo/90-the-docs-build-takes-domutils-through-a-layer-of-our-own.md): six advisories name `domutils`
+up to 4.0.2 and no package above it takes the fix; the lockfile takes the fixed 4.1.2 through a 29-line layer, as nine
+other lockfiles of the estate did the same day.
+[Brief 91](briefs/todo/91-a-save-to-the-gallery-that-fails-leaves-nothing-half-done.md): saving a LaTeX project to the
+gallery writes four rows and three files one after the other; a failure in the middle leaves some of them. From items
+1 to 6 of [what the LaTeX publishing move found](todos/what-the-latex-publishing-move-found.md). Four things brief 82
+left are in [a todo](todos/what-the-resize-brief-left.md): two of them are a brief to come, a book in scroll view opens
+on the line it was left at.

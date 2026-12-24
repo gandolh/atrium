@@ -65,12 +65,6 @@ export async function deleteProfile(id: string): Promise<boolean> {
   });
 }
 
-export async function getProfilePreferences(id: string): Promise<string | null | undefined> {
-  const row = (await knex("profiles").select("preferences").where({ id }).first()) as
-    { preferences: string | null } | undefined;
-  return row === undefined ? undefined : row.preferences;
-}
-
 export async function updateProfilePreferences(
   id: string,
   merge: (stored: string | null) => string,

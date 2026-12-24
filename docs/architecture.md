@@ -11,7 +11,7 @@ flowchart LR
   api --> disk[("Files on disk<br/>originals, covers,<br/>LaTeX trees, versions")]
   api -->|ebook-convert| calibre["Calibre<br/>(optional)"]
   api -->|worker thread| typeset["packages/typeset<br/>LaTeX engine"]
-  api -->|catalog and import| gutenberg["Project Gutenberg<br/>via Gutendex"]
+  api -->|catalog and import| gutenberg["Project Gutenberg"]
   shared["packages/shared<br/>Zod contracts"] -.-> browser & api
 ```
 

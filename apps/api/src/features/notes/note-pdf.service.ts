@@ -93,10 +93,6 @@ export function strokeOutlineLayers(stroke: Stroke): StrokeLayer[] {
   return layers;
 }
 
-export function strokeOutlinePath(stroke: Stroke): string {
-  return strokeOutlineLayers(stroke)[0]?.d ?? "";
-}
-
 function drawTemplate(page: PDFPage, notePage: NotePage, box: SheetBox): void {
   const template = notePage.template ?? "blank";
   if (template === "blank") return;

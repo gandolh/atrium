@@ -3338,7 +3338,7 @@ before it became a brief. Nothing was built.
   pure move out of a file of 718 lines.
 - [Brief 64](briefs/done/64-a-music-fetch-leaves-nothing-behind-and-takes-long-names.md), A music fetch leaves nothing
   behind and takes long names: from the todo of the same day.
-- [Brief 65](briefs/todo/65-exports-nobody-uses-go.md), Exports nobody uses go: ten names that appear in no other
+- [Brief 65](briefs/done/65-exports-nobody-uses-go.md), Exports nobody uses go: ten names that appear in no other
   place.
 
 ## [2026-12-22] todo | Briefs 66 to 74 filed: a deeper improvements sweep
@@ -3609,3 +3609,8 @@ Needs the `all` deploy.
 Five things seen while briefs 56, 62 and 64 were built and checked, none changed: a "No" where the app says "Cancel",
 browser specs outside the gate, a file name that can still grow, a locked parser and two notes for a builder.
 [Todo](todos/what-the-ask-first-import-and-fetch-briefs-left.md).
+
+## [2026-12-24] done | Brief 65 — exports nobody uses go
+
+Nine exported names that nothing used are deleted, and the docs name the settings the code reads. Nothing to deploy
+on its own. [Brief](briefs/done/65-exports-nobody-uses-go.md).

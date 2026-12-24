@@ -67,15 +67,6 @@ export function startEbookConvert(
   return { promise, cancel: () => kill() };
 }
 
-export function runEbookConvert(
-  input: string,
-  output: string,
-  timeoutMs: number,
-  args: readonly string[] = [],
-): Promise<ConvertOutcome> {
-  return startEbookConvert(input, output, timeoutMs, args).promise;
-}
-
 export function isCalibreAvailable(): Promise<boolean> {
   return new Promise<boolean>((resolve) => {
     let settled = false;

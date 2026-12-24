@@ -55,3 +55,17 @@ All settled. None is open.
 - None of the names is left, except where the file itself uses it.
 - `GUTENDEX` stands in no file outside the history.
 - `npm run check` exits 0. Nothing to deploy on its own.
+
+## Outcome (2026-12-24)
+
+Built in the commit whose subject ends in "(brief 65)". Nothing to deploy on its own.
+
+- **Nine of the ten names are deleted,** none of them used in its own file. `hasOfflineBook` stays exported:
+  `use-hydrate-book.ts` has used it since brief 68, after the list was made.
+- **One level down,** `groupBooks` took `BookGroup`, `UNKNOWN_GROUP` and the series ordering with it. `groupValueOf`
+  stays, the search uses it.
+- **The docs name `GUTENBERG_SOURCES` and `NOTE_MAX_MB`** with their defaults. `GUTENDEX_BASE_URL` is gone from them.
+  The wiki still tells why Gutendex was left.
+- **The conventions check** passed before. knip listed 132 unused exports and 101 unused types as warnings, one
+  duplicate export and one hint; after, 122 and 100, and the rest the same.
+- The checked conversion model covers `library-store.ts`. No step of it changed, so it was only synced.

@@ -83,11 +83,6 @@ export async function getConvertedBook(sourceBookId: string): Promise<BookRow | 
   return await selectBooks().where("b.converted_from", sourceBookId).first();
 }
 
-export async function getLinkedBook(row: BookRow): Promise<BookRow | undefined> {
-  if (row.converted_from !== null) return getBook(row.converted_from);
-  return row.converted_to !== null ? getBook(row.converted_to) : undefined;
-}
-
 export async function insertConvertedBook(args: {
   id: string;
   sourceBookId: string;

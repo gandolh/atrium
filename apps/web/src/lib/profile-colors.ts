@@ -13,13 +13,6 @@ export const PROFILE_TINT_CLASS: Record<ProfileColor, string> = {
   mint: "bg-tint-note",
 };
 
-export const PROFILE_TINT_VAR: Record<ProfileColor, string> = {
-  cream: "--tint-book",
-  rose: "--tint-music",
-  sky: "--tint-video",
-  mint: "--tint-note",
-};
-
 export const PROFILE_COLOR_LABEL: Record<ProfileColor, string> = {
   cream: "Cream",
   rose: "Rose",

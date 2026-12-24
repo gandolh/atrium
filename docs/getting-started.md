@@ -60,7 +60,8 @@ The copy runs on local accounts as it is: the `WARD_OIDC_*` lines in `.env.examp
 | `AUTH_TRUSTED_PROXIES` | Proxies whose `X-Forwarded-For` the sign-in lockout believes, comma-separated. Required behind a container proxy: unset, every client shares one lockout counter, and the API warns at boot when `NODE_ENV=production` | `172.16.0.0/12` (Docker's default bridges; harmless locally, where the proxy is loopback) |
 | `MAX_UPLOAD_MB` | Largest file one upload may be | `50` |
 | `CONVERT_JOB_TIMEOUT_MS` | Last-resort ceiling on one Convert job | `86400000` (24 hours) |
-| `GUTENDEX_BASE_URL` | Optional. Gutenberg catalog the Discover page queries | public instance when unset |
+| `GUTENBERG_SOURCES` | Optional. Where Discover's catalog, covers and books come from: base URLs, tried in order, separated by commas or spaces | `https://gutenberg.pglaf.org`, then `https://www.gutenberg.org` |
+| `NOTE_MAX_MB` | Largest note one save may be | `16` |
 | `LATEX_TIMEOUT_MS`, `LATEX_MAX_OUTPUT_MB`, `LATEX_MAX_PROJECT_MB` | Optional LaTeX limits | defaults in `.env.example` |
 | `YTDLP_PATH` | Optional. The yt-dlp a fetch runs | `yt-dlp` on the `PATH` when unset |
 | `LIBRARY_DATA_DIR`, `LIBRARY_FILES_DIR`, `THUMBNAILS_DIR`, `LATEX_PROJECTS_DIR`, `DOCUMENT_VERSIONS_DIR`, `INBOX_DIR` | Optional storage roots, see below | folders under `apps/api/` when unset |

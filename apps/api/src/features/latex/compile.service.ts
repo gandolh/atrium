@@ -342,10 +342,6 @@ export function cancelAllLatexCompiles(): number {
   return cancelled;
 }
 
-export function isCompilingLatexProject(projectId: string): boolean {
-  return jobs.has(projectId);
-}
-
 export function runningLatexCompileInProcess(subject: string): LatexProjectRow | null {
   for (const job of jobs.values()) {
     if (job.subject === subject) return job.project;
@@ -631,10 +627,6 @@ export async function readLatexCompileResult(projectId: string): Promise<LatexCo
 
   const log = await readFile(compileLogPathFor(projectId), "utf8").catch(() => "");
   return { status: stored.status, log, diagnostics: stored.diagnostics };
-}
-
-export async function removeLatexBuildArtifacts(projectId: string): Promise<void> {
-  await rm(latexBuildDirFor(projectId), { recursive: true, force: true }).catch(() => {});
 }
 
 function renderLog(job: CompileJob, diagnostics: Diagnostic[], stats: EngineStats | null, elapsedMs: number): string {

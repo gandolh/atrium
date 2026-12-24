@@ -19,4 +19,4 @@ size). The numbers are on [the reader-place page](../wiki/reader-place.md).
 4. **`fastWalks` in `apps/web/e2e/reader-state.spec.ts` checks its own speed** (150 ms for 100) and failed once on a
    busy machine. A spec that measures the machine fails for the machine.
 
-Items 1 and 2 are one brief: a book in scroll view opens on the line it was left at.
+All four are in [brief 92](../briefs/todo/92-a-book-in-scroll-view-opens-on-the-line-it-was-left-at.md).

@@ -3706,3 +3706,10 @@ deploy carries the new lockfile.
 
 One label for a profile whose work moves to the default one, whatever moves; "Delete" stays where nothing does. Held by
 a browser spec of its own. Web only, not deployed.
+
+## [2026-12-24] todo | Brief 92 filed: a book in scroll view opens on the line it was left at
+
+Brief 82 measured two faults of scroll view outside a resize and left them: the saved place can be a paragraph early,
+and a place shown once in a new view lands early. [Brief 92](briefs/todo/92-a-book-in-scroll-view-opens-on-the-line-it-was-left-at.md)
+measures both again, then saves the top line and shows a place twice wherever a fresh view opens on one. From
+[what the resize brief left](todos/what-the-resize-brief-left.md).

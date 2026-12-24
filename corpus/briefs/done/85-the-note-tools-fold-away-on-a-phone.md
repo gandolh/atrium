@@ -81,3 +81,53 @@ Settled, whatever the drawing says.
 - At 768 px and up the screen is the same, picture against picture.
 - Every tool that is there today can be reached at 360 px, by tap and by keyboard.
 - `npm run check` exits 0. Deploy step: web only, the owner's.
+
+## Outcome (2026-12-24)
+
+Built in the commit whose subject ends in "(brief 85)". Web only.
+
+- **The fold** is `apps/web/src/note-kit/ToolFold.tsx`; `NoteToolbar.tsx` builds its groups once and lays them out in the
+  wide row or in the fold. `NoteEditor.tsx` is untouched: the header fits as it is. From 768 px up the markup is what it
+  was: pictures at 768 x 1024 and 1280 x 800, light and dark, before the first edit and after the last, differ in 0
+  pixels, four of four.
+- **Heights of header and tools,** folded and unfolded alike, since the panel lies over the page:
+
+  | Width | Before | After | The page starts at |
+  | --- | --- | --- | --- |
+  | 360 px | 414 px | 228 px | 252 px (438 before) |
+  | 390 px | 366 px | 180 px | 204 px (390 before) |
+  | 767 px | 248 px | 180 px | 204 px (272 before) |
+
+  The panel is 312 px at each width, as drawn. At 360 px the header has three rows, today as before: the Save button
+  doesn't fit beside Undo, Redo and the export. The brief's 200 px is for 390.
+- **What the drawing left open, and what was chosen.** The two messages are in the panel's block in either state, so
+  they are never made anew: unfolded, the refusal shows under "Paper" and the reader's line under its button; folded,
+  a message is a strip under the row, over the top of the page, and nothing moves. The ink button is named "Color and
+  thickness", the sketch's name: it is not among the seven approved words, and a button needs a name. A pointer down in
+  the nib menu or the custom colour popup counts as inside, or picking a custom colour would fold the tools under it.
+  Escape closes an open menu or popup first, then folds. The fold is a plain button with `aria-expanded`, as in the
+  sketch, not a Base UI popup: the panel is a part of the toolbar, and the brief gives it its own listener.
+- **Tests:** `apps/web/e2e/note-tools.spec.ts`, ten browser tests at 390 x 844 with touch, one of them through 768 and
+  360 px, and one at 768 x 1024. The tools that must be reached at 360 px are read from the wide toolbar in the page,
+  23 on 2026-12-24. On the old code nine failed and the tenth, which holds that 768 px has no fold, passed. Then
+  twelve breaks, one at a time, each caught: the fold kept in the browser's storage; opening unfolded; a row 48 px
+  taller; the panel pushing the page down; a tap inside folding; no listener for the page; Escape leaving the focus;
+  Escape doing nothing; the messages hidden while folded; the orientation left out of the panel; the button skipped by
+  Tab; the fold starting at 800 px.
+- **Step 3 ran in a touch browser of 390 px, not on a phone.** A stroke, the colour twice, the thickness and the page
+  once, in light, dark and sepia; pictures folded, unfolded and after the stroke were looked at beside the drawing's,
+  and 360 px beside them.
+- **Two older browser specs reach a tool that is now behind the fold, and were left as they are,** because this brief
+  doesn't own them. `writing-assist.spec.ts` at 390 px presses "Handwriting to text" and `field-size.spec.ts` presses
+  "Custom colour"; each waits for its button until its time is up. With "More tools" pressed first they pass, and the
+  handwriting spec also needs "Fewer tools" after the switch, since the unfolded tools lie over the top of the page
+  where it writes.
+- **Seen and left:** in the touch browser, a tap within about a second of a stroke that ends at speed gives no click,
+  on "More tools" and on the eraser alike, as if the browser took it for the end of a fling; a real phone may not do it.
+  While the tools are folded nothing shows that "Handwriting to text" is on. "Reset zoom" is fixed to the foot of the
+  screen, so this change doesn't move it.
+
+**Checks run:** `npm run check` exit 0; the new spec, 10 passed; `note-marks`, `notes-state`, `notes.replay` and
+`overflow`, 36 passed; all against a scratch copy with invented notes. **Checks skipped:** a real phone; the other
+browser specs. **Owner steps:** write on a phone (a quick line, then at once "More tools"); the two older specs' extra
+step; `node cli.ts atrium deploy` from vps-deploy.

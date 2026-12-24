@@ -1,6 +1,6 @@
 ---
 summary: Dated snapshot (2026-11-02) of Atrium, per area — the media library (books, music, video) and its readers, Notes, the LaTeX editor on its own typesetting engine, profiles, accounts (local plus "Sign in with Ward", in production since 2026-10-13), the Jukebox, the two improvement sweeps (done 2026-10-03 and 2026-10-27), the metadata lookup (2026-10-28); what is deployed, what the owner still owes, and where the older history lives. The web app wears the "Rail and reading table" redesign (D63, 2026-11-13): a rail and bottom bar shell, stronger tints, sentence-case labels; it needs the web deploy.
-updated: 2026-12-23
+updated: 2026-12-24
 ---
 
 # Status — 2026-11-02
@@ -35,7 +35,8 @@ in `briefs/todo/`, and briefs 53 and 54 wait in `briefs/blocked/`.
   ink tools, folders and PDF export; an unsaved-notes stash survives an expired
   session (2026-10-21), and an old tab doesn't replace a newer text
   (2026-12-22, [note-saving.md](note-saving.md)). The editor's writing half sits in the note kit behind one
-  entry file (2026-12-02, [note-kit.md](note-kit.md)). Each page is portrait or
+  entry file (2026-12-02, [note-kit.md](note-kit.md)). Below 768 px its tools fold into one row with a
+  "More tools" panel over the page (2026-12-24); it needs the web deploy. Each page is portrait or
   landscape (2026-12-02); it needs `node cli.ts atrium all`. A "Handwriting to text"
   switch reads written lines into text boxes in the browser (2026-12-04, brief 36,
   [note-kit-writing-assist.md](note-kit-writing-assist.md));

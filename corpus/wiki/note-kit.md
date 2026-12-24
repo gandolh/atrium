@@ -1,6 +1,6 @@
 ---
-summary: The note kit (apps/web/src/note-kit/, 2026-12-02) — the note editor's writing half behind one entry file; what is in it and what stays in NoteEditor, the useNoteKit / NoteToolbar / NoteSheet interface with exact types, the "Handwriting to text" fields (the reader itself is on note-kit-writing-assist.md), the Tailwind tokens and CSS variables a host must provide, and the two dependency-cruiser rules that keep it extractable into a library.
-updated: 2026-12-22
+summary: The note kit (apps/web/src/note-kit/, 2026-12-02) — the note editor's writing half behind one entry file; what is in it and what stays in NoteEditor, the useNoteKit / NoteToolbar / NoteSheet interface with exact types, the "Handwriting to text" fields (the reader itself is on note-kit-writing-assist.md), the toolbar's fold below 768 px (2026-12-24), the Tailwind tokens and CSS variables a host must provide, and the two dependency-cruiser rules that keep it extractable into a library.
+updated: 2026-12-24
 ---
 
 # The note kit
@@ -18,7 +18,7 @@ no workspace, no build of its own. Extraction is a later, separate decision.
 | `NoteSheet`: drawing, erasing, placing text, pinch zoom, the reset-zoom chip | The title field |
 | The text box (`TextBoxView`): typing, moving, deleting | The unsaved-copy stash and its recovered banner |
 | The nib picker (`NibSlot`: a split control, the pen button plus a chevron that opens the menu; `NibSwatch`, `NibIcon`) | The PDF export through the API |
-| `NoteToolbar`: tools, inks, thickness, page background, page orientation, page navigation, adding a page (a plus icon) | The Save button (`notes/SaveButton.tsx`), its Ctrl+S, the save status and the too-large alert |
+| `NoteToolbar`: tools, inks, thickness, page background, page orientation, page navigation, adding a page (a plus icon); below 768 px its fold (`ToolFold`) | The Save button (`notes/SaveButton.tsx`), its Ctrl+S, the save status and the too-large alert |
 | Tool state, the page list's current page, undo and redo | The header: back link, undo and redo buttons, the export group |
 | Page rendering to SVG and PNG (`renderPageSvg`, `downloadPagePng`) | The session, the profile and the router |
 
@@ -27,7 +27,7 @@ the sheet (`bg-paper-low`, centred, `overflow-auto`) is the host's layout, not t
 
 ## Files
 
-`index.ts` (the only public file) · `use-note-kit.ts` (the hook) · `NoteToolbar.tsx` · `NibPicker.tsx` · `NewPageBanner.tsx` · `icons.tsx` (SVG icons, 24 px box, 1.75 stroke) · `ColorPicker.tsx` + `color.ts` (the custom colour swatch, wheel, hex helpers) ·
+`index.ts` (the only public file) · `use-note-kit.ts` (the hook) · `NoteToolbar.tsx` · `ToolFold.tsx` (the toolbar below 768 px) · `NibPicker.tsx` · `NewPageBanner.tsx` · `icons.tsx` (SVG icons, 24 px box, 1.75 stroke; the fold's three dots are filled) · `ColorPicker.tsx` + `color.ts` (the custom colour swatch, wheel, hex helpers) ·
 `NoteSheet.tsx` · `TextBoxView.tsx` · `PageBackground.tsx` · `page-geometry.ts` (stroke outlines, rule lines,
 `fitsLandscape`; its test `page-geometry.test.ts`) · `render.ts` (SVG and PNG, `textBoxLines`) · `tools.ts` (the tool type, the five inks, the three thickness steps, `BLANK_PAGE`) ·
 `lib/` (copies of `cssToken`, `usePrefersReducedMotion` with `EASE_PAPER_CSS`, and `cn`) · `components/ui/` (copies of
@@ -136,6 +136,18 @@ shape changes: a page flip, a switch or an undo.
 Rules the hook keeps from before the move: `onPagesChange` takes an updater function, since the sheet sends several
 changes per pointer event (coalesced erase points, a text box drag); the history holds 50 steps; undo clamps the page
 index to the restored page count, redo doesn't; seeding the pages from the server is not an undo step.
+
+## The toolbar below 768 px
+
+Since 2026-12-24 the toolbar folds wherever Tailwind's `md:` is off (`ToolFold.tsx`; `useToolsFold()` reads
+`not all and (min-width: 48rem)`). The row keeps the tool group, the ink button (a dot in the ink's colour, sized by the
+thickness, on a `bg-note-sheet` disc) and "More tools", named "Fewer tools" while open. The panel lies over the page, so
+unfolding moves nothing: "Color", "Thickness" beside "Pages", "Paper" (background and orientation) and "Handwriting to
+text" with its words. It opens folded every time; nothing is stored. A pointer down outside the toolbar folds it (a
+capture listener on `document`; the nib menu and the colour popup count as inside), choosing something doesn't. Escape
+folds it and puts the focus on the button, once an open menu or popup has closed. Both `role="status"` lines stay
+mounted in the panel's block in either state; folded, a message is a strip under the row, over the page. From 768 px
+up the markup is what it was. The browser spec is `apps/web/e2e/note-tools.spec.ts`.
 
 ## Saving, which the host does
 

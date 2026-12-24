@@ -105,6 +105,16 @@ export function PlusIcon({ className = "h-5 w-5" }: { className?: string }) {
   );
 }
 
+export function MoreIcon() {
+  return (
+    <svg viewBox="0 0 24 24" className="h-5 w-5" fill="currentColor" aria-hidden="true">
+      <circle cx="5" cy="12" r="1.9" />
+      <circle cx="12" cy="12" r="1.9" />
+      <circle cx="19" cy="12" r="1.9" />
+    </svg>
+  );
+}
+
 export function HandwritingIcon() {
   return (
     <Icon>

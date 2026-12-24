@@ -1,6 +1,6 @@
 ---
-summary: Reading Room's components (rail, bottom bar, band, buttons, chips, tiles, Notes list, dock, reader chrome, inputs) and the motion rules, as shipped by D63. Split from design.md.
-updated: 2026-11-13
+summary: Reading Room's components (rail, bottom bar, band, buttons, chips, tiles, Notes list, the note tools' fold on a phone, dock, reader chrome, inputs) and the motion rules, as shipped by D63. Split from design.md.
+updated: 2026-12-24
 ---
 
 # Design — components and motion
@@ -36,6 +36,17 @@ Split from [design.md](design.md), which holds the premise, colours, type, struc
   then each folder indented by depth, a folder's own subtree left out. A note drags onto a folder row (accent outline)
   or onto "Move to Root", which shows at the top of the card while a note is dragged; a polite status line reports the
   move. Touch and keyboard use Move to….
+- **Note tools on a phone** (2026-12-24, drawn in `design/85-the-note-tools-fold-away-on-a-phone/`): below 768 px the
+  note editor's toolbar is one row, the tool group, the ink button and, at the right end, "More tools". Both buttons are
+  44 px with the tool group's edge and ground. The ink button shows a dot in the ink's colour, 6, 12 or 18 px by the
+  thickness, on a 32 px disc in the sheet's colour, so black ink shows in the dark theme too. "More tools" is three
+  filled dots; open, it is named "Fewer tools" and looks pressed like the toolbar's pressed buttons (`paper-raised`,
+  `accent`). The panel lies over the page, as wide as the screen, on `paper` with a hairline and the float shadow:
+  "Color", "Thickness" beside "Pages", "Paper", then "Handwriting to text" as a 44 px button with its sign and its
+  words. The four group words are 12 px `ink-variant`. A message of the toolbar shows under its group while the panel
+  is open and as a strip under the row while it is folded. Header and folded tools take 180 px at 390 and 767 (366 and
+  248 before) and 228 px at 360 (414 before), where the header's Save button has a row of its own; the panel is 312 px.
+  From 768 px up the toolbar is one wrapping row, as it was.
 - **Resume cards:** artwork + title + source + **time remaining** + a 3px bar.
 - **Player dock:** `paper-raised`, 1px top `line`; artwork, title, transport, scrub track, tabular times.
   Survives navigation. It clears the rail (at 1280) and sits above the bottom bar (on a phone).
@@ -43,7 +54,7 @@ Split from [design.md](design.md), which holds the premise, colours, type, struc
   and the scrubbable rail with chapter ticks. All fade on idle.
 - **Aa panel:** theme swatches drawn as miniature pages, face toggle, A−/A+.
 - **Inputs:** 1px `outline`, 12px radius, 44 px tall; a 2px `accent` outline on focus.
-- **Icons:** line icons, unified **1.75 stroke**, inline SVG (no icon font).
+- **Icons:** line icons, unified **1.75 stroke**, inline SVG (no icon font). The three dots of "More tools" are filled.
 
 ## Motion
 Paper moves like paper: things lift, settle and fade. Nothing bounces, springs

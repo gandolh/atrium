@@ -3487,7 +3487,7 @@ again in the code, and the keys and the resize were measured. Nothing was built.
   the ones on screen instead of taking their place.
 - [Brief 84](briefs/done/84-a-converted-copy-can-be-deleted.md), A converted copy can be deleted: a copy whose file is
   missing, or that came out badly, can be deleted from the page, and the original opens again.
-- [Brief 85](briefs/todo/85-the-note-tools-fold-away-on-a-phone.md), The note tools fold away on a phone: the tools
+- [Brief 85](briefs/done/85-the-note-tools-fold-away-on-a-phone.md), The note tools fold away on a phone: the tools
   take one row while you write. It waits for the owner's yes to its drawing.
 - [Brief 86](briefs/done/86-another-version-of-a-document-opens-at-its-own-page.md), Another version of a document
   opens at its own page: a shorter version no longer cuts the page of a longer one, and a deleted version takes its
@@ -3518,7 +3518,7 @@ fails at once: it used to wait and was made later, unasked. Web deploy only, the
 
 The owner answered on 2026-12-23: yes to the drawing as drawn.
 
-- [Brief 85](briefs/todo/85-the-note-tools-fold-away-on-a-phone.md): the note tools fold away on a phone. The pictures,
+- [Brief 85](briefs/done/85-the-note-tools-fold-away-on-a-phone.md): the note tools fold away on a phone. The pictures,
   their README and the sketch they came from are in `design/85-the-note-tools-fold-away-on-a-phone/`, and the brief
   names the drawing.
 
@@ -3713,3 +3713,11 @@ Brief 82 measured two faults of scroll view outside a resize and left them: the 
 and a place shown once in a new view lands early. [Brief 92](briefs/todo/92-a-book-in-scroll-view-opens-on-the-line-it-was-left-at.md)
 measures both again, then saves the top line and shows a place twice wherever a fresh view opens on one. From
 [what the resize brief left](todos/what-the-resize-brief-left.md).
+
+## [2026-12-24] done | [Brief 85](briefs/done/85-the-note-tools-fold-away-on-a-phone.md): the note tools fold away on a phone
+
+Below 768 px the note editor's toolbar is one row (the tools, the ink in use, "More tools") and a panel over the page
+with the colours, the thickness, the pages, the paper and "Handwriting to text", built as drawn. Header and tools take
+180 px at 390 (366 before) and the page starts at 204 (390 before); unfolding moves nothing. A touch on the page folds
+it, Escape too, and it opens folded every time. From 768 px up no pixel changed. Held by a browser spec of its own;
+two older specs that press a folded tool at 390 px wait for one more step. Web only, not deployed.

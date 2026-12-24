@@ -85,3 +85,51 @@ All settled. None is open.
 - Every case of `reading-place.spec.ts` passes unchanged.
 - `check-models.mjs run verify-reading-place` gives the recorded result for every config.
 - `npm run check` exits 0. Deploy step: web only, the owner's.
+
+## Outcome (2026-12-24)
+
+Built in the commit whose subject ends in "(brief 95)". Web only: nothing under `apps/api/` changed, and
+`lib/offline-store.ts` is as brief 93 left it. Nothing new is on the screen. The owner deploys the web app.
+
+- **Both claims of the Context hold.** `routes/read.tsx` keeps an enabled observer on the list while a book is open, and
+  a browser run counted one list for every page turn that was sent. In the installed `@tanstack/query-core` (5.101.2)
+  a fetch on its way is cancelled by a refetch only when the list already has rows, so an invalidation left a first
+  fetch alone.
+- **The numbers.** Before the repair a book that was opened from Home asked for the list 3 times with no page turned,
+  and 8 times with five page turns that were sent. After it both are 2: the write that every opening sends asks for
+  none either.
+- **`takeIntoLists` replaces `refreshList`,** in `flush`, `sendPendingPlace` and the sender of a page kept in memory,
+  each time between the answer and the mark. It cancels every list of the write's reader that is on its way, puts the
+  answer's row into every list that is kept, with the list's own time, and marks the lists as old.
+- **One list is still asked for: one that was dropped while it is drawn.** A cancelled first fetch leaves the list
+  without rows and idle, and nothing asks again, so Home would never show it. A list that was on its way and has an
+  observer is asked for again after the rows are set. A page turn in the reader has no list on its way, so it asks for
+  none. This is the one place where the build goes past the Decisions' "no list is fetched".
+- **The lists are those of the write's reader,** not of the profile that is active when the answer comes: the answer's
+  row has that reader's place.
+- **The hole could be made to fail.** Home sends a place that waited, the order is changed to Title meanwhile, and that
+  first list is held back until the place is marked: on the code as it was the record took the place from before.
+- **Three specs in `progress.replay.spec.ts`.** The count over five sent page turns, which ends with Home drawn without
+  a network at the last page (it replaces the case that waited for a list after a write, which no longer comes). The
+  first list in another order. And a list that took a row: a place that came with a later list in another order stays
+  when the list Home kept takes the rows of two answers. The last one passes on the code as it was, where no row is
+  written, and fails once the row is written without the list's time.
+- **Each rule was broken once in a scratch copy, and a spec caught it:** the row written without the list's time (the
+  kept-list spec, and the one of the answer taken twice), no cancel (the first-list spec), the lists fetched again (the
+  count), no row put into the lists (the count spec, at Home's row), a dropped list not asked for again (both
+  specs that wait for Home to hand a list over). Taking the answer into the lists after the mark is still caught by
+  nothing, as in brief 93.
+- **A new edge, in `corpus/wiki/pwa.md`:** the row of a kept list is from the answer taken last. Two answers for one
+  book that are taken the other way round leave the earlier place on the row until the next list. The place kept for
+  reading without a network is not changed by it.
+- **The model:** the value `"fresh, asked again"` is `"fresh, corrected"`. At every answer the step drops a list on its
+  way and the kept list takes the answer's place, and a list that arrives is kept in every config but `fresh-lists`. The
+  three rules are word for word as they were, and all fourteen configs give the recorded result. The three configs with
+  the list are about three times as large: `fixed-list` 1,462,456 states in 43 s, `today-list` 1,201,400 in 33 s,
+  `fixed` 428,668 in 11 s.
+- **Checks:** `npm run check` exits 0, on its second run: the first stopped at the format check of the spec file alone.
+  `progress.replay.spec.ts` on a scratch server: seven cases, exit 0, the second one the expected failure of brief 94.
+  `reading-place.spec.ts`, unchanged: all 27 cases passed on the final code, and its nine cases on a page read without
+  a network and on a book saved for offline reading right after the repair. `check-models.mjs sync
+  verify-reading-place` and a `run` after it gave the recorded result for all fourteen configs.
+- **Not run:** a phone, and the image build, which is the owner's.

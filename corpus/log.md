@@ -3759,7 +3759,16 @@ no longer rewrites the record first. The model's `today` configs have the fixed 
 ## [2026-12-24] brief | Brief 95 filed, brief 94 amended, and what the kept-list brief left
 
 Since brief 93 every page turn that is sent fetches the whole library list, because the reader holds that list itself.
-[Brief 95](briefs/todo/95-a-page-that-is-sent-no-longer-fetches-the-whole-library.md) corrects the kept lists from
+[Brief 95](briefs/done/95-a-page-that-is-sent-no-longer-fetches-the-whole-library.md) corrects the kept lists from
 the write's answer and fetches nothing, and closes the first-fetch hole brief 93 named. Brief 94 is amended: its count
 of page turns is the device's, kept beside its id, because three writers replace a place's record without its fields.
 Four smaller things are in [a todo](todos/what-the-kept-list-brief-left.md).
+
+## [2026-12-24] done | [Brief 95](briefs/done/95-a-page-that-is-sent-no-longer-fetches-the-whole-library.md): a page that is sent no longer fetches the whole library
+
+Where an answer to a write of a place is taken, the web app no longer asks for the reader's lists. It drops a list
+that is on its way, its first fetch too, puts the answer's row into every list it keeps, with the time the list came,
+and marks the lists as old. Only a list that was dropped while it is drawn is asked for again. Five page turns that are
+sent ask for the list as often as none does (2 times each, where it was 8 and 3). The first-fetch hole that brief 93 named was
+replayed and is closed. Three browser specs, each rule broken once and caught. The checked model's step drops and
+corrects, and its fourteen configs give the recorded results. Web only, the owner deploys.

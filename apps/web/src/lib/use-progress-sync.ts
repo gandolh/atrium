@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef } from "react";
 import type { LibraryBook } from "@ebook-reader/shared";
+import type { Query } from "@tanstack/react-query";
 
 import { useReaderStore, type ReaderLocation } from "../store/reader-store";
 import { ApiError } from "./api-client";
@@ -80,21 +81,19 @@ function sendFromMemory(): Promise<void> {
 }
 
 async function doSendFromMemory(): Promise<void> {
-  let sent = false;
   for (const page of [...inMemory.values()]) {
     const { id, progress, locator, updatedAt, profileId, versionId = null, isDocument } = page;
     try {
       if (!isDocument || (await isInVersionStillRead(id, versionId))) {
         const readAt = new Date(updatedAt).toISOString();
-        await updateProgress(id, progress, locator, profileId ?? undefined, versionId, { readAt });
-        sent = true;
+        const onServer = await updateProgress(id, progress, locator, profileId ?? undefined, versionId, { readAt });
+        await takeIntoLists(onServer, profileId);
       }
       forget(page);
     } catch (err) {
       if (isGone(err)) forget(page);
     }
   }
-  if (sent) refreshList();
 }
 
 window.addEventListener("online", () => void sendFromMemory());
@@ -104,9 +103,22 @@ function isGone(err: unknown): boolean {
 }
 
 // A list that is on its way was asked for before the answer that is taken now, and may have the place from before it: it
-// is dropped and asked for again. So this comes before the place here is marked as sent.
-function refreshList(): void {
-  void queryClient.invalidateQueries({ queryKey: libraryProfileKey(useAuthStore.getState().activeProfileId) });
+// is dropped, its first fetch too. The lists that are kept take the book's row from the answer, each in its own order
+// and with the time it came: Home hands a list with a new time to the places kept here. No list is fetched for it. Only
+// a list that was dropped while it is drawn is asked for again, or nobody would. So this comes before the place here is
+// marked as sent.
+async function takeIntoLists(onServer: LibraryBook, profileId: string | null): Promise<void> {
+  const queryKey = libraryProfileKey(profileId ?? useAuthStore.getState().activeProfileId);
+  const isOnItsWay = (list: Query) => list.state.fetchStatus !== "idle";
+  const dropped = queryClient.getQueryCache().findAll({ queryKey, predicate: isOnItsWay });
+  await queryClient.cancelQueries({ queryKey });
+  for (const [list, rows] of queryClient.getQueriesData<LibraryBook[]>({ queryKey })) {
+    if (!rows?.some((row) => row.id === onServer.id)) continue;
+    const withAnswer = rows.map((row) => (row.id === onServer.id ? onServer : row));
+    queryClient.setQueryData(list, withAnswer, { updatedAt: queryClient.getQueryState(list)?.dataUpdatedAt });
+  }
+  void queryClient.invalidateQueries({ queryKey, refetchType: "none" });
+  void queryClient.refetchQueries({ queryKey, type: "active", predicate: (list) => dropped.includes(list) });
 }
 
 // Nothing is sent for a book this reader hasn't opened yet: it may still be loaded from before, at an old place. One that
@@ -178,7 +190,7 @@ export function useProgressSync({
         readAt,
       });
       forget(page);
-      refreshList();
+      await takeIntoLists(onServer, p.profileId);
       await markLocalProgressSynced(p.bookId, p.profileId, updatedAt, onServer);
     };
     send().catch((err: unknown) => {
@@ -309,7 +321,7 @@ export async function sendPendingPlace(
     }
     const readAt = new Date(updatedAt).toISOString();
     const onServer = await updateProgress(id, progress, locator, reader, versionId, { readAt });
-    refreshList();
+    await takeIntoLists(onServer, profileId);
     await markLocalProgressSynced(id, profileId, updatedAt, onServer);
     return onServer;
   } catch (err) {

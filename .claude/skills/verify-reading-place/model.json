@@ -25,13 +25,13 @@
   },
   "confirmed": {
     "code": {
-      "apps/web/src/lib/use-progress-sync.ts": "ee8d697c3e3435e6a885647a938320ded3c865b7",
+      "apps/web/src/lib/use-progress-sync.ts": "f249b896c5a88cb1c1acab3175afa8d0773bd9e6",
       "apps/web/src/lib/offline-store.ts": "9e0c8ebcd7ad4b780ba5611e8d32bb5692e27e93",
       "apps/web/src/lib/use-library.ts": "e75833a0e3b6945e2a47c5545d7a4215712db2c7",
       "apps/web/src/lib/use-hydrate-book.ts": "0e25639a4ace0d4223efdf7bb7d5757e05dfee4b",
       "apps/api/src/features/library/routes.ts": "1e288485453b144fe7e2f7f1336cee0f3f6c9e74",
       "apps/api/src/db/profiles-store.ts": "244b01772935ca92928d01ffe2f3d9e1623945c0"
     },
-    "model": "8a60828b60c9c6aa86b7631dbb63407d02a143371b3ed32fd7f32864369ad902"
+    "model": "e8058e5969a9fb30ce30b5d9b1770de8de1b28b0f05a30f166e7dbeb3a0a0eee"
   }
 }

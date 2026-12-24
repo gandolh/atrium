@@ -18,8 +18,8 @@ CONSTANTS
   Lists,           \* which list of books refreshOfflineSnapshots is given:
                    \*   "kept too"            also the one Home kept in memory
                    \*   "fresh"               only one that has just come from the server
-                   \*   "fresh, asked again"  the same, and a list that is on its way when a write is answered is
-                   \*                         dropped and asked for again (the code today)
+                   \*   "fresh, corrected"    the same, and when a write is answered a list that is on its way is
+                   \*                         dropped and the one that is kept takes the answer's place (the code today)
   ListSkipsUnsent, \* TRUE: the list leaves a place that is still to be sent (the code today)
   Marks,           \* what markLocalProgressSynced marks as sent:
                    \*   "its own page"       the record, if it still holds the page that was sent (the code today)
@@ -161,9 +161,10 @@ ArriveWrite(d, w) ==
   /\ way' = [way EXCEPT ![d] = (@ \ {w}) \cup {[w EXCEPT !.stage = "back", !.got = srv'.place]}]
   /\ UNCHANGED <<read, failures, net, wasOff, where, rec, list, asked, queued, own, had>>
 
-(* The answer is here: markLocalProgressSynced with the place the server has. *)
+(* The answer is here: takeIntoLists, then markLocalProgressSynced with the place the server has. *)
 AnswerWrite(d, w) ==
-  LET isItsPage == rec[d].turn = w.place IN
+  LET isItsPage == rec[d].turn = w.place
+      corrects == ListsInPlay /\ Lists = "fresh, corrected" IN
   /\ w \in way[d]
   /\ w.stage = "back"
   /\ rec' = [rec EXCEPT ![d] =
@@ -172,8 +173,9 @@ AnswerWrite(d, w) ==
        ELSE @]
   /\ had' = [had EXCEPT ![d] = @ \/ rec'[d].place = read]
   /\ way' = [way EXCEPT ![d] = @ \ {w}]
-  /\ asked' = [asked EXCEPT ![d] = IF Lists = "fresh, asked again" /\ isItsPage THEN NoList ELSE @]
-  /\ UNCHANGED <<read, failures, srv, reached, net, wasOff, where, list, queued, own>>
+  /\ asked' = [asked EXCEPT ![d] = IF corrects THEN NoList ELSE @]
+  /\ list' = [list EXCEPT ![d] = IF corrects THEN w.got ELSE @]
+  /\ UNCHANGED <<read, failures, srv, reached, net, wasOff, where, queued, own>>
 
 (* The write never arrives, or its answer never does. The place stays as it is in the browser. *)
 LoseWrite(d, w) ==
@@ -183,9 +185,9 @@ LoseWrite(d, w) ==
   /\ way' = [way EXCEPT ![d] = @ \ {w}]
   /\ UNCHANGED <<read, srv, reached, net, wasOff, where, rec, list, asked, queued, own, had>>
 
-(* useLibrary and GET /library: the list is asked for when Home is drawn, again after a place was sent, and   *)
-(* by the reader too. The server answers with the place it has then. A list that only the reader would get  *)
-(* is left out where nothing reads the list that is kept.                                                  *)
+(* useLibrary and GET /library: the list is asked for when Home is drawn, again when one was dropped while it *)
+(* is drawn, and by the reader too. The server answers with the place it has then. A list that only the     *)
+(* reader would get is left out where nothing reads the list that is kept.                                  *)
 AskList(d) ==
   /\ ListsInPlay
   /\ where[d] = "home" \/ Lists = "kept too"
@@ -194,13 +196,14 @@ AskList(d) ==
   /\ asked' = [asked EXCEPT ![d] = [stage |-> "back", place |-> srv.place]]
   /\ UNCHANGED <<read, failures, srv, reached, net, wasOff, where, rec, list, way, queued, own, had>>
 
-(* The list is here. Home hands it to refreshOfflineSnapshots; with the book open it is only kept. *)
+(* The list is here, and is the one that is kept. Home hands it to refreshOfflineSnapshots; with the book *)
+(* open it is only kept.                                                                                 *)
 TakeList(d) ==
   LET p == asked[d].place
       isAtHome == where[d] = "home" IN
   /\ asked[d].stage = "back"
   /\ asked' = [asked EXCEPT ![d] = NoList]
-  /\ list' = [list EXCEPT ![d] = IF Lists = "kept too" THEN p ELSE @]
+  /\ list' = [list EXCEPT ![d] = IF Lists = "fresh" THEN @ ELSE p]
   /\ rec' = [rec EXCEPT ![d] = IF isAtHome THEN Refreshed(@, p) ELSE @]
   /\ had' = [had EXCEPT ![d] = @ \/ rec'[d].place = read]
   /\ UNCHANGED <<read, failures, srv, reached, net, wasOff, where, way, queued, own>>

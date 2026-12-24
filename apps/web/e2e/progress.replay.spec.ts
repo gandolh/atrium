@@ -39,6 +39,8 @@ function isWriteOf(locator: string, body: string | null): boolean {
 
 const PLACE_WRITES = "**/atrium-api/library/*/progress";
 const LISTS = /\/atrium-api\/library\?sort=/;
+const LISTS_BY_DATE = /\/atrium-api\/library\?sort=recent/;
+const LISTS_BY_TITLE = /\/atrium-api\/library\?sort=title/;
 
 /** An opening that took the server's word writes that place once, a moment later. Resolves when it is answered. */
 function nextWriteAnswered(phone: Page): Promise<unknown> {
@@ -130,7 +132,7 @@ test.describe("the place of a book that was read with a network", () => {
     const book = await devices.upload("pdf");
     await devices.download(book);
     await devices.openFromHome(book);
-    // The list that is asked for when the page is sent doesn't arrive, so the one Home kept is from before.
+    // No list arrives from here on, so the one Home kept is from before, but for the row of the page that is sent.
     await holdAnswers(phone, LISTS);
     expect(await devices.turnPages(2)).toBe("3");
     await expect
@@ -172,26 +174,33 @@ test.describe("the place of a book that was read with a network", () => {
     expect(await devices.placeOnServer(book), "the server has the page that was turned last").toBe("3");
   });
 
-  it("is what Home shows when it is drawn without a network", async ({ devices }) => {
+  it("asks for no list when its pages are sent, and is what Home shows when it is drawn without a network", async ({
+    devices,
+  }) => {
     const { phone } = devices;
     const book = await devices.upload("pdf");
     await devices.download(book);
-    let isListed = false;
-    phone.on("response", (answer) => {
-      if (!LISTS.test(answer.url())) return;
-      const has = (rows: Book[]) => rows.some((row) => row.id === book.id && row.locator === "3");
-      void answer.json().then(
-        (rows: Book[]) => (isListed ||= has(rows)),
-        () => undefined,
-      );
+    let lists = 0;
+    phone.on("request", (request) => {
+      if (LISTS.test(request.url())) lists += 1;
     });
+    const opened = nextWriteAnswered(phone);
     await devices.openFromHome(book);
-    expect(await devices.turnPages(2)).toBe("3");
-    await expect.poll(() => isListed, "a list that has page 3 is asked for when its write is answered").toBe(true);
+    await opened;
+    await expect.poll(async () => (await placeHere(phone, book))?.isSent, "the place it opened at is sent").toBe(true);
+    const before = lists;
+
+    for (const page of ["2", "3", "4", "5", "6"]) {
+      expect(await devices.turnPages(1)).toBe(page);
+      await expect
+        .poll(() => placeHere(phone, book), `page ${page} is sent and marked as sent`)
+        .toEqual({ locator: page, isSent: true });
+    }
+    expect(lists, "five pages that were sent asked for no list").toBe(before);
 
     devices.libraryNetwork("refuses");
     await devices.backToHome(book);
-    await expect(phone.locator('[style="width: 38%;"]').first(), "Home shows how far page 3 is").toBeVisible();
+    await expect(phone.locator('[style="width: 75%;"]').first(), "Home shows how far page 6 is").toBeVisible();
   });
 });
 
@@ -244,6 +253,96 @@ test.describe("the place of a book whose page waited and was sent by Home", () =
     writes.letNextGo();
     await devices.openFromHome(first);
     await expect(pageField(phone), "without a network the book opens where it was read last").toHaveValue("3");
+  });
+  it("is still that page when the first list in another order left the server before the answer and arrives after it", async ({
+    devices,
+  }) => {
+    const { phone } = devices;
+    const book = await devices.upload("pdf");
+    await phone.goto("");
+    await devices.saveForOffline(book);
+    devices.libraryNetwork("refuses");
+    await devices.openFromHome(book);
+    await devices.goToPage("3");
+    await expect.poll(() => placeHere(phone, book), "page 3 waits to be sent").toEqual({ locator: "3", isSent: false });
+
+    const writes = await holdWrites(phone, 1);
+    await holdAnswers(phone, LISTS_BY_DATE);
+    const byTitle = await holdAnswers(phone, LISTS_BY_TITLE);
+    devices.libraryNetwork("works");
+    await devices.backToHome(book);
+    await expect.poll(() => writes.books().length, "Home sends the place that waits").toBe(1);
+    // Home hasn't shown this order yet, so no list in it is kept and this one is the first.
+    await phone.getByRole("combobox", { name: "Sort by" }).selectOption("title");
+    await expect.poll(byTitle.held, "the list left the server with the place from before").toBe(1);
+
+    writes.letNextGo();
+    await expect
+      .poll(() => placeHere(phone, book), "its page is sent and marked as sent")
+      .toEqual({ locator: "3", isSent: true });
+    const placeWrites = await countPlaceWrites(phone);
+    const before = await placeWrites();
+    byTitle.letGo();
+    await expect.poll(placeWrites, "Home hands a list over").toBeGreaterThan(before);
+    expect(await placeHere(phone, book), "the list from before changes nothing").toEqual({
+      locator: "3",
+      isSent: true,
+    });
+    await expect(
+      phone.getByRole("button", { name: `Open ${book.title}` }).first(),
+      "Home has its list in the new order",
+    ).toBeVisible();
+  });
+
+  it("leaves a place that came with a later list when the list Home kept takes the row of an answer", async ({
+    devices,
+  }) => {
+    const { phone } = devices;
+    const one = await devices.upload("pdf");
+    const other = await devices.upload("pdf");
+    const elsewhere = await devices.upload("pdf");
+    await phone.goto("");
+    for (const book of [one, other, elsewhere]) await devices.saveForOffline(book);
+    devices.libraryNetwork("refuses");
+    for (const book of [one, other]) {
+      await devices.openFromHome(book);
+      await devices.goToPage("3");
+      await expect
+        .poll(() => placeHere(phone, book), "page 3 waits to be sent")
+        .toEqual({ locator: "3", isSent: false });
+      if (book === one) await devices.backToHome(book);
+    }
+    await devices.readElsewhere(elsewhere, "5");
+
+    // The list in the order Home opens with stays the one from before the page was read elsewhere.
+    const writes = await holdWrites(phone, 2);
+    await holdAnswers(phone, LISTS_BY_DATE);
+    devices.libraryNetwork("works");
+    await devices.backToHome(other);
+    await expect.poll(() => writes.books().length, "Home sends the first place that waits").toBe(1);
+    const sort = phone.getByRole("combobox", { name: "Sort by" });
+    await sort.selectOption("title");
+    await expect
+      .poll(() => placeHere(phone, elsewhere), "a list in another order brings the page that was read elsewhere")
+      .toEqual({ locator: "5", isSent: true });
+    await sort.selectOption("recent");
+    await expect(phone.getByRole("button", { name: `Open ${elsewhere.title}` }).first()).toBeVisible();
+
+    const first = writes.books()[0] === one.id ? one : other;
+    writes.letNextGo();
+    await expect
+      .poll(() => placeHere(phone, first), "the first page is sent, and its row is in the list Home kept")
+      .toEqual({ locator: "3", isSent: true });
+    await expect.poll(() => writes.books().length, "the other place is on its way").toBe(2);
+    writes.letNextGo();
+    await expect
+      .poll(() => placeHere(phone, first === one ? other : one), "the other page is sent too")
+      .toEqual({ locator: "3", isSent: true });
+
+    expect(await placeHere(phone, elsewhere), "the list Home kept was not handed over as one that came").toEqual({
+      locator: "5",
+      isSent: true,
+    });
   });
 });
 

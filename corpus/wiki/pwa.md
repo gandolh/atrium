@@ -106,10 +106,15 @@ The later reading, not the later sending. Only the server compares times, becaus
 - **Home gives the places kept here only a list that has just come from the server** (2026-12-24), never the one
   react-query kept: that one may be older than a page this device has sent since. A new list that says the same is the
   same array, so the effect in `useLibraryList` hangs on when the list came (`dataUpdatedAt`), for each profile and order.
-- **A list that is on its way when a write of a place is answered is dropped and asked for again** (2026-12-24,
-  `refreshList` in `use-progress-sync.ts`), before the place here is marked as sent: it was asked for before the answer
-  and may have the place from before. The reader's own write does so too, so Home shows the new place when it is drawn
-  next, also without a network. The cost is one list for every page turn that is sent.
+- **When a write of a place is answered, no list is fetched** (2026-12-24, `takeIntoLists` in
+  `use-progress-sync.ts`). Three things happen first, before the place here is marked as sent. A list of that reader
+  that is on its way is dropped, its first fetch too: it was asked for before the answer and may have the place from
+  before. The book's row in every list that is kept takes the answer's row, in each order. The lists are marked as old,
+  so Home asks again when it is drawn next with a network. Only a list that was dropped while it is drawn is asked for
+  again, or Home would wait for one that never comes. A page turn that is sent costs one small write, and Home drawn
+  without a network shows the new place on the book's row.
+- **A list that took a row keeps its order and the time it came** (`updatedAt` of `setQueryData`). Home would take a
+  list with a new time for one that has just come, and hand its other rows to the places kept here.
 - **An answer for a page is taken once** (2026-12-24). The same page can go twice, by an opening whose answer is slow and
   by Home, and the answer that comes second may be the earlier one, from before a page turned elsewhere arrived.
   `markLocalProgressSynced` takes the server's place only while the page is still to be sent.
@@ -167,10 +172,13 @@ rules, `use-hydrate-book.ts` uses them in one place, and the version menu only s
   whose write arrives last, or refuses the later one when it comes with its own time
   ([brief 94](../briefs/todo/94-the-page-turned-last-wins-when-its-write-arrives-first.md)). The model's other two
   paths are closed ([brief 93](../briefs/done/93-the-list-home-kept-does-not-replace-a-page-that-was-sent.md)): the
-  list Home kept written over a page that was just sent, and one answer taken twice.
-- **A first list is not dropped.** `invalidateQueries` drops a list on its way only when an earlier one is kept. Home's
-  list in an order it hasn't shown yet, asked for while a place is being sent, can still arrive after the answer with
-  the place from before. The next list corrects it. Nobody has replayed that.
+  list Home kept written over a page that was just sent, and one answer taken twice. The first fetch of a list, which
+  that brief left on its way, is dropped too
+  ([brief 95](../briefs/done/95-a-page-that-is-sent-no-longer-fetches-the-whole-library.md)).
+- **The row in a kept list is from the answer that was taken last,** which need not be the one the server gave last.
+  When two answers for one book are taken the other way round, the row has the earlier place until the next list
+  comes. The place kept for reading without a network is not changed by it. Home's list stays in its old order until
+  then too.
 - A page turned on one device while a write without a time is still on its way from another loses to that write. Only
   the server compares times, and it takes such a write as read when it arrives.
 

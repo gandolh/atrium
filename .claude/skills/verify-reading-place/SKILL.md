@@ -33,7 +33,10 @@ through Home's list and an answer were repaired the same day, and the one with t
   [Brief 93](../../../corpus/briefs/done/93-the-list-home-kept-does-not-replace-a-page-that-was-sent.md). Home now
   hands over only a list that came from the server while it is on the screen. That alone was half a fix
   (`fresh-lists`): a list that was asked for before a write was answered still arrived after it. So a list that is on
-  its way when an answer is taken is dropped and asked for again, before the record is marked (`refreshList`).
+  its way when an answer is taken is dropped, before the record is marked. Since
+  [brief 95](../../../corpus/briefs/done/95-a-page-that-is-sent-no-longer-fetches-the-whole-library.md) its first
+  fetch is dropped too, the lists that are kept take the book's row from the answer, and no list is fetched
+  (`takeIntoLists`). Only a list that was dropped while it is drawn is asked for again.
 - **`LastReadWins`, open: of two page turns the earlier one wins** (`today-turns`). `flush` sends a page turn without
   a time and without waiting for the one before it, and the server keeps what arrives last. When the writes arrive the
   other way round the server has the earlier page, and the device holds the later one as sent.
@@ -97,26 +100,30 @@ A change that touches a covered file and none of the steps needs only step 3, af
 - Two devices and one book. Three places, the start included, in `fixed` (the list and a slow network together),
   `today-kept` and `answer-twice`, and four in the others. One write fails: it never arrives, or its answer never does.
   The first device loses its network once.
-- Every config ends in seconds, one after the other on a laptop: `fixed-list` 407,192 states in 19 s, `today-list`
-  328,232 in 12 s, `fixed` 149,060 in 7 s, `today-kept-turns` 77,608 in 3 s, `fixed-turns` 69,112 in 4 s, `today-kept`
-  18,256 in 2 s, and each config that breaks a rule stops within 2 s and 5,000 states.
+- Every config ends within a minute, one after the other on a laptop: `fixed-list` 1,462,456 states in 43 s,
+  `today-list` 1,201,400 in 33 s, `fixed` 428,668 in 11 s, `today-kept-turns` 77,608 in 3 s, `fixed-turns` 69,112 in
+  3 s, `today-kept` 49,368 in 2 s, and each config that breaks a rule stops within 2 s and 5,000 states. The three with
+  the list are about three times the size they had before the kept list was in them.
 - `today-kept` has the list, no slow network and no failing write. `today-kept-turns` has a slow network, the failing
   write and no list. The code from before the list was repaired, with all of it together, was run once by hand: with
   three places the second and third rule held in 1,542,336 states and 41 s, and with four it did not finish in 160 s. A
   run is cut off at 120 s, so that size has no config.
 - Each `today` config looks at one part: `today-list` has the list and no slow network, and `today-turns`, the one that
   still breaks the first rule, has a slow network and no list.
-- The model drops a list on its way only when the answer is for the page the record holds. The code drops it at every
-  answer, which leaves out nothing the model walks: a list that was dropped was never asked for, as far as the places
-  go.
+- At every answer the model drops a list on its way and the list that is kept takes the answer's place, as the code
+  does. No rule reads the kept list in a config of today's code, because Home hands over only a list that has just
+  come. With one book the model can't show the harm of a kept list that is handed over once a row was put into it: the
+  old row of another book. A replay holds that.
+- An answer that is taken after a later one of the same book puts its earlier place into the kept list. The record is
+  not changed by it, and the next list corrects the row.
 - The model says that a device does not lose the last place once its record held it. It does not say when a device hears
   of a page turned elsewhere.
 - `OthersWait`: while a write of one device is on its way, or its answer is, nobody turns a page on the other one.
   `slow-elsewhere` shows what happens without it.
 - When a device loses its network, what had left it has arrived by then or never does.
 - A place is a number. Which line or page it stands for, and what an EPUB does while it is laid out, are the reader's.
-- `invalidateQueries` drops a list on its way only when an earlier one is kept. A first list, such as Home's in an
-  order it hasn't shown yet, is not dropped when an answer is taken while it is on its way. Nobody has replayed that.
+- The model has one list. The first fetch of a second one, Home's in an order it hasn't shown yet, is dropped by the
+  code too (`cancelQueries`), and a replay holds it: `invalidateQueries` alone left it on its way.
 - Left out: documents and their versions, a page kept in memory because the copy is another version, the pair of a
   converted book, a second profile, saving a book for offline reading (`putServerPlace`), a second list in another
   order, and a clock that is set back. `markLocalProgressSynced` compares times of the device's own clock: when that

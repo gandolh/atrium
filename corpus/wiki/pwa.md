@@ -151,6 +151,15 @@ rules, `use-hydrate-book.ts` uses them in one place, and the version menu only s
 
 ## Known edges
 
+- **Two ways an older place wins are open** (2026-12-24, found by the checked model in
+  `.claude/skills/verify-reading-place/` and replayed). Home first draws the list it kept and hands it to
+  `refreshOfflineSnapshots`, which writes the place from before over a page that was just sent: without a network the
+  book then opens there ([brief 93](../briefs/todo/93-the-list-home-kept-does-not-replace-a-page-that-was-sent.md)).
+  And of two page turns on a slow network the server keeps the one whose write arrives last, or refuses the later one
+  when it comes with its own time ([brief 94](../briefs/todo/94-the-page-turned-last-wins-when-its-write-arrives-first.md)).
+- A page turned on one device while a write without a time is still on its way from another loses to that write. Only
+  the server compares times, and it takes such a write as read when it arrives.
+
 - Without a network a document's copy may stand at a page of another version, when Home has heard of that place and not
   the version it is in. What is read on there is sent only when the copy is the newest version, and then it replaces the
   place in the older one. Pages read on in an old copy are not sent.

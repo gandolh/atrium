@@ -75,3 +75,37 @@ All settled. None is open.
 - `check-models.mjs run` gives the recorded result for every config, and at least one breaks a rule.
 - Both suspicions have an answer: a replay and a brief, or the reason it can't happen.
 - `npm run check` exits 0. `git diff` shows no change to product code.
+
+## Outcome (2026-12-24)
+
+Built in the commit whose subject ends in "(brief 81)". No product code changed, and nothing is deployed.
+
+- **The skill is `.claude/skills/verify-reading-place/`:** `Reading.tla`, thirteen configs, `model.json` and a
+  `SKILL.md` with the three rules as they stand above. `check-models.mjs run verify-reading-place` gives the recorded
+  result for every config in about half a minute. Eight of them break a rule.
+- **Suspicion 1 is a bug.** Briefs 68 and 87 did not close it: 87 left `refreshOfflineSnapshots` to this brief, and
+  `flush` never asks for a new list. `Reading.today-list.cfg` breaks `LastReadWins` in five steps, and the first case
+  of `apps/web/e2e/progress.replay.spec.ts` shows it: a downloaded book read to page 3 with a network opens at page 1
+  once Home was drawn without one. [Brief 93](../todo/93-the-list-home-kept-does-not-replace-a-page-that-was-sent.md).
+- **Suspicion 2 is a bug.** Brief 68 sends `readAt` with a place that waited, and brief 87 keeps it off a page turned
+  with a network, so that a phone whose clock is behind doesn't lose it. Such a write still counts as read when it
+  arrives. `Reading.today-turns.cfg` breaks `LastReadWins` in five steps. `apps/api/test/progress.replay.test.ts` and
+  the second case of the browser replay show it: the server keeps page 2 while the phone holds page 3 as sent.
+  [Brief 94](../todo/94-the-page-turned-last-wins-when-its-write-arrives-first.md).
+- **The model found a second path to the same harm.** The write of a page arrives after the next page was turned, and
+  that next page goes later with the time it was read: the server refuses it and answers with the page before. The
+  server replay shows it. It is why waiting for the write before it is only half a fix (`Reading.waits.cfg`), and
+  brief 94 has both paths.
+- **One more path has no replay, so it stays a suspicion:** an answer for one page turn that is taken twice
+  (`Reading.answer-twice.cfg`). Brief 93 has it as a point that is dropped if it can't be made to fail.
+- **Rules 2 and 3 hold today** (`Reading.today-kept.cfg`, `Reading.today-kept-turns.cfg`). Each has a config that
+  breaks it when its guard is taken out.
+- **A limit, not a finding:** a page turned on another device while a write without a time is on its way loses to that
+  write (`Reading.slow-elsewhere.cfg`). The fixed configs assume that nobody does that.
+- **The size.** Two devices, one book, one write that fails, one device that loses its network. Four places, the start
+  included, where the list or the slow network is looked at alone, and three where both are in play: with four,
+  today's code did not finish in 160 s there, and a run is cut off at 120 s.
+- **The fixes are in the model:** `Reading.fixed.cfg`, `Reading.fixed-list.cfg` and `Reading.fixed-turns.cfg` hold with
+  the decisions of briefs 93 and 94.
+- **Not run:** a browser replay of the path where the later page is refused (its server half is replayed), and any
+  replay of the answer that is taken twice.

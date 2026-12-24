@@ -1,0 +1,36 @@
+{
+  "covers": [
+    "apps/web/src/lib/use-progress-sync.ts",
+    "apps/web/src/lib/offline-store.ts",
+    "apps/web/src/lib/use-library.ts",
+    "apps/web/src/lib/use-hydrate-book.ts",
+    "apps/api/src/features/library/routes.ts",
+    "apps/api/src/db/profiles-store.ts"
+  ],
+  "runs": {
+    "Reading.today-list.cfg": "LastReadWins",
+    "Reading.today-turns.cfg": "LastReadWins",
+    "Reading.today-kept.cfg": "holds",
+    "Reading.today-kept-turns.cfg": "holds",
+    "Reading.answer-twice.cfg": "LastReadWins",
+    "Reading.fresh-lists.cfg": "LastReadWins",
+    "Reading.waits.cfg": "LastReadWins",
+    "Reading.slow-elsewhere.cfg": "LastReadWins",
+    "Reading.list-over-unsent.cfg": "UnsentIsKept",
+    "Reading.marks-whatever.cfg": "SentHoldsWhatWasSent",
+    "Reading.fixed.cfg": "holds",
+    "Reading.fixed-list.cfg": "holds",
+    "Reading.fixed-turns.cfg": "holds"
+  },
+  "confirmed": {
+    "code": {
+      "apps/web/src/lib/use-progress-sync.ts": "90c84996d723a0831083fca24f94f9074e82ca41",
+      "apps/web/src/lib/offline-store.ts": "5ee16e864194881a9f83aa2cbd13b6fee3605211",
+      "apps/web/src/lib/use-library.ts": "92ca2cba7d5e5970d23dcbc13a949b22be6561e2",
+      "apps/web/src/lib/use-hydrate-book.ts": "0e25639a4ace0d4223efdf7bb7d5757e05dfee4b",
+      "apps/api/src/features/library/routes.ts": "1e288485453b144fe7e2f7f1336cee0f3f6c9e74",
+      "apps/api/src/db/profiles-store.ts": "244b01772935ca92928d01ffe2f3d9e1623945c0"
+    },
+    "model": "ae734ba4ea14f5401ed128544a5edeea72d08e45b8d3fccbdf7de7ff686731cb"
+  }
+}

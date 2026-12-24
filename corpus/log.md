@@ -3729,3 +3729,20 @@ folds again before it writes. Six things brief 85 saw and left are in
 [a todo](todos/what-the-fold-brief-left.md): no sign of "Handwriting to text" while folded, the black swatch in the
 dark theme, three header rows at 360 px, a tap right after a fast stroke, a message over the page's top, and a spec
 that times a pause with the wall clock.
+
+## [2026-12-24] done | [Brief 81](briefs/done/81-a-checked-model-of-the-place-kept-offline.md): a checked model of the reading place kept offline
+
+The place of a book that is read on two devices and kept in the browser has a TLA+ model, the `verify-reading-place`
+skill, with thirteen configs and two replay files. Today's code breaks "the place you read last wins" in two ways, and
+both are replayed on the real code: Home's kept list writes the place from before over a page that was just sent, and
+of two page turns on a slow network the server keeps the earlier one. The other two rules hold. No product code
+changed, and nothing is deployed.
+
+## [2026-12-24] todo | Briefs 93 and 94 filed: the two ways an older place wins
+
+[Brief 93](briefs/todo/93-the-list-home-kept-does-not-replace-a-page-that-was-sent.md) gives
+`refreshOfflineSnapshots` only a list that has just come, and asks for the list again when a write is answered.
+[Brief 94](briefs/todo/94-the-page-turned-last-wins-when-its-write-arrives-first.md) lets the server know which page
+turn of which device it holds: a migration and two new fields of the progress write. Both fixes hold in the model of
+brief 81; waiting for the write before it, the obvious repair of the second, does not.
+

@@ -1,0 +1,251 @@
+------------------------------ MODULE Reading ------------------------------
+(***************************************************************************)
+(* One book is read on two devices. Each keeps the reader's place in the   *)
+(* browser and sends it to the server when it can. A write can be lost on  *)
+(* its way, or stored while its answer is lost, and one device can lose    *)
+(* its network. Home's list of books brings the server's place back.       *)
+(***************************************************************************)
+EXTENDS Naturals, FiniteSets
+
+CONSTANTS
+  MaxPlaces,       \* how many places are read after the one the book starts at
+  MaxFailures,     \* how many writes fail
+  GoesOffline,     \* the device that loses its network once, 0 for none
+  ListsInPlay,     \* TRUE: Home's list of books is in the model
+  SlowNetwork,     \* TRUE: a device turns a page while a write of its own is still on its way
+  OthersWait,      \* TRUE: while a write of one device is on its way, or its answer is, nobody turns a page on the
+                   \* other one. The server takes a write without a time as read when it arrives
+  Lists,           \* which list of books refreshOfflineSnapshots is given:
+                   \*   "kept too"            also the one Home kept in memory (the code today)
+                   \*   "fresh"               only one that has just come from the server
+                   \*   "fresh, asked again"  the same, and a list that is on its way when a write is answered is
+                   \*                         dropped and asked for again
+  ListSkipsUnsent, \* TRUE: the list leaves a place that is still to be sent (the code today)
+  Marks,           \* what markLocalProgressSynced marks as sent:
+                   \*   "its own page"       the record, if it still holds the page that was sent (the code today)
+                   \*   "whatever is there"  the record, whatever it holds by now
+  Answers,         \* which answers for one page turn markLocalProgressSynced takes the server's place from:
+                   \*   "each"       every one, also when the same page was sent twice (the code today)
+                   \*   "the first"  only the one that finds the record still to be sent
+  Flush,           \* when flush sends a page turn:
+                   \*   "at once"  without waiting for the write before it (the code today)
+                   \*   "waits"    one write of a device at a time, and the page that waited goes after it
+  Server           \* what the progress route knows about a write:
+                   \*   "arrival"           one without a time was read when it arrives, whoever sent it (the code today)
+                   \*   "knows the device"  it also keeps which device sent the place it holds. That page turn of the
+                   \*                       device, or an earlier one, changes nothing, and a later one replaces it
+
+Devices == 1..2
+NoList == [stage |-> "none", place |-> 0]
+
+(* The places are numbered in the order they were read, 0 for the start. Place p was read at time 2p. A write *)
+(* without a time is stamped when it arrives: after the last reading so far and before the next one.         *)
+TimeOf(p) == 2 * p
+Max(a, b) == IF a > b THEN a ELSE b
+
+VARIABLES
+  read,      \* the place that was read last. Each reading has the next number
+  failures,  \* writes that failed so far
+  srv,       \* the row of reading_progress: the place, its time (updated_at) and, if the server keeps it, the device
+  reached,   \* the places that got as far as the server, stored or not
+  net,       \* [device -> it has a network]
+  wasOff,    \* a device lost its network already
+  where,     \* [device -> "home" or "book"]
+  rec,       \* [device -> the record in the browser: the place, the page turn it is from (updatedAt, 0 when the place
+             \*  came from the server) and whether it is marked as sent (updatedAt <= syncedAt)]
+  list,      \* [device -> the book's place in the list that Home keeps in memory]
+  asked,     \* [device -> the list on its way back: "none", or "back" with the place the server gave]
+  way,       \* [device -> its writes on their way: the place, whether its time goes along (readAt), "going" or
+             \*  "back", and the place in the answer]
+  queued,    \* [device -> a page waits for the write before it]
+  own,       \* [device -> the last place that was read on it, 0 for none]
+  had        \* [device -> its record has held the place that was read last: it was read here, or taken from the server]
+
+vars == <<read, failures, srv, reached, net, wasOff, where, rec, list, asked, way, queued, own, had>>
+
+Init ==
+  /\ read = 0
+  /\ failures = 0
+  /\ srv = [place |-> 0, at |-> 0, by |-> 0]
+  /\ reached = {}
+  /\ net = [d \in Devices |-> TRUE]
+  /\ wasOff = FALSE
+  /\ where = [d \in Devices |-> "home"]
+  /\ rec = [d \in Devices |-> [place |-> 0, turn |-> 0, sent |-> TRUE]]
+  /\ list = [d \in Devices |-> 0]
+  /\ asked = [d \in Devices |-> NoList]
+  /\ way = [d \in Devices |-> {}]
+  /\ queued = [d \in Devices |-> FALSE]
+  /\ own = [d \in Devices |-> 0]
+  /\ had = [d \in Devices |-> TRUE]
+
+Write(p, timed) == [place |-> p, timed |-> timed, stage |-> "going", got |-> 0]
+
+IsBusy(d) == way[d] # {} \/ queued[d]
+
+(* useHydrateBook. A book whose file is here opens at the server's place or at its own, and writes neither. *)
+Open(d) ==
+  /\ where[d] = "home"
+  /\ where' = [where EXCEPT ![d] = "book"]
+  /\ UNCHANGED <<read, failures, srv, reached, net, wasOff, rec, list, asked, way, queued, own, had>>
+
+(* refreshOfflineSnapshots, for the one book. *)
+Refreshed(r, p) ==
+  IF (ListSkipsUnsent /\ ~r.sent) \/ p = r.place THEN r ELSE [place |-> p, turn |-> 0, sent |-> TRUE]
+
+(* Back to Home. useLibraryList draws the list it kept and hands it to refreshOfflineSnapshots. *)
+Home(d) ==
+  /\ where[d] = "book"
+  /\ where' = [where EXCEPT ![d] = "home"]
+  /\ rec' = [rec EXCEPT ![d] = IF ListsInPlay /\ Lists = "kept too" THEN Refreshed(@, list[d]) ELSE @]
+  /\ had' = [had EXCEPT ![d] = @ \/ rec'[d].place = read]
+  /\ UNCHANGED <<read, failures, srv, reached, net, wasOff, list, asked, way, queued, own>>
+
+(* A page turn, and flush in use-progress-sync.ts: putLocalProgress, then updateProgress without a time. *)
+(* Without a network the write fails at once and the place stays to be sent.                           *)
+Read(d) ==
+  LET n == read + 1
+      goes == net[d] /\ (Flush = "at once" \/ way[d] = {}) IN
+  /\ where[d] = "book"
+  /\ read < MaxPlaces
+  /\ Cardinality(way[d]) < 2
+  /\ SlowNetwork \/ ~IsBusy(d)
+  /\ OthersWait => \A e \in Devices \ {d} : ~IsBusy(e)
+  /\ read' = n
+  /\ rec' = [rec EXCEPT ![d] = [place |-> n, turn |-> n, sent |-> FALSE]]
+  /\ own' = [own EXCEPT ![d] = n]
+  /\ had' = [e \in Devices |-> e = d]
+  /\ way' = [way EXCEPT ![d] = IF goes THEN @ \cup {Write(n, FALSE)} ELSE @]
+  /\ queued' = [queued EXCEPT ![d] = net[d] /\ ~goes]
+  /\ UNCHANGED <<failures, srv, reached, net, wasOff, where, list, asked>>
+
+(* Flush = "waits": the page that waited goes once the write before it is done, as read now. *)
+SendWaiting(d) ==
+  /\ queued[d]
+  /\ way[d] = {}
+  /\ ~rec[d].sent
+  /\ way' = [way EXCEPT ![d] = {Write(rec[d].place, FALSE)}]
+  /\ queued' = [queued EXCEPT ![d] = FALSE]
+  /\ UNCHANGED <<read, failures, srv, reached, net, wasOff, where, rec, list, asked, own, had>>
+
+(* sendPendingPlace, from flushPendingProgress when Home has its list, or when the book opens: the place that *)
+(* is still to be sent goes with the time it was read.                                                      *)
+SendPending(d) ==
+  /\ where[d] = "home"
+  /\ net[d]
+  /\ ~rec[d].sent
+  /\ Cardinality(way[d]) < 2
+  /\ Flush = "waits" => way[d] = {}
+  /\ ~\E w \in way[d] : w.timed /\ w.stage = "going" /\ w.place = rec[d].place
+  /\ way' = [way EXCEPT ![d] = @ \cup {Write(rec[d].place, TRUE)}]
+  /\ queued' = [queued EXCEPT ![d] = FALSE]
+  /\ UNCHANGED <<read, failures, srv, reached, net, wasOff, where, rec, list, asked, own, had>>
+
+(* PATCH /library/:id/progress and upsertProfileProgress, one statement. *)
+Stored(d, w) ==
+  LET now == 2 * read + 1
+      time == TimeOf(w.place)
+      isSameDevice == Server = "knows the device" /\ srv.by = d
+      by == IF Server = "knows the device" THEN d ELSE 0 IN
+  IF isSameDevice /\ w.place <= srv.place THEN srv
+  ELSE IF isSameDevice THEN [place |-> w.place, at |-> IF w.timed THEN Max(srv.at, time) ELSE now, by |-> by]
+  ELSE IF ~w.timed THEN [place |-> w.place, at |-> now, by |-> by]
+  ELSE IF srv.at <= time THEN [place |-> w.place, at |-> time, by |-> by]
+  ELSE srv
+
+ArriveWrite(d, w) ==
+  /\ w \in way[d]
+  /\ w.stage = "going"
+  /\ srv' = Stored(d, w)
+  /\ reached' = reached \cup {w.place}
+  /\ way' = [way EXCEPT ![d] = (@ \ {w}) \cup {[w EXCEPT !.stage = "back", !.got = srv'.place]}]
+  /\ UNCHANGED <<read, failures, net, wasOff, where, rec, list, asked, queued, own, had>>
+
+(* The answer is here: markLocalProgressSynced with the place the server has. *)
+AnswerWrite(d, w) ==
+  LET isItsPage == rec[d].turn = w.place IN
+  /\ w \in way[d]
+  /\ w.stage = "back"
+  /\ rec' = [rec EXCEPT ![d] =
+       IF isItsPage /\ (Answers = "each" \/ ~@.sent) THEN [@ EXCEPT !.place = w.got, !.sent = TRUE]
+       ELSE IF Marks = "whatever is there" THEN [@ EXCEPT !.sent = TRUE]
+       ELSE @]
+  /\ had' = [had EXCEPT ![d] = @ \/ rec'[d].place = read]
+  /\ way' = [way EXCEPT ![d] = @ \ {w}]
+  /\ asked' = [asked EXCEPT ![d] = IF Lists = "fresh, asked again" /\ isItsPage THEN NoList ELSE @]
+  /\ UNCHANGED <<read, failures, srv, reached, net, wasOff, where, list, queued, own>>
+
+(* The write never arrives, or its answer never does. The place stays as it is in the browser. *)
+LoseWrite(d, w) ==
+  /\ w \in way[d]
+  /\ failures < MaxFailures
+  /\ failures' = failures + 1
+  /\ way' = [way EXCEPT ![d] = @ \ {w}]
+  /\ UNCHANGED <<read, srv, reached, net, wasOff, where, rec, list, asked, queued, own, had>>
+
+(* useLibrary and GET /library: the list is asked for when Home is drawn, again after a place was sent, and   *)
+(* by the reader too. The server answers with the place it has then. A list that only the reader would get  *)
+(* is left out where nothing reads the list that is kept.                                                  *)
+AskList(d) ==
+  /\ ListsInPlay
+  /\ where[d] = "home" \/ Lists = "kept too"
+  /\ net[d]
+  /\ asked[d].stage = "none"
+  /\ asked' = [asked EXCEPT ![d] = [stage |-> "back", place |-> srv.place]]
+  /\ UNCHANGED <<read, failures, srv, reached, net, wasOff, where, rec, list, way, queued, own, had>>
+
+(* The list is here. Home hands it to refreshOfflineSnapshots; with the book open it is only kept. *)
+TakeList(d) ==
+  LET p == asked[d].place
+      isAtHome == where[d] = "home" IN
+  /\ asked[d].stage = "back"
+  /\ asked' = [asked EXCEPT ![d] = NoList]
+  /\ list' = [list EXCEPT ![d] = IF Lists = "kept too" THEN p ELSE @]
+  /\ rec' = [rec EXCEPT ![d] = IF isAtHome THEN Refreshed(@, p) ELSE @]
+  /\ had' = [had EXCEPT ![d] = @ \/ rec'[d].place = read]
+  /\ UNCHANGED <<read, failures, srv, reached, net, wasOff, where, way, queued, own>>
+
+(* The network is gone. What had left the device has arrived by now or never does, and no answer comes. *)
+LoseNetwork(d) ==
+  /\ d = GoesOffline
+  /\ ~wasOff
+  /\ wasOff' = TRUE
+  /\ net' = [net EXCEPT ![d] = FALSE]
+  /\ way' = [way EXCEPT ![d] = {}]
+  /\ asked' = [asked EXCEPT ![d] = NoList]
+  /\ queued' = [queued EXCEPT ![d] = FALSE]
+  /\ UNCHANGED <<read, failures, srv, reached, where, rec, list, own, had>>
+
+NetworkIsBack(d) ==
+  /\ ~net[d]
+  /\ net' = [net EXCEPT ![d] = TRUE]
+  /\ UNCHANGED <<read, failures, srv, reached, wasOff, where, rec, list, asked, way, queued, own, had>>
+
+Next == \E d \in Devices :
+  \/ Open(d)
+  \/ Home(d)
+  \/ Read(d)
+  \/ SendWaiting(d)
+  \/ SendPending(d)
+  \/ AskList(d)
+  \/ TakeList(d)
+  \/ LoseNetwork(d)
+  \/ NetworkIsBack(d)
+  \/ \E w \in way[d] : ArriveWrite(d, w) \/ AnswerWrite(d, w) \/ LoseWrite(d, w)
+
+Spec == Init /\ [][Next]_vars
+
+(* --------------------------------- rules --------------------------------- *)
+
+(* The place you read last wins, on the server and on every device that has been online since. Once it got as *)
+(* far as the server, the server has it. A device whose record has held it still holds it.                   *)
+LastReadWins ==
+  /\ read \in reached => srv.place = read
+  /\ \A d \in Devices : had[d] => rec[d].place = read
+
+(* A place that was never sent is not replaced by one from the server that was read earlier. *)
+UnsentIsKept == \A d \in Devices : own[d] # 0 /\ own[d] \notin reached => rec[d].place >= own[d]
+
+(* A record that is marked as sent holds what was sent. *)
+SentHoldsWhatWasSent == \A d \in Devices : rec[d].sent => rec[d].place = 0 \/ rec[d].place \in reached
+=============================================================================

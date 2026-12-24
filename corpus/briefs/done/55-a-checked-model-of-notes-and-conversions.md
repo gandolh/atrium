@@ -172,7 +172,7 @@ Built in 7c0ef53 (house-style 1.11.0) and the commit whose subject ends in "(bri
   [brief 61](../done/61-converting-again-no-longer-deletes-first.md) holds in the model. Briefs 61, 66 and 67 got a note
   each.
 - **The four unread places:** the place kept offline qualifies
-  ([brief 81](../todo/81-a-checked-model-of-the-place-kept-offline.md)). The LaTeX compile doesn't, because a draft's
+  ([brief 81](81-a-checked-model-of-the-place-kept-offline.md)). The LaTeX compile doesn't, because a draft's
   PDF can be made again. The Jukebox doesn't, because each action is one transaction and nothing lasting is lost. The
   catalog refresh doesn't, because it is one queue and is imported again every week.
 - **Where it goes past the brief:** a fifth rule for conversions, a converted book opens. Three more test files: the

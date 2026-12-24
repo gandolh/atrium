@@ -3624,3 +3624,8 @@ A tap with the pen or the highlighter leaves a dot, and a text box is as high as
 
 A note's PDF export keeps ă, â, î, ș and ț. Needs the API deploy.
 [Brief](briefs/done/71-romanian-letters-stay-in-a-notes-pdf.md).
+
+## [2026-12-24] todo | What the unused-exports, note-marks and note-PDF briefs left
+
+Eight items. The first is a fault: at 390 px a note's "Reset zoom" button lies under the bottom bar.
+[Todo](todos/what-the-unused-exports-note-marks-and-note-pdf-briefs-left.md).

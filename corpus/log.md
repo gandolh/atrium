@@ -3669,3 +3669,8 @@ paged view, the keys in the text and "Go" passed their new specs and are unchang
 
 The owner's answer of today: when a profile's work moves to the default profile, the button reads "Move & delete",
 whatever moves. [Brief 89](briefs/todo/89-the-delete-button-says-move-and-delete.md).
+
+## [2026-12-24] todo | What the LaTeX publishing move found
+
+Eight items from brief 63: six ways a save or a delete that fails leaves something half-done, three of them pinned by
+its tests, and two smaller ones. [Todo](todos/what-the-latex-publishing-move-found.md).

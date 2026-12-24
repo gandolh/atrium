@@ -3603,3 +3603,9 @@ nothing the next start doesn't remove. Needs the API deploy.
 
 A server start removes the folders killed fetches left, and a long title no longer makes a file name Linux refuses.
 Needs the `all` deploy.
+
+## [2026-12-24] todo | What the ask-first, import and music-fetch briefs left
+
+Five things seen while briefs 56, 62 and 64 were built and checked, none changed: a "No" where the app says "Cancel",
+browser specs outside the gate, a file name that can still grow, a locked parser and two notes for a builder.
+[Todo](todos/what-the-ask-first-import-and-fetch-briefs-left.md).

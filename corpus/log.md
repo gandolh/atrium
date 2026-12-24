@@ -3772,3 +3772,9 @@ and marks the lists as old. Only a list that was dropped while it is drawn is as
 sent ask for the list as often as none does (2 times each, where it was 8 and 3). The first-fetch hole that brief 93 named was
 replayed and is closed. Three browser specs, each rule broken once and caught. The checked model's step drops and
 corrects, and its fourteen configs give the recorded results. Web only, the owner deploys.
+
+## [2026-12-24] todo | Two more things the kept-list briefs left
+
+After brief 95, [the todo](todos/what-the-kept-list-brief-left.md) gains two items: a book with another format has two
+rows in a kept list and an answer corrects one of them, and one case of `reading-place.spec.ts` measures an opening
+against a time limit that a busy machine misses.

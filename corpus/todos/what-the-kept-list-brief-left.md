@@ -18,3 +18,12 @@ Left by brief 93 (the list Home kept does not replace a page that was sent). The
    replayed. Brief 94's count would close it if the mark went by the count.
 4. **`apps/api/test/note-pdf.test.ts:93` compares the sizes of two PDFs made at different moments.** It failed once
    in a full gate on 2026-12-24 by one byte and passed alone three times.
+5. **A book with another format has two rows, and one answer corrects one of them.** The list shows the place of the
+   converted copy on the source's row when that place is newer (`listLibraryForProfile`). The answer to a write has the
+   book's own place only, and `takeIntoLists` puts it on that book's row. So after a page turn in one format, the
+   other format's row in a kept list has the place from before until the next list comes, and a source's row can show
+   its own older place where the list would show the copy's. Read from the code on 2026-12-24, not replayed. Home
+   asks for the list again when it is drawn with a network, so it shows only without one.
+6. **`reading-place.spec.ts:417` compares an opening with a silent server against a usual one plus 2.9 seconds.** It
+   failed once on 2026-12-24 on a busy machine (5.0 s where 4.5 s was the limit) and passed six times of six alone.
+   The time is the browser's own clock, so the machine's stepping clock isn't the cause; the load is.

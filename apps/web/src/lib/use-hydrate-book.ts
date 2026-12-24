@@ -15,6 +15,7 @@ import {
   hasOfflineBook,
   offlineRecordToFile,
   replaceOfflineFile,
+  type PlaceHere,
 } from "./offline-store";
 import { sendPendingPlace } from "./use-progress-sync";
 
@@ -39,6 +40,8 @@ export interface HydrateState {
    * so once the reader picks another version.
    */
   isOwnPlace: boolean;
+  /** When the server was asked for the place it opened at. Null at the browser's own, and after picking another version. */
+  askedAt: number | null;
   retry: () => void;
 }
 
@@ -83,11 +86,9 @@ interface ToOpen extends Copy {
   isOwnPlace: boolean;
 }
 
-type OwnPlace = Awaited<ReturnType<typeof getLocalProgress>>;
-
 // Another device may have read on, so the server says where to open. A place it hasn't heard of goes first, and the
 // answer is the later one.
-async function placeOnServer(id: string, own: OwnPlace, isDocument: boolean) {
+async function placeOnServer(id: string, own: PlaceHere | null, isDocument: boolean) {
   const sent = own?.pending ? await sendPendingPlace({ ...own, id }, isDocument) : null;
   const place = await askForPlace(id, isDocument, sent);
   if (isDocument) queryClient.setQueryData(bookVersionsKey(id), place.versions);
@@ -135,11 +136,14 @@ async function openFromHere(from: FromHere): Promise<ToOpen | null> {
     const file =
       copies.find((copy) => copy.versionId === versionId)?.file ?? (await fetchVersion(book, versionId, heard));
     if (downloaded && downloaded.versionId !== versionId) {
-      // What was read in the old copy goes with it, unless it still counts and is on its way to the server.
-      const now = await getLocalProgress(book.id, profileId);
-      const isOnItsWay = now?.pending && isStillRead(now.versionId ?? null, versions);
       const read = { progress: place.progress, locator, versionId, profileId, updatedAt: Date.now() };
-      await replaceOfflineFile(book.id, file, versionId, isOnItsWay ? null : read).catch(() => undefined);
+      // What was read in the old copy goes with it, unless it still counts and is on its way to the server. A page of the
+      // new version that was read since the server was asked is later than its answer.
+      const isKept = (now: PlaceHere) =>
+        now.pending
+          ? isStillRead(now.versionId ?? null, versions)
+          : now.versionId === versionId && now.updatedAt !== own?.updatedAt;
+      await replaceOfflineFile(book.id, file, versionId, read, isKept).catch(() => undefined);
     }
     return { file, versionId, locator, isOwnPlace: false };
   };
@@ -214,9 +218,9 @@ export function useHydrateBook(
     setOfflineBook(null);
   }
 
-  const [opened, setOpened] = useState<{ id: string; file: File; isOwnPlace: boolean } | null>(null);
+  const [opened, setOpened] = useState<{ id: string; file: File; isOwnPlace: boolean; askedAt: number } | null>(null);
   const isOpen = bookId !== undefined && opened?.id === bookId && loadedBookId === bookId;
-  const asked = useRef<{ run: string; answer: Promise<ToOpen | null> } | null>(null);
+  const asked = useRef<{ run: string; at: number; answer: Promise<ToOpen | null> } | null>(null);
 
   const needsHydrate = Boolean(bookId) && (isMedia || !isOpen);
 
@@ -275,6 +279,7 @@ export function useHydrateBook(
       if (!asked.current) {
         asked.current = {
           run,
+          at: Date.now(),
           answer: openFromHere({
             book,
             downloaded: record && { file: offlineRecordToFile(record), versionId: record.versionId ?? null },
@@ -287,10 +292,11 @@ export function useHydrateBook(
           }),
         };
       }
+      const { at: askedAt } = asked.current;
       const answer = await asked.current.answer;
       if (cancelled || !answer) return false;
-      setOpened({ id, file: answer.file, isOwnPlace: answer.isOwnPlace });
-      setLoadedBook(answer.file, format, id, resumeLocation(answer.locator, format), answer.versionId);
+      setOpened({ id, file: answer.file, isOwnPlace: answer.isOwnPlace, askedAt });
+      setLoadedBook(answer.file, format, id, profileId, resumeLocation(answer.locator, format), answer.versionId);
       setProgress(1);
       settle("idle");
       return true;
@@ -337,6 +343,7 @@ export function useHydrateBook(
       try {
         const isDocument = found.source === "latex";
         const own = await getLocalProgress(found.id, profileId);
+        const askedAt = Date.now();
         const place = await placeOnServer(found.id, own, isDocument).catch((err: unknown) => {
           if (isDocument) throw err;
           return null;
@@ -347,9 +354,9 @@ export function useHydrateBook(
         });
         if (cancelled) return;
         const locator = place ? place.locator : own?.pending ? own.locator : found.locator;
-        setOpened({ id: found.id, file, isOwnPlace: place === null });
+        setOpened({ id: found.id, file, isOwnPlace: place === null, askedAt });
         const initialLocation = resumeLocation(locator, found.format);
-        setLoadedBook(file, found.format as Format, found.id, initialLocation, place?.versionId);
+        setLoadedBook(file, found.format as Format, found.id, profileId, initialLocation, place?.versionId);
       } catch (err) {
         if (!cancelled) {
           setProgress(null);
@@ -383,6 +390,8 @@ export function useHydrateBook(
     setAttempt((a) => a + 1);
   }, [library]);
 
-  const isOwnPlace = isOpen && opened.isOwnPlace && opened.file === loadedFile;
-  return { status, progress, book, isOpen, isOwnPlace, retry };
+  const isAsOpened = isOpen && opened.file === loadedFile;
+  const isOwnPlace = isAsOpened && opened.isOwnPlace;
+  const askedAt = isAsOpened && !opened.isOwnPlace ? opened.askedAt : null;
+  return { status, progress, book, isOpen, isOwnPlace, askedAt, retry };
 }

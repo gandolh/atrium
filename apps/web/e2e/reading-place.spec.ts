@@ -66,6 +66,19 @@ test.describe("a page read without a network", () => {
     });
   }
 
+  it("is sent once", async ({ devices }) => {
+    const book = await devices.upload("pdf");
+    await devices.download(book);
+    await devices.openFromHome(book);
+    devices.libraryNetwork("refuses");
+    expect(await devices.turnPages(2)).toBe("3");
+    await devices.backToHome(book);
+    devices.writes.length = 0;
+    await devices.networkComesBack();
+    expect(await devices.placeOnServer(book)).toBe("3");
+    expect(devices.writes).toHaveLength(1);
+  });
+
   it("isn't lost when the book has a converted copy", async ({ devices }) => {
     const { phone } = devices;
     const book = await devices.upload("pdf");
@@ -174,6 +187,11 @@ test.describe("a page of a LaTeX document read without a network", () => {
     expect(asked).not.toEqual([]);
     expect(devices.writes).toEqual([]);
     await devices.readElsewhere(book, "3", newest);
+    // The clock that measures the wait goes on, so the answer took long.
+    await phone.evaluate(() => {
+      const now = performance.now.bind(performance);
+      performance.now = () => now() + 4000;
+    });
     answer();
     await expect.poll(() => devices.writes).toHaveLength(1);
     await phone.waitForTimeout(PAST_THE_DEBOUNCE_MS);
@@ -182,6 +200,24 @@ test.describe("a page of a LaTeX document read without a network", () => {
     devices.libraryNetwork("refuses");
     await devices.openByAddress(book);
     expect(await devices.settledPage(), "the phone knows the later page too").toBe("3");
+  });
+
+  it("stays when the phone's clock is behind, and the document opened without the server's word", async ({
+    devices,
+  }) => {
+    await devices.setPhoneClock(-10);
+    const book = await devices.publish("First", "Second");
+    await devices.readElsewhere(book, "2", (await devices.versionsOf(book)).versions[0]?.id);
+    await devices.download(book);
+    devices.libraryNetwork("refuses");
+    await devices.openByAddress(book);
+    devices.libraryNetwork("works");
+    await devices.goToPage("5");
+    expect(await devices.placeOnServer(book)).toBe("5");
+
+    devices.libraryNetwork("refuses");
+    await devices.openByAddress(book);
+    expect(await devices.settledPage(), "and here").toBe("5");
   });
 
   it("is not sent before a page turn when the server's word came too late", async ({ devices }) => {
@@ -220,6 +256,27 @@ test.describe("a book saved for offline reading", () => {
     await expect(devices.phone.getByRole("button", { name: `Open ${book.title}` }).first()).toBeVisible();
     await devices.readElsewhere(book, "7");
     await openAlone(devices, book, "7");
+  });
+
+  it("keeps a page that was turned and sent while the server's word about its place was on its way", async ({
+    devices,
+  }) => {
+    const { phone } = devices;
+    const book = await devices.upload("pdf");
+    await devices.readElsewhere(book, "2");
+    await phone.goto("");
+    const place = await devices.holdFirstAnswer(new RegExp(`/library/${book.id}$`));
+    await phone.getByRole("button", { name: `Save ${book.title} for offline reading` }).click();
+    await expect.poll(place.asked, "the file is here, and the place is asked for").toBe(1);
+    await devices.openFromHome(book);
+    await devices.goToPage("5");
+    expect(await devices.placeOnServer(book)).toBe("5");
+    place.letGo();
+    await devices.settledPage();
+
+    devices.libraryNetwork("refuses");
+    await devices.openByAddress(book);
+    expect(await devices.settledPage()).toBe("5");
   });
 
   it("opens where another device was in an older version of a document", async ({ devices }) => {
@@ -268,6 +325,40 @@ test.describe("a book with a converted copy", () => {
       expect(await devices.placeOnServer(book)).toBe("6");
     });
   }
+
+  it("goes on at its own page of a pair, turned right after it opened with the phone's clock behind", async ({
+    devices,
+  }) => {
+    await devices.setPhoneClock(-30);
+    const book = await devices.upload("pdf");
+    await devices.pair(book, await devices.upload("epub"));
+    await devices.readElsewhere(book, "2");
+    await devices.openByAddress(book);
+    await devices.goToPage("5");
+    expect(await devices.placeOnServer(book)).toBe("5");
+  });
+
+  it("gives way to a page that was turned on another device while it opened", async ({ devices }) => {
+    const { phone } = devices;
+    await devices.setPhoneClock(-30);
+    const book = await devices.upload("pdf");
+    const copy = await devices.upload("epub");
+    await devices.pair(book, copy);
+    await devices.readElsewhere(book, "2", undefined, 60);
+
+    let letGo = () => undefined as void;
+    const isLetGo = new Promise<void>((resolve) => (letGo = resolve));
+    await phone.route("**/progress", async (route) => {
+      await isLetGo;
+      await route.fallback();
+    });
+    await devices.openByAddress(book);
+    await expect.poll(() => devices.writes, "it says that it was opened").not.toHaveLength(0);
+    await devices.readElsewhere(book, "7");
+    letGo();
+    await devices.settledPage();
+    expect(await devices.placeOnServer(book)).toBe("7");
+  });
 });
 
 test.describe("a downloaded book opened by its address", () => {

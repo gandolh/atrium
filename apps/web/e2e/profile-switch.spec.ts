@@ -54,7 +54,7 @@ class Home {
     return { Origin: new URL(this.baseURL).origin };
   }
 
-  async send<T>(method: "POST" | "DELETE" | "GET", path: string, data?: unknown): Promise<T> {
+  async send<T>(method: "POST" | "PATCH" | "DELETE" | "GET", path: string, data?: unknown): Promise<T> {
     const answer = await this.context.request.fetch(api(this.baseURL, path), { method, headers: this.headers, data });
     expect(answer.ok(), `${method} ${path}`).toBe(true);
     return (answer.status() === 204 ? undefined : await answer.json()) as T;
@@ -463,6 +463,75 @@ it.describe("a switch in another tab", () => {
       .first()
       .click();
     await expect(pageField(first), "opened again, it is Bogdan's").toHaveValue("1");
+  });
+
+  for (const again of [true, false]) {
+    it(`while a book opens${again ? " again" : ""} gives it to the new person, at their own page`, async ({ home }) => {
+      const book = await home.upload("profile-switch.pdf", "application/pdf", PDF);
+      const isOpenedBy = async (profile: Profile, locator: string) => {
+        await home.serverAnswersFor(profile);
+        await home.send("PATCH", `/library/${book.id}/progress`, { progress: 0.5, locator });
+      };
+      await isOpenedBy(home.bogdan, "4");
+      await isOpenedBy(home.ana, "2");
+      const tab = await home.tab("");
+      const open = tab.getByRole("button", { name: `Open ${book.title}` }).first();
+      if (again) {
+        await open.click();
+        await expect(pageField(tab)).toHaveValue("2");
+        await tab.keyboard.press("Shift");
+        await tab.getByRole("button", { name: "Back to library" }).click();
+      }
+
+      let asked = 0;
+      await tab.route(new RegExp(`/library/${book.id}$`), async (route) => {
+        asked += 1;
+        if (asked > 1) await route.fallback();
+      });
+      await open.click();
+      await expect.poll(() => asked, "Ana's place is asked for").toBe(1);
+      await tab.evaluate((id) => {
+        const key = "ebook-reader.profile";
+        const oldValue = localStorage.getItem(key);
+        localStorage.setItem(key, id);
+        window.dispatchEvent(new StorageEvent("storage", { key, oldValue, newValue: id }));
+      }, home.bogdan.id);
+
+      await expect(pageField(tab)).toHaveValue("4");
+      await tab.keyboard.press("ArrowRight");
+      await expect(pageField(tab)).toHaveValue("5");
+      await tab.waitForTimeout(PAST_THE_DEBOUNCE_MS);
+      expect((await home.placeOf(home.bogdan, book.id)).locator).toBe("5");
+      expect((await home.placeOf(home.ana, book.id)).locator).toBe("2");
+    });
+  }
+
+  it("leaves another version of an open document to whoever opened it", async ({ home }) => {
+    const projectId = await home.make("/latex", "Two versions");
+    const sheets = ["One.", "Two.", "Three."].join("\n\\newpage\n");
+    let document = { id: "", title: "" };
+    for (const edition of ["First", "Second"]) {
+      const text = `\\documentclass{article}\n\\begin{document}\n${edition} edition.\n${sheets}\n\\end{document}\n`;
+      await home.writeMain(projectId, text);
+      ({ book: document } = await home.send<{ book: typeof document }>("POST", `/latex/${projectId}/publish`));
+    }
+    const { id } = document;
+    const first = await home.tab(`read?format=pdf&book=${id}`);
+    await expect(first.getByText("Second edition.").first()).toBeVisible();
+    const second = await home.tab("notes");
+    await switchTo(second, home.bogdan);
+
+    await first.bringToFront();
+    await first.keyboard.press("Shift");
+    await first.getByRole("button", { name: "Choose a version" }).click();
+    await first.getByRole("button", { name: /^Version 1/ }).click();
+    await expect(first.getByText("First edition.").first()).toBeVisible();
+    await first.keyboard.press("ArrowRight");
+    await expect(pageField(first)).toHaveValue("2");
+    await first.waitForTimeout(PAST_THE_DEBOUNCE_MS);
+    expect((await home.placeOf(home.ana, id)).locator).toBe("2");
+    expect(await home.placeOf(home.bogdan, id)).toEqual({ progress: 0, locator: null });
+    await home.send("DELETE", `/library/${id}`);
   });
 
   it("leaves a song playing, and its place is kept for whoever started it", async ({ home }) => {

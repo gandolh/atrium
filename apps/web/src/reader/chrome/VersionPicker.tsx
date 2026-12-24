@@ -43,10 +43,11 @@ export function VersionPicker({ book }: { book: LibraryBook }) {
         fetchBookById(book.id),
         fetchBookVersions(book.id),
       ]);
-      const { currentLocation, loadedVersionId, setLoadedBook } = useReaderStore.getState();
+      const { currentLocation, loadedVersionId, loadedProfileId, setLoadedBook } = useReaderStore.getState();
       if (loadedVersionId) leftAt.current.set(loadedVersionId, currentLocation);
       const saved = versionId === currentVersionId ? pageFromLocator(onServer.locator) : null;
-      setLoadedBook(file, book.format as Format, book.id, leftAt.current.get(versionId) ?? saved, versionId);
+      const page = leftAt.current.get(versionId) ?? saved;
+      setLoadedBook(file, book.format as Format, book.id, loadedProfileId, page, versionId);
     },
   });
   const busyId = deletingId ?? (switching ? (opening ?? null) : null);

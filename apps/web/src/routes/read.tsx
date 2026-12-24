@@ -91,24 +91,26 @@ function BookReader() {
 
   const hydrate = useHydrateBook(resolvedBookId, "book", opening.until);
 
-  // Once the book is open: this write counts as read now, and a place on its way to the server would lose to it.
-  const isOpenAsRead = hydrate.isOpen && !hydrate.isOwnPlace;
+  // Remembers which one of a pair was open. Once the book is open, for a place on its way to the server would lose to
+  // this write. It has the time of the question where to open, so a page turned on another device since stays.
+  const { askedAt } = hydrate;
   const touchedRowRef = useRef<string | null>(null);
   useEffect(() => {
-    const row = isOpenAsRead ? hydrate.book : null;
-    if (!row || (row.convertedFrom === null && row.convertedTo === null)) return;
+    const row = hydrate.book;
+    if (!row || askedAt === null || (row.convertedFrom === null && row.convertedTo === null)) return;
     if (touchedRowRef.current === row.id) return;
     touchedRowRef.current = row.id;
     const openedAs = useAuthStore.getState().activeProfileId;
+    const readAt = new Date(askedAt).toISOString();
     void fetchBookById(row.id)
       .then((own) => {
         if (useAuthStore.getState().activeProfileId !== openedAs) return;
-        return updateProgress(own.id, own.progress, own.locator, openedAs ?? undefined);
+        return updateProgress(own.id, own.progress, own.locator, openedAs ?? undefined, undefined, { readAt });
       })
       .catch(() => {
         // Offline or gone: nothing to keep sticky, and nothing worth retrying.
       });
-  }, [hydrate.book, isOpenAsRead]);
+  }, [hydrate.book, askedAt]);
 
   useProgressSync(hydrate);
   useEffect(() => keepBookOnScreen(), []);

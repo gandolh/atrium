@@ -285,6 +285,18 @@ test.describe("a document with versions", () => {
     });
   }
 
+  it("counts a version that was picked beside a converted copy as read now", async ({ devices }) => {
+    await devices.setPhoneClock(-30);
+    const book = await devices.publish("First", "Second");
+    await devices.pair(book, await devices.upload("epub"));
+    await devices.openByAddress(book);
+    await expectEdition(devices.phone, "Second");
+    await devices.settledPage();
+    await devices.readElsewhere(book, "4", (await devices.versionsOf(book)).versions[0]?.id);
+    await devices.chooseVersion(1);
+    await expectOpened(devices, book, first("1"));
+  });
+
   it("keeps up with scrolling in a version that was picked in scroll view", async ({ devices }) => {
     const { phone } = devices;
     // The view is the profile's, and other specs use the same one.

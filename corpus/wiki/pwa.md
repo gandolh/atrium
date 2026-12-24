@@ -1,6 +1,6 @@
 ---
 summary: The PWA layer (2026-07-16) — installable shell via vite-plugin-pwa/generateSW with prompt-mode updates, cover-only runtime caching, and offline reading via a three-store IndexedDB (metadata/blobs/progress) with explicit per-book downloads and a progress sync in which the later reading wins (2026-12-23).
-updated: 2026-12-23
+updated: 2026-12-24
 ---
 
 # PWA & offline reading
@@ -71,12 +71,18 @@ The later reading, not the later sending. Only the server compares times, becaus
 - **A pending row is sent with `readAt`,** the time kept on the phone (`sendPendingPlace` in `use-progress-sync.ts`).
   The server stores it with that time unless its own row is later, and answers 200 with the place it has either way. A
   `readAt` in the future counts as now. The phone takes the place in the answer, unless a page was turned meanwhile.
-- **So is a page of a document that opened without the server's word** ([below](#which-version-of-a-document-opens-2026-12-23)).
-- **Every other write has no `readAt`** and counts as read now. An API from before this ignores the field, and a phone
-  app from before this doesn't send it: for both the later sending wins, as it did.
+- **So is a page of a document that opened without the server's word** ([below](#which-version-of-a-document-opens-2026-12-23)),
+  when the answer about the versions took more than three seconds (2026-12-24, on the clock of `performance.now()`). After
+  a quicker one the page counts as read now, so a phone whose clock is behind doesn't lose it.
+- **Every other write has no `readAt`** and counts as read now, but for the opening of one of a pair (below). An API from
+  before this ignores the field, and a phone app from before this doesn't send it: for both the later sending wins, as it
+  did.
 - **A book whose file is in the browser asks for its place when it opens,** downloaded or still loaded from before. A
   pending row is sent first, and its answer is the place. It waits two seconds at most, the list of books included
   (`useOpening`), then opens at the phone's own place. A server that refuses at once costs no wait.
+- **An answer that is late doesn't replace a page read since** (2026-12-24). The `updatedAt` of the place here is remembered
+  when the server is asked, and compared in the transaction that writes (`putServerPlace`, `replaceOfflineFile`). A page
+  that was only sent meanwhile keeps its `updatedAt` and doesn't count as read since.
 - **An answer is for one opening.** After another book was open, a converted copy too, the server is asked again, because
   this one may have been read on since the last answer.
 - **Saving a book for offline reading asks for its place too,** once the file is here. The list on the screen may be older
@@ -88,6 +94,12 @@ The later reading, not the later sending. Only the server compares times, becaus
   the screen may be the older one. The write that remembers which of two converted copies was open waits too. An EPUB
   moves a little while it is laid out, so it opened where it first stands still, unless that is past the place it was
   given. Moving after that counts as a page turn, also when a resize or continuous scrolling caused it.
+- **Opening one of a pair is sent with the time at which the server was asked for its place** (2026-12-24), so a page
+  turned on another device since stays the server's. Two writes do that: the one that remembers which of the two was open
+  (`routes/read.tsx`), and the reader's own, a second after the opening (`openingAt` in `use-progress-sync.ts`). The first
+  page turn counts as read now again. When the phone's clock is behind, the other one of the pair may open next time.
+- **The pages of an open book are its opener's.** `setLoadedBook` is told whose place it is, also when the profile changed
+  while the book was opening or another version is picked (2026-12-24).
 - **A place read without a network goes first,** also when the book isn't downloaded and Home wasn't open in between.
 - **The reader sends only for a book it has opened itself** (`isOpen`). While Home is on its way in, the router draws the
   reader once more, and that one would send the place again with the time of leaving.
@@ -115,8 +127,11 @@ rules, `use-hydrate-book.ts` uses them in one place, and the version menu only s
 - **A copy from before 2026-12-23 doesn't say its version.** Its bytes are compared with the versions of the same size,
   once, before its place is sent.
 - **After an opening without the server's word** a page turn asks for the versions first: the copy may be an old one,
-  whose pages no longer count. That answer may take long, so the page is sent with the time it was turned. When the new
+  whose pages no longer count. When that answer takes long, the page is sent with the time it was turned. When the new
   file has replaced the copy meanwhile, the page of the old one isn't kept here: the place here is the new version's.
+- **A page that was neither kept nor sent stays in memory** (2026-12-24), the last one of each book and reader. It is sent
+  with the time it was turned, when Home opens and when the network is back, also while the reader is open. A 404, or an
+  answer that its version isn't read any more, drops it. Closing the tab loses it.
 - **Another version that is picked counts like a page turn,** also when it opens at the same page. No page is cut to a
   number of pages before the file on the screen has said its own.
 - **Deleting a version ends the places in it.** Whoever was in it opens the newest one that is left, at its

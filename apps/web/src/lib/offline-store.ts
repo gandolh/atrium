@@ -204,14 +204,15 @@ export async function putOfflineBook(book: LibraryBook, file: File, versionId: s
 }
 
 /**
- * The copy becomes another version, and `place` is this reader's place in it. Does nothing for a document that isn't
- * downloaded, or no longer is.
+ * The copy becomes another version, and `place` is this reader's place in it, unless `isKept` says that the one here
+ * stays. Does nothing for a document that isn't downloaded, or no longer is.
  */
 export async function replaceOfflineFile(
   id: string,
   file: File,
   versionId: string | null,
-  place: LocalProgress | null,
+  place: LocalProgress,
+  isKept: (here: PlaceHere) => boolean,
 ): Promise<void> {
   await tx([BOOKS_STORE, FILES_STORE, PROFILE_PROGRESS_STORE], "readwrite", async (getStore) => {
     const books = getStore(BOOKS_STORE);
@@ -220,10 +221,11 @@ export async function replaceOfflineFile(
     const meta: StoredBookMeta = { ...existing, fileName: file.name, mime: file.type, versionId };
     await reqDone(books.put(meta));
     await reqDone(getStore(FILES_STORE).put({ id, blob: file } satisfies StoredFile));
-    if (!place) return;
+    const places = getStore(PROFILE_PROGRESS_STORE);
+    const here = await placeIn(places, id, place.profileId);
+    if (here && isKept(here)) return;
     const key = progressKey(id, place.profileId);
-    const row: StoredProgress = { ...place, key, id, syncedAt: place.updatedAt };
-    await reqDone(getStore(PROFILE_PROGRESS_STORE).put(row));
+    await reqDone(places.put({ ...place, key, id, syncedAt: place.updatedAt } satisfies StoredProgress));
   });
 }
 
@@ -400,48 +402,51 @@ export async function refreshOfflineSnapshots(books: LibraryBook[], profileId: s
   }
 }
 
-export async function getLocalProgress(
-  id: string,
-  profileId: string | null,
-): Promise<(LocalProgress & { pending: boolean }) | null> {
+/** `pending` is a page that is still to be sent. */
+export type PlaceHere = LocalProgress & { pending: boolean };
+
+async function placeIn(store: IDBObjectStore, id: string, profileId: string | null): Promise<PlaceHere | null> {
+  let record = (await reqDone(store.get(progressKey(id, profileId)))) as StoredProgress | undefined;
+  if (!record && profileId) {
+    record = (await reqDone(store.get(progressKey(id, null)))) as StoredProgress | undefined;
+  }
+  if (!record) return null;
+  return {
+    progress: record.progress,
+    locator: record.locator,
+    updatedAt: record.updatedAt,
+    profileId: record.profileId ?? null,
+    versionId: record.versionId ?? null,
+    pending: record.updatedAt > record.syncedAt,
+  };
+}
+
+export async function getLocalProgress(id: string, profileId: string | null): Promise<PlaceHere | null> {
   if (!isOfflineSupported()) return null;
   try {
-    return await tx(PROFILE_PROGRESS_STORE, "readonly", async (getStore) => {
-      const store = getStore(PROFILE_PROGRESS_STORE);
-      let record = (await reqDone(store.get(progressKey(id, profileId)))) as StoredProgress | undefined;
-      if (!record && profileId) {
-        record = (await reqDone(store.get(progressKey(id, null)))) as StoredProgress | undefined;
-      }
-      if (!record) return null;
-      return {
-        progress: record.progress,
-        locator: record.locator,
-        updatedAt: record.updatedAt,
-        profileId: record.profileId ?? null,
-        versionId: record.versionId ?? null,
-        pending: record.updatedAt > record.syncedAt,
-      };
-    });
+    return await tx(PROFILE_PROGRESS_STORE, "readonly", (getStore) =>
+      placeIn(getStore(PROFILE_PROGRESS_STORE), id, profileId),
+    );
   } catch {
     return null;
   }
 }
 
 /**
- * With `onlyForItsCopy` nothing is kept when the downloaded copy is another version by now: the place here is that one's,
- * and the next opening without a network needs it.
+ * Resolves to whether the page is kept. With `onlyForItsCopy` it isn't when the downloaded copy is another version by now:
+ * the place here is that one's, and the next opening without a network needs it.
  */
 export async function putLocalProgress(
   id: string,
   record: LocalProgress,
   { onlyForItsCopy = false } = {},
-): Promise<void> {
-  if (!isOfflineSupported()) return;
+): Promise<boolean> {
+  if (!isOfflineSupported()) return false;
   try {
-    await tx([BOOKS_STORE, PROFILE_PROGRESS_STORE], "readwrite", async (getStore) => {
+    return await tx([BOOKS_STORE, PROFILE_PROGRESS_STORE], "readwrite", async (getStore) => {
       if (onlyForItsCopy) {
         const copy = (await reqDone(getStore(BOOKS_STORE).get(id))) as StoredBookMeta | undefined;
-        if (copy?.versionId && copy.versionId !== record.versionId) return;
+        if (copy?.versionId && copy.versionId !== record.versionId) return false;
       }
       const store = getStore(PROFILE_PROGRESS_STORE);
       const key = progressKey(id, record.profileId);
@@ -459,19 +464,23 @@ export async function putLocalProgress(
           syncedAt: Math.min(existing?.syncedAt ?? 0, record.updatedAt - 1),
         } satisfies StoredProgress),
       );
+      return true;
     });
   } catch {
-    // Best-effort: a failed local write just means offline progress lags a turn.
+    return false;
   }
 }
 
-/** Keeps the server's place, unless a page that was read here is still to be sent. */
-export async function putServerPlace(id: string, place: LocalProgress): Promise<void> {
+/**
+ * Keeps the server's place, unless a page that was read here is still to be sent, or was read since the server was asked:
+ * `before` is the place that was here then.
+ */
+export async function putServerPlace(id: string, place: LocalProgress, before: PlaceHere | null): Promise<void> {
   await tx(PROFILE_PROGRESS_STORE, "readwrite", async (getStore) => {
     const store = getStore(PROFILE_PROGRESS_STORE);
     const key = progressKey(id, place.profileId);
     const existing = (await reqDone(store.get(key))) as StoredProgress | undefined;
-    if (existing && existing.updatedAt > existing.syncedAt) return;
+    if (existing && (existing.updatedAt > existing.syncedAt || existing.updatedAt !== before?.updatedAt)) return;
     await reqDone(store.put({ ...place, key, id, syncedAt: place.updatedAt } satisfies StoredProgress));
   });
 }

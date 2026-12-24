@@ -145,6 +145,126 @@ test.describe("a downloaded document", () => {
     });
   }
 
+  it("keeps a page that was turned and sent in the new version while its file was still coming", async ({
+    devices,
+  }) => {
+    const { phone } = devices;
+    const book = await devices.publish("First");
+    await devices.download(book);
+    await devices.readElsewhere(book, "3", await publishAgain(devices, book, "Second"));
+    const file = await devices.holdFirstAnswer(`**/library/${book.id}/file*`);
+    await phone.goto(`read?book=${book.id}`);
+    await expect.poll(file.asked).toBe(1);
+
+    const tab = await devices.anotherTab();
+    await tab.openByAddress(book);
+    await expectEdition(tab.phone, "Second");
+    await tab.goToPage("5");
+    expect(await devices.placeOnServer(book)).toBe("5");
+    await expectEdition(phone, "First");
+    file.letGo();
+    await phone.waitForTimeout(PAST_THE_DEBOUNCE_MS);
+
+    tab.libraryNetwork("refuses");
+    await tab.openByAddress(book);
+    await expectEdition(tab.phone, "Second");
+    expect(await tab.settledPage()).toBe("5");
+  });
+
+  it("opens the older version where the server said, when a page of the newest was sent while it came", async ({
+    devices,
+  }) => {
+    const { phone } = devices;
+    const book = await devices.publish("First", "Second");
+    await devices.download(book);
+    await devices.readElsewhere(book, "2", (await devices.versionsOf(book)).versions[1]?.id);
+    devices.libraryNetwork("refuses");
+    await devices.openByAddress(book);
+    await expectEdition(phone, "Second");
+    devices.libraryNetwork("works");
+
+    const tab = await devices.anotherTab();
+    const file = await tab.holdFirstAnswer(`**/library/${book.id}/file*`);
+    await tab.phone.goto(`read?book=${book.id}`);
+    await expect.poll(file.asked).toBe(1);
+    await devices.goToPage("5");
+    expect(await devices.placeOnServer(book)).toBe("5");
+    await expectEdition(tab.phone, "Second");
+    file.letGo();
+    await tab.phone.waitForTimeout(PAST_THE_DEBOUNCE_MS);
+
+    devices.libraryNetwork("refuses");
+    await devices.openByAddress(book);
+    await expectEdition(phone, "First");
+    expect(await devices.settledPage()).toBe("2");
+  });
+
+  test.describe("whose copy became another version while it was open without a network", () => {
+    // The phone shows the second version, which is still the newest. The copy is the first one by now.
+    async function turnAlone(devices: Devices): Promise<Book> {
+      await devices.setPhoneClock(30);
+      const book = await devices.publish("First", "Second");
+      await devices.download(book);
+      await devices.readElsewhere(book, "2", (await devices.versionsOf(book)).versions[1]?.id);
+      devices.libraryNetwork("refuses");
+      await devices.openByAddress(book);
+      await expectEdition(devices.phone, "Second");
+
+      const tab = await devices.anotherTab();
+      await tab.openByAddress(book);
+      await expectEdition(tab.phone, "First");
+      expect(await tab.settledPage()).toBe("2");
+      await tab.phone.close();
+      await devices.goToPage("5");
+      expect(await devices.placeOnServer(book)).toBe("2");
+      return book;
+    }
+
+    for (const way of ["while it is open", "when Home opens"] as const) {
+      it(`sends its page once the network is back, ${way}`, async ({ devices }) => {
+        const book = await turnAlone(devices);
+        if (way === "while it is open") await devices.networkComesBack();
+        else {
+          devices.libraryNetwork("works");
+          await devices.backToHome(book);
+        }
+        await expect.poll(() => devices.placeOnServer(book)).toBe("5");
+        const { versions, currentVersionId } = await devices.versionsOf(book);
+        expect(currentVersionId, "in the version it was read in").toBe(versions[0]?.id);
+      });
+    }
+
+    it("sends each of its pages once", async ({ devices }) => {
+      await turnAlone(devices);
+      devices.writes.length = 0;
+      await devices.networkComesBack();
+      expect(devices.writes).toHaveLength(1);
+      await devices.goToPage("6");
+      expect(devices.writes).toHaveLength(2);
+      await devices.networkComesBack();
+      expect(devices.writes).toHaveLength(2);
+    });
+
+    for (const end of ["the document is gone", "its version isn't read any more"] as const) {
+      it(`forgets its page when ${end}`, async ({ devices }) => {
+        const book = await turnAlone(devices);
+        if (end === "the document is gone") await devices.remove(book);
+        else await publishAgain(devices, book, "Third");
+        let asked = 0;
+        devices.phone.on("request", (request) => {
+          if (request.url().includes(`/library/${book.id}/versions`)) asked += 1;
+        });
+        devices.writes.length = 0;
+        await devices.networkComesBack();
+        expect(asked, "it asks whether the page still counts").toBeGreaterThan(0);
+        asked = 0;
+        await devices.networkComesBack();
+        expect(asked, "and not again").toBe(0);
+        expect(devices.writes).toEqual([]);
+      });
+    }
+  });
+
   it("downloads a new version once, however often it is opened meanwhile", async ({ devices }) => {
     const { phone } = devices;
     const book = await devices.publish("First");

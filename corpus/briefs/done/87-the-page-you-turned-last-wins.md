@@ -78,3 +78,34 @@ All settled. None is open.
 - With the copy replaced and the server away, a turned page reaches the server when the network is back.
 - Today's cases in the four specs pass unchanged.
 - `npm run check` exits 0. Deploy step: web only, the owner's.
+
+## Outcome (2026-12-24)
+
+Built in the commit whose subject ends in "(brief 87)". All five could be made to fail first, so none was dropped. Needs
+the web deploy, the owner's.
+
+- **Opening one of a pair leaves a page turned elsewhere since.** The time taken before the question goes along as
+  `readAt`. The write in `read.tsx` was half of it: the reader sends the place it opened at 1.2 seconds after every
+  opening, as read now, and replaced the same page. For one of a pair it has the time of the question too, until the first
+  page turn. A version that is picked still counts as read now.
+- **A page turned with the phone's clock behind stays.** After an opening without the server's word `readAt` goes along
+  only when the answer about the versions took more than three seconds.
+- **A late answer leaves a page read since.** Both places compare inside the transaction that writes, a download
+  (`putServerPlace`) and a document's new file (`replaceOfflineFile`). A page read since in another version than the new
+  file's doesn't count there: the copy is that file by then, and without a network it would open at its start.
+- **A book opens with the reader it was asked for.** Of the two cases only the one where the same book is opened again
+  failed on the code before. A test holds the other one.
+- **A page that was neither kept nor sent is in memory** until it is sent, or doesn't count any more.
+- **One case of today changed, in one step:** "gives way to a page that was read while the phone was still asking about
+  the versions" in `reading-place.spec.ts`. It held the answer back for about a second and expected the page's own time to
+  go along. That isn't long under the three seconds of point 2. The test now moves the clock that measures the wait on by
+  four seconds before it lets the answer go, and expects what it did. Every other case passes unchanged.
+- Tests: 16 new cases in the four specs. Each new rule was broken once, and a test failed for each.
+- **The row "a copy, one version, and the server has the newest version" in `document-place.spec.ts` can fail when the
+  machine's clock is set back** while it runs, on the code before this too. It compares a page read on the phone with one
+  that the server stamped a few seconds earlier, and sets no phone clock. `setPhoneClock` would end that.
+- **On a very busy machine a case about a downloaded document can fail for want of time.** An opening waits two seconds for
+  the server, then shows the copy. That happened once in "forgets its page when the document is gone", in a tab that took
+  14 seconds to load. It passed when the spec ran again.
+- **Left open:** for a book that isn't one of a pair, the write 1.2 seconds after the opening still replaces a page turned
+  on another device in that time.

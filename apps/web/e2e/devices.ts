@@ -96,7 +96,29 @@ export class Devices {
     this.network = network;
   }
 
-  /** While Home is on the screen. */
+  /** The first answer from that address is the one the server gives when it is asked, and it comes when it is let go. */
+  async holdFirstAnswer(address: string | RegExp): Promise<{ asked: () => number; letGo: () => void }> {
+    let asked = 0;
+    let letGo = () => undefined as void;
+    const isLetGo = new Promise<void>((resolve) => (letGo = resolve));
+    await this.phone.route(address, async (route) => {
+      asked += 1;
+      if (asked > 1) return route.fallback();
+      const response = await route.fetch();
+      await isLetGo;
+      return route.fulfill({ response });
+    });
+    return { asked: () => asked, letGo };
+  }
+
+  /** In the same browser, so it has the same copies and the same places. Its network is its own. */
+  async anotherTab(): Promise<Devices> {
+    const tab = new Devices(await this.phone.context().newPage(), this.baseURL);
+    await tab.start();
+    return tab;
+  }
+
+  /** While Home or a book is on the screen. */
   async networkComesBack(): Promise<void> {
     this.network = "works";
     await this.phone.evaluate(() => window.dispatchEvent(new Event("online")));
@@ -170,6 +192,12 @@ export class Devices {
     const url = this.api(`/library/${book.id}/versions/${versionId}`);
     const answer = await this.phone.context().request.delete(url, { headers: this.headers });
     expect(answer.ok(), "the version is deleted").toBe(true);
+  }
+
+  async remove(book: Book): Promise<void> {
+    const url = this.api(`/library/${book.id}`);
+    const answer = await this.phone.context().request.delete(url, { headers: this.headers });
+    expect(answer.ok(), "the book is removed").toBe(true);
   }
 
   async versionsOf(book: Book): Promise<Versions> {

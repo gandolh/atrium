@@ -21,6 +21,7 @@ import {
   isOfflineSupported,
   listOfflineBooks,
   putOfflineBook,
+  getLocalProgress,
   putServerPlace,
   refreshOfflineSnapshots,
   type OfflineBookSummary,
@@ -248,9 +249,10 @@ const PLACE_WAIT_MS = 2000;
 // The list on the screen may be older than what was read elsewhere, and the copy may be opened before there is another.
 async function keepPlaceForCopy(book: LibraryBook, copyVersionId: string | null): Promise<void> {
   const profileId = useAuthStore.getState().activeProfileId;
+  const before = await getLocalProgress(book.id, profileId);
   const { versionId, locator, progress } = await askForPlace(book.id, book.source === "latex");
   if (versionId !== copyVersionId || useAuthStore.getState().activeProfileId !== profileId) return;
-  await putServerPlace(book.id, { progress, locator, versionId, profileId, updatedAt: Date.now() });
+  await putServerPlace(book.id, { progress, locator, versionId, profileId, updatedAt: Date.now() }, before);
 }
 
 export type OfflineDownloadStatus = "idle" | "downloading" | "downloaded" | "error";

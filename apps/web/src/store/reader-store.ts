@@ -52,6 +52,7 @@ export interface ReaderState {
     file: File,
     format: Format,
     bookId: string,
+    profileId: string | null,
     initialLocation?: ReaderLocation,
     versionId?: string | null,
   ) => void;
@@ -152,17 +153,24 @@ export const useReaderStore = create<ReaderState>((set) => ({
       currentLocation: null,
       loadedVersionId: null,
     }),
-  setLoadedBook: (loadedFile, loadedFormat, loadedBookId, initialLocation = null, loadedVersionId = null) =>
-    set((state) => ({
+  setLoadedBook: (
+    loadedFile,
+    loadedFormat,
+    loadedBookId,
+    loadedProfileId,
+    initialLocation = null,
+    loadedVersionId = null,
+  ) =>
+    set({
       loadedFile,
       loadedFormat,
       loadedBookId,
-      loadedProfileId: state.loadedBookId === loadedBookId ? state.loadedProfileId : activeProfileId(),
+      loadedProfileId,
       initialLocation,
       currentLocation: null,
       loadedVersionId,
       progressFraction: null,
-    })),
+    }),
   setLoadedVersionId: (loadedVersionId) => set({ loadedVersionId }),
   setProgressFraction: (progressFraction) => set({ progressFraction }),
   setZoom: (zoom) => set({ zoom }),

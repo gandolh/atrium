@@ -18,6 +18,9 @@ import { libraryProfileKey } from "./use-library";
 
 const DEBOUNCE_MS = 1200;
 
+// An answer about the versions that takes longer than this may be older than a page read on another device.
+const LONG_WAIT_MS = 3000;
+
 function serializeLocator(location: ReaderLocation): string | null {
   if (location === null) return null;
   return typeof location === "number" ? String(location) : location;
@@ -43,22 +46,87 @@ interface PendingWrite {
   versionId: string | null;
   place: string;
   signature: string;
+  isDocument: boolean;
   /** Nobody has said yet whether the version on the screen is still read. */
   isUnsure: boolean;
+  /** The time it goes with, when no page was turned yet. Null for now. */
+  openingAt: number | null;
+}
+
+interface PageInMemory extends LocalProgress {
+  id: string;
+  isDocument: boolean;
+}
+
+// The last page of each book and reader, until it is kept in this browser or sent. It stays longer only when it can't be
+// kept, because the copy is another version by now, and the server is away too. Closing the tab loses it then.
+const inMemory = new Map<string, PageInMemory>();
+
+function readerAndBook(page: PageInMemory): string {
+  return `${page.profileId ?? ""}|${page.id}`;
+}
+
+function forget(page: PageInMemory): void {
+  if (inMemory.get(readerAndBook(page)) === page) inMemory.delete(readerAndBook(page));
+}
+
+let sendingFromMemory: Promise<void> | null = null;
+
+function sendFromMemory(): Promise<void> {
+  sendingFromMemory ??= doSendFromMemory().finally(() => {
+    sendingFromMemory = null;
+  });
+  return sendingFromMemory;
+}
+
+async function doSendFromMemory(): Promise<void> {
+  let sent = false;
+  for (const page of [...inMemory.values()]) {
+    const { id, progress, locator, updatedAt, profileId, versionId = null, isDocument } = page;
+    try {
+      if (!isDocument || (await isInVersionStillRead(id, versionId))) {
+        const readAt = new Date(updatedAt).toISOString();
+        await updateProgress(id, progress, locator, profileId ?? undefined, versionId, { readAt });
+        sent = true;
+      }
+      forget(page);
+    } catch (err) {
+      if (isGone(err)) forget(page);
+    }
+  }
+  if (sent) refreshList();
+}
+
+window.addEventListener("online", () => void sendFromMemory());
+
+function isGone(err: unknown): boolean {
+  return err instanceof ApiError && err.status === 404;
+}
+
+function refreshList(): void {
+  void queryClient.invalidateQueries({ queryKey: libraryProfileKey(useAuthStore.getState().activeProfileId) });
 }
 
 // Nothing is sent for a book this reader hasn't opened yet: it may still be loaded from before, at an old place. One that
 // opened at its own place, without the server's word, is sent from the first page turn on.
+//
+// The place that a book opened at counts as read now, with one exception: of a pair it goes with the time at which the
+// server was asked for it, as in `routes/read.tsx`. So a page turned on another device since stays the server's.
 export function useProgressSync({
   isOpen,
   isOwnPlace,
+  askedAt,
   book,
 }: {
   isOpen: boolean;
   isOwnPlace: boolean;
+  askedAt: number | null;
   book: LibraryBook | null;
 }) {
-  const isUnsure = isOwnPlace && book?.source === "latex";
+  const isDocument = book?.source === "latex";
+  const isUnsure = isOwnPlace && isDocument;
+  const isOneOfPair = book !== null && (book.convertedFrom !== null || book.convertedTo !== null);
+  const openingAt = isOneOfPair ? askedAt : null;
   const bookId = useReaderStore((s) => s.loadedBookId);
   const profileId = useReaderStore((s) => s.loadedProfileId);
   const fraction = useReaderStore((s) => s.progressFraction);
@@ -78,10 +146,11 @@ export function useProgressSync({
     if (!p || p.signature === lastSent.current) return;
     if (opening.current && !opening.current.turned) {
       opening.current.place = p.place;
-      return;
+      if (p.openingAt === null) return;
     }
     lastSent.current = p.signature;
-    const updatedAt = Date.now();
+    const updatedAt = p.openingAt ?? Date.now();
+    const askedVersionsAt = performance.now();
     const place = {
       progress: p.fraction,
       locator: p.locator,
@@ -89,21 +158,29 @@ export function useProgressSync({
       profileId: p.profileId,
       versionId: p.versionId,
     };
-    void putLocalProgress(p.bookId, place, { onlyForItsCopy: p.isUnsure });
+    const page = { ...place, id: p.bookId, isDocument: p.isDocument };
+    inMemory.set(readerAndBook(page), page);
+    void putLocalProgress(p.bookId, place, { onlyForItsCopy: p.isUnsure }).then((isKept) => {
+      if (isKept) forget(page);
+    });
     const send = async () => {
-      if (p.isUnsure && !(await isInVersionStillRead(p.bookId, p.versionId))) return;
+      if (p.isUnsure && !(await isInVersionStillRead(p.bookId, p.versionId))) return forget(page);
       if (lastSent.current !== p.signature) return;
       const reader = p.profileId ?? undefined;
-      // The answer about the versions may have taken long, and another device may have read on meanwhile.
-      const readAt = p.isUnsure ? new Date(updatedAt).toISOString() : undefined;
+      // The answer about the versions may have taken long, and another device may have read on meanwhile. After a quick
+      // one the page is read now, whatever the phone's clock says.
+      const isLate = performance.now() - askedVersionsAt > LONG_WAIT_MS;
+      const readAt = isLate || p.openingAt !== null ? new Date(updatedAt).toISOString() : undefined;
       const onServer = await updateProgress(p.bookId, p.fraction, p.locator, reader, p.versionId, {
         keepalive: exit,
         readAt,
       });
+      forget(page);
       await markLocalProgressSynced(p.bookId, p.profileId, updatedAt, onServer);
     };
-    send().catch(() => {
+    send().catch((err: unknown) => {
       // Offline / server down: the local record stays pending and is sent later, with the time it was read.
+      if (isGone(err)) forget(page);
     });
   }, []);
 
@@ -117,11 +194,11 @@ export function useProgressSync({
     if (opening.current?.bookId !== bookId)
       opening.current = { bookId, place: cfi === null ? place : null, turned: false };
     // The server said where, or the reader picked another version since.
-    if (!isOwnPlace) opening.current.turned = true;
-    if (!opening.current.turned) {
-      if (opening.current.place === place) return;
+    if (!isOwnPlace && openingAt === null) opening.current.turned = true;
+    if (!opening.current.turned && opening.current.place !== place)
       opening.current.turned = opening.current.place !== null || (cfi !== null && isAfter(locator ?? "", cfi));
-    }
+    const isAsOpened = !opening.current.turned;
+    if (isAsOpened && isOwnPlace && opening.current.place === place) return;
 
     const signature = `${bookId}|${locator ?? ""}|${fraction.toFixed(4)}|${versionId ?? ""}`;
     if (signature === lastSent.current) {
@@ -129,14 +206,38 @@ export function useProgressSync({
       return;
     }
 
-    pending.current = { bookId, profileId, fraction, locator, versionId, place, signature, isUnsure };
+    pending.current = {
+      bookId,
+      profileId,
+      fraction,
+      locator,
+      versionId,
+      place,
+      signature,
+      isDocument,
+      isUnsure,
+      openingAt: isAsOpened ? openingAt : null,
+    };
     if (timer.current) clearTimeout(timer.current);
     timer.current = setTimeout(() => flush(false), DEBOUNCE_MS);
 
     return () => {
       if (timer.current) clearTimeout(timer.current);
     };
-  }, [bookId, profileId, fraction, location, initialLocation, versionId, isOpen, isOwnPlace, isUnsure, flush]);
+  }, [
+    bookId,
+    profileId,
+    fraction,
+    location,
+    initialLocation,
+    versionId,
+    isOpen,
+    isOwnPlace,
+    openingAt,
+    isDocument,
+    isUnsure,
+    flush,
+  ]);
 
   useEffect(() => {
     return () => flush(true);
@@ -180,8 +281,8 @@ async function doFlushPendingProgress(rows: LibraryBook[]): Promise<void> {
     }
   }
   // The list on the screen is from before.
-  if (sent)
-    void queryClient.invalidateQueries({ queryKey: libraryProfileKey(useAuthStore.getState().activeProfileId) });
+  if (sent) refreshList();
+  await sendFromMemory();
 }
 
 async function isInVersionStillRead(id: string, versionId: string | null): Promise<boolean> {
@@ -211,7 +312,7 @@ export async function sendPendingPlace(
     await markLocalProgressSynced(id, profileId, updatedAt, onServer);
     return onServer;
   } catch (err) {
-    if (err instanceof ApiError && err.status === 404) await deleteLocalProgress(id, profileId);
+    if (isGone(err)) await deleteLocalProgress(id, profileId);
     throw err;
   }
 }

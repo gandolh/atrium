@@ -3492,7 +3492,7 @@ again in the code, and the keys and the resize were measured. Nothing was built.
 - [Brief 86](briefs/done/86-another-version-of-a-document-opens-at-its-own-page.md), Another version of a document
   opens at its own page: a shorter version no longer cuts the page of a longer one, and a deleted version takes its
   places with it.
-- [Brief 87](briefs/todo/87-the-page-you-turned-last-wins.md), The page you turned last wins: a late answer, a clock
+- [Brief 87](briefs/done/87-the-page-you-turned-last-wins.md), The page you turned last wins: a late answer, a clock
   that is behind or a change of reader no longer replaces a page read since.
 
 Build order: 84, 86, 87, then 81, whose model describes the code after them; its "Depends on" line says so now.
@@ -3555,3 +3555,23 @@ Six things the builder of briefs 84 and 86 saw beside its work: Home may never o
 last, a downloaded book can open at an old page without a network, "Couldn't load the reader" came up twice in six
 walks, a page can be marked as sent that wasn't, a document's missing file reads as a dropped connection, and one rule
 of brief 84 has no test. In [the todo](todos/what-the-converted-copy-and-version-briefs-left.md).
+
+## [2026-12-24] done | The page you turned last wins (brief 87)
+
+[Brief 87](briefs/done/87-the-page-you-turned-last-wins.md), five races around the reading place. Each was made to fail
+first, in a browser.
+
+- **Opening one of a pair** no longer replaces a page turned on another device meanwhile. Its time goes along from before
+  the question. That wasn't enough: 1.2 seconds after every opening the reader sends the place it opened at, as read now. For
+  one of a pair that write has the same time now.
+- **A phone whose clock is behind** no longer loses a page turned after an opening without the server's word. The page
+  goes with the phone's time only when the answer about the versions took more than three seconds.
+- **An answer about the place that comes late** no longer replaces a page read since, neither for a book just downloaded
+  nor when a document's new file comes.
+- **A book opened again while the profile changes** opens at the new reader's place, and its pages are theirs.
+- **A page that could be neither kept nor sent** is sent once the network is back, or when Home opens.
+
+**Seen and not changed:** the write 1.2 seconds after the opening still replaces a page turned on another device in that
+time for every book that isn't one of a pair.
+
+Web deploy only, the owner's. See [pwa.md](wiki/pwa.md).

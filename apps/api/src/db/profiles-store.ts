@@ -117,6 +117,16 @@ export async function resetProgressOnVersion(bookId: string, versionId: string):
     .update({ version_id: null, locator: null, progress: 0 });
 }
 
+const IS_FROM_THE_SAME_DEVICE = "reading_progress.device IS NOT NULL AND reading_progress.device = excluded.device";
+
+/**
+ * One statement, so two writes that arrive together can't both read the row from before.
+ *
+ * A browser counts its page turns, and the row keeps which one of which browser it holds. From that browser only a
+ * later page turn changes the row, and it does whatever the times say: the times of two writes of one device are the
+ * times they arrived, or its own clock's. From another browser, or with no count, the times decide, as
+ * `unlessReadSince` says.
+ */
 export async function upsertProfileProgress(
   profileId: string,
   bookId: string,
@@ -124,9 +134,10 @@ export async function upsertProfileProgress(
   locator: string | null,
   readAt: string,
   versionId: string | null = null,
-  { unlessReadSince = false } = {},
+  { unlessReadSince = false, pageTurn = null as { device: string; turn: number } | null } = {},
 ): Promise<void> {
-  const place = knex("reading_progress")
+  const byTheTimes = unlessReadSince ? "reading_progress.updated_at <= excluded.updated_at" : "1";
+  await knex("reading_progress")
     .insert({
       profile_id: profileId,
       book_id: bookId,
@@ -134,13 +145,19 @@ export async function upsertProfileProgress(
       locator,
       updated_at: readAt,
       version_id: versionId,
+      device: pageTurn?.device ?? null,
+      turn: pageTurn?.turn ?? null,
     })
     .onConflict(["profile_id", "book_id"])
     .merge({
       progress: knex.raw("excluded.progress"),
       locator: knex.raw("COALESCE(excluded.locator, reading_progress.locator)"),
-      updated_at: knex.raw("excluded.updated_at"),
+      updated_at: knex.raw(
+        `CASE WHEN ${IS_FROM_THE_SAME_DEVICE} THEN MAX(reading_progress.updated_at, excluded.updated_at) ELSE excluded.updated_at END`,
+      ),
       version_id: knex.raw("COALESCE(excluded.version_id, reading_progress.version_id)"),
-    });
-  await (unlessReadSince ? place.where("reading_progress.updated_at", "<=", readAt) : place);
+      device: knex.raw("excluded.device"),
+      turn: knex.raw("excluded.turn"),
+    })
+    .whereRaw(`CASE WHEN ${IS_FROM_THE_SAME_DEVICE} THEN excluded.turn > reading_progress.turn ELSE ${byTheTimes} END`);
 }

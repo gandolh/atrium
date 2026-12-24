@@ -326,8 +326,12 @@ export const libraryRoutes: FastifyPluginAsyncZod = async (app) => {
       const now = nowIso();
       const sent = body.readAt === undefined ? now : new Date(body.readAt).toISOString();
       const readAt = sent < now ? sent : now;
+      // One of the two without the other says nothing about the page turn.
+      const { device, turn } = body;
+      const pageTurn = device !== undefined && turn !== undefined ? { device, turn } : null;
       await upsertProfileProgress(targetProfileId, id, body.progress, body.locator ?? null, readAt, versionId, {
         unlessReadSince: body.readAt !== undefined,
+        pageTurn,
       });
       return reply.send(toLibraryBook(row, await getProfileProgress(targetProfileId, id)));
     },

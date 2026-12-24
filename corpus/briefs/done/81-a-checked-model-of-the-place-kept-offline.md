@@ -91,7 +91,7 @@ Built in the commit whose subject ends in "(brief 81)". No product code changed,
   with a network, so that a phone whose clock is behind doesn't lose it. Such a write still counts as read when it
   arrives. `Reading.today-turns.cfg` breaks `LastReadWins` in five steps. `apps/api/test/progress.replay.test.ts` and
   the second case of the browser replay show it: the server keeps page 2 while the phone holds page 3 as sent.
-  [Brief 94](../todo/94-the-page-turned-last-wins-when-its-write-arrives-first.md).
+  [Brief 94](94-the-page-turned-last-wins-when-its-write-arrives-first.md).
 - **The model found a second path to the same harm.** The write of a page arrives after the next page was turned, and
   that next page goes later with the time it was read: the server refuses it and answers with the page before. The
   server replay shows it. It is why waiting for the write before it is only half a fix (`Reading.waits.cfg`), and

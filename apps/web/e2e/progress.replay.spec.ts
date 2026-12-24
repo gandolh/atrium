@@ -1,11 +1,11 @@
 import type { Page } from "@playwright/test";
 
-import { it, pageField, type Book } from "./devices";
+import { it, pageField, type Book, type Devices } from "./devices";
 import { expect, test } from "./fixtures";
 
 // The paths that `.claude/skills/verify-reading-place` finds, in the browser and against a running server. Each test
-// does the steps. Where the code still breaks a rule, `test.fail()` stands right before it: that test turns red on the
-// day its rule holds, and the mark comes off then.
+// does the steps. Where the code breaks a rule, `test.fail()` stands right before it: that test turns red on the day
+// its rule holds, and the mark comes off then.
 
 test.describe.configure({ timeout: 90_000 });
 
@@ -14,27 +14,68 @@ interface PlaceHere {
   isSent: boolean;
 }
 
-async function placeHere(phone: Page, book: Book): Promise<PlaceHere | null> {
+interface RecordHere {
+  id: string;
+  locator: string | null;
+  updatedAt: number;
+  syncedAt: number;
+  turn?: number;
+}
+
+/** The place of that book as the browser keeps it, with the count of the page turn it is from. */
+async function recordHere(phone: Page, book: Book): Promise<RecordHere | null> {
   return phone.evaluate(async (id) => {
     const db = await new Promise<IDBDatabase>((resolve, reject) => {
       const request = indexedDB.open("ebook-reader:offline");
       request.onsuccess = () => resolve(request.result);
       request.onerror = () => reject(request.error);
     });
-    const rows = await new Promise<{ id: string; locator: string | null; updatedAt: number; syncedAt: number }[]>(
-      (resolve) => {
-        const request = db.transaction("profile-progress").objectStore("profile-progress").getAll();
-        request.onsuccess = () => resolve(request.result);
-      },
-    );
+    const rows = await new Promise<RecordHere[]>((resolve) => {
+      const request = db.transaction("profile-progress").objectStore("profile-progress").getAll();
+      request.onsuccess = () => resolve(request.result);
+    });
     db.close();
-    const row = rows.find((kept) => kept.id === id);
-    return row ? { locator: row.locator, isSent: row.updatedAt <= row.syncedAt } : null;
+    return rows.find((kept) => kept.id === id) ?? null;
   }, book.id);
+}
+
+async function placeHere(phone: Page, book: Book): Promise<PlaceHere | null> {
+  const row = await recordHere(phone, book);
+  return row ? { locator: row.locator, isSent: row.updatedAt <= row.syncedAt } : null;
+}
+
+/**
+ * From here on this page keeps no place: every write of one fails, as when the page is torn down before the
+ * transaction is through. Until the page is loaded again.
+ */
+async function losePlaceWrites(phone: Page): Promise<void> {
+  await phone.evaluate(() => {
+    const put = IDBObjectStore.prototype.put;
+    IDBObjectStore.prototype.put = function (value: unknown, key?: IDBValidKey) {
+      if (this.name === "profile-progress") throw new DOMException("the page is going away", "InvalidStateError");
+      return key === undefined ? put.call(this, value) : put.call(this, value, key);
+    };
+  });
+}
+
+/** The page goes away, as the reader hears of it. The reader stays on the screen, so nothing else sends its page. */
+async function goAway(phone: Page): Promise<void> {
+  await phone.evaluate(() => window.dispatchEvent(new Event("pagehide")));
 }
 
 function isWriteOf(locator: string, body: string | null): boolean {
   return (JSON.parse(body ?? "{}") as { locator?: string }).locator === locator;
+}
+
+interface Sent {
+  locator?: string;
+  device?: string;
+  turn?: number;
+}
+
+/** Every place the phone has sent so far, with the id and the count it went with. */
+function sentBy(devices: Devices): Sent[] {
+  return devices.writes.map((body) => JSON.parse(body || "{}") as Sent);
 }
 
 const PLACE_WRITES = "**/atrium-api/library/*/progress";
@@ -150,9 +191,7 @@ test.describe("the place of a book that was read with a network", () => {
     expect(await devices.settledPage(), "without a network the book opens where it was read last").toBe("3");
   });
 
-  it("is the page turned last when its write arrives before the one of the page before it (today the server keeps the earlier page)", async ({
-    devices,
-  }) => {
+  it("is the page turned last when its write arrives before the one of the page before it", async ({ devices }) => {
     const { phone } = devices;
     const book = await devices.upload("pdf");
     await phone.goto("");
@@ -170,7 +209,31 @@ test.describe("the place of a book that was read with a network", () => {
     await answered;
     expect(await placeHere(phone, book), "the phone holds page 3 as sent").toEqual({ locator: "3", isSent: true });
 
-    test.fail();
+    expect(await devices.placeOnServer(book), "the server has the page that was turned last").toBe("3");
+  });
+
+  it("is the page turned last when the page goes away right after it and the write of the page before arrives later", async ({
+    devices,
+  }) => {
+    const { phone } = devices;
+    const book = await devices.upload("pdf");
+    await phone.goto("");
+    const opened = nextWriteAnswered(phone);
+    await devices.openFromHome(book);
+    await opened;
+
+    const earlier = await holdNextWrite(phone);
+    expect(await devices.turnPages(1)).toBe("2");
+    // The page goes away right after page 3 is turned, before the reader would have sent it by itself: it is written on
+    // the way out. The reader stays on the screen, so nothing else sends that page.
+    await phone.keyboard.press("ArrowRight");
+    await expect(pageField(phone)).toHaveValue("3");
+    await phone.evaluate(() => window.dispatchEvent(new Event("pagehide")));
+    await expect.poll(() => devices.placeOnServer(book), "the write of page 3 arrives first").toBe("3");
+
+    const answered = phone.waitForResponse((answer) => isWriteOf("2", answer.request().postData()));
+    earlier.letGo();
+    await answered;
     expect(await devices.placeOnServer(book), "the server has the page that was turned last").toBe("3");
   });
 
@@ -201,6 +264,236 @@ test.describe("the place of a book that was read with a network", () => {
     devices.libraryNetwork("refuses");
     await devices.backToHome(book);
     await expect(phone.locator('[style="width: 75%;"]').first(), "Home shows how far page 6 is").toBeVisible();
+  });
+});
+
+test.describe("the next page turned in a browser that counts its page turns", () => {
+  it("is taken after the server's list replaced the place here, though an earlier write of this phone arrived since", async ({
+    devices,
+  }) => {
+    const { phone } = devices;
+    const book = await devices.upload("pdf");
+    await devices.download(book);
+    const opened = nextWriteAnswered(phone);
+    await devices.openFromHome(book);
+    await opened;
+    const earlier = await holdNextWrite(phone);
+    expect(await devices.turnPages(1)).toBe("2");
+    expect(await devices.turnPages(1)).toBe("3");
+    await expect
+      .poll(() => placeHere(phone, book), "page 3 is sent and marked as sent")
+      .toEqual({ locator: "3", isSent: true });
+
+    await devices.readElsewhere(book, "5");
+    await devices.backToHome(book);
+    await expect
+      .poll(() => placeHere(phone, book), "the server's list puts the page that was read elsewhere here")
+      .toEqual({ locator: "5", isSent: true });
+
+    // The write of page 2 was on its way all along. Without a time it counts as read when it arrives, and the server's
+    // place is this phone's again, from a page turn before the ones that the place here has forgotten.
+    const answered = phone.waitForResponse((answer) => isWriteOf("2", answer.request().postData()));
+    earlier.letGo();
+    await answered;
+    expect(await devices.placeOnServer(book)).toBe("2");
+
+    await devices.openFromHome(book);
+    const openedAt = Number(await devices.settledPage());
+    const next = await devices.turnPages(1);
+    expect(next).toBe(String(openedAt + 1));
+    await expect.poll(() => devices.placeOnServer(book), "the server takes the page that is turned now").toBe(next);
+    await expect.poll(() => placeHere(phone, book)).toEqual({ locator: next, isSent: true });
+  });
+
+  it("is taken after the book was saved for offline reading, which puts the server's place here", async ({
+    devices,
+  }) => {
+    const { phone } = devices;
+    const book = await devices.upload("pdf");
+    await phone.goto("");
+    const opened = nextWriteAnswered(phone);
+    await devices.openFromHome(book);
+    await opened;
+    expect(await devices.turnPages(2)).toBe("3");
+    await expect
+      .poll(() => placeHere(phone, book), "page 3 is sent and marked as sent")
+      .toEqual({ locator: "3", isSent: true });
+
+    await devices.backToHome(book);
+    await devices.saveForOffline(book);
+    await devices.openFromHome(book);
+    expect(await devices.settledPage()).toBe("3");
+    expect(await devices.turnPages(1)).toBe("4");
+    await expect.poll(() => devices.placeOnServer(book), "the server takes the page that is turned now").toBe("4");
+  });
+
+  it("is taken from a browser whose stored places were cleared: it has a new id and counts from one", async ({
+    devices,
+  }) => {
+    const { phone } = devices;
+    const book = await devices.upload("pdf");
+    await phone.goto("");
+    const opened = nextWriteAnswered(phone);
+    await devices.openFromHome(book);
+    await opened;
+    expect(await devices.turnPages(1)).toBe("2");
+    await expect.poll(() => devices.placeOnServer(book)).toBe("2");
+    const before = sentBy(devices);
+    const last = before.at(-1);
+    expect(last?.device, "the id is made in the browser").toMatch(/^[0-9a-f]{32}$/);
+    expect(last?.turn, "the opening and one page turn, each with a count held back after it").toBe(3);
+
+    // Another page of the same site clears them, once the app has let go of them.
+    const elsewhere = new URL("/atrium-api/health", phone.url()).toString();
+    await phone.goto("about:blank");
+    const other = await phone.context().newPage();
+    await other.goto(elsewhere);
+    await other.evaluate(
+      () =>
+        new Promise<void>((resolve, reject) => {
+          const cleared = indexedDB.deleteDatabase("ebook-reader:offline");
+          cleared.onsuccess = () => resolve();
+          cleared.onerror = () => reject(new Error("the stored places were not cleared"));
+        }),
+    );
+    await other.close();
+
+    await phone.goto("");
+    await devices.openFromHome(book);
+    expect(await devices.settledPage(), "the book opens where the server has it").toBe("2");
+    expect(await devices.turnPages(1)).toBe("3");
+    await expect.poll(() => devices.placeOnServer(book), "the server takes its first page turn").toBe("3");
+    const [first] = sentBy(devices).slice(before.length);
+    expect(first?.device).toMatch(/^[0-9a-f]{32}$/);
+    expect(first?.device, "the id is a new one").not.toBe(last?.device);
+    expect(first?.turn, "the count starts again").toBe(1);
+  });
+});
+
+test.describe("a page written on the way out of the reader, in a browser that counts its page turns", () => {
+  it("leaves the first page turn of a later visit to be taken, though the page that went away kept neither it nor its count", async ({
+    devices,
+  }) => {
+    const { phone } = devices;
+    const book = await devices.upload("pdf");
+    await devices.download(book);
+    const opened = nextWriteAnswered(phone);
+    await devices.openFromHome(book);
+    await opened;
+    expect(await devices.turnPages(1)).toBe("2");
+    await expect
+      .poll(() => placeHere(phone, book), "page 2 is sent and marked as sent")
+      .toEqual({ locator: "2", isSent: true });
+
+    await losePlaceWrites(phone);
+    await phone.keyboard.press("ArrowRight");
+    await expect(pageField(phone)).toHaveValue("3");
+    await goAway(phone);
+    await expect.poll(() => devices.placeOnServer(book), "the write on the way out arrives").toBe("3");
+    expect(sentBy(devices).at(-1), "it went with a count").toHaveProperty("turn");
+
+    // A later visit. Home's list brings page 3, and the book then opens there without the server's word, so nothing
+    // is sent before the first page turn.
+    await phone.goto("");
+    await expect
+      .poll(() => placeHere(phone, book), "the server's list puts page 3 here")
+      .toEqual({ locator: "3", isSent: true });
+    devices.libraryNetwork("refuses");
+    await devices.openFromHome(book);
+    await expect(pageField(phone)).toHaveValue("3");
+    expect(await devices.turnPages(1)).toBe("4");
+    await expect.poll(() => placeHere(phone, book), "page 4 waits to be sent").toEqual({ locator: "4", isSent: false });
+
+    devices.libraryNetwork("works");
+    await devices.backToHome(book);
+    await expect.poll(() => devices.placeOnServer(book), "the server takes the page that was turned last").toBe("4");
+    await expect.poll(() => placeHere(phone, book)).toEqual({ locator: "4", isSent: true });
+  });
+
+  it("goes without a count when the page before it went the same way and neither was kept", async ({ devices }) => {
+    const { phone } = devices;
+    const book = await devices.upload("pdf");
+    await phone.goto("");
+    const opened = nextWriteAnswered(phone);
+    await devices.openFromHome(book);
+    await opened;
+    expect(await devices.turnPages(1)).toBe("2");
+    await expect.poll(() => devices.placeOnServer(book)).toBe("2");
+    const kept = sentBy(devices).at(-1);
+
+    await losePlaceWrites(phone);
+    for (const page of ["3", "4"]) {
+      await phone.keyboard.press("ArrowRight");
+      await expect(pageField(phone)).toHaveValue(page);
+      await goAway(phone);
+      await expect.poll(() => devices.placeOnServer(book), `the write of page ${page} arrives`).toBe(page);
+    }
+    const [first, second] = sentBy(devices).slice(-2);
+    expect(first, "the first went with the count that was held back for it").toMatchObject({
+      locator: "3",
+      device: kept?.device,
+    });
+    expect(first?.turn).toBeGreaterThan(kept?.turn ?? Infinity);
+    expect(second?.locator).toBe("4");
+    expect(second, "the second has no count that this browser has kept").not.toHaveProperty("turn");
+    expect(second).not.toHaveProperty("device");
+  });
+
+  it("is kept with the count it was sent with, and the next page turn has a higher one", async ({ devices }) => {
+    const { phone } = devices;
+    const book = await devices.upload("pdf");
+    await phone.goto("");
+    const opened = nextWriteAnswered(phone);
+    await devices.openFromHome(book);
+    await opened;
+    expect(await devices.turnPages(1)).toBe("2");
+    await expect
+      .poll(() => placeHere(phone, book), "page 2 is sent and marked as sent")
+      .toEqual({ locator: "2", isSent: true });
+
+    await phone.keyboard.press("ArrowRight");
+    await expect(pageField(phone)).toHaveValue("3");
+    await goAway(phone);
+    await expect
+      .poll(() => placeHere(phone, book), "page 3 is kept, sent and marked as sent")
+      .toEqual({ locator: "3", isSent: true });
+    const onTheWayOut = sentBy(devices).at(-1);
+    expect(onTheWayOut?.locator).toBe("3");
+    expect(onTheWayOut).toHaveProperty("turn");
+    expect((await recordHere(phone, book))?.turn, "the place here has the count it went with").toBe(onTheWayOut?.turn);
+
+    expect(await devices.turnPages(1)).toBe("4");
+    await expect.poll(() => devices.placeOnServer(book)).toBe("4");
+    expect(sentBy(devices).at(-1)?.turn).toBeGreaterThan(onTheWayOut?.turn ?? Infinity);
+  });
+});
+
+test.describe("a page turned without a network in a browser that counts its page turns", () => {
+  it("goes later with the count it was given then, and with the time it was read", async ({ devices }) => {
+    const { phone } = devices;
+    const book = await devices.upload("pdf");
+    await devices.download(book);
+    const opened = nextWriteAnswered(phone);
+    await devices.openFromHome(book);
+    await opened;
+    devices.libraryNetwork("refuses");
+    expect(await devices.turnPages(1)).toBe("2");
+    await expect.poll(() => placeHere(phone, book), "page 2 waits to be sent").toEqual({ locator: "2", isSent: false });
+    const refused = sentBy(devices).at(-1);
+    expect(refused, "the write that found no network had no time").toMatchObject({ locator: "2", turn: 3 });
+    expect(refused).not.toHaveProperty("readAt");
+
+    devices.libraryNetwork("works");
+    await devices.backToHome(book);
+    await expect.poll(() => placeHere(phone, book), "Home sends page 2").toEqual({ locator: "2", isSent: true });
+    const later = sentBy(devices).at(-1);
+    expect(later, "it goes as the same page turn of the same browser").toMatchObject({
+      locator: "2",
+      device: refused?.device,
+      turn: 3,
+    });
+    expect(later).toHaveProperty("readAt");
+    expect(await devices.placeOnServer(book)).toBe("2");
   });
 });
 

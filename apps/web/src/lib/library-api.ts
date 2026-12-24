@@ -51,11 +51,12 @@ export async function updateProgress(
   locator?: string | null,
   profileId?: string,
   versionId?: string | null,
-  options?: { keepalive?: boolean; readAt?: string },
+  options?: { keepalive?: boolean; readAt?: string; pageTurn?: { device: string; turn: number } | null },
 ): Promise<LibraryBook> {
   // It says whose place it is, so it needn't wait until the server has heard who is reading.
   const goesFirst = profileId !== undefined;
-  const body = { progress, locator: locator ?? null, profileId, versionId, readAt: options?.readAt };
+  const { device, turn } = options?.pageTurn ?? {};
+  const body = { progress, locator: locator ?? null, profileId, versionId, readAt: options?.readAt, device, turn };
   const res = await apiFetch(
     `/library/${id}/progress`,
     {

@@ -22,8 +22,8 @@ The three rules, as the brief that asked for the model words them:
 
 ## What it found
 
-The code of 2026-12-24 broke the first rule in three ways. Each path was replayed on the real code. The two that go
-through Home's list and an answer were repaired the same day, and the one with two page turns is open.
+The code of 2026-12-24 broke the first rule in three ways. Each path was replayed on the real code, and all three were
+repaired the same day.
 
 - **`LastReadWins`, repaired 2026-12-24: Home's kept list replaced a page that was sent** (`kept-list` still has that
   list and breaks the rule, `today-list` holds). You turned pages in a downloaded book, the place was sent and marked
@@ -37,13 +37,17 @@ through Home's list and an answer were repaired the same day, and the one with t
   [brief 95](../../../corpus/briefs/done/95-a-page-that-is-sent-no-longer-fetches-the-whole-library.md) its first
   fetch is dropped too, the lists that are kept take the book's row from the answer, and no list is fetched
   (`takeIntoLists`). Only a list that was dropped while it is drawn is asked for again.
-- **`LastReadWins`, open: of two page turns the earlier one wins** (`today-turns`). `flush` sends a page turn without
-  a time and without waiting for the one before it, and the server keeps what arrives last. When the writes arrive the
-  other way round the server has the earlier page, and the device holds the later one as sent.
-  [Brief 94](../../../corpus/briefs/todo/94-the-page-turned-last-wins-when-its-write-arrives-first.md). Waiting for the
+- **`LastReadWins`, repaired 2026-12-24: of two page turns the earlier one won** (`by-arrival` still has a server that
+  keeps what arrives last and breaks the rule, `today-turns` holds). `flush` sent a page turn without a time and
+  without waiting for the one before it. When the writes arrived the other way round the server had the earlier page,
+  and the device held the later one as sent.
+  [Brief 94](../../../corpus/briefs/done/94-the-page-turned-last-wins-when-its-write-arrives-first.md). Waiting for the
   write before it is half a fix (`waits`): the page that waited is read before the earlier write arrives, so when it
   goes later with its own time the server refuses it and answers with the earlier page. The fix that holds is a server
-  that knows which page turn of which device it has.
+  that knows which page turn of which device it has. A browser makes an id once and counts its page turns
+  (`countPageTurn` in `offline-store.ts`), every write of a page carries both, and `upsertProfileProgress` takes only a
+  later page turn from the device its row is from, whatever the times say. The count is the model's number of the
+  place: one for the whole device, never one that starts again in a record.
 - **`LastReadWins`, repaired 2026-12-24: an answer was taken twice** (`answer-twice` still takes each and breaks the
   rule). A place that was still to be sent went twice, by an opening whose answer was slow and by Home. A page turned
   elsewhere had arrived before the second one. The second answer had the newer place and was taken first, then the
@@ -100,16 +104,16 @@ A change that touches a covered file and none of the steps needs only step 3, af
 - Two devices and one book. Three places, the start included, in `fixed` (the list and a slow network together),
   `today-kept` and `answer-twice`, and four in the others. One write fails: it never arrives, or its answer never does.
   The first device loses its network once.
-- Every config ends within a minute, one after the other on a laptop: `fixed-list` 1,462,456 states in 43 s,
-  `today-list` 1,201,400 in 33 s, `fixed` 428,668 in 11 s, `today-kept-turns` 77,608 in 3 s, `fixed-turns` 69,112 in
-  3 s, `today-kept` 49,368 in 2 s, and each config that breaks a rule stops within 2 s and 5,000 states. The three with
+- Every config ends within a minute, one after the other on a laptop: `fixed-list` and `today-list` 1,462,456 states
+  in 44 s, `fixed` 428,668 in 15 s, `fixed-turns`, `today-turns` and `today-kept-turns` 69,112 in 3 to 5 s,
+  `today-kept` 62,496 in 3 s, and each config that breaks a rule stops within 2 s and 5,000 states. The three with
   the list are about three times the size they had before the kept list was in them.
 - `today-kept` has the list, no slow network and no failing write. `today-kept-turns` has a slow network, the failing
   write and no list. The code from before the list was repaired, with all of it together, was run once by hand: with
   three places the second and third rule held in 1,542,336 states and 41 s, and with four it did not finish in 160 s. A
   run is cut off at 120 s, so that size has no config.
-- Each `today` config looks at one part: `today-list` has the list and no slow network, and `today-turns`, the one that
-  still breaks the first rule, has a slow network and no list.
+- Each `today` config looks at one part: `today-list` has the list and no slow network, and `today-turns` has a slow
+  network and no list. Since the server knows the device they are `fixed-list` and `fixed-turns` under another name.
 - At every answer the model drops a list on its way and the list that is kept takes the answer's place, as the code
   does. No rule reads the kept list in a config of today's code, because Home hands over only a list that has just
   come. With one book the model can't show the harm of a kept list that is handed over once a row was put into it: the
@@ -124,6 +128,12 @@ A change that touches a covered file and none of the steps needs only step 3, af
 - A place is a number. Which line or page it stands for, and what an EPUB does while it is laid out, are the reader's.
 - The model has one list. The first fetch of a second one, Home's in an order it hasn't shown yet, is dropped by the
   code too (`cancelQueries`), and a replay holds it: `invalidateQueries` alone left it on its way.
+- A device in the model has one tab, and its count is the number of the place. The write on the way out of the reader
+  can't wait until its page is counted: it goes with a count that an earlier transaction held back and wrote down as
+  used, or with none (`pageTurnAhead`). A count that the browser kept behind the one it sent is not in the model. That
+  needs a count apart from the place on every write and on the server's row, and a step that loses the keep: three
+  actions change, not one variable. Three replays hold it (`progress.replay.spec.ts`, a page written on the way out).
+  A second tab that turned pages of the same book is not in the model either.
 - Left out: documents and their versions, a page kept in memory because the copy is another version, the pair of a
   converted book, a second profile, saving a book for offline reading (`putServerPlace`), a second list in another
   order, and a clock that is set back. `markLocalProgressSynced` compares times of the device's own clock: when that

@@ -98,4 +98,147 @@ describe("a reading place sent later than it was read", () => {
     assert.equal(res.statusCode, 400);
     assert.equal((await kept()).locator, null);
   });
+
+  // A page turn goes with the id of the device and that device's count of page turns. The server orders the page turns of
+  // one device by the count, and compares times only between devices.
+  describe("a page turn that says which one of its device it is", () => {
+    interface Sender {
+      device?: string;
+      turn?: number;
+      readAt?: string;
+    }
+
+    async function turned(page: number, sender: Sender = {}): Promise<Place> {
+      const res = await t.app.inject({
+        method: "PATCH",
+        url: `/library/${BOOK}/progress`,
+        headers: { cookie },
+        payload: { progress: page / 100, locator: String(page), ...sender },
+      });
+      assert.equal(res.statusCode, 200, res.body);
+      return res.json<Place>();
+    }
+
+    describe("from the device the server's place is from", () => {
+      beforeEach(async () => {
+        await turned(20, { device: "phone", turn: 5, readAt: at("11:00:00.000") });
+      });
+
+      it("changes nothing with a lower count, even with a later time, and the answer is the place the server has", async () => {
+        assertPlace(await turned(4, { device: "phone", turn: 4, readAt: at("12:00:00.000") }), 20, at("11:00:00.000"));
+        assertPlace(await kept(), 20, at("11:00:00.000"));
+      });
+
+      it("changes nothing with a lower count and no time", async () => {
+        assertPlace(await turned(4, { device: "phone", turn: 4 }), 20, at("11:00:00.000"));
+        assertPlace(await kept(), 20, at("11:00:00.000"));
+      });
+
+      it("changes nothing with the same count", async () => {
+        assertPlace(await turned(21, { device: "phone", turn: 5, readAt: at("12:00:00.000") }), 20, at("11:00:00.000"));
+        assertPlace(await turned(21, { device: "phone", turn: 5 }), 20, at("11:00:00.000"));
+      });
+
+      it("replaces it with a higher count and an earlier time, and the time stays the later of the two", async () => {
+        assertPlace(await turned(21, { device: "phone", turn: 6, readAt: at("10:00:00.000") }), 21, at("11:00:00.000"));
+        assertPlace(await kept(), 21, at("11:00:00.000"));
+      });
+
+      it("replaces it with a higher count and a later time, which is its time then", async () => {
+        assertPlace(await turned(21, { device: "phone", turn: 6, readAt: at("12:00:00.000") }), 21, at("12:00:00.000"));
+      });
+
+      it("replaces it with a higher count and no time, and keeps the later time when the server's clock was set back", async () => {
+        await knex("reading_progress").where({ book_id: BOOK }).update({ updated_at: "2999-01-01T00:00:00.000Z" });
+        assertPlace(await turned(21, { device: "phone", turn: 6 }), 21, "2999-01-01T00:00:00.000Z");
+      });
+
+      it("takes a page turn after the count was passed on: the same count changes nothing, the next one does", async () => {
+        await turned(21, { device: "phone", turn: 6 });
+        assert.equal((await turned(4, { device: "phone", turn: 6 })).locator, "21");
+        assert.equal((await turned(22, { device: "phone", turn: 7 })).locator, "22");
+      });
+    });
+
+    describe("from another device", () => {
+      beforeEach(async () => {
+        await turned(20, { device: "phone", turn: 5, readAt: at("11:00:00.000") });
+      });
+
+      it("replaces the place without a time, whatever its count is", async () => {
+        assert.equal((await turned(7, { device: "tablet", turn: 1 })).locator, "7");
+      });
+
+      it("gives way with an earlier time, whatever its count is", async () => {
+        assertPlace(
+          await turned(7, { device: "tablet", turn: 900, readAt: at("10:00:00.000") }),
+          20,
+          at("11:00:00.000"),
+        );
+      });
+
+      it("replaces the place with a later time, and that is its time", async () => {
+        assertPlace(await turned(7, { device: "tablet", turn: 1, readAt: at("12:00:00.000") }), 7, at("12:00:00.000"));
+      });
+
+      it("leaves its own id and count with the place: its earlier page turn then changes nothing", async () => {
+        await turned(7, { device: "tablet", turn: 3, readAt: at("12:00:00.000") });
+        assertPlace(await turned(6, { device: "tablet", turn: 2 }), 7, at("12:00:00.000"));
+      });
+
+      it("leaves the first device as another one: its next page turn is compared by its time", async () => {
+        await turned(7, { device: "tablet", turn: 3, readAt: at("12:00:00.000") });
+        assertPlace(await turned(21, { device: "phone", turn: 6, readAt: at("11:30:00.000") }), 7, at("12:00:00.000"));
+      });
+
+      it("that gave way leaves the place with the device it is from", async () => {
+        await turned(7, { device: "tablet", turn: 900, readAt: at("10:00:00.000") });
+        assertPlace(await turned(4, { device: "phone", turn: 4 }), 20, at("11:00:00.000"));
+      });
+    });
+
+    describe("from a browser whose stored places were cleared, which has a new id and counts from one", () => {
+      it("is taken, though the place is from a higher count of the id before", async () => {
+        await turned(20, { device: "phone", turn: 50 });
+        assert.equal((await turned(21, { device: "phone-after-clearing", turn: 1 })).locator, "21");
+        assert.equal((await kept()).locator, "21");
+      });
+    });
+
+    describe("without an id and a count, as a web app from before sends it", () => {
+      beforeEach(async () => {
+        await turned(20, { device: "phone", turn: 5, readAt: at("11:00:00.000") });
+      });
+
+      it("replaces the place without a time", async () => {
+        assert.equal((await turned(7)).locator, "7");
+      });
+
+      it("gives way with an earlier time and replaces with a later one", async () => {
+        assertPlace(await turned(7, { readAt: at("10:00:00.000") }), 20, at("11:00:00.000"));
+        assertPlace(await turned(8, { readAt: at("12:00:00.000") }), 8, at("12:00:00.000"));
+      });
+
+      it("leaves the place from no device: an earlier page turn of the device before is compared by its time", async () => {
+        await turned(8, { readAt: at("12:00:00.000") });
+        assertPlace(await turned(4, { device: "phone", turn: 4, readAt: at("13:00:00.000") }), 4, at("13:00:00.000"));
+      });
+
+      it("counts as none when only one of the two is sent", async () => {
+        assert.equal((await turned(7, { device: "phone" })).locator, "7");
+        assert.equal((await turned(6, { turn: 1 })).locator, "6");
+      });
+    });
+
+    it("is refused when its count is no whole number", async () => {
+      const res = await t.app.inject({
+        method: "PATCH",
+        url: `/library/${BOOK}/progress`,
+        headers: { cookie },
+        payload: { progress: 0.5, locator: "50", device: "phone", turn: 1.5 },
+      });
+      assert.equal(res.statusCode, 400);
+      assert.equal((await kept()).locator, null);
+    });
+  });
 });

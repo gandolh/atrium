@@ -10,6 +10,9 @@ const PROGRESS_BOOK_INDEX = "id";
 
 const PROGRESS_KEY_SEP = ":";
 const DEVICE_PROFILE_KEY = "~device";
+// The record of this browser itself, among the places: it goes when they go, and it needs no new store, so no upgrade
+// of the database that a tab from before could hold up. No place has this key: each has a book after the separator.
+const THIS_BROWSER_KEY = "~this-browser";
 
 function progressKey(bookId: string, profileId: string | null): string {
   return `${profileId ?? DEVICE_PROFILE_KEY}${PROGRESS_KEY_SEP}${bookId}`;
@@ -27,6 +30,67 @@ interface StoredProgress extends LocalProgress {
   key: string;
   id: string;
   syncedAt: number;
+  /** Which page turn of this browser it is. None for a place that came from the server, or from before the count. */
+  turn?: number;
+}
+
+/**
+ * Which page turn of which browser a page is. The server orders the pages of one browser by `turn`, so the page turned
+ * last wins when its write arrives first.
+ */
+export interface PageTurn {
+  device: string;
+  turn: number;
+}
+
+/** The browser's id, made once, and the highest count it has given out or holds back, in whichever book. */
+interface StoredBrowser extends PageTurn {
+  key: typeof THIS_BROWSER_KEY;
+}
+
+// The count that the last transaction of this tab held back, once that transaction is through: the browser's record
+// has it as used by then. No write carries a count that this browser could give out again, also when the page is torn
+// down before it has kept anything.
+let heldBack: PageTurn | null = null;
+
+async function browserIn(places: IDBObjectStore): Promise<StoredBrowser | undefined> {
+  return (await reqDone(places.get(THIS_BROWSER_KEY))) as StoredBrowser | undefined;
+}
+
+function newDeviceId(): string {
+  return Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+
+/**
+ * The count for a page that can't wait until it is kept, the one written on the way out of the reader: the one that
+ * was held back for it, handed out once. Null when none is held back, and the write then goes without a count.
+ */
+export function pageTurnAhead(): PageTurn | null {
+  const ahead = heldBack;
+  heldBack = null;
+  return ahead;
+}
+
+// The count goes up in the transaction that keeps the page, so two tabs never give out the same one. It is the
+// browser's, not the place's: a record that the server's place replaces has none, and a count that started again there
+// would be below the one the server holds for this browser. The page takes the count after the highest in the record,
+// and the one after that is held back for a write on the way out, so counts go up by two. A page that went already
+// (`ahead`) keeps the count it went with.
+async function countPageTurn(
+  places: IDBObjectStore,
+  ahead: PageTurn | null,
+): Promise<{ pageTurn: PageTurn; held: PageTurn }> {
+  const browser = await browserIn(places);
+  const device = browser?.device ?? newDeviceId();
+  const highest = browser?.turn ?? 0;
+  const turn = ahead?.device === device ? ahead.turn : highest + 1;
+  const held = Math.max(highest, turn) + 1;
+  await reqDone(places.put({ key: THIS_BROWSER_KEY, device, turn: held } satisfies StoredBrowser));
+  return { pageTurn: { device, turn }, held: { device, turn: held } };
+}
+
+function pageTurnOf(record: StoredProgress, browser: StoredBrowser | undefined): PageTurn | null {
+  return browser && record.turn !== undefined ? { device: browser.device, turn: record.turn } : null;
 }
 
 export interface OfflineBookRecord {
@@ -402,14 +466,15 @@ export async function refreshOfflineSnapshots(books: LibraryBook[], profileId: s
   }
 }
 
-/** `pending` is a page that is still to be sent. */
-export type PlaceHere = LocalProgress & { pending: boolean };
+/** `pending` is a page that is still to be sent, and `pageTurn` is what it goes with. */
+export type PlaceHere = LocalProgress & { pending: boolean; pageTurn: PageTurn | null };
 
 async function placeIn(store: IDBObjectStore, id: string, profileId: string | null): Promise<PlaceHere | null> {
   let record = (await reqDone(store.get(progressKey(id, profileId)))) as StoredProgress | undefined;
   if (!record && profileId) {
     record = (await reqDone(store.get(progressKey(id, null)))) as StoredProgress | undefined;
   }
+  const browser = await browserIn(store);
   if (!record) return null;
   return {
     progress: record.progress,
@@ -418,6 +483,7 @@ async function placeIn(store: IDBObjectStore, id: string, profileId: string | nu
     profileId: record.profileId ?? null,
     versionId: record.versionId ?? null,
     pending: record.updatedAt > record.syncedAt,
+    pageTurn: pageTurnOf(record, browser),
   };
 }
 
@@ -433,22 +499,24 @@ export async function getLocalProgress(id: string, profileId: string | null): Pr
 }
 
 /**
- * Resolves to whether the page is kept. With `onlyForItsCopy` it isn't when the downloaded copy is another version by now:
- * the place here is that one's, and the next opening without a network needs it.
+ * Resolves to whether the page is kept, and to which page turn of this browser it is: none when the browser can't keep
+ * a count. With `onlyForItsCopy` the page isn't kept when the downloaded copy is another version by now: the place here
+ * is that one's, and the next opening without a network needs it. `ahead` is the count the page went with already.
  */
 export async function putLocalProgress(
   id: string,
   record: LocalProgress,
-  { onlyForItsCopy = false } = {},
-): Promise<boolean> {
-  if (!isOfflineSupported()) return false;
+  { onlyForItsCopy = false, ahead = null as PageTurn | null } = {},
+): Promise<{ isKept: boolean; pageTurn: PageTurn | null }> {
+  if (!isOfflineSupported()) return { isKept: false, pageTurn: null };
   try {
-    return await tx([BOOKS_STORE, PROFILE_PROGRESS_STORE], "readwrite", async (getStore) => {
+    const { held, ...kept } = await tx([BOOKS_STORE, PROFILE_PROGRESS_STORE], "readwrite", async (getStore) => {
+      const store = getStore(PROFILE_PROGRESS_STORE);
+      const { pageTurn, held } = await countPageTurn(store, ahead);
       if (onlyForItsCopy) {
         const copy = (await reqDone(getStore(BOOKS_STORE).get(id))) as StoredBookMeta | undefined;
-        if (copy?.versionId && copy.versionId !== record.versionId) return false;
+        if (copy?.versionId && copy.versionId !== record.versionId) return { isKept: false, pageTurn, held };
       }
-      const store = getStore(PROFILE_PROGRESS_STORE);
       const key = progressKey(id, record.profileId);
       const existing = (await reqDone(store.get(key))) as StoredProgress | undefined;
       await reqDone(
@@ -462,12 +530,16 @@ export async function putLocalProgress(
           versionId: record.versionId ?? null,
           // The clock may have been set back since the last page that was sent. This one is still to be sent.
           syncedAt: Math.min(existing?.syncedAt ?? 0, record.updatedAt - 1),
+          turn: pageTurn.turn,
         } satisfies StoredProgress),
       );
-      return true;
+      return { isKept: true, pageTurn, held };
     });
+    // The transaction is through, so the browser's record has that count as used.
+    heldBack = held;
+    return kept;
   } catch {
-    return false;
+    return { isKept: false, pageTurn: null };
   }
 }
 
@@ -512,12 +584,13 @@ export async function markLocalProgressSynced(
   }
 }
 
-export async function listPendingProgress(): Promise<Array<LocalProgress & { id: string }>> {
+export async function listPendingProgress(): Promise<Array<LocalProgress & { id: string; pageTurn: PageTurn | null }>> {
   if (!isOfflineSupported()) return [];
   try {
     return await tx(PROFILE_PROGRESS_STORE, "readonly", async (getStore) => {
       const store = getStore(PROFILE_PROGRESS_STORE);
       const all = (await reqDone(store.getAll())) as StoredProgress[];
+      const browser = await browserIn(store);
       return all
         .filter((r) => r.updatedAt > r.syncedAt)
         .map((r) => ({
@@ -527,6 +600,7 @@ export async function listPendingProgress(): Promise<Array<LocalProgress & { id:
           updatedAt: r.updatedAt,
           profileId: r.profileId ?? null,
           versionId: r.versionId ?? null,
+          pageTurn: pageTurnOf(r, browser),
         }));
     });
   } catch {

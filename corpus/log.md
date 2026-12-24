@@ -3742,7 +3742,7 @@ changed, and nothing is deployed.
 
 [Brief 93](briefs/done/93-the-list-home-kept-does-not-replace-a-page-that-was-sent.md) gives
 `refreshOfflineSnapshots` only a list that has just come, and asks for the list again when a write is answered.
-[Brief 94](briefs/todo/94-the-page-turned-last-wins-when-its-write-arrives-first.md) lets the server know which page
+[Brief 94](briefs/done/94-the-page-turned-last-wins-when-its-write-arrives-first.md) lets the server know which page
 turn of which device it holds: a migration and two new fields of the progress write. Both fixes hold in the model of
 brief 81; waiting for the write before it, the obvious repair of the second, does not.
 
@@ -3778,3 +3778,16 @@ corrects, and its fourteen configs give the recorded results. Web only, the owne
 After brief 95, [the todo](todos/what-the-kept-list-brief-left.md) gains two items: a book with another format has two
 rows in a kept list and an answer corrects one of them, and one case of `reading-place.spec.ts` measures an opening
 against a time limit that a busy machine misses.
+
+## [2026-12-24] done | Brief 94: the page turned last wins when its write arrives first
+
+A browser makes an id once and counts the pages it turns, in one record among the places it keeps
+(`countPageTurn` in `apps/web/src/lib/offline-store.ts`). Every write of a page carries `device` and `turn`, and
+`reading_progress` keeps both (a migration, two columns that may be empty, no row changed). From the device its row
+is from, `upsertProfileProgress` takes only a higher count, whatever the times say; from another device, or without
+the two fields, the times decide as before. The count is the browser's and not the place's record's: with it in the
+record, a page turned after the server's place replaced the record was lost, and two specs show it. The write on the
+way out of the reader goes with a count that an earlier transaction held back and wrote down as used, or with none. The checked model's `today` configs have the new
+server, and all fifteen give their recorded result. The API is deployed first, then the web app; the other order
+breaks nothing. [The brief](briefs/done/94-the-page-turned-last-wins-when-its-write-arrives-first.md),
+[pwa.md](wiki/pwa.md).

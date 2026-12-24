@@ -115,6 +115,14 @@ The later reading, not the later sending. Only the server compares times, becaus
   without a network shows the new place on the book's row.
 - **A list that took a row keeps its order and the time it came** (`updatedAt` of `setQueryData`). Home would take a
   list with a new time for one that has just come, and hand its other rows to the places kept here.
+- **Of two page turns of one browser the later one wins, whichever write arrives first** (2026-12-24). A browser makes
+  an id once and counts its page turns in one record among the places (`countPageTurn` in `offline-store.ts`), and
+  each write of a page carries `device` and `turn`. From the browser its row is from, the server takes only a higher
+  count, whatever the times say; otherwise the times decide. A list, a download and a new version replace a place's
+  record, so the count is not kept there.
+- **The write on the way out of the reader can't wait for a transaction:** it goes with a count that an earlier one
+  held back and wrote down as used (`pageTurnAhead`), or with none. An API or a web app from before knows no count,
+  and the later arrival wins for them as it did: the API is deployed first.
 - **An answer for a page is taken once** (2026-12-24). The same page can go twice, by an opening whose answer is slow and
   by Home, and the answer that comes second may be the earlier one, from before a page turned elsewhere arrived.
   `markLocalProgressSynced` takes the server's place only while the page is still to be sent.
@@ -167,14 +175,15 @@ rules, `use-hydrate-book.ts` uses them in one place, and the version menu only s
 
 ## Known edges
 
-- **One way an older place wins is open** (2026-12-24, found by the checked model in
-  `.claude/skills/verify-reading-place/` and replayed). Of two page turns on a slow network the server keeps the one
-  whose write arrives last, or refuses the later one when it comes with its own time
-  ([brief 94](../briefs/todo/94-the-page-turned-last-wins-when-its-write-arrives-first.md)). The model's other two
-  paths are closed ([brief 93](../briefs/done/93-the-list-home-kept-does-not-replace-a-page-that-was-sent.md)): the
-  list Home kept written over a page that was just sent, and one answer taken twice. The first fetch of a list, which
-  that brief left on its way, is dropped too
-  ([brief 95](../briefs/done/95-a-page-that-is-sent-no-longer-fetches-the-whole-library.md)).
+- **The three ways an older place won are closed** (2026-12-24, found by the checked model in
+  `.claude/skills/verify-reading-place/` and replayed): two page turns on a slow network
+  ([brief 94](../briefs/done/94-the-page-turned-last-wins-when-its-write-arrives-first.md)), the list Home kept
+  written over a page that was just sent, and one answer taken twice
+  ([brief 93](../briefs/done/93-the-list-home-kept-does-not-replace-a-page-that-was-sent.md),
+  [brief 95](../briefs/done/95-a-page-that-is-sent-no-longer-fetches-the-whole-library.md)).
+- **A count that is behind the server's** loses page turns until it passes the row's: browser data put back from an
+  older copy, and for one page the second of two tabs on one book. Not built: a browser that was refused by its own
+  older count lifts it and sends again ([the todo](../todos/what-the-kept-list-brief-left.md), item 7).
 - **The row in a kept list is from the answer that was taken last,** which need not be the one the server gave last.
   When two answers for one book are taken the other way round, the row has the earlier place until the next list
   comes. The place kept for reading without a network is not changed by it. Home's list stays in its old order until

@@ -9,12 +9,13 @@
   ],
   "runs": {
     "Reading.today-list.cfg": "holds",
-    "Reading.today-turns.cfg": "LastReadWins",
+    "Reading.today-turns.cfg": "holds",
     "Reading.today-kept.cfg": "holds",
     "Reading.today-kept-turns.cfg": "holds",
     "Reading.kept-list.cfg": "LastReadWins",
     "Reading.answer-twice.cfg": "LastReadWins",
     "Reading.fresh-lists.cfg": "LastReadWins",
+    "Reading.by-arrival.cfg": "LastReadWins",
     "Reading.waits.cfg": "LastReadWins",
     "Reading.slow-elsewhere.cfg": "LastReadWins",
     "Reading.list-over-unsent.cfg": "UnsentIsKept",
@@ -25,13 +26,13 @@
   },
   "confirmed": {
     "code": {
-      "apps/web/src/lib/use-progress-sync.ts": "f249b896c5a88cb1c1acab3175afa8d0773bd9e6",
-      "apps/web/src/lib/offline-store.ts": "9e0c8ebcd7ad4b780ba5611e8d32bb5692e27e93",
+      "apps/web/src/lib/use-progress-sync.ts": "adccfcaf3378aaa82499b4e96d23ed6fd985e894",
+      "apps/web/src/lib/offline-store.ts": "0f619e4bdf64724698c9c44fdbaefdac6201dbe7",
       "apps/web/src/lib/use-library.ts": "e75833a0e3b6945e2a47c5545d7a4215712db2c7",
       "apps/web/src/lib/use-hydrate-book.ts": "0e25639a4ace0d4223efdf7bb7d5757e05dfee4b",
-      "apps/api/src/features/library/routes.ts": "1e288485453b144fe7e2f7f1336cee0f3f6c9e74",
-      "apps/api/src/db/profiles-store.ts": "244b01772935ca92928d01ffe2f3d9e1623945c0"
+      "apps/api/src/features/library/routes.ts": "18e43b390314c76c42a9aa1ea1c3d306f44f18f5",
+      "apps/api/src/db/profiles-store.ts": "448450acd962273580a51c19c3d343142a7409b0"
     },
-    "model": "e8058e5969a9fb30ce30b5d9b1770de8de1b28b0f05a30f166e7dbeb3a0a0eee"
+    "model": "f0961789035ae5391b7f5b0803d503ef0695893140fae4da3e883f7249bc9dd7"
   }
 }

@@ -102,6 +102,10 @@ export const updateProgressSchema = z.object({
   versionId: z.string().nullish(),
   /** When the place was read, for one that is sent later. Without it the place was read now. */
   readAt: z.iso.datetime().optional(),
+  /** The browser that turned the page, by an id it made once. It goes together with `turn`, or not at all. */
+  device: z.string().min(1).max(64).optional(),
+  /** Which page turn of that browser this is. It counts every page it turns, in whichever book. */
+  turn: z.number().int().min(1).optional(),
 });
 export type UpdateProgressRequest = z.infer<typeof updateProgressSchema>;
 

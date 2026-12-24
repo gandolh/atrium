@@ -31,9 +31,11 @@ CONSTANTS
                    \*   "at once"  without waiting for the write before it (the code today)
                    \*   "waits"    one write of a device at a time, and the page that waited goes after it
   Server           \* what the progress route knows about a write:
-                   \*   "arrival"           one without a time was read when it arrives, whoever sent it (the code today)
+                   \*   "arrival"           one without a time was read when it arrives, whoever sent it
                    \*   "knows the device"  it also keeps which device sent the place it holds. That page turn of the
                    \*                       device, or an earlier one, changes nothing, and a later one replaces it
+                   \*                       (the code today: a browser counts its page turns, and a write carries
+                   \*                       the browser's id and the count)
 
 Devices == 1..2
 NoList == [stage |-> "none", place |-> 0]

@@ -10,8 +10,11 @@ interface Place {
 
 const BOOK = "a-book-whose-page-turns-arrive-late";
 
-// The paths that `.claude/skills/verify-reading-place` finds, on the real route. A rule that the code breaks today is
-// marked `expectFailure`: it turns red on the day the fix lands, and the mark comes off then.
+// The paths that `.claude/skills/verify-reading-place` finds, on the real route. A rule that the code breaks is marked
+// `expectFailure`: it turns red on the day the fix lands, and the mark comes off then. A page turn goes as the web app
+// sends it, with the device's id and its count of page turns.
+const PHONE = "a-phone-on-a-slow-network";
+
 describe("page turns of one device that arrive late", () => {
   let t: TestApp;
   let cookie: string;
@@ -37,12 +40,12 @@ describe("page turns of one device that arrive late", () => {
     await knex("reading_progress").where({ book_id: BOOK }).del();
   });
 
-  async function arrives(page: number, readAt?: string): Promise<Place> {
+  async function arrives(page: number, turn: number, readAt?: string): Promise<Place> {
     const res = await t.app.inject({
       method: "PATCH",
       url: `/library/${BOOK}/progress`,
       headers: { cookie },
-      payload: { progress: page / 100, locator: String(page), readAt },
+      payload: { progress: page / 100, locator: String(page), readAt, device: PHONE, turn },
     });
     assert.equal(res.statusCode, 200, res.body);
     return res.json<Place>();
@@ -54,36 +57,42 @@ describe("page turns of one device that arrive late", () => {
   }
 
   describe("page 6 and then page 7 are turned with a network, and the write of page 7 arrives first", () => {
+    let answer: Place;
+
     beforeEach(async () => {
-      assert.equal((await arrives(7)).locator, "7");
-      assert.equal((await arrives(6)).locator, "6", "the answer to the earlier page turn says that the server took it");
+      assert.equal((await arrives(7, 2)).locator, "7");
+      answer = await arrives(6, 1);
     });
 
-    it("the server holds the page that was turned first", async () => {
-      assert.equal(await kept(), "6");
+    it("the answer to the earlier page turn is the page the server has", () => {
+      assert.equal(answer.locator, "7");
     });
 
-    it("keeps the page that was turned last", { expectFailure: true }, async () => {
+    it("keeps the page that was turned last", async () => {
       assert.equal(await kept(), "7");
     });
   });
 
   describe("the write of page 6 arrives after page 7 was turned, and page 7 goes later with the time it was read", () => {
+    let first: Place;
     let answer: Place;
 
     beforeEach(async () => {
-      const first = await arrives(6);
+      first = await arrives(6, 1);
       const turnedBeforeThat = new Date(Date.parse(first.lastReadAt ?? "") - 5000).toISOString();
-      answer = await arrives(7, turnedBeforeThat);
+      answer = await arrives(7, 2, turnedBeforeThat);
     });
 
-    it("the server answers with page 6, which the device then takes for its place", async () => {
-      assert.equal(answer.locator, "6");
-      assert.equal(await kept(), "6");
+    it("the server answers with page 7, which the device then takes for its place", () => {
+      assert.equal(answer.locator, "7");
     });
 
-    it("keeps the later page of the same device", { expectFailure: true }, async () => {
+    it("keeps the later page of the same device", async () => {
       assert.equal(await kept(), "7");
+    });
+
+    it("says it was read when the earlier page arrived, the later of the two times", () => {
+      assert.equal(answer.lastReadAt, first.lastReadAt);
     });
   });
 });

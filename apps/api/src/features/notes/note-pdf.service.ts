@@ -1,4 +1,6 @@
-import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFPage, type RGB } from "pdf-lib";
+import fontkit from "@pdf-lib/fontkit";
+import { loadLatinModernBytes } from "@ebook-reader/typeset/fonts/node";
+import { PDFDocument, rgb, type PDFFont, type PDFPage, type RGB } from "pdf-lib";
 import { getStroke } from "perfect-freehand";
 import {
   STROKE_VB,
@@ -120,39 +122,47 @@ function drawTemplate(page: PDFPage, notePage: NotePage, box: SheetBox): void {
   }
 }
 
-function toWinAnsi(font: PDFFont, text: string): string {
+let sansBytes: Uint8Array | undefined;
+
+interface TextFont {
+  font: PDFFont;
+  has: ReadonlySet<number>;
+}
+
+async function embedTextFont(doc: PDFDocument): Promise<TextFont> {
+  sansBytes ??= loadLatinModernBytes()["lmsans10-regular"];
+  if (sansBytes === undefined) throw new Error("lmsans10-regular is missing from the typesetting fonts");
+  doc.registerFontkit(fontkit);
+  // Whole: with `subset: true` pdf-lib writes a font that Poppler refuses, and the page stays empty.
+  const font = await doc.embedFont(sansBytes, { subset: false });
+  return { font, has: new Set(font.getCharacterSet()) };
+}
+
+function toFontText({ has }: TextFont, text: string): string {
   let out = "";
   for (const ch of text) {
-    if (ch === "\n" || ch === " ") {
-      out += ch;
-      continue;
-    }
-    try {
-      font.encodeText(ch);
-      out += ch;
-    } catch {
-      out += "?";
-    }
+    if (ch === "\r") continue;
+    out += ch === "\n" || ch === " " || has.has(ch.codePointAt(0) ?? 0) ? ch : "?";
   }
   return out;
 }
 
-function drawTextBox(page: PDFPage, box: TextBox, font: PDFFont, sheet: SheetBox): void {
-  const text = toWinAnsi(font, box.text).replace(/\r/g, "");
+function drawTextBox(page: PDFPage, box: TextBox, textFont: TextFont, sheet: SheetBox): void {
+  const text = toFontText(textFont, box.text);
   if (!text.trim()) return;
   const size = box.size * sheet.width;
   page.drawText(text, {
     x: box.x * sheet.width,
     y: sheet.height - (box.y * sheet.width + BASELINE_FROM_TOP * size),
     size,
-    font,
+    font: textFont.font,
     color: SHEET_INK_COLOR,
     lineHeight: size * TEXT_LINE_HEIGHT,
     maxWidth: box.w * sheet.width,
   });
 }
 
-function drawNotePage(page: PDFPage, notePage: NotePage, font: PDFFont, sheet: SheetBox): void {
+function drawNotePage(page: PDFPage, notePage: NotePage, textFont: TextFont | null, sheet: SheetBox): void {
   page.drawRectangle({
     x: 0,
     y: 0,
@@ -175,21 +185,23 @@ function drawNotePage(page: PDFPage, notePage: NotePage, font: PDFFont, sheet: S
     }
   }
 
-  for (const box of notePage.texts) drawTextBox(page, box, font, sheet);
+  if (textFont === null) return;
+  for (const box of notePage.texts) drawTextBox(page, box, textFont, sheet);
 }
 
 export async function renderNotePdf(title: string, pages: NotePage[]): Promise<Uint8Array> {
   const doc = await PDFDocument.create();
   doc.setTitle(title || "Untitled note");
   doc.setProducer("Atrium");
-  const font = await doc.embedFont(StandardFonts.Helvetica);
 
   const sheets: NotePage[] = pages.length
     ? pages
     : [{ strokes: [], texts: [], template: "blank", orientation: "portrait" }];
+  const hasText = sheets.some((sheet) => sheet.texts.some((box) => box.text.trim() !== ""));
+  const textFont = hasText ? await embedTextFont(doc) : null;
   for (const notePage of sheets) {
     const sheet = sheetBox(notePage);
-    drawNotePage(doc.addPage([sheet.width, sheet.height]), notePage, font, sheet);
+    drawNotePage(doc.addPage([sheet.width, sheet.height]), notePage, textFont, sheet);
   }
   return doc.save();
 }

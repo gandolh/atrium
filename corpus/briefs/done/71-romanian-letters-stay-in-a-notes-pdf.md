@@ -51,3 +51,18 @@ All settled. None is open.
 
 - The text read back is the text typed, with "?" only for the emoji.
 - `npm run check` exits 0. Deploy step: the API, the owner's.
+
+## Outcome (2026-12-24)
+
+Built in the commit whose subject ends in "(brief 71)". Needs the API deploy (`server`), the owner's.
+
+- **Text boxes are written in Latin Modern Sans,** read once and embedded whole, only in a note with a box that has
+  text. `toWinAnsi` is `toFontText`. A letter outside the font's character set becomes a question mark.
+- **The test reads the text back with Poppler's `pdftotext`, not with PDF.js.** Loading pdf-to-img's own `pdfjs-dist`
+  from a test is a dependency the conventions check calls unlisted, and listing it would move the lockfile. The test is
+  skipped where `pdftotext` isn't installed. It failed with Helvetica.
+- **A note with ink alone** is 1454 bytes where Helvetica made it 1505: it carries no font now.
+- **No test holds `subset: false`.** With `subset: true` the text still reads back, and a rendered word still showed in
+  the Poppler installed here.
+- **One exported page was looked at** beside the screen at 1280 px: the lines break in the same places, all letters
+  show. Poppler warns "Mismatch between font type and embedded font file" about the font and draws it.

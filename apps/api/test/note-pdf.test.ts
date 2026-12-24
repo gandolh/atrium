@@ -1,5 +1,9 @@
 import { after, before, describe, it } from "node:test";
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { PDFDocument } from "pdf-lib";
 import sharp from "sharp";
 import { PAGE_ASPECT, notePageSchema, pageAspect, type NotePage } from "@ebook-reader/shared";
@@ -55,6 +59,40 @@ async function renderPage(bytes: Uint8Array, pageNumber: number) {
     await doc.destroy();
   }
 }
+
+// Read by Poppler, which is strict about embedded fonts. Null where it isn't installed.
+async function textOf(bytes: Uint8Array): Promise<string | null> {
+  const dir = await mkdtemp(join(tmpdir(), "note-pdf-"));
+  try {
+    const file = join(dir, "note.pdf");
+    await writeFile(file, bytes);
+    const run = spawnSync("pdftotext", [file, "-"], { encoding: "utf8" });
+    return run.error ? null : run.stdout.trim();
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+}
+
+describe("text in a note's PDF", () => {
+  function written(text: string): NotePage {
+    return { ...page("portrait"), texts: [{ id: "t", x: 0.05, y: 0.1, w: 0.9, text, size: 0.02 }] };
+  }
+
+  it("keeps the Romanian letters, and only what the font lacks becomes a question mark", async (t) => {
+    const bytes = await renderNotePdf("Text", [written("Știință, țară, înainte, măr 🎉\nĂÂÎȘȚ ăâîșț Ж")]);
+    const read = await textOf(bytes);
+    if (read === null) return t.skip("pdftotext is not installed");
+    assert.equal(read, "Știință, țară, înainte, măr ?\nĂÂÎȘȚ ăâîșț ?");
+  });
+
+  it("a note with ink alone, or with a box left empty, carries no font", async () => {
+    // 1505 bytes is what this note took with the built-in Helvetica.
+    const ink = await renderNotePdf("Ink", [page("portrait", [dot(0.5, 0.5)])]);
+    assert.ok(ink.length <= 1505, `${ink.length} bytes`);
+    const empty = await renderNotePdf("Ink", [{ ...written("  \n"), strokes: [dot(0.5, 0.5)] }]);
+    assert.equal(empty.length, ink.length);
+  });
+});
 
 describe("page orientation", () => {
   it("a stored page without the field parses as portrait, and the helper gives each shape", () => {

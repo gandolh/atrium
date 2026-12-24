@@ -3356,7 +3356,7 @@ brief. Nothing was built.
   zoom, the inversion and the scroll switch sit in the reader's settings, and nothing overlaps.
 - [Brief 70](briefs/done/70-a-dot-is-kept-and-a-text-box-shows-every-line.md), A dot is kept and a text box shows
   every line: a tap with the pen draws a dot, and a text box in a note grows with its text.
-- [Brief 71](briefs/todo/71-romanian-letters-stay-in-a-notes-pdf.md), Romanian letters stay in a note's PDF: ș, ț and
+- [Brief 71](briefs/done/71-romanian-letters-stay-in-a-notes-pdf.md), Romanian letters stay in a note's PDF: ș, ț and
   ă are printed in a note's PDF instead of a question mark.
 - [Brief 72](briefs/todo/72-deleting-a-profile-keeps-its-latex-projects.md), Deleting a profile keeps its LaTeX
   projects: the LaTeX projects of a deleted profile move to the default one, like its notes.
@@ -3619,3 +3619,8 @@ on its own. [Brief](briefs/done/65-exports-nobody-uses-go.md).
 
 A tap with the pen or the highlighter leaves a dot, and a text box is as high as its text. Needs the web deploy.
 [Brief](briefs/done/70-a-dot-is-kept-and-a-text-box-shows-every-line.md).
+
+## [2026-12-24] done | Brief 71 — Romanian letters stay in a note's PDF
+
+A note's PDF export keeps ă, â, î, ș and ț. Needs the API deploy.
+[Brief](briefs/done/71-romanian-letters-stay-in-a-notes-pdf.md).

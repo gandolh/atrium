@@ -3657,3 +3657,15 @@ Saving to the gallery and deleting a version are in `features/latex/publish.serv
 tests through the routes that passed before and after. `routes.ts` went from 726 lines to 609, not under the 560 the
 brief asked for. Seven things that looked wrong are in the outcome note, none repaired. Nothing to see; goes out with
 the next API deploy.
+
+## [2026-12-24] decision | Brief 82: in scroll view the anchor is not read on `resized`
+
+The first build of brief 82 measured that `rendition.location.start.cfi`, read on `resized`, is 300 to 850 px early in
+scroll view on the first resize. The brief's Decisions now say what to find out and what follows from each answer. The
+paged view, the keys in the text and "Go" passed their new specs and are unchanged.
+[Brief 82](briefs/todo/82-a-key-turns-one-page-and-a-resize-keeps-the-place.md).
+
+## [2026-12-24] todo | Brief 89 filed: the delete button says "Move & delete"
+
+The owner's answer of today: when a profile's work moves to the default profile, the button reads "Move & delete",
+whatever moves. [Brief 89](briefs/todo/89-the-delete-button-says-move-and-delete.md).

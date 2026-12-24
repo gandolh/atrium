@@ -55,6 +55,21 @@ All settled. None is open.
   would work against each other at 520 px, where a resize also changes the theme (`use-epub-theme.ts:183`).
 - **The anchor is taken on the rendition's `resized` event from `rendition.location.start.cfi`.** epub.js has cleared
   its views by then, so `startCfi` finds nothing.
+- **Amended 2026-12-24, after the first build measured it: in scroll view the anchor is not read on `resized`.** There
+  `rendition.location.start.cfi` gave a place 300 to 850 px early on the first resize (a view at 1100 px came back at
+  795). The paged view keeps the decision above. For scroll view, first find which half is wrong, with numbers: the
+  place epub.js reports once a scroll has settled (asked fresh with `rendition.currentLocation()`, against the kept
+  `rendition.location`), or where `display(cfi)` lands in a new view. Then:
+  - if the reported place is stale, the hook keeps the anchor itself from the last settled scroll, asked fresh before
+    any resize, and never reads it on `resized`;
+  - if the landing is early, the hook lands the anchor itself after epub.js has shown it: it finds the anchor's range
+    in the new layout and scrolls so that the range's top is the view's top, under the same busy flag, generation and
+    timer;
+  - if both are wrong, both.
+  How the hook knows that the layout has stopped changing is the builder's to choose, and the walk with four sizes
+  inside 100 ms is its proof. If the reported place is also wrong at rest, with no resize, then the place that is
+  saved in scroll view is wrong too: that is `use-progress-sync.ts`, which this brief doesn't touch, so it is
+  written down with its numbers and gets a brief of its own.
 - **What is saved after a resize is the start of the page on screen,** as after a change of the font. It is never more
   than one page before the anchor, and it no longer adds up.
 - **"Go" keeps the focus in the field on mouse down and works on click.** The click takes the focus out of the field,

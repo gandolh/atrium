@@ -63,3 +63,15 @@ All settled. None is open.
 - "Popular on Project Gutenberg" stays the title after "More".
 - A picture at 390 px and at 1280 px after two presses.
 - `npm run check` exits 0. Deploy step: web only, the owner's.
+
+## Outcome (2026-12-24)
+
+Built in the commit whose subject ends in "(brief 83)". Needs the web deploy, the owner's.
+
+- **As decided.** `e2e/discover.spec.ts` (7 tests, its own catalog stub) failed whole on the code before. It isn't in
+  `npm run check`.
+- **A search you had open a moment ago comes back with the pages it had,** while the query cache holds it. A new one
+  starts with one page.
+- **Against the real catalog,** from a scratch copy: three presses, 128 books, the first 32 in place, one book added
+  from the first page and one from the last. The browser's cover requests to Gutenberg were blocked, so only the two
+  books were asked for; the pictures show the drawn covers. They were looked at, at 390 and 1280 px.

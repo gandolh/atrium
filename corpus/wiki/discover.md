@@ -38,6 +38,7 @@ split on `;`.
 [service.ts](../../apps/api/src/features/catalog/service.ts) and
 [store.ts](../../apps/api/src/features/catalog/store.ts). Thirty-two results a page, `count` the total,
 `nextPage` until the last page.
+On the page, **More** adds the next page under the books already there (2026-12-24); the address holds no page.
 
 | Param | Meaning |
 |---|---|

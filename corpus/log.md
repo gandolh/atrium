@@ -3483,7 +3483,7 @@ again in the code, and the keys and the resize were measured. Nothing was built.
 - [Brief 82](briefs/todo/82-a-key-turns-one-page-and-a-resize-keeps-the-place.md), A key turns one page, and a resize
   keeps the place: Page Down moves one page in a book's text, an EPUB stays where it was when the window changes its
   size, and "Go" beside the page field answers a key.
-- [Brief 83](briefs/todo/83-more-in-discover-adds-books.md), "More" in Discover adds books: the next books come under
+- [Brief 83](briefs/done/83-more-in-discover-adds-books.md), "More" in Discover adds books: the next books come under
   the ones on screen instead of taking their place.
 - [Brief 84](briefs/done/84-a-converted-copy-can-be-deleted.md), A converted copy can be deleted: a copy whose file is
   missing, or that came out badly, can be deleted from the page, and the original opens again.
@@ -3639,3 +3639,8 @@ the API deploy, then the web app.
 
 A title, author, series or subject of nothing but spaces counts as none. A file of 0 bytes is refused by the upload and
 moved to `rejected/` by the inbox. Needs the API deploy.
+
+## [2026-12-24] done | [Brief 83](briefs/done/83-more-in-discover-adds-books.md): "More" in Discover adds books
+
+The next 32 come under the ones already there, the address holds no page, and a page that can't be loaded leaves the
+books where they are. Needs the web deploy.

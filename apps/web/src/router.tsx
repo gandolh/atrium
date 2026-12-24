@@ -80,7 +80,6 @@ const discoverSearchSchema = z.object({
   q: z.string().optional(),
   topic: z.string().optional(),
   lang: z.string().optional(),
-  page: z.coerce.number().int().positive().optional(),
 });
 
 const discoverRoute = createRoute({

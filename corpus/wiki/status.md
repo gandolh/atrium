@@ -15,7 +15,8 @@ in `briefs/todo/`, and briefs 53 and 54 wait in `briefs/blocked/`.
 - **The media library** (books since 2026-07-02, music and video since
   2026-07-16). Upload PDF, EPUB, MP3, MP4 or WebM; covers are extracted on the
   server (video covers in the browser, D40); per-kind areas at `/books`,
-  `/music`, `/videos`; the Gutenberg discover page; PDF ⇄ EPUB conversion
+  `/music`, `/videos`; the Gutenberg discover page (**More** adds
+  books since 2026-12-24, not deployed); PDF ⇄ EPUB conversion
   through Calibre (D34, 2026-08-26); cross-library search on the home
   (2026-08-24). **Look up…** asks MusicBrainz or Open Library on request and
   applies only the ticked fields (D59, 2026-10-28)

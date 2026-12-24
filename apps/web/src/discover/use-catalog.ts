@@ -1,16 +1,19 @@
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useInfiniteQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 
 import { fetchCatalog, importCatalogBook, type CatalogQuery } from "./discover-api";
 
 export function catalogKey(query: CatalogQuery) {
-  return ["catalog", query.q ?? "", query.topic ?? "", query.languages ?? "", query.page ?? 1] as const;
+  return ["catalog", query.q ?? "", query.topic ?? "", query.languages ?? ""] as const;
 }
 
 export function useCatalogSearch(query: CatalogQuery) {
-  return useQuery({
+  return useInfiniteQuery({
     queryKey: catalogKey(query),
-    queryFn: () => fetchCatalog(query),
+    queryFn: ({ pageParam }) => fetchCatalog(query, pageParam),
+    initialPageParam: 1,
+    getNextPageParam: (last) => last.nextPage,
     placeholderData: keepPreviousData,
+    staleTime: Infinity,
   });
 }
 

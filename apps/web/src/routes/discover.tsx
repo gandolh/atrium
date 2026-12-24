@@ -1,6 +1,6 @@
 import { getRouteApi, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
-import type { CatalogSearchResponse } from "@ebook-reader/shared";
+import type { CatalogBook } from "@ebook-reader/shared";
 
 import { useApplyTheme } from "../reader/chrome/use-apply-theme";
 import { useLibrary } from "../lib/use-library";
@@ -23,7 +23,6 @@ export function Discover() {
   const q = search.q ?? "";
   const topic = search.topic ?? "";
   const lang = search.lang ?? DEFAULT_CATALOG_LANGUAGE;
-  const page = search.page ?? 1;
 
   const [searchInput, setSearchInput] = useState(q);
   const [shownQ, setShownQ] = useState(q);
@@ -38,7 +37,7 @@ export function Discover() {
     const id = setTimeout(() => {
       void navigate({
         to: "/discover",
-        search: (prev) => ({ ...prev, q: trimmed || undefined, page: undefined }),
+        search: (prev) => ({ ...prev, q: trimmed || undefined }),
         replace: true,
       });
     }, 300);
@@ -49,7 +48,7 @@ export function Discover() {
   function setTopic(next: string) {
     void navigate({
       to: "/discover",
-      search: (prev) => ({ ...prev, topic: next || undefined, page: undefined }),
+      search: (prev) => ({ ...prev, topic: next || undefined }),
     });
   }
 
@@ -59,15 +58,7 @@ export function Discover() {
       search: (prev) => ({
         ...prev,
         lang: next === DEFAULT_CATALOG_LANGUAGE ? undefined : next,
-        page: undefined,
       }),
-    });
-  }
-
-  function goToPage(next: number) {
-    void navigate({
-      to: "/discover",
-      search: (prev) => ({ ...prev, page: next === 1 ? undefined : next }),
     });
   }
 
@@ -75,8 +66,14 @@ export function Discover() {
     q: q || undefined,
     topic: topic || undefined,
     languages: lang,
-    page,
   });
+  const books = useMemo(() => {
+    const byId = new Map<number, CatalogBook>();
+    for (const page of catalog.data?.pages ?? []) {
+      for (const book of page.results) if (!byId.has(book.id)) byId.set(book.id, book);
+    }
+    return [...byId.values()];
+  }, [catalog.data]);
 
   const library = useLibrary("recent");
   const inLibraryIds = useMemo(() => {
@@ -87,7 +84,7 @@ export function Discover() {
     return ids;
   }, [library.data]);
 
-  const isLanding = !q && !topic && lang === DEFAULT_CATALOG_LANGUAGE && page === 1;
+  const isLanding = !q && !topic && lang === DEFAULT_CATALOG_LANGUAGE;
   const heading = isLanding ? "Popular on Project Gutenberg" : "Catalog results";
 
   return (
@@ -112,7 +109,7 @@ export function Discover() {
             const trimmed = searchInput.trim();
             void navigate({
               to: "/discover",
-              search: (prev) => ({ ...prev, q: trimmed || undefined, page: undefined }),
+              search: (prev) => ({ ...prev, q: trimmed || undefined }),
             });
           }}
           className="flex flex-1 items-end gap-3 sm:max-w-md"
@@ -156,7 +153,7 @@ export function Discover() {
       <section aria-label="Catalog results" className="flex flex-col gap-5">
         <div className="flex items-baseline gap-3">
           <h2 className="font-display text-2xl font-semibold text-ink">{heading}</h2>
-          {catalog.isFetching && !catalog.isLoading && (
+          {catalog.isPlaceholderData && catalog.isFetching && (
             <span role="status" className="font-ui text-sm text-ink-variant motion-safe:animate-pulse">
               Searching…
             </span>
@@ -165,7 +162,7 @@ export function Discover() {
 
         {catalog.isLoading ? (
           <CatalogSkeleton />
-        ) : catalog.isError ? (
+        ) : catalog.isError && !catalog.data ? (
           <ErrorState
             title="Couldn't search the catalog"
             body="Atrium keeps its own copy of the Project Gutenberg catalog, and right after a restart it may still be importing it. Try again in a minute."
@@ -173,11 +170,13 @@ export function Discover() {
           />
         ) : catalog.data ? (
           <CatalogResults
-            data={catalog.data}
-            page={page}
+            books={books}
             inLibraryIds={inLibraryIds}
-            onMore={goToPage}
-            loadingMore={catalog.isFetching}
+            searching={catalog.isPlaceholderData}
+            hasMore={catalog.hasNextPage}
+            loadingMore={catalog.isFetchingNextPage}
+            moreFailed={catalog.isFetchNextPageError && !catalog.isFetchingNextPage}
+            onMore={() => void catalog.fetchNextPage()}
           />
         ) : null}
       </section>
@@ -186,43 +185,54 @@ export function Discover() {
 }
 
 function CatalogResults({
-  data,
-  page,
+  books,
   inLibraryIds,
-  onMore,
+  searching,
+  hasMore,
   loadingMore,
+  moreFailed,
+  onMore,
 }: {
-  data: CatalogSearchResponse;
-  page: number;
+  books: CatalogBook[];
   inLibraryIds: Set<string>;
-  onMore: (page: number) => void;
+  searching: boolean;
+  hasMore: boolean;
   loadingMore: boolean;
+  moreFailed: boolean;
+  onMore: () => void;
 }) {
-  if (data.results.length === 0) {
+  if (books.length === 0) {
     return <p className="text-ink-variant">No results. Try a different search or filter.</p>;
   }
 
-  const nextPage = data.nextPage;
+  const busy = searching || loadingMore;
 
   return (
     <>
       <div
         className={`grid grid-cols-2 gap-x-6 gap-y-8 transition-opacity sm:grid-cols-3 lg:grid-cols-5 ${
-          loadingMore ? "opacity-50" : ""
+          searching ? "opacity-50" : ""
         }`}
       >
-        {data.results.map((book) => (
-          <CatalogResultCard key={`${book.id}-${page}`} book={book} inLibrary={inLibraryIds.has(String(book.id))} />
+        {books.map((book) => (
+          <CatalogResultCard key={book.id} book={book} inLibrary={inLibraryIds.has(String(book.id))} />
         ))}
       </div>
 
-      {nextPage !== null && (
-        <div className="flex justify-center">
+      {hasMore && (
+        <div className="flex flex-col items-center gap-3">
+          {moreFailed && (
+            <p role="alert" className="font-ui text-sm text-danger">
+              The server didn&apos;t answer. Try again.
+            </p>
+          )}
           <button
             type="button"
-            disabled={loadingMore}
-            onClick={() => onMore(nextPage)}
-            className="rounded-sm border border-line-soft px-5 py-2 font-ui text-sm font-medium text-ink-variant transition hover:text-ink focus-visible:outline-2 focus-visible:outline-accent disabled:cursor-not-allowed disabled:opacity-50"
+            aria-disabled={busy}
+            onClick={() => {
+              if (!busy) onMore();
+            }}
+            className="rounded-sm border border-line-soft px-5 py-2 font-ui text-sm font-medium text-ink-variant transition hover:text-ink focus-visible:outline-2 focus-visible:outline-accent aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
           >
             {loadingMore ? "Loading…" : "More"}
           </button>

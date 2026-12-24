@@ -3332,7 +3332,7 @@ before it became a brief. Nothing was built.
   iPhone: eight kinds of fields were 14 px, and Safari zooms in below 16.
 - [Brief 61](briefs/done/61-converting-again-no-longer-deletes-first.md), Converting again no longer deletes first: an
   option nobody uses could lose the converted copy.
-- [Brief 62](briefs/todo/62-gutenberg-books-take-the-librarys-import-step.md), Gutenberg books take the library's
+- [Brief 62](briefs/done/62-gutenberg-books-take-the-librarys-import-step.md), Gutenberg books take the library's
   import step: a second copy of the import had lost its protection against a kill.
 - [Brief 63](briefs/todo/63-latex-publishing-leaves-the-routes-file.md), LaTeX publishing leaves the routes file: a
   pure move out of a file of 718 lines.
@@ -3593,3 +3593,8 @@ clock. [Todo](todos/what-the-reading-place-and-lookup-pause-briefs-left.md).
 
 "Remove" on a cover, "Delete" on a note and the delete of a converted copy whose file is gone ask before anything is sent,
 and the focus stays where the thing was. Needs the web deploy.
+
+## [2026-12-24] done | Brief 62 — Gutenberg books take the library's import step
+
+Uploads, inbox files and Gutenberg books enter the library by one step, and a server killed while adding one leaves
+nothing the next start doesn't remove. Needs the API deploy.

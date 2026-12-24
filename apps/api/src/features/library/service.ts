@@ -16,7 +16,7 @@ import { coverOwnerId, coverPathFor, filePathFor, versionPdfPathFor, versionZipP
 import { deleteTrack } from "../jukebox/index.js";
 import { listDocumentVersions } from "../../db/latex-store.js";
 import { getProfileProgress, listProfileProgress } from "../../db/profiles-store.js";
-import { UPLOADING_SUFFIX, cancelConvert, deleteConversion, isConverting } from "./convert.service.js";
+import { UPLOADING_SUFFIX, addingMarkerFor, cancelConvert, deleteConversion, isConverting } from "./convert.service.js";
 import { extractMeta, toVideoThumbnail } from "./extract.service.js";
 import { toLibraryBook } from "./mapper.js";
 import {
@@ -55,7 +55,11 @@ export interface ImportRequest {
   isWhole: () => boolean | Promise<boolean>;
   filename: string;
   format: FileType;
-  source: "upload" | "inbox";
+  source: "upload" | "inbox" | "gutenberg";
+  /** The book's id at its source. */
+  sourceId?: string;
+  /** What the row says when the file's own details can't be read. */
+  fallback?: { title: string; author: string | null; subjects: string[] };
   log: FastifyBaseLogger;
 }
 
@@ -65,11 +69,14 @@ export async function importBook({
   filename,
   format,
   source,
+  sourceId,
+  fallback,
   log,
 }: ImportRequest): Promise<LibraryBook | null> {
   const id = randomUUID();
   const filePath = filePathFor(id, format);
   const partPath = filePath + UPLOADING_SUFFIX;
+  const marker = addingMarkerFor(filePath);
   await mkdir(LIBRARY_FILES_DIR, { recursive: true });
 
   try {
@@ -83,11 +90,10 @@ export async function importBook({
       await rm(partPath, { force: true });
       return null;
     }
-    await rename(partPath, filePath);
 
     let meta;
     try {
-      const bytes = await readFile(filePath);
+      const bytes = await readFile(partPath);
       meta = await extractMeta(bytes, format, filename);
       if (meta.cover) {
         await mkdir(THUMBNAILS_DIR, { recursive: true });
@@ -96,11 +102,9 @@ export async function importBook({
     } catch (err) {
       log.warn({ err }, "cover/metadata extraction failed");
       meta = {
-        title: filename,
-        author: null,
+        ...(fallback ?? { title: filename, author: null, subjects: [] }),
         series: null,
         seriesIndex: null,
-        subjects: [],
         cover: null,
         durationSeconds: null,
       };
@@ -119,14 +123,18 @@ export async function importBook({
       series_index: meta.seriesIndex,
       subjects: JSON.stringify(meta.subjects),
       source,
-      source_id: null,
+      source_id: sourceId ?? null,
       kind: kindForFormat(format),
       duration_seconds: meta.durationSeconds,
     };
+    // Until the row is in, the next start takes the marker to mean that nothing names the file.
+    await writeFile(marker, "");
+    await rename(partPath, filePath);
     await insertBook(row);
+    await rm(marker, { force: true }).catch(() => {});
     return toLibraryBook(row);
   } catch (err) {
-    await Promise.all([partPath, filePath, coverPathFor(id)].map((path) => rm(path, { force: true })));
+    await Promise.all([partPath, filePath, marker, coverPathFor(id)].map((path) => rm(path, { force: true })));
     throw err;
   }
 }

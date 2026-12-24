@@ -1,6 +1,6 @@
 ---
 summary: The inbox (INBOX_DIR, D65) — the second way a file enters the library, imported by the upload's own step. What a pass takes, skips and rejects, when it runs, what happens when an import or the delete fails, and what a writer into the inbox has to know.
-updated: 2026-12-22
+updated: 2026-12-24
 ---
 
 # The inbox
@@ -11,10 +11,11 @@ A storage root whose supported files are imported like uploads and then deleted
 
 ## One import step
 
-`importBook` in [`service.ts`](../../apps/api/src/features/library/service.ts) serves the upload's stream and a
-file on disk: copy to `<id>.<ext>.uploading` in the library, rename, extract metadata and cover, insert the row.
-The inbox file is copied, never moved, because the two folders are separate mounts in the deploy. Its row has
-`source: "inbox"`.
+`importBook` in [`service.ts`](../../apps/api/src/features/library/service.ts) serves the upload's stream, a
+file on disk and a Gutenberg download: copy to `<id>.<ext>.uploading` in the library, extract metadata and cover,
+mark `<id>.<ext>.adding`, rename, insert the row, drop the marker. After a kill the next start removes the
+`.uploading` file, or the marked file that has no row ([conversion-end.md](conversion-end.md)). The inbox file is
+copied, never moved, because the two folders are separate mounts in the deploy. Its row has `source: "inbox"`.
 
 ## A pass
 

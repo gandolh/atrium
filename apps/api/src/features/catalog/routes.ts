@@ -5,7 +5,6 @@ import {
   importRequestSchema,
   libraryBookSchema,
 } from "@ebook-reader/shared";
-import { toLibraryBook } from "../library/index.js";
 import { importGutenbergBook, searchCatalog } from "./service.js";
 import { errorBody, invalidRequestAs } from "../../plugins/errors.js";
 
@@ -58,7 +57,7 @@ export const catalogRoutes: FastifyPluginAsyncZod = async (app) => {
               .send({ error: "Couldn't reach Project Gutenberg to download the EPUB. Please retry." });
         }
       }
-      return reply.status(201).send(toLibraryBook(result.row));
+      return reply.status(201).send(result.book);
     },
   );
 };

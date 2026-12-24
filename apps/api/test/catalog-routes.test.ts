@@ -1,8 +1,11 @@
 import { after, before, describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { gzipSync } from "node:zlib";
-import { LIBRARY_FILES_DIR } from "../src/config.js";
+import sharp from "sharp";
+import { LIBRARY_FILES_DIR, MAX_UPLOAD_BYTES } from "../src/config.js";
+import { knex } from "../src/db/knex.js";
+import { coverPathFor } from "../src/lib/paths.js";
 import { refreshCatalog, refreshDownloadCounts } from "../src/features/catalog/refresh.service.js";
 import { buildTestApp, type TestApp } from "./harness.js";
 import { CONTAINER, buildZip, opf } from "./zip-builder.js";
@@ -148,5 +151,38 @@ describe("adding a book from Discover", () => {
     assert.equal(missing.statusCode, 422);
     assert.deepEqual(missing.json(), { error: "This book has no EPUB edition to import." });
     assert.deepEqual(calls, [epubUrl(36), epubUrl(36, ORIGIN)]);
+  });
+
+  it("writes the row and the cover from the EPUB's own details", async () => {
+    const png = await sharp({ create: { width: 60, height: 90, channels: 3, background: "#336699" } })
+      .png()
+      .toBuffer();
+    const epub = await buildZip([
+      ["mimetype", "application/epub+zip"],
+      ["META-INF/container.xml", CONTAINER],
+      ["OEBPS/content.opf", opf("Made Up Voyage", "Nobody Real")],
+      ["OEBPS/cover.png", png],
+    ]);
+    routes[epubUrl(11)] = () => new Response(epub);
+
+    const res = await addBook(11);
+    assert.equal(res.statusCode, 201, res.body);
+    const { id } = res.json();
+    const row = await knex("books").where({ id }).first();
+    assert.equal(row.title, "Made Up Voyage");
+    assert.equal(row.author, "Nobody Real");
+    assert.equal(row.source, "gutenberg");
+    assert.equal(row.source_id, "11");
+    assert.equal(row.kind, "book");
+    assert.equal(row.size_bytes, epub.length);
+    assert.ok(existsSync(coverPathFor(id)));
+    assert.equal(res.json().hasCover, true);
+  });
+
+  it("refuses an EPUB over the size limit", async () => {
+    routes[epubUrl(84)] = () => new Response("x", { headers: { "content-length": String(MAX_UPLOAD_BYTES + 1) } });
+    const res = await addBook(84);
+    assert.equal(res.statusCode, 413);
+    assert.deepEqual(res.json(), { error: "The book's EPUB exceeds the size limit." });
   });
 });

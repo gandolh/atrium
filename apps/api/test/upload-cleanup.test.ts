@@ -1,12 +1,15 @@
 import { before, after, describe, it } from "node:test";
 import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
+import { once } from "node:events";
 import { randomUUID } from "node:crypto";
 import { existsSync, mkdirSync, readdirSync, writeFileSync } from "node:fs";
 import { request } from "node:http";
 import type { AddressInfo } from "node:net";
 import { join } from "node:path";
+import Database from "better-sqlite3";
 import { PDFDocument, StandardFonts } from "pdf-lib";
-import { LIBRARY_FILES_DIR, THUMBNAILS_DIR } from "../src/config.js";
+import { DB_PATH, LIBRARY_FILES_DIR, THUMBNAILS_DIR } from "../src/config.js";
 import { knex } from "../src/db/knex.js";
 import { sweepInterruptedOutputs } from "../src/features/library/convert.service.js";
 import { buildTestApp, type TestApp } from "./harness.js";
@@ -120,6 +123,45 @@ describe("an upload that does not finish leaves nothing behind", () => {
     assert.ok(entries(LIBRARY_FILES_DIR).includes(`${id}.pdf`));
     assert.ok(entries(THUMBNAILS_DIR).some((n) => n.startsWith(id)));
     assert.ok(!entries(LIBRARY_FILES_DIR).some((n) => n.endsWith(".uploading")));
+  });
+
+  it("a server killed before the row leaves nothing the next start doesn't remove", async () => {
+    mkdirSync(LIBRARY_FILES_DIR, { recursive: true });
+    const before = entries(LIBRARY_FILES_DIR);
+    const service = new URL("../src/features/library/service.ts", import.meta.url).href;
+    // Another process holds the database, so the child waits at its row with the file already under its own name.
+    const db = new Database(DB_PATH);
+    db.exec("BEGIN IMMEDIATE");
+    const child = spawn(
+      process.execPath,
+      [
+        "--import",
+        "tsx",
+        "--input-type=module",
+        "--eval",
+        `import { Readable } from "node:stream";
+         const { importBook } = await import(${JSON.stringify(service)});
+         await importBook({ open: () => Readable.from([Buffer.from("not really an epub")]), isWhole: () => true,
+           filename: "Made Up.epub", format: "epub", source: "gutenberg", sourceId: "5", log: { warn() {} } });`,
+      ],
+      { stdio: "inherit" },
+    );
+    const exited = once(child, "exit");
+    try {
+      const named = () => entries(LIBRARY_FILES_DIR).some((n) => !before.includes(n) && n.endsWith(".epub"));
+      assert.ok(await eventually(named, 30_000), "the child never got as far as its row");
+      child.kill("SIGKILL");
+      const [, signal] = await exited;
+      assert.equal(signal, "SIGKILL");
+    } finally {
+      child.kill("SIGKILL");
+      db.exec("ROLLBACK");
+      db.close();
+    }
+
+    await sweepInterruptedOutputs();
+
+    assert.deepEqual(entries(LIBRARY_FILES_DIR), before);
   });
 
   describe("the catalog import", () => {

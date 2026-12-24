@@ -43,7 +43,7 @@ const INTERRUPTED = [
 const ADDING_SUFFIX = ".adding";
 const ADDING = /^([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\.[a-z0-9]+\.adding$/i;
 
-function addingMarkerFor(path: string): string {
+export function addingMarkerFor(path: string): string {
   return path + ADDING_SUFFIX;
 }
 

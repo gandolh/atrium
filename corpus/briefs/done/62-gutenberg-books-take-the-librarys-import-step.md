@@ -46,3 +46,19 @@ All settled. None is open.
 - Those tests pass before and after, unchanged. A kill before the row leaves only an `.uploading` file, which the next
   start removes.
 - `npm run check` exits 0. Deploy step: the API, the owner's.
+
+## Outcome (2026-12-24)
+
+Built in the commit whose subject ends in "(brief 62)". Needs the API deploy, the owner's.
+
+- **A book from Project Gutenberg goes through `importBook`** with `source: "gutenberg"`, its id and what the catalog
+  knows of it (title, author, subjects) for a file whose own details can't be read. The copy in the catalog is gone, and
+  the route sends the book `importBook` answers with.
+- **`importBook` did not yet do what the brief says it did.** It gave the file its own name before reading it, so a kill
+  in between left a file no row named. It now reads the `.uploading` file, and marks the file with `.adding` from the
+  rename until the row is in. The next start removes a marked file that has no row. Uploads and inbox files get the same.
+- **A kill in that last moment leaves the file under its own name with its marker,** not an `.uploading` file. The start
+  removes both.
+- **Tests:** the row, the cover and the three refusals passed before and after, unchanged. A test kills a real process
+  while it waits for its row; it failed before the change, and without the marker.
+- The checked conversion model covers the two changed files but none of its steps changed. It was run again and synced.

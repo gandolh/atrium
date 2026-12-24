@@ -1,12 +1,8 @@
-import { randomUUID } from "node:crypto";
-import { mkdir, rm, writeFile } from "node:fs/promises";
+import { Readable } from "node:stream";
 import type { FastifyBaseLogger } from "fastify";
-import { kindForFormat, type CatalogSearchParams, type CatalogSearchResponse } from "@ebook-reader/shared";
-import { LIBRARY_FILES_DIR, MAX_UPLOAD_BYTES, THUMBNAILS_DIR } from "../../config.js";
-import { coverPathFor, filePathFor } from "../../lib/paths.js";
-import { extractMeta } from "../library/index.js";
-import { insertBook } from "../../db/library-store.js";
-import type { NewBookRow } from "../../db/library-types.js";
+import type { CatalogSearchParams, CatalogSearchResponse, LibraryBook } from "@ebook-reader/shared";
+import { MAX_UPLOAD_BYTES } from "../../config.js";
+import { importBook } from "../library/index.js";
 import { toCatalogBook } from "./mapper.js";
 import { liveCatalog } from "./refresh.service.js";
 import { OverCapError, SourcesFailedError, downloadEpub, type SourceOptions } from "./sources.service.js";
@@ -17,7 +13,7 @@ const PAGE_SIZE = 32;
 export type SearchResult = { ok: true; data: CatalogSearchResponse } | { ok: false; reason: "NOT_READY" };
 
 export type ImportResult =
-  | { ok: true; row: NewBookRow }
+  | { ok: true; book: LibraryBook }
   | { ok: false; reason: "NOT_FOUND" }
   | { ok: false; reason: "NO_EPUB" }
   | { ok: false; reason: "TOO_LARGE" }
@@ -87,53 +83,15 @@ export async function importGutenbergBook(
     return { ok: false, reason: "DOWNLOAD_FAILED", cause };
   }
 
-  const id = randomUUID();
-  const format = "epub" as const;
-  await mkdir(LIBRARY_FILES_DIR, { recursive: true });
-  const filePath = filePathFor(id, format);
-  try {
-    await writeFile(filePath, bytes);
-
-    let meta;
-    try {
-      meta = await extractMeta(bytes, format, `${title}.epub`);
-      if (meta.cover) {
-        await mkdir(THUMBNAILS_DIR, { recursive: true });
-        await writeFile(coverPathFor(id), meta.cover);
-      }
-    } catch (err) {
-      log.warn({ err }, "cover/metadata extraction failed for import");
-      meta = {
-        title,
-        author: book?.authors[0] ?? null,
-        series: null,
-        seriesIndex: null,
-        subjects: book?.subjects ?? [],
-        cover: null,
-      };
-    }
-
-    const row: NewBookRow = {
-      id,
-      title: meta.title,
-      author: meta.author,
-      format,
-      size_bytes: bytes.length,
-      progress: 0,
-      created_at: new Date().toISOString(),
-      last_opened_at: null,
-      series: meta.series,
-      series_index: meta.seriesIndex,
-      subjects: JSON.stringify(meta.subjects),
-      source: "gutenberg",
-      source_id: String(gutenbergId),
-      kind: kindForFormat(format),
-      duration_seconds: null,
-    };
-    await insertBook(row);
-    return { ok: true, row };
-  } catch (err) {
-    await Promise.all([filePath, coverPathFor(id)].map((path) => rm(path, { force: true })));
-    throw err;
-  }
+  const imported = await importBook({
+    open: () => Readable.from([bytes]),
+    isWhole: () => true,
+    filename: `${title}.epub`,
+    format: "epub",
+    source: "gutenberg",
+    sourceId: String(gutenbergId),
+    fallback: { title, author: book?.authors[0] ?? null, subjects: book?.subjects ?? [] },
+    log,
+  });
+  return imported === null ? { ok: false, reason: "TOO_LARGE" } : { ok: true, book: imported };
 }

@@ -27,8 +27,9 @@ in `briefs/todo/`, and briefs 53 and 54 wait in `briefs/blocked/`.
   empty file is refused and a blank title takes the file's name.
 - **The readers** (2026-07-02, Reading Room since 2026-08-24). PDF and EPUB
   read in the browser, with per-profile progress and resume (the later reading
-  wins over an older one sent later, 2026-12-23, not deployed; an EPUB keeps its line through a resize and a key in
-  its text turns one page, 2026-12-24, not deployed, [reader-place.md](reader-place.md)), offline reading as
+  wins over an older one sent later, 2026-12-23, not deployed; an EPUB keeps its line through a resize, a key in
+  its text turns one page, 2026-12-24, and in scroll view a book opens on the line it was left at, 2026-12-25, not
+  deployed, [reader-place.md](reader-place.md)), offline reading as
   an installable PWA ([reader.md](reader.md), [pwa.md](pwa.md),
   [design.md](design.md)).
 - **Notes** (2026-07-20, extended 2026-08-30). Per-profile paged notebooks with

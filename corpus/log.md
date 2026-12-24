@@ -3710,7 +3710,7 @@ a browser spec of its own. Web only, not deployed.
 ## [2026-12-24] todo | Brief 92 filed: a book in scroll view opens on the line it was left at
 
 Brief 82 measured two faults of scroll view outside a resize and left them: the saved place can be a paragraph early,
-and a place shown once in a new view lands early. [Brief 92](briefs/todo/92-a-book-in-scroll-view-opens-on-the-line-it-was-left-at.md)
+and a place shown once in a new view lands early. [Brief 92](briefs/done/92-a-book-in-scroll-view-opens-on-the-line-it-was-left-at.md)
 measures both again, then saves the top line and shows a place twice wherever a fresh view opens on one. From
 [what the resize brief left](todos/what-the-resize-brief-left.md).
 
@@ -3800,3 +3800,15 @@ forward again. Three things are left, items 8 to 10 of
 [the kept-list todo](todos/what-the-kept-list-brief-left.md): a second page on the way out goes without a count, a
 start that stops between a migration's commit and its record can't start again, and the API from before a migration
 doesn't start on a database that ran it.
+
+## [2026-12-25] done | Brief 92: a book in scroll view opens on the line it was left at
+
+The place saved in scroll view is the top line. epub.js named the start of a paragraph whose last line was cut by the
+top edge, 304 px early in the fixture. One function answers where the reader is for the store and for the resize hook
+(`placeNow` in `apps/web/src/reader/epub/epub-place.ts`), and react-reader is given the place once per view, because it
+shows every place it is given. Opening was exact and is as it was. The toolbar's switch showed the place the book was
+opened at, or showed its place once and early; it now shows the place each view opens at, twice. A page turned right
+after a resize was undone; it now waits until the kept place is shown. Dropping the kept place instead, as the brief
+said, turned the book to its next chapter. Web only, the owner deploys.
+[The brief](briefs/done/92-a-book-in-scroll-view-opens-on-the-line-it-was-left-at.md),
+[reader-place.md](wiki/reader-place.md).

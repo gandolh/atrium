@@ -3,7 +3,7 @@ import { ReactReader, ReactReaderStyle, type IReactReaderStyle } from "react-rea
 import { EpubCFI, type Book, type NavItem, type Rendition } from "epubjs";
 
 import type { LibraryBook } from "@ebook-reader/shared";
-import { openingLocation, useReaderStore } from "../../store/reader-store";
+import { openingLocation, useReaderStore, type ReaderLocation } from "../../store/reader-store";
 import {
   ConvertControl,
   HomeButton,
@@ -35,7 +35,8 @@ import { EpubNavControls, EpubViewControls } from "./EpubControls";
 import { EpubSettings, fontStackFor } from "./EpubSettings";
 import { useEpubToc } from "./use-epub-toc";
 import { cssToken } from "../../lib/tokens";
-import { settledLayout, useEpubTheme, themeRules } from "./use-epub-theme";
+import { placeNow, showAgain } from "./epub-place";
+import { useEpubTheme, themeRules } from "./use-epub-theme";
 import { createEpubSearchProvider } from "./epub-search";
 import { resolveSpineHref } from "./resolve-spine-href";
 import {
@@ -106,7 +107,6 @@ export function EpubReader({ file, book }: { file: File; book?: LibraryBook | nu
 
 function EpubReaderView({ file, book }: { file: File; book?: LibraryBook | null }) {
   const setCurrentLocation = useReaderStore((s) => s.setCurrentLocation);
-  const currentLocation = useReaderStore((s) => s.currentLocation);
   const chromeVisible = useReaderStore((s) => s.chromeVisible);
   const tocSidebarOpen = useReaderStore((s) => s.tocSidebarOpen);
   const toggleTocSidebar = useReaderStore((s) => s.toggleTocSidebar);
@@ -133,11 +133,9 @@ function EpubReaderView({ file, book }: { file: File; book?: LibraryBook | null 
   const openingCfiRef = useRef<string | null>(null);
   const [jumping, setJumping] = useState(false);
 
-  const cfi = typeof currentLocation === "string" ? currentLocation : null;
-
   useApplyTheme();
   const revealChrome = useAutoHideChrome();
-  useEpubTheme(rendition);
+  const whenPlaceHolds = useEpubTheme(rendition);
 
   const refreshProgress = useCallback((r: Rendition) => {
     try {
@@ -236,8 +234,7 @@ function EpubReaderView({ file, book }: { file: File; book?: LibraryBook | null 
     let cancelled = false;
     settingsSettledRef.current = false;
     const saved = openingLocation(useReaderStore.getState());
-    openingCfiRef.current = typeof saved === "string" ? saved : null;
-    setCurrentLocation(openingCfiRef.current);
+    setCurrentLocation(typeof saved === "string" ? saved : null);
     void (async () => {
       const buf = await file.arrayBuffer();
       if (!cancelled) setData(buf);
@@ -247,16 +244,9 @@ function EpubReaderView({ file, book }: { file: File; book?: LibraryBook | null 
     };
   }, [file, setCurrentLocation]);
 
-  const onLocationChanged = useCallback(
-    (loc: string) => {
-      if (jumpSteppingRef.current) return;
-      setCurrentLocation(loc);
-    },
-    [setCurrentLocation],
-  );
-
   const onGetRendition = useCallback(
-    (r: Rendition) => {
+    (r: Rendition, opensAt: ReaderLocation) => {
+      openingCfiRef.current = typeof opensAt === "string" ? opensAt : null;
       setRendition(r);
       bookRef.current = r.book;
       latestRenditionRef.current = r;
@@ -304,13 +294,15 @@ function EpubReaderView({ file, book }: { file: File; book?: LibraryBook | null 
   useEffect(() => {
     if (!rendition) return;
     const onRelocated = (loc: LocationLike) => {
+      const place = jumpSteppingRef.current ? null : placeNow(rendition);
+      if (place) setCurrentLocation(place);
       refreshProgress(rendition);
       const map = pageMapRef.current;
       if (map) setBookPage(bookPageFromLocation(loc, map));
     };
     rendition.on("relocated", onRelocated);
     return () => rendition.off("relocated", onRelocated);
-  }, [rendition, refreshProgress]);
+  }, [rendition, setCurrentLocation, refreshProgress]);
 
   const onTocChanged = useCallback((next: NavItem[]) => setToc(next), []);
 
@@ -376,18 +368,20 @@ function EpubReaderView({ file, book }: { file: File; book?: LibraryBook | null 
   const jumpTo = useCallback(
     (target: string, after?: () => void) => {
       if (!rendition) return;
-      setJumping(true);
-      void rendition
-        .display(target)
-        .then(() => after?.())
-        .catch(() => {
-          /* jump is best-effort */
-        })
-        .finally(() => {
-          requestAnimationFrame(() => setJumping(false));
-        });
+      whenPlaceHolds(() => {
+        setJumping(true);
+        void rendition
+          .display(target)
+          .then(() => after?.())
+          .catch(() => {
+            /* jump is best-effort */
+          })
+          .finally(() => {
+            requestAnimationFrame(() => setJumping(false));
+          });
+      });
     },
-    [rendition],
+    [rendition, whenPlaceHolds],
   );
 
   useEffect(() => {
@@ -399,8 +393,7 @@ function EpubReaderView({ file, book }: { file: File; book?: LibraryBook | null 
     const onRelocated = () => {
       relocations += 1;
       if (relocations !== 1) return;
-      void settledLayout(rendition, moved).then(() => {
-        if (moved()) return;
+      void showAgain(rendition, moved, () => {
         rendition.off("relocated", onRelocated);
         jumpTo(opening);
       });
@@ -423,11 +416,11 @@ function EpubReaderView({ file, book }: { file: File; book?: LibraryBook | null 
   );
 
   const onPrev = useCallback(() => {
-    void rendition?.prev();
-  }, [rendition]);
+    whenPlaceHolds(() => void rendition?.prev());
+  }, [rendition, whenPlaceHolds]);
   const onNext = useCallback(() => {
-    void rendition?.next();
-  }, [rendition]);
+    whenPlaceHolds(() => void rendition?.next());
+  }, [rendition, whenPlaceHolds]);
 
   usePageNavKeys({ onPrev, onNext });
 
@@ -623,30 +616,7 @@ function EpubReaderView({ file, book }: { file: File; book?: LibraryBook | null 
     [rendition, setCurrentLocation, refreshProgress],
   );
 
-  const readerStyles = useMemo<IReactReaderStyle>(
-    () => ({
-      ...ReactReaderStyle,
-      arrow: { ...ReactReaderStyle.arrow, display: "none" },
-      prev: { ...ReactReaderStyle.prev, display: "none" },
-      next: { ...ReactReaderStyle.next, display: "none" },
-      tocButton: { ...ReactReaderStyle.tocButton, display: "none" },
-      tocArea: { ...ReactReaderStyle.tocArea, display: "none" },
-      tocBackground: { ...ReactReaderStyle.tocBackground, display: "none" },
-      container: { ...ReactReaderStyle.container, background: "transparent" },
-      readerArea: {
-        ...ReactReaderStyle.readerArea,
-        background: "transparent",
-        boxShadow: "none",
-        transition: "none",
-      },
-      reader: { ...ReactReaderStyle.reader, top: 0, left: 0, right: 0, bottom: 0 },
-    }),
-    [],
-  );
-
   const isScroll = pageMode === "scroll";
-  const flow = isScroll ? "scrolled" : "paginated";
-  const manager = isScroll ? "continuous" : "default";
 
   if (!data) {
     return <SkeletonPage />;
@@ -670,19 +640,12 @@ function EpubReaderView({ file, book }: { file: File; book?: LibraryBook | null 
             className="relative mx-auto h-full w-full max-w-measure px-2 py-5"
             data-reader-flow={isScroll ? "scroll" : "paged"}
           >
-            <ReactReader
-              key={flow}
-              url={data}
-              location={cfi ?? 0}
-              locationChanged={onLocationChanged}
-              getRendition={onGetRendition}
-              tocChanged={onTocChanged}
-              showToc={false}
-              swipeable={false}
-              handleKeyPress={() => {}}
-              readerStyles={readerStyles}
-              loadingView={<SkeletonPage />}
-              epubOptions={{ flow, manager, spread: "none" }}
+            <EpubText
+              key={pageMode}
+              data={data}
+              isScroll={isScroll}
+              onRendition={onGetRendition}
+              onTocChanged={onTocChanged}
             />
             <div
               aria-hidden="true"
@@ -762,7 +725,7 @@ function EpubReaderView({ file, book }: { file: File; book?: LibraryBook | null 
                 <PageJumpInput
                   current={bookPage}
                   total={pageMap?.total ?? null}
-                  onJump={jumpToBookPage}
+                  onJump={(target) => whenPlaceHolds(() => jumpToBookPage(target))}
                   percent={percent}
                 />
               )}
@@ -771,6 +734,54 @@ function EpubReaderView({ file, book }: { file: File; book?: LibraryBook | null 
         />
       </div>
     </div>
+  );
+}
+
+const READER_STYLES: IReactReaderStyle = {
+  ...ReactReaderStyle,
+  arrow: { ...ReactReaderStyle.arrow, display: "none" },
+  prev: { ...ReactReaderStyle.prev, display: "none" },
+  next: { ...ReactReaderStyle.next, display: "none" },
+  tocButton: { ...ReactReaderStyle.tocButton, display: "none" },
+  tocArea: { ...ReactReaderStyle.tocArea, display: "none" },
+  tocBackground: { ...ReactReaderStyle.tocBackground, display: "none" },
+  container: { ...ReactReaderStyle.container, background: "transparent" },
+  readerArea: { ...ReactReaderStyle.readerArea, background: "transparent", boxShadow: "none", transition: "none" },
+  reader: { ...ReactReaderStyle.reader, top: 0, left: 0, right: 0, bottom: 0 },
+};
+
+/** The book's text in one view, opened at the place the reader is at. That place isn't passed on again while the view
+ * lives: react-reader shows every place it is given, which would move the text under the reader. */
+function EpubText({
+  data,
+  isScroll,
+  onRendition,
+  onTocChanged,
+}: {
+  data: ArrayBuffer;
+  isScroll: boolean;
+  onRendition: (rendition: Rendition, opensAt: ReaderLocation) => void;
+  onTocChanged: (toc: NavItem[]) => void;
+}) {
+  const [opensAt] = useState(() => useReaderStore.getState().currentLocation);
+  return (
+    <ReactReader
+      url={data}
+      location={opensAt ?? 0}
+      locationChanged={() => {}}
+      getRendition={(rendition) => onRendition(rendition, opensAt)}
+      tocChanged={onTocChanged}
+      showToc={false}
+      swipeable={false}
+      handleKeyPress={() => {}}
+      readerStyles={READER_STYLES}
+      loadingView={<SkeletonPage />}
+      epubOptions={{
+        flow: isScroll ? "scrolled" : "paginated",
+        manager: isScroll ? "continuous" : "default",
+        spread: "none",
+      }}
+    />
   );
 }
 

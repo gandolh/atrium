@@ -157,7 +157,7 @@ Store fields: `theme`, `fontSettings`, `currentLocation`, `chromeVisible`,
 
 EPUB reader in `apps/web/src/reader/epub/` (built in the EPUB reader of 2026-07-02, reuses the shared
 chrome verbatim): `EpubReader` (react-reader; loads `file.arrayBuffer()`,
-`locationChanged` → Zustand CFI, paginated; hides react-reader's built-in
+its place → Zustand CFI, [reader-place.md](reader-place.md); hides react-reader's built-in
 arrows/TOC so shared `PageNav`/`TocDrawer` drive), `EpubControls` (fills the
 `formatControls` seam), `EpubSettings` (font size/family/line-spacing/margins +
 ThemePicker), `use-epub-theme` (applies **full** light/sepia/dark + fonts to the

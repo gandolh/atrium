@@ -324,25 +324,23 @@ async function slowWalks(page: Page, first: Place): Promise<void> {
   }
 }
 
-/** The four sizes with no wait between them, until one such walk fits in 100 ms. The first line holds after each. */
+/** The four sizes with no wait between them, twice. More than one size arrives before the reader rests, and the first
+ * line holds after each walk. */
 async function fastWalks(page: Page, first: Place): Promise<void> {
   await page.evaluate(() => {
-    const seen: number[] = [];
-    (window as unknown as { resizedAt: number[] }).resizedAt = seen;
-    window.addEventListener("resize", () => seen.push(performance.now()));
+    const counted = window as unknown as { resizes: number };
+    counted.resizes = 0;
+    window.addEventListener("resize", () => (counted.resizes += 1));
   });
-  let fastest = Infinity;
-  for (let walk = 0; walk < 5 && fastest > 100; walk++) {
+  for (const walk of [1, 2]) {
     await page.evaluate(() => {
-      (window as unknown as { resizedAt: number[] }).resizedAt.length = 0;
+      (window as unknown as { resizes: number }).resizes = 0;
     });
     for (const size of [...OTHER_SIZES, FIRST_SIZE]) await page.setViewportSize(size);
-    await restsOn(page, first, "the top line after a fast walk");
-    const seen = await page.evaluate(() => (window as unknown as { resizedAt: number[] }).resizedAt);
-    expect(seen.length, "the window changed its size more than once").toBeGreaterThan(1);
-    fastest = Math.min(fastest, (seen.at(-1) ?? 0) - (seen[0] ?? 0));
+    await restsOn(page, first, `the top line after fast walk ${walk}`);
+    const resizes = await page.evaluate(() => (window as unknown as { resizes: number }).resizes);
+    expect(resizes, "the window changed its size more than once").toBeGreaterThan(1);
   }
-  expect(fastest, "one walk had its four sizes within 100 ms").toBeLessThanOrEqual(100);
 }
 
 test.describe("an EPUB's place when the window changes its size", () => {
@@ -419,5 +417,334 @@ test.describe("an EPUB's place when the window changes its size", () => {
     expect(back.offset, "the page is past the one the walk began on").toBeGreaterThanOrEqual(six.offset);
     expect(back.offset, "the page holds the line that was on top").toBeLessThanOrEqual(small.offset);
     expect(small.offset - back.offset, "and it is that line's own page").toBeLessThan(six.offset - five.offset);
+  });
+});
+
+/**
+ * Where a saved place points, read by the rules of the format and not by the reader's own code: after the "!" every
+ * even step is an element (step / 2, counted from one), an odd last step is the text between elements, and the number
+ * after the colon counts characters in it.
+ */
+async function placeOfCfi(
+  page: Page,
+  cfi: string | null | undefined,
+): Promise<{ section: string; offset: number } | null> {
+  if (!cfi) return null;
+  return page.evaluate((value) => {
+    const inner = value
+      .replace(/^epubcfi\(/, "")
+      .replace(/\)$/, "")
+      .replace(/\[[^\]]*\]/g, "");
+    const [spine = "", path = ""] = inner.split("!");
+    const section = String(Number(spine.split("/").filter(Boolean).at(-1) ?? 2) / 2 - 1);
+    const doc = document.querySelector<HTMLIFrameElement>(
+      `[data-reader-flow] .epub-view[ref="${section}"] iframe`,
+    )?.contentDocument;
+    if (!doc?.body) return null;
+    const [steps = "", characters = "0"] = path.split(":");
+    let node: Node | undefined = doc.documentElement;
+    let text: Node | null = null;
+    for (const step of steps.split("/").filter(Boolean).map(Number)) {
+      if (!node) return null;
+      if (step % 2 === 0) {
+        node = (node as Element).children[step / 2 - 1];
+        continue;
+      }
+      let elementsBefore = 0;
+      for (const child of node.childNodes) {
+        if (child.nodeType === Node.ELEMENT_NODE) elementsBefore += 1;
+        else if (child.nodeType === Node.TEXT_NODE && 2 * elementsBefore + 1 === step) {
+          text = child;
+          break;
+        }
+      }
+    }
+    const texts: Node[] = [];
+    const walker = doc.createTreeWalker(doc.body, NodeFilter.SHOW_TEXT);
+    for (let next = walker.nextNode(); next; next = walker.nextNode()) texts.push(next);
+    const index = text ? texts.indexOf(text) : -1;
+    if (index === -1) return null;
+    const before = texts.slice(0, index).reduce((sum, each) => sum + (each.textContent ?? "").length, 0);
+    return { section, offset: before + Number(characters) };
+  }, cfi);
+}
+
+/** Where a line is: whether the view shows it, and how many pixels its top is below the view's top edge. */
+async function lineAt(page: Page, line: Place): Promise<{ shown: boolean; below: number } | null> {
+  return page.evaluate(({ section, offset }) => {
+    const view = document.querySelector("[data-reader-flow] .epub-container");
+    const frame = document.querySelector<HTMLIFrameElement>(`[data-reader-flow] .epub-view[ref="${section}"] iframe`);
+    const doc = frame?.contentDocument;
+    if (!view || !frame || !doc?.body) return null;
+    const box = view.getBoundingClientRect();
+    const at = frame.getBoundingClientRect();
+    const walker = doc.createTreeWalker(doc.body, NodeFilter.SHOW_TEXT);
+    let left = offset;
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      const length = (node.textContent ?? "").length;
+      if (left >= length) {
+        left -= length;
+        continue;
+      }
+      const range = doc.createRange();
+      range.setStart(node, left);
+      range.setEnd(node, left + 1);
+      const rect = range.getBoundingClientRect();
+      const x = rect.left + at.left;
+      const y = rect.top + at.top;
+      return {
+        shown: x >= box.left - 1 && x < box.right - 1 && rect.bottom + at.top > box.top + 1 && y < box.bottom,
+        below: Math.round(y - box.top),
+      };
+    }
+    return null;
+  }, line);
+}
+
+/** The places the reader has saved and the server has taken, in the order they were answered. */
+function savedPlaces(page: Page): (string | null)[] {
+  const saved: (string | null)[] = [];
+  page.on("response", (response) => {
+    const request = response.request();
+    if (request.method() !== "PATCH" || !response.ok()) return;
+    if (!/\/library\/[^/]+\/progress$/.test(new URL(request.url()).pathname)) return;
+    saved.push((request.postDataJSON() as { locator?: string | null }).locator ?? null);
+  });
+  return saved;
+}
+
+/** A new copy of the book in scroll view at the first size, so many views down, at rest. */
+async function restInScroll(page: Page, baseURL: string, views: number): Promise<{ view: Locator; first: Place }> {
+  await setPageMode(page, baseURL, "scroll");
+  await page.setViewportSize(FIRST_SIZE);
+  await upload(page, baseURL, EPUB);
+  await page.goto("");
+  await page
+    .getByRole("button", { name: `Open ${EPUB.title}` })
+    .first()
+    .click();
+  const view = page.locator('[data-reader-flow="scroll"] .epub-container');
+  await expect(view).toBeVisible({ timeout: 20_000 });
+  await settledTop(page);
+  const height = await view.evaluate((el) => el.clientHeight);
+  for (let down = 1; down <= views; down++) {
+    await page.keyboard.press("Space");
+    await expect.poll(() => view.evaluate((el) => el.scrollTop)).toBe(down * height);
+  }
+  const first = await settledTop(page);
+  expect(first.section, "the place is in the first chapter").toBe("0");
+  return { view, first };
+}
+
+async function switchView(page: Page, to: "paged" | "scroll"): Promise<void> {
+  await page.keyboard.press("Shift");
+  await page.getByRole("button", { name: `Switch to ${to} view` }).click();
+  await expect(page.locator(`[data-reader-flow="${to}"] .epub-container`)).toBeVisible({ timeout: 20_000 });
+}
+
+/** The line is the first one of the view, and its top is on the view's top edge. */
+async function restsOnTheEdge(page: Page, line: Place, message: string): Promise<void> {
+  await restsOn(page, line, message);
+  expect(Math.abs((await lineAt(page, line))?.below ?? NaN), `${message}, to the pixel`).toBeLessThanOrEqual(1);
+}
+
+test.describe("an EPUB's place in scroll view, saved, opened again and switched", () => {
+  test.describe.configure({ timeout: 180_000 });
+  test.afterEach(async ({ page, baseURL }) => {
+    await setPageMode(page, baseURL ?? "", "paged");
+    await removeBooks(page, baseURL ?? "", EPUB.title);
+  });
+
+  // Two views down the top edge cuts a paragraph's last line, where epub.js names the paragraph's start.
+  for (const views of [2, 4]) {
+    test(`the place saved is the top line, and the book opens on that line again, ${views} views down`, async ({
+      page,
+      baseURL,
+    }) => {
+      const saved = savedPlaces(page);
+      const { view, first } = await restInScroll(page, baseURL ?? "", views);
+      await expect
+        .poll(async () => (await placeOfCfi(page, saved.at(-1)))?.offset, {
+          timeout: 20_000,
+          message: "the place saved is the first character of the top line",
+        })
+        .toBe(first.offset);
+
+      await page.keyboard.press("Shift");
+      await page.getByRole("button", { name: "Back to library" }).click();
+      await page
+        .getByRole("button", { name: `Open ${EPUB.title}` })
+        .first()
+        .click();
+      await expect(view).toBeVisible({ timeout: 20_000 });
+      await restsOnTheEdge(page, first, "the book opens on the line it was left at");
+    });
+
+    test(`the toolbar's switch to paged view and back keeps the line, ${views} views down`, async ({
+      page,
+      baseURL,
+    }) => {
+      const { first } = await restInScroll(page, baseURL ?? "", views);
+
+      await switchView(page, "paged");
+      await expect.soft
+        .poll(async () => (await lineAt(page, first))?.shown, {
+          timeout: 20_000,
+          message: "paged view shows the page that holds the line",
+        })
+        .toBe(true);
+      const paged = await settledTop(page);
+
+      await switchView(page, "scroll");
+      await restsOnTheEdge(page, paged, "scroll view rests on the first line of the paged view's page");
+    });
+  }
+
+  test("a book opened at a saved place and read on keeps its page's first line when the view is switched", async ({
+    page,
+    baseURL,
+  }) => {
+    const base = baseURL ?? "";
+    await page.setViewportSize(FIRST_SIZE);
+    const book = await upload(page, base, EPUB);
+    // The third paragraph of the first chapter: a heading of 9 characters and two paragraphs of 696 come before it.
+    const stored = await page.context().request.patch(api(base, `/library/${book.id}/progress`), {
+      headers: origin(base),
+      data: { progress: 0.1, locator: "epubcfi(/6/2!/4/8/1:0)" },
+    });
+    expect(stored.ok(), "the saved place is stored").toBe(true);
+    await openFromLibrary(page, EPUB.title);
+    await expect
+      .poll(async () => (await lineAt(page, { section: "0", offset: 1401, words: "" }))?.shown, {
+        timeout: 20_000,
+        message: "the book opens on the page of its saved place",
+      })
+      .toBe(true);
+
+    let top = await settledTop(page);
+    for (let turn = 0; turn < 2; turn++) {
+      const before = top.offset;
+      await page.keyboard.press("ArrowRight");
+      await expect.poll(async () => (await topOfText(page))?.offset ?? 0).toBeGreaterThan(before);
+      top = await settledTop(page);
+    }
+
+    await switchView(page, "scroll");
+    await restsOnTheEdge(page, top, "scroll view rests on the first line of the page that was read");
+  });
+
+  // Two views down the top edge cuts a line, which is where showing a saved place moves the text by that line's part.
+  test("a scroll rests where it was made: saving the place doesn't move the text", async ({ page, baseURL }) => {
+    const saved = savedPlaces(page);
+    const { view } = await restInScroll(page, baseURL ?? "", 2);
+    const rested = await view.evaluate((el) => el.scrollTop);
+    await expect.poll(() => saved.length, { timeout: 20_000, message: "the place is saved" }).toBeGreaterThan(0);
+    await settledTop(page);
+    expect(await view.evaluate((el) => el.scrollTop)).toBe(rested);
+  });
+
+  const PICTURE =
+    '<svg xmlns="http://www.w3.org/2000/svg" width="300" height="HIGH"><rect width="300" height="HIGH" /></svg>';
+  const PICTURES = [
+    { name: "a page of only a picture", body: PICTURE.replaceAll("HIGH", "480"), height: 480, top: 0 },
+    {
+      name: "a picture at a chapter's end",
+      body: `<p>Words.</p>${PICTURE.replaceAll("HIGH", "900")}`,
+      height: 1000,
+      top: 150,
+    },
+  ];
+  for (const { name, body, height, top } of PICTURES) {
+    test(`${name} is saved as its own chapter's place, not as the next chapter's`, async ({ page, baseURL }) => {
+      const saved = savedPlaces(page);
+      const { view } = await restInScroll(page, baseURL ?? "", 1);
+      await view.evaluate((el) => (el.scrollTop = el.scrollHeight));
+      await expect(view.locator('.epub-view[ref="1"] iframe'), "the next chapter is loaded").toBeAttached();
+      await settledTop(page);
+      await view.evaluate(
+        (el, picture) => {
+          const chapter = el.querySelector<HTMLElement>('.epub-view[ref="0"]');
+          const frame = chapter?.querySelector("iframe");
+          if (!chapter || !frame?.contentDocument) return;
+          frame.contentDocument.body.innerHTML = picture.body;
+          for (const box of [chapter, frame]) box.style.height = `${picture.height}px`;
+          el.scrollTop = picture.top;
+        },
+        { body, height, top },
+      );
+      await expect.poll(() => view.evaluate((el) => el.scrollTop)).toBe(top);
+      await expect.poll(async () => (await topOfText(page))?.section).toBe(height < 550 ? "1" : undefined);
+      saved.length = 0;
+      await view.evaluate((el) => el.scrollBy(0, 40));
+      await expect
+        .poll(() => saved.at(-1), { timeout: 20_000, message: "the place is saved" })
+        .toMatch(/^epubcfi\(\/6\/2[[!]/);
+    });
+  }
+});
+
+test.describe("a move made at once after the window changed its size", () => {
+  test.describe.configure({ timeout: 180_000 });
+  test.afterEach(async ({ page, baseURL }) => {
+    await setPageMode(page, baseURL ?? "", "paged");
+    await removeBooks(page, baseURL ?? "", EPUB.title);
+  });
+
+  /** Presses a key with the resize itself, so before the reader has shown its kept place again. */
+  async function pressWithResize(page: Page, key: string, on: string): Promise<void> {
+    await page.evaluate(
+      ([key, on]) => {
+        const press = () =>
+          document.querySelector(on ?? "")?.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true }));
+        window.addEventListener("resize", press, { once: true });
+      },
+      [key, on],
+    );
+    await page.setViewportSize(OTHER_SIZES[0] ?? FIRST_SIZE);
+  }
+
+  test("a page turned stays turned, by one page", async ({ page, baseURL }) => {
+    await openAtPageFive(page, baseURL ?? "");
+    const five = await settledTop(page);
+    await pressWithResize(page, "ArrowRight", "body");
+    await expect
+      .poll(
+        async () => {
+          const { section, offset } = await settledTop(page);
+          return section === five.section && offset > five.offset;
+        },
+        { timeout: 20_000, message: "the reader rests past its line, in the same chapter" },
+      )
+      .toBe(true);
+    await page.keyboard.press("ArrowLeft");
+    await expect
+      .poll(async () => (await lineAt(page, five))?.shown, { message: "the page before it is the one with the line" })
+      .toBe(true);
+  });
+
+  test("a view turned in scroll view stays turned, by one view", async ({ page, baseURL }) => {
+    const { view, first } = await restInScroll(page, baseURL ?? "", 4);
+    await pressWithResize(page, " ", "body");
+    await expect
+      .poll(
+        async () => {
+          await settledTop(page);
+          const height = await view.evaluate((el) => el.clientHeight);
+          return Math.abs(((await lineAt(page, first))?.below ?? NaN) + height);
+        },
+        { timeout: 20_000, message: "the line is one view above the top" },
+      )
+      .toBeLessThanOrEqual(1);
+  });
+
+  test("a page asked for by its number is shown", async ({ page, baseURL }) => {
+    const pageField = await openAtPageFive(page, baseURL ?? "");
+    const five = await settledTop(page);
+    await pageField.fill("2");
+    await pressWithResize(page, "Enter", 'input[aria-label^="Go to page"]');
+    await expect
+      .poll(async () => (await settledTop(page)).offset, { timeout: 20_000, message: "the reader rests on page 2" })
+      .toBeLessThan(five.offset);
+    await expect(pageField).toHaveValue("2", { timeout: 20_000 });
   });
 });

@@ -88,3 +88,75 @@ machine.
 - A page turned within 180 ms of a resize stays turned, or the outcome says that it always did.
 - The resize specs of brief 82 pass unchanged, and no spec asserts on how long the machine took.
 - `npm run check` exits 0; the two reader spec files pass with one worker. Web only; the owner deploys the client.
+
+## Outcome (2026-12-25)
+
+Built in the commit whose subject ends in "(brief 92)". Web only; the deploy is the owner's.
+
+**What a person sees.** In scroll view a book opens on the line it was left at. Turning the view from paged to scroll
+and back keeps the page, also in a book that was opened at a saved place, where the switch went back to that place.
+A page turned in the moment after the window changed its size stays turned. No word on the screen changed.
+
+**The numbers** (`progress-walk.epub`, 1000 x 700, a line named by the count of characters before it):
+
+| | scrollTop 1100, top line 2064 | scrollTop 2200, top line 4333 |
+|---|---|---|
+| The place saved, before | 1401, 304 px above the view | 4333 |
+| The place saved, after | 2064 | 4333 |
+| Closed and opened, before | 0 px from the saved place, 288 px from the line that was left | 0 px |
+| Closed and opened, after | 0 px from the line that was left | 0 px |
+| Paged, then scroll, before | 1 px below the top | 179 px below the top (2464 for 2793) |
+| Paged, then scroll, after | 0 px | 0 px |
+
+Chapters 3 and 4, with a chapter above them in the view, also land at 0 px after an opening and after a switch.
+
+**What was built.**
+
+- `apps/web/src/reader/epub/epub-place.ts`: `placeNow` (where the reader is), `showAgain` (a place shown again when
+  the layout holds) and what they need, moved out of `use-epub-theme.ts`.
+- `EpubReader` puts `placeNow` into the store at every `relocated`. react-reader gets the place once per view
+  (`EpubText`). Given the saved place back, it would show it and move the text by 16 px.
+- Opening was exact, so its steps are as they were. They also run after a switch, and there they showed the place the
+  *book* was opened at, or nothing in a new book. They now take the place each view opens at, through `showAgain`.
+- `fastWalks` counts that more than one size arrived before the reader rested, in each of two walks, and that the line
+  holds after both. It no longer reads a clock.
+
+**Where it leaves the Decisions.**
+
+- **The hook doesn't drop its anchor for the reader's move; the move waits for it.** The spec failed on the old code,
+  so a repair was due. The one the Decision asks for was built and measured first: the page turned right after the
+  resize went to the first page of the next chapter. epub.js had laid out 3020 px of a chapter 5436 px wide, and took
+  page 5 for its last. So a key, a tap, a swipe, a button or a jump runs once the anchor is shown again, less than half a
+  second later.
+- **A scroll by wheel or finger in that moment is still undone.** The browser makes it, so it can't wait, and dropping
+  the anchor for it would leave the reader up to 919 px early. It is item 5 of
+  [the todo](../../todos/what-the-resize-brief-left.md). Reasoned, not measured.
+- **Scroll view has two cases without a top line,** where epub.js's place is saved as before: a chapter without text
+  at the top of the view, and a view with no line in it. Without them a book left on its cover would open at the
+  chapter after it.
+
+**Tests.** `apps/web/e2e/reader-state.spec.ts` has eleven new specs. On the old code these failed: the place saved two views
+down, the switch from both positions, the book opened at a saved place and then switched, and the three moves made
+right after a resize. The place saved four views down passed, as the measurement says. The other three guard the
+repair and pass on the old code: the text doesn't move when the place is saved, and the two pictures. Each rule was
+broken once in a scratch copy:
+
+- **The store takes epub.js's place:** the place saved two views down fails (1401 for 2064).
+- **react-reader is given the saved place back:** the scroll that rests where it was made fails (1084 for 1100).
+- **The second show takes the place the book was opened at:** the switch four views down and the book opened at a
+  saved place fail. The switch two views down passes.
+- **A place is shown once:** the two places saved and both switches fail.
+- **A move runs at once:** all three moves fail.
+- **A move drops the anchor:** the page turned and the view turned in scroll view fail. The page asked for by its
+  number passes, since a jump doesn't start from the place.
+- **A chapter without text is passed over:** the page of only a picture fails.
+- **A line below the view counts:** the picture at a chapter's end fails.
+
+**The look at a phone's size** (390 x 844, scroll view, two views and 137 px down): the first line when the book was
+left and when it was opened again is the same, character 1826, at 0 px. The pictures were looked at and are not in the
+repo. With the browser slowed eight times, chapters 1 and 3 land at 0 px too, opened and switched.
+
+**Checks.** `npm run check` exits 0. With one worker, `reader-state.spec.ts` and `reader-keys.spec.ts`: 28 passed, brief
+82's resize specs among them, unchanged but for `fastWalks`. `progress.spec.ts`, `reading-place.spec.ts` and
+`progress.replay.spec.ts`: all passed on the final code. `swipe.spec.ts` needs a book in the library, and passes with
+one. Not run: a real phone, and the image build, which is the owner's.

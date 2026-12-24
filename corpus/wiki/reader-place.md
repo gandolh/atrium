@@ -1,6 +1,6 @@
 ---
-summary: How the EPUB reader keeps its place when the window changes its size or a reading setting changes (one anchor in useEpubTheme, a busy flag, a 180 ms timer; scroll view reads its own top line, because epub.js can report a paragraph's start there, and is shown twice, because the first landing is early, with the numbers), what a key does inside a book's text, and how "Go" beside the page field commits. Read before touching use-epub-theme.ts, the EPUB key listener or PageJumpInput.
-updated: 2026-12-24
+summary: Where the EPUB reader is and how it stays there. One function names the place for what is saved and for what is kept (`placeNow` in epub-place.ts; scroll view reads its own top line, because epub.js can name a paragraph's start), a place is shown twice because the first landing is early (opening, the view switch, a resize, a changed setting, with the numbers), a reader's move made right after a resize waits for the kept place, react-reader is given the place once per view, what a key does inside a book's text, and how "Go" beside the page field commits. Read before touching epub-place.ts, use-epub-theme.ts, EpubReader's place, the EPUB key listener or PageJumpInput.
+updated: 2026-12-25
 ---
 
 # The EPUB reader's place, its keys in the text, and "Go"
@@ -24,7 +24,7 @@ moved two views: the browser's own scroll and Atrium's. Now Page Down, Space and
 that lays the text out again: the font, the spacing, the margins, the theme and the window's size.
 
 - 180 ms after the last change it shows the anchor again (`showAnchorSoon`). One timer serves all changes.
-- A busy flag holds the anchor from the first change until it is shown, so four sizes inside 100 ms keep one place.
+- A busy flag holds the anchor from the first change until it is shown, so four sizes one after the other keep one place.
 - A generation number drops a redisplay that a later change overtook.
 - Once shown, the hook notes where the reader is (`landed`). The next change keeps the old anchor while the reader is
   still there, so a walk through several sizes comes back to the first line. A turned page or a scroll makes a new one.
@@ -50,8 +50,9 @@ before it.
   edge, finds none, and names the paragraph's first word.
 - `display(cfi)` scrolls while the new view's layout still grows, so it lands above the line and stays there.
 
-So in scroll view the hook reads the top line itself at every `relocated` event (`topLineCfi`: the first character of
-the first line that reaches below the view's top edge), and uses the last one when `resized` comes. A font change in
+So in scroll view the reader's place is read from the top line itself (`placeNow` in
+`apps/web/src/reader/epub/epub-place.ts`: the first character of the first line that reaches below the view's top
+edge). The hook notes it at every `relocated` event and uses the last one when `resized` comes. A font change in
 scroll view takes its anchor the same way.
 
 The landing needed no scroll of the hook's own. `redisplayAt` shows the anchor, waits until the layout has stopped
@@ -70,12 +71,45 @@ Two things in that path could leave the reader stuck at the early place, and bot
 What is saved after a resize is the start of what is on screen, as after a font change. It is never more than a page
 before the anchor, and it no longer adds up.
 
-**Not repaired, with their numbers:**
+**A page turned right after a resize** waits. Every move the reader makes with a key, a tap, a swipe, a button or a
+jump goes through the function `useEpubTheme` returns (`whenPlaceHolds`). It runs at once, or once the anchor is shown
+again. Before, the anchor undid the move. Letting the anchor go instead was tried and is worse: right after a resize
+epub.js has laid out 3020 px of a chapter that is 5436 px wide, takes page 5 for the last one, and turns to the next
+chapter. A scroll by wheel or finger in that moment (less than half a second) is still undone, because the browser
+makes it by itself. Letting the anchor go for it would leave the reader up to 919 px early.
 
-- The place saved in scroll view (`use-progress-sync.ts`) is the one epub.js reports. In the case above it is the
-  paragraph's start, 304 px before the line being read.
-- Opening a book in scroll view at a saved place goes through `display(cfi)` alone, and so does the toolbar's switch
-  from paged to scroll. Both land early: page 5 of the fixture (character 3856) opened at character 2464.
+## The place that is saved, and a book that is opened or switched
+
+`EpubReader` puts `placeNow` into the reader store at every `relocated` event, and `use-progress-sync.ts` saves what
+the store holds. In paged view that is epub.js's start of the page. In scroll view it is the top line, with two cases
+where epub.js's place is taken instead: a chapter without text is at the top (a cover, a full-page picture), or no
+line is in the view. There the next line can be a chapter further on, and the book would open past the picture.
+
+react-reader is given a place once per view (`EpubText`). It shows every new place it is given, so passing the saved
+place back would move the text under the reader by the cut part of the top line (16 px in the fixture). Turning the
+view to paged or scroll mounts a new `EpubText`, which opens where the reader is.
+
+A place shown once in a new view lands early, so the effect in `EpubReader` that waits for the first `relocated` shows
+it again when the layout holds, with the same `showAgain` as the resize. It takes the place each view opened at. It
+used to take the place the book was opened at, for every view: a new book had none and was shown once after a switch,
+and a book opened at a saved place went back to it when the view was switched.
+
+Measured on 2026-12-24 with the same fixture and size, before and after:
+
+| | From scrollTop 1100 | From scrollTop 2200 |
+|---|---|---|
+| The place saved, before | 1401 for the top line 2064, 304 px above the view | 4333, right |
+| The place saved, after | 2064 | 4333 |
+| Closed and opened again, before | 0 px from the saved place, so 288 px from the line that was left | 0 px |
+| Closed and opened again, after | 0 px from the line that was left | 0 px |
+| Paged, then scroll, by the toolbar, before | the paged view's first line 1 px below the top | 179 px below the top (2464 for 2793) |
+| Paged, then scroll, by the toolbar, after | 0 px | 0 px |
+
+Opening was exact before, so its own steps are as they were. Before, the switch to paged view also missed: from
+character 4333 it showed the page that starts at 2793. Now it shows the page that holds the line (3856).
+
+A place saved early before this change opens early once, and is saved right the next time the reader rests. The percent
+beside the bar is still counted from epub.js's place, so in scroll view it can be a paragraph behind.
 
 ## "Go" beside the page field
 
@@ -87,5 +121,7 @@ screen reader, commits the same way. If the field had no focus, the number was u
 
 `apps/web/e2e/reader-keys.spec.ts` (the keys in the text, "Go") and `apps/web/e2e/reader-state.spec.ts` ("an EPUB's
 place when the window changes its size": both views through 900 x 650, 560 x 520, 420 x 500 and back, twice, then the
-four sizes inside 100 ms; scroll view from two places, one of them the cut last line above; pages turned at the small
-size). Browser specs are not in `npm run check`.
+four sizes with no wait between them; scroll view from two places, one of them the cut last line above; pages turned at
+the small size), with "an EPUB's place in scroll view, saved, opened again and switched" and "a move made at once
+after the window changed its size" beside it. No spec there measures how long the machine took. Browser specs are not
+in `npm run check`.

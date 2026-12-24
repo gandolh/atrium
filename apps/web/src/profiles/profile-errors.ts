@@ -4,6 +4,7 @@ interface ProfileErrorBody {
   error?: string;
   limit?: number;
   noteCount?: number;
+  projectCount?: number;
 }
 
 function bodyOf(err: unknown): ProfileErrorBody | undefined {
@@ -13,12 +14,10 @@ function bodyOf(err: unknown): ProfileErrorBody | undefined {
   return undefined;
 }
 
-export function noteCountFrom(err: unknown): number | null {
+export function keptWorkFrom(err: unknown): { noteCount: number; projectCount: number } | null {
   const body = bodyOf(err);
-  if (body?.error === "PROFILE_HAS_NOTES" && typeof body.noteCount === "number") {
-    return body.noteCount;
-  }
-  return null;
+  if (body?.error !== "PROFILE_HAS_NOTES") return null;
+  return { noteCount: body.noteCount ?? 0, projectCount: body.projectCount ?? 0 };
 }
 
 export function profileErrorMessage(err: unknown, fallback: string): string {

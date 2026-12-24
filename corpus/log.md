@@ -3358,7 +3358,7 @@ brief. Nothing was built.
   every line: a tap with the pen draws a dot, and a text box in a note grows with its text.
 - [Brief 71](briefs/done/71-romanian-letters-stay-in-a-notes-pdf.md), Romanian letters stay in a note's PDF: ș, ț and
   ă are printed in a note's PDF instead of a question mark.
-- [Brief 72](briefs/todo/72-deleting-a-profile-keeps-its-latex-projects.md), Deleting a profile keeps its LaTeX
+- [Brief 72](briefs/done/72-deleting-a-profile-keeps-its-latex-projects.md), Deleting a profile keeps its LaTeX
   projects: the LaTeX projects of a deleted profile move to the default one, like its notes.
 - [Brief 73](briefs/done/73-a-downloaded-document-follows-its-new-version.md), A downloaded document follows its new
   version: a LaTeX document kept for offline reading is fetched again after a new version is published.
@@ -3629,3 +3629,8 @@ A note's PDF export keeps ă, â, î, ș and ț. Needs the API deploy.
 
 Eight items. The first is a fault: at 390 px a note's "Reset zoom" button lies under the bottom bar.
 [Todo](todos/what-the-unused-exports-note-marks-and-note-pdf-briefs-left.md).
+
+## [2026-12-24] done | [Brief 72](briefs/done/72-deleting-a-profile-keeps-its-latex-projects.md): deleting a profile keeps its LaTeX projects
+
+They move to the default profile with the notes, in one transaction with the delete, and the dialog names both. Needs
+the API deploy, then the web app.

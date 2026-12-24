@@ -9,7 +9,8 @@ import { useApplyTheme } from "../reader/chrome/use-apply-theme";
 import { useAuthStore } from "../lib/auth";
 import { createProfile, deleteProfile, updateProfile } from "../lib/profiles-api";
 import { PROFILE_COLOR_LABEL, profileTintClass, suggestProfileColor } from "../lib/profile-colors";
-import { noteCountFrom, profileErrorMessage } from "./profile-errors";
+import { keptWorkFrom, profileErrorMessage } from "./profile-errors";
+import { MovedToDefault } from "./MovedToDefault";
 
 export function ManageProfiles() {
   useApplyTheme();
@@ -291,6 +292,11 @@ function CreateProfileForm({
   );
 }
 
+function deleteLabel(kept: { noteCount: number } | null) {
+  if (kept === null) return "Delete";
+  return kept.noteCount > 0 ? "Move notes & delete" : "Move projects & delete";
+}
+
 function DeleteProfileDialog({
   profile,
   defaultName,
@@ -302,7 +308,7 @@ function DeleteProfileDialog({
   onCancel: () => void;
   onDeleted: () => void;
 }) {
-  const [noteCount, setNoteCount] = useState<number | null>(null);
+  const [kept, setKept] = useState<{ noteCount: number; projectCount: number } | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -313,9 +319,9 @@ function DeleteProfileDialog({
       await deleteProfile(profile.id, reassign ? { reassign: true } : undefined);
       onDeleted();
     } catch (err) {
-      const notes = noteCountFrom(err);
-      if (notes !== null && !reassign) {
-        setNoteCount(notes);
+      const work = keptWorkFrom(err);
+      if (work && !reassign) {
+        setKept(work);
       } else {
         setError(profileErrorMessage(err, "Couldn't delete this profile. Try again."));
       }
@@ -334,16 +340,13 @@ function DeleteProfileDialog({
       <DialogPopup className="top-1/2 left-1/2 w-[calc(100%-2.5rem)] max-w-sm -translate-x-1/2 -translate-y-1/2 rounded-tile border border-line bg-paper-raised p-6 shadow-float">
         <DialogTitle className="font-display text-xl font-semibold text-ink">Delete {profile.name}?</DialogTitle>
 
-        {noteCount === null ? (
+        {kept === null ? (
           <p className="mt-2 font-ui text-sm text-ink-variant">
             Their reading progress will be permanently removed. This can&rsquo;t be undone.
           </p>
         ) : (
           <p className="mt-2 font-ui text-sm text-ink-variant">
-            <span className="font-semibold text-ink">{profile.name}</span> has{" "}
-            <span className="tabular-nums">{noteCount}</span> note{noteCount === 1 ? "" : "s"}. Deleting will move{" "}
-            {noteCount === 1 ? "it" : "them"} to <span className="font-semibold text-ink">{defaultName}</span>. Reading
-            progress is still permanently removed.
+            <MovedToDefault name={profile.name} defaultName={defaultName} {...kept} />
           </p>
         )}
 
@@ -366,10 +369,10 @@ function DeleteProfileDialog({
           <button
             type="button"
             disabled={busy}
-            onClick={() => void confirm(noteCount !== null)}
+            onClick={() => void confirm(kept !== null)}
             className="rounded-sm bg-ink-fill px-3 py-1.5 font-ui text-sm font-semibold text-on-ink-fill transition hover:opacity-90 disabled:opacity-50"
           >
-            {busy ? "Deleting…" : noteCount === null ? "Delete" : "Move notes & delete"}
+            {busy ? "Deleting…" : deleteLabel(kept)}
           </button>
         </div>
       </DialogPopup>

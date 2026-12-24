@@ -52,3 +52,19 @@ All settled. None is open.
 
 - After the delete, the project opens under the default profile, compiles, and its files are on disk.
 - `npm run check` exits 0. Deploy step: the API, then the web app, the owner's.
+
+## Outcome (2026-12-24)
+
+Built in the commit whose subject ends in "(brief 72)". Needs the API deploy, then the web app, the owner's.
+
+- **The counts, the move and the delete are one transaction** in `deleteProfile` (`db/profiles-store.ts`). It replaces
+  the counting in the notes feature, which is gone, and the foreign-key retry. A test refuses the delete with a
+  trigger and finds nothing moved.
+- **No compile is cancelled and no folder removed** by deleting a profile. `features/latex/index.ts` lost the two
+  exports that only this used: the brief named that folder as not to touch, and the conventions check refuses an
+  export nobody imports.
+- **The button says "Move projects & delete"** when there are projects and no notes. With notes it says "Move notes &
+  delete", as before. The brief named no words for the button.
+- **The sentence is its own component,** `profiles/MovedToDefault.tsx`, so a test reads all its wordings.
+- **In a scratch copy,** a profile with one LaTeX project was deleted through the page; the project then opened under
+  Default, compiled, and its source was on disk. The dialog was looked at, at 390 and 1280 px.

@@ -20,6 +20,7 @@ a failing document, and produces **one** library entry that accumulates
 ten cards. Each version stores its PDF **and a zip of the whole project**, so a
 version can actually be rebuilt; a version that cannot be rebuilt is not a
 version.
+Deleting its profile moves it to the default profile, as it does notes (2026-12-24); its folder stays.
 
 Deleting a version removes its row and its files. Deleting the last version
 removes the entry — an entry with no versions has nothing to show. Deleting the

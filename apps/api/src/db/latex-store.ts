@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import type { CompileStatus } from "@ebook-reader/shared";
+import type { Knex } from "knex";
 import { knex } from "./knex.js";
 
 export interface LatexProjectRow {
@@ -24,6 +25,15 @@ export async function listLatexProjects(profileId: string): Promise<LatexProject
   return (await knex("latex_projects")
     .where({ profile_id: profileId })
     .orderBy("updated_at", "desc")) as LatexProjectRow[];
+}
+
+export async function countLatexProjects(trx: Knex.Transaction, profileId: string): Promise<number> {
+  const [row] = await trx("latex_projects").where({ profile_id: profileId }).count({ n: "*" });
+  return Number(row?.n ?? 0);
+}
+
+export async function reassignLatexProjects(trx: Knex.Transaction, fromId: string, toId: string): Promise<void> {
+  await trx("latex_projects").where({ profile_id: fromId }).update({ profile_id: toId });
 }
 
 export async function getLatexProject(profileId: string, id: string): Promise<LatexProjectRow | undefined> {

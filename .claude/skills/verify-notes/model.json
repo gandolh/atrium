@@ -35,8 +35,8 @@
       "apps/web/src/notes/same-note.ts": "7e3d34caff264559e3c45490e840eee4f3cdfa79",
       "apps/web/src/notes/notes-api.ts": "64390823fb9c5850a9c5eadbc0c10d3ff6fc1f76",
       "apps/web/src/lib/unsaved-stash.ts": "2d726ed9d9ca0802f8583c57db6af1a34a43e74a",
-      "apps/api/src/features/notes/service.ts": "bfb8abc2d9c7581f443d6abf023ec12636e84e82",
-      "apps/api/src/features/notes/store.ts": "af8a1982a1ecbc6fadbcf9ac0f1b53add407b1ef"
+      "apps/api/src/features/notes/service.ts": "3f4584597a01e1e6a164332c15d43f3803935e04",
+      "apps/api/src/features/notes/store.ts": "72a722e5be5f3d84711cc8e6d69adb0c85e37cd8"
     },
     "model": "c61a89aec799fcff33a39b0593750a2166f7e29a4cb336cd50c0d0bfe0083378"
   }

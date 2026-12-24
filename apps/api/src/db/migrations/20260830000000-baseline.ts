@@ -194,7 +194,7 @@ async function createCoreTables(knex: Knex): Promise<void> {
   //
   // ON DELETE RESTRICT, unlike every other relation here, is deliberate. Brief
   // 35 decision 3: notes are *authored*, so deleting a profile must move them
-  // to the account's default (`reassignNotes`) rather than destroy them, and
+  // to the account's default (`deleteProfile`) rather than destroy them, and
   // the delete route requires that explicitly. A cascade here would be a silent
   // second path to the exact loss that decision forbids; RESTRICT makes
   // forgetting it a loud constraint error instead.
@@ -220,7 +220,7 @@ async function createCoreTables(knex: Knex): Promise<void> {
   //   note_folders.parent_id  -> note_folders(id) (NO ACTION — see below)
   //
   // `profile_id` matches `notes.profile_id` exactly, and for the same reason:
-  // deleting a profile must go through `reassignNotes`, which moves the folders
+  // deleting a profile must go through `deleteProfile`, which moves the folders
   // along with the notes filed in them (a note handed to another profile while
   // its folder stayed behind would point across a profile boundary).
   //

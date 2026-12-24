@@ -97,12 +97,12 @@ export const profileRoutes: FastifyPluginAsyncZod = async (app) => {
         reassign: reassign === "1" || reassign === "true",
         sid: deviceId(request),
         isActiveProfile: request.authProfile?.id === profile.id,
-        log: request.log,
       });
 
       if (!result.ok) {
         if (result.reason === "HAS_NOTES") {
-          return reply.status(409).send({ error: "PROFILE_HAS_NOTES", noteCount: result.noteCount });
+          const { noteCount, projectCount } = result;
+          return reply.status(409).send({ error: "PROFILE_HAS_NOTES", noteCount, projectCount });
         }
         return reply.status(400).send({ error: result.reason });
       }

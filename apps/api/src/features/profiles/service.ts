@@ -1,13 +1,7 @@
 import { randomUUID } from "node:crypto";
-import type { FastifyBaseLogger } from "fastify";
 import { MAX_PROFILES_PER_ACCOUNT, type Preferences, type ProfileColor } from "@ebook-reader/shared";
-import { projectDirFor } from "../../lib/paths.js";
-import { isForeignKeyViolation, isUniqueViolation } from "../../db/errors.js";
+import { isUniqueViolation } from "../../db/errors.js";
 import { setSelectedProfile } from "../../db/profile-selection-store.js";
-import { cancelAndSettleLatexCompile } from "../latex/index.js";
-import { listLatexProjects } from "../../db/latex-store.js";
-import { removeProjectTree } from "../latex/index.js";
-import { countProfileNotes, reassignProfileNotes } from "../notes/index.js";
 import { storedPreferences } from "./mapper.js";
 import {
   countProfiles,
@@ -18,6 +12,7 @@ import {
   updateProfilePreferences,
   updateProfile,
   type ProfileRow,
+  type ProfileWork,
 } from "../../db/profiles-store.js";
 import { present } from "../../lib/present.js";
 
@@ -32,7 +27,7 @@ export type DeleteProfileResult =
   | { ok: true }
   | { ok: false; reason: "LAST_PROFILE" }
   | { ok: false; reason: "DEFAULT_PROFILE" }
-  | { ok: false; reason: "HAS_NOTES"; noteCount: number };
+  | ({ ok: false; reason: "HAS_NOTES" } & ProfileWork);
 
 export async function listAccountProfiles(subject: string): Promise<ProfileRow[]> {
   return listProfiles(subject);
@@ -87,40 +82,19 @@ export async function deleteAccountProfile(
     reassign: boolean;
     sid?: string;
     isActiveProfile: boolean;
-    log: FastifyBaseLogger;
   },
 ): Promise<DeleteProfileResult> {
   if ((await countProfiles(options.subject)) <= 1) return { ok: false, reason: "LAST_PROFILE" };
   if (profile.is_default === 1) return { ok: false, reason: "DEFAULT_PROFILE" };
 
-  const noteCount = await countProfileNotes(profile.id);
-  if (noteCount > 0 && !options.reassign) {
-    return { ok: false, reason: "HAS_NOTES", noteCount };
-  }
-
   const fallback = present(await getDefaultProfile(options.subject), "the default profile");
-  if (noteCount > 0) await reassignProfileNotes(profile.id, fallback.id);
-
-  const projects = await listLatexProjects(profile.id);
-  for (const project of projects) {
-    await cancelAndSettleLatexCompile(project.id);
-  }
-
-  try {
-    await deleteProfile(profile.id);
-  } catch (err) {
-    if (isForeignKeyViolation(err)) {
-      return { ok: false, reason: "HAS_NOTES", noteCount: await countProfileNotes(profile.id) };
-    }
-    throw err;
+  const result = await deleteProfile(profile.id, { heirId: fallback.id, reassign: options.reassign });
+  if (!result.deleted) {
+    return { ok: false, reason: "HAS_NOTES", noteCount: result.noteCount, projectCount: result.projectCount };
   }
 
   if (options.sid && options.isActiveProfile) {
     await setSelectedProfile(options.subject, options.sid, fallback.id);
-  }
-
-  for (const project of projects) {
-    await removeProjectTree(projectDirFor(project.id), options.log);
   }
   return { ok: true };
 }

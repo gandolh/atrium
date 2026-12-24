@@ -5,14 +5,12 @@ import {
   getNoteFolder,
   insertNoteFolder,
   listNoteFolders,
-  reassignNotes,
   updateNoteFolder,
   type UpdateNoteFolderResult,
   type NoteFolderRow,
 } from "./folders-store.js";
 import { BLANK_PAGE, toNote } from "./mapper.js";
 import {
-  countNotes,
   deleteNote,
   getNote,
   insertNote,
@@ -35,14 +33,6 @@ export type UpdateFolderResult = UpdateNoteFolderResult;
 
 export async function listProfileNotes(profileId: string): Promise<NoteSummaryRow[]> {
   return listNotes(profileId);
-}
-
-export async function countProfileNotes(profileId: string): Promise<number> {
-  return countNotes(profileId);
-}
-
-export async function reassignProfileNotes(fromProfileId: string, toProfileId: string): Promise<number> {
-  return reassignNotes(fromProfileId, toProfileId);
 }
 
 export async function readNote(profileId: string, id: string): Promise<NoteRow | undefined> {

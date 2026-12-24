@@ -93,11 +93,3 @@ export async function deleteNoteFolder(profileId: string, id: string): Promise<b
     return true;
   });
 }
-
-export async function reassignNotes(fromProfileId: string, toProfileId: string): Promise<number> {
-  return knex.transaction(async (trx): Promise<number> => {
-    await trx("note_folders").where({ profile_id: fromProfileId }).update({ profile_id: toProfileId });
-    const moved = await trx("notes").where({ profile_id: fromProfileId }).update({ profile_id: toProfileId });
-    return moved;
-  });
-}

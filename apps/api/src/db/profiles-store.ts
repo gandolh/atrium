@@ -1,5 +1,6 @@
 import type { ProfileColor } from "@ebook-reader/shared";
 import { knex } from "./knex.js";
+import { countLatexProjects, reassignLatexProjects } from "./latex-store.js";
 
 export interface ProfileRow {
   id: string;
@@ -57,11 +58,29 @@ export async function updateProfile(id: string, fields: { name?: string; color?:
   return changed > 0;
 }
 
-export async function deleteProfile(id: string): Promise<boolean> {
+export interface ProfileWork {
+  noteCount: number;
+  projectCount: number;
+}
+
+export async function deleteProfile(
+  id: string,
+  { heirId, reassign }: { heirId: string; reassign: boolean },
+): Promise<{ deleted: true } | ({ deleted: false } & ProfileWork)> {
   return knex.transaction(async (trx) => {
+    const [notes] = await trx("notes").where({ profile_id: id }).count({ n: "*" });
+    const noteCount = Number(notes?.n ?? 0);
+    const projectCount = await countLatexProjects(trx, id);
+    if (!reassign && noteCount + projectCount > 0) return { deleted: false, noteCount, projectCount };
+
+    if (noteCount > 0) {
+      await trx("note_folders").where({ profile_id: id }).update({ profile_id: heirId });
+      await trx("notes").where({ profile_id: id }).update({ profile_id: heirId });
+    }
+    await reassignLatexProjects(trx, id, heirId);
     await trx("note_folders").where({ profile_id: id }).delete();
-    const changed = await trx("profiles").where({ id }).delete();
-    return changed > 0;
+    await trx("profiles").where({ id }).delete();
+    return { deleted: true };
   });
 }
 

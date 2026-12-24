@@ -52,6 +52,8 @@ in `briefs/todo/`, and briefs 53 and 54 wait in `briefs/blocked/`.
   security one (D35). Since 2026-12-23 the profile on the screen and the one the
   server answers for stay the same, also in a second tab and after a pick
   without a network ([profile-switch.md](profile-switch.md)); not deployed.
+  Since 2026-12-24 (not deployed) deleting a profile moves its LaTeX projects to
+  the default one, as its notes.
 - **Accounts** (2026-10-13, in production). Atrium's own accounts again (D58):
   a local password, with "Sign in with Ward" as a second way in, on Ward's
   vendored library. Ward's record of the cutover says production atrium serves

@@ -25,7 +25,7 @@ sweeps are done, since they delete covers and part files that no row names yet, 
 
 - **Skipped:** names starting with a dot, anything that isn't a regular file (folders, links), and files whose
   modification time is under 30 seconds old.
-- **Rejected** to `rejected/`: a name `detectFileType` refuses, or a size over `MAX_UPLOAD_BYTES`. An earlier
+- **Rejected** to `rejected/`: a name `detectFileType` refuses, a file of 0 bytes (2026-12-24), or a size over `MAX_UPLOAD_BYTES`. An earlier
   rejected file of the same name is kept.
 - **Changed while being copied:** nothing is imported, and a later pass tries again.
 - **Failed import:** the file stays, nothing is left in the library, the next pass tries again.

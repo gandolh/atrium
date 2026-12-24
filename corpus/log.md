@@ -3362,7 +3362,7 @@ brief. Nothing was built.
   projects: the LaTeX projects of a deleted profile move to the default one, like its notes.
 - [Brief 73](briefs/done/73-a-downloaded-document-follows-its-new-version.md), A downloaded document follows its new
   version: a LaTeX document kept for offline reading is fetched again after a new version is published.
-- [Brief 74](briefs/todo/74-every-book-has-a-name-and-an-empty-file-is-refused.md), Every book has a name, and an
+- [Brief 74](briefs/done/74-every-book-has-a-name-and-an-empty-file-is-refused.md), Every book has a name, and an
   empty file is refused: a book without a title takes its file's name, and a file of 0 bytes is refused with a reason.
 
 Briefs 56, 57, 59, 60 and 65 were corrected the same day: a note asks before it is deleted, a refused upload shows the
@@ -3634,3 +3634,8 @@ Eight items. The first is a fault: at 390 px a note's "Reset zoom" button lies u
 
 They move to the default profile with the notes, in one transaction with the delete, and the dialog names both. Needs
 the API deploy, then the web app.
+
+## [2026-12-24] done | [Brief 74](briefs/done/74-every-book-has-a-name-and-an-empty-file-is-refused.md): every book has a name, and an empty file is refused
+
+A title, author, series or subject of nothing but spaces counts as none. A file of 0 bytes is refused by the upload and
+moved to `rejected/` by the inbox. Needs the API deploy.

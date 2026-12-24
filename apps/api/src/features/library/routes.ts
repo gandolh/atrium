@@ -90,6 +90,7 @@ export const libraryRoutes: FastifyPluginAsyncZod = async (app) => {
 
     const result = await uploadBook(data.file, data.filename, format, request.log);
     if (!result.ok) {
+      if (result.reason === "EMPTY") return reply.status(400).send({ error: "This file is empty." });
       return reply.status(413).send({ error: "File exceeds the upload size limit." });
     }
     return reply.status(201).send(result.book);

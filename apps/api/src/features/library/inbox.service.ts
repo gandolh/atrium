@@ -61,6 +61,7 @@ async function takeIn(name: string, log: FastifyBaseLogger): Promise<void> {
 
   const format = detectFileType(name);
   if (format === null) return reject(name, "not a format the library takes", log);
+  if (found.size === 0) return reject(name, "empty file", log);
   if (!isFileSizeValid(found.size, MAX_UPLOAD_BYTES)) return reject(name, "over the upload size limit", log);
 
   const book = await importBook({
@@ -71,7 +72,7 @@ async function takeIn(name: string, log: FastifyBaseLogger): Promise<void> {
     source: "inbox",
     log,
   });
-  if (book === null) return;
+  if (book === null || book === "EMPTY") return;
 
   try {
     await removeImported(path, found);

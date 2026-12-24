@@ -22,7 +22,8 @@ in `briefs/todo/`, and briefs 53 and 54 wait in `briefs/blocked/`.
   ([conversion.md](conversion.md), [jellyfin-comparison.md](jellyfin-comparison.md)).
   An inbox folder imports like an upload ([inbox.md](inbox.md)), and a command
   fetches a song from YouTube into it ([music-fetch.md](music-fetch.md)), both
-  2026-12-22 and not deployed.
+  2026-12-22 and not deployed. Since 2026-12-24 (not deployed) an
+  empty file is refused and a blank title takes the file's name.
 - **The readers** (2026-07-02, Reading Room since 2026-08-24). PDF and EPUB
   read in the browser, with per-profile progress and resume (the later reading
   wins over an older one sent later, 2026-12-23, not deployed), offline reading as

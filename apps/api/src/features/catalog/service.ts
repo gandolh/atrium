@@ -93,5 +93,6 @@ export async function importGutenbergBook(
     fallback: { title, author: book?.authors[0] ?? null, subjects: book?.subjects ?? [] },
     log,
   });
+  if (imported === "EMPTY") return { ok: false, reason: "DOWNLOAD_FAILED", cause: new Error("empty download") };
   return imported === null ? { ok: false, reason: "TOO_LARGE" } : { ok: true, book: imported };
 }

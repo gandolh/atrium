@@ -105,6 +105,10 @@ function firstMatch(source: string, re: RegExp): string | null {
   return m?.[1] ? decodeXmlText(m[1]) : null;
 }
 
+function textOrNull(value: string | null): string | null {
+  return value?.trim() || null;
+}
+
 function allMatches(source: string, re: RegExp): string[] {
   const out: string[] = [];
   for (const m of source.matchAll(re)) {
@@ -181,7 +185,7 @@ function findCoverHref(opf: string): string | null {
 }
 
 function findSeries(opf: string): { series: string | null; seriesIndex: number | null } {
-  const calibreSeries = findMetaAttr(opf, (tag) => tagAttr(tag, "name") === "calibre:series", "content");
+  const calibreSeries = textOrNull(findMetaAttr(opf, (tag) => tagAttr(tag, "name") === "calibre:series", "content"));
   if (calibreSeries) {
     const idx = findMetaAttr(opf, (tag) => tagAttr(tag, "name") === "calibre:series_index", "content");
     return { series: calibreSeries, seriesIndex: parseSeriesIndex(idx) };
@@ -189,7 +193,7 @@ function findSeries(opf: string): { series: string | null; seriesIndex: number |
 
   for (const m of opf.matchAll(/<meta\b([^>]*)\bproperty="belongs-to-collection"([^>]*)>([\s\S]*?)<\/meta>/gi)) {
     const attrs = `${m[1]} ${m[2]}`;
-    const name = decodeXmlText(m[3] ?? "");
+    const name = textOrNull(decodeXmlText(m[3] ?? ""));
     if (!name) continue;
     const id = tagAttr(attrs, "id");
     if (!id) {
@@ -224,8 +228,8 @@ async function extractEpub(fileBytes: Buffer, fallbackTitle: string): Promise<Ex
     if (opfPath) {
       const opfEntry = zip.getEntry(opfPath);
       const opf = opfEntry ? readEntry(opfEntry, MAX_OPF_BYTES).toString("utf8") : "";
-      title = firstMatch(opf, /<dc:title[^>]*>([\s\S]*?)<\/dc:title>/i) ?? fallbackTitle;
-      author = firstMatch(opf, /<dc:creator[^>]*>([\s\S]*?)<\/dc:creator>/i);
+      title = textOrNull(firstMatch(opf, /<dc:title[^>]*>([\s\S]*?)<\/dc:title>/i)) ?? fallbackTitle;
+      author = textOrNull(firstMatch(opf, /<dc:creator[^>]*>([\s\S]*?)<\/dc:creator>/i));
       subjects = normalizeSubjects(allMatches(opf, /<dc:subject[^>]*>([\s\S]*?)<\/dc:subject>/gi));
       ({ series, seriesIndex } = findSeries(opf));
 

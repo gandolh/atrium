@@ -29,7 +29,7 @@ import {
 } from "../../db/library-store.js";
 import type { BookRow, NewBookRow } from "../../db/library-types.js";
 
-export type UploadResult = { ok: true; book: LibraryBook } | { ok: false; reason: "TOO_LARGE" };
+export type UploadResult = { ok: true; book: LibraryBook } | { ok: false; reason: "TOO_LARGE" | "EMPTY" };
 
 export type SetCoverResult = { ok: true } | { ok: false; reason: "NOT_AN_IMAGE" };
 
@@ -47,6 +47,7 @@ export async function uploadBook(
     source: "upload",
     log,
   });
+  if (book === "EMPTY") return { ok: false, reason: "EMPTY" };
   return book === null ? { ok: false, reason: "TOO_LARGE" } : { ok: true, book };
 }
 
@@ -72,7 +73,7 @@ export async function importBook({
   sourceId,
   fallback,
   log,
-}: ImportRequest): Promise<LibraryBook | null> {
+}: ImportRequest): Promise<LibraryBook | "EMPTY" | null> {
   const id = randomUUID();
   const filePath = filePathFor(id, format);
   const partPath = filePath + UPLOADING_SUFFIX;
@@ -86,6 +87,10 @@ export async function importBook({
       return null;
     }
     const { size } = await stat(partPath);
+    if (size === 0) {
+      await rm(partPath, { force: true });
+      return "EMPTY";
+    }
     if (!isFileSizeValid(size, MAX_UPLOAD_BYTES)) {
       await rm(partPath, { force: true });
       return null;

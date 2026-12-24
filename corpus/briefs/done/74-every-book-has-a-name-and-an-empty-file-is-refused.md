@@ -53,3 +53,13 @@ All settled. None is open.
 - An empty upload answers 400 and leaves no row and no file. An empty file in the inbox is in the refused folder and
   in no list.
 - `npm run check` exits 0. Deploy step: the API, the owner's.
+
+## Outcome (2026-12-24)
+
+Built in the commit whose subject ends in "(brief 74)". Needs the API deploy, the owner's.
+
+- **A title of exactly nothing already fell back** to the file's name, so only the spaces were broken: the test with an
+  empty title passed before the change.
+- **`importBook` refuses 0 bytes before it writes the `.adding` marker.** The inbox says it itself, before the import.
+- **An empty download in Discover** answers as a failed download, a case the brief didn't name
+  (`features/catalog/service.ts`).

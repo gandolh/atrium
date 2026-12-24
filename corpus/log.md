@@ -3480,7 +3480,7 @@ owner's. See [pwa.md](wiki/pwa.md).
 From the owner's answers of the same day and from what the reviews of briefs 59, 66, 69 and 73 left. Each point was read
 again in the code, and the keys and the resize were measured. Nothing was built.
 
-- [Brief 82](briefs/todo/82-a-key-turns-one-page-and-a-resize-keeps-the-place.md), A key turns one page, and a resize
+- [Brief 82](briefs/done/82-a-key-turns-one-page-and-a-resize-keeps-the-place.md), A key turns one page, and a resize
   keeps the place: Page Down moves one page in a book's text, an EPUB stays where it was when the window changes its
   size, and "Go" beside the page field answers a key.
 - [Brief 83](briefs/done/83-more-in-discover-adds-books.md), "More" in Discover adds books: the next books come under
@@ -3663,7 +3663,7 @@ the next API deploy.
 The first build of brief 82 measured that `rendition.location.start.cfi`, read on `resized`, is 300 to 850 px early in
 scroll view on the first resize. The brief's Decisions now say what to find out and what follows from each answer. The
 paged view, the keys in the text and "Go" passed their new specs and are unchanged.
-[Brief 82](briefs/todo/82-a-key-turns-one-page-and-a-resize-keeps-the-place.md).
+[Brief 82](briefs/done/82-a-key-turns-one-page-and-a-resize-keeps-the-place.md).
 
 ## [2026-12-24] todo | Brief 89 filed: the delete button says "Move & delete"
 
@@ -3674,3 +3674,12 @@ whatever moves. [Brief 89](briefs/todo/89-the-delete-button-says-move-and-delete
 
 Eight items from brief 63: six ways a save or a delete that fails leaves something half-done, three of them pinned by
 its tests, and two smaller ones. [Todo](todos/what-the-latex-publishing-move-found.md).
+
+## [2026-12-24] done | [Brief 82](briefs/done/82-a-key-turns-one-page-and-a-resize-keeps-the-place.md): a key turns one page, and a resize keeps the place
+
+In scroll view Page Down in a book's text moves one view. An EPUB stays on its line when the window changes its size,
+in both views: scroll view reads its own top line, because epub.js names a paragraph's start when the top edge cuts
+the paragraph's last line (304 px early in the fixture), and the anchor is shown twice, because the first landing in
+a new view is early (33 and 919 px). The hook does not scroll the view itself. "Go" works on a click. Not repaired:
+the place saved in scroll view and the place a book opens at there. The numbers are on
+[reader-place.md](wiki/reader-place.md). Web only, not deployed.

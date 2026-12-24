@@ -431,15 +431,24 @@ function EpubReaderView({ file, book }: { file: File; book?: LibraryBook | null 
 
   usePageNavKeys({ onPrev, onNext });
 
+  // epub.js listens to a text's keys passively, so only a listener of our own can stop the browser's own scroll.
   useEffect(() => {
     if (!rendition) return;
     const onKey = (event: KeyboardEvent) => {
       const turn = pageTurnFor(event);
+      if (!turn) return;
+      event.preventDefault();
       if (turn === "prev") onPrev();
-      else if (turn === "next") onNext();
+      else onNext();
     };
-    rendition.on("keydown", onKey);
-    return () => rendition.off("keydown", onKey);
+    const texts = () => rendition.getContents() as unknown as { document?: Document }[];
+    const listen = (contents: { document?: Document }) => contents.document?.addEventListener("keydown", onKey);
+    rendition.hooks.content.register(listen);
+    texts().forEach(listen);
+    return () => {
+      rendition.hooks.content.deregister(listen);
+      texts().forEach((contents) => contents.document?.removeEventListener("keydown", onKey));
+    };
   }, [rendition, onPrev, onNext]);
 
   useEffect(() => {

@@ -216,10 +216,10 @@ describe("the Jukebox API", () => {
       headers: { cookie: bot },
     });
     await new Promise((resolve) => setTimeout(resolve, 300));
-    const sent = Date.now();
+    const sent = performance.now();
     await control(GUILD.poll, { action: "next" });
     const res = await waiting;
-    const elapsed = Date.now() - sent;
+    const elapsed = performance.now() - sent;
     assert.ok(elapsed < 1000, `answered after ${elapsed} ms`);
     const body = res.json<BotCommandsResponse>();
     const play = body.commands.find((command) => command.kind === "play");
@@ -228,10 +228,10 @@ describe("the Jukebox API", () => {
     assert.equal(play.track.id, "t3");
     assert.equal(body.cursor, body.commands[body.commands.length - 1]?.id);
 
-    const quiet = Date.now();
+    const quiet = performance.now();
     const empty = (await send(bot, "GET", `/jukebox/bot/commands?after=${body.cursor}&wait=5`))
       .body as BotCommandsResponse;
-    const waited = Date.now() - quiet;
+    const waited = performance.now() - quiet;
     assert.deepEqual(empty.commands, []);
     assert.equal(empty.cursor, body.cursor);
     assert.ok(waited >= 4500 && waited < 10000, `waited ${waited} ms, expected 4500 to 10000`);

@@ -68,11 +68,9 @@ export function PageJumpInput({
           <span>/ {total}</span>
           <button
             type="button"
-            onMouseDown={(e) => {
-              e.preventDefault();
-              commit();
-              inputRef.current?.blur();
-            }}
+            // The press leaves the focus in the field, so the click is what takes it out, and that commits once.
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={() => inputRef.current?.blur()}
             aria-label={`Go to ${unitLabel.toLowerCase()}`}
             title="Go"
             className="hidden h-10 rounded-card border border-reader-border bg-place-current px-3 text-ui font-semibold text-on-place-current transition hover:bg-paper-container focus-visible:outline-2 focus-visible:outline-reader-accent sm:inline"

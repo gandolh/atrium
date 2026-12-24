@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { Rendition } from "epubjs";
 
 import { useReaderStore } from "../../store/reader-store";
@@ -197,8 +197,30 @@ export function useEpubTheme(rendition: Rendition | null) {
   }, []);
   const appliedRef = useRef<Rendition | null>(null);
   const anchorRef = useRef<{ cfi: string; landed: string | null } | null>(null);
+  const topLineRef = useRef<string | null>(null);
   const busyRef = useRef(false);
   const generationRef = useRef(0);
+  const nudgeRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+
+  const forgetNudge = useCallback(() => clearTimeout(nudgeRef.current), []);
+  // The kept place is shown again 180 ms after the last change, whether a setting or the size changed.
+  const showAnchorSoon = useCallback((shown: Rendition) => {
+    const generation = ++generationRef.current;
+    clearTimeout(nudgeRef.current);
+    nudgeRef.current = setTimeout(() => {
+      const anchor = anchorRef.current;
+      if (!anchor) {
+        busyRef.current = false;
+        return;
+      }
+      void redisplayAt(shown, anchor.cfi, () => generationRef.current !== generation).finally(() => {
+        if (generationRef.current !== generation) return;
+        anchor.landed = placeNow(shown);
+        topLineRef.current = anchor.landed;
+        busyRef.current = false;
+      });
+    }, 180);
+  }, []);
 
   useEffect(() => {
     if (!rendition) return;
@@ -208,7 +230,7 @@ export function useEpubTheme(rendition: Rendition | null) {
       anchorRef.current = null;
       busyRef.current = false;
     } else {
-      anchorRef.current = keepOrTakeAnchor(anchorRef.current, startCfi(rendition), busyRef.current);
+      anchorRef.current = keepOrTakeAnchor(anchorRef.current, placeNow(rendition), busyRef.current);
       busyRef.current = true;
     }
 
@@ -226,20 +248,8 @@ export function useEpubTheme(rendition: Rendition | null) {
       appliedRef.current = rendition;
       return;
     }
-    const generation = ++generationRef.current;
-    const nudge = setTimeout(() => {
-      const anchor = anchorRef.current;
-      if (!anchor) {
-        busyRef.current = false;
-        return;
-      }
-      void redisplayAt(rendition, anchor.cfi, () => generationRef.current !== generation).finally(() => {
-        if (generationRef.current !== generation) return;
-        anchor.landed = startCfi(rendition);
-        busyRef.current = false;
-      });
-    }, 180);
-    return () => clearTimeout(nudge);
+    showAnchorSoon(rendition);
+    return forgetNudge;
   }, [
     rendition,
     theme,
@@ -249,7 +259,36 @@ export function useEpubTheme(rendition: Rendition | null) {
     fontSettings.family,
     fontSettings.lineSpacing,
     fontSettings.margins,
+    showAnchorSoon,
+    forgetNudge,
   ]);
+
+  useEffect(() => {
+    if (!rendition) return;
+    const scrolled = isScrolled(rendition);
+    // In scroll view the top line is read at every settled scroll: after a resize there is no text left to read it from.
+    const onRelocated = () => {
+      topLineRef.current = topLineCfi(rendition) ?? topLineRef.current;
+    };
+    // epub.js has cleared its views by now and shows the start of its page next, a little earlier each time. The
+    // place to keep is the last one it reported, or in scroll view the last top line.
+    const onResized = () => {
+      if (appliedRef.current !== rendition) return;
+      const reported = reportedStartCfi(rendition);
+      const current = scrolled ? (topLineRef.current ?? reported) : reported;
+      anchorRef.current = keepOrTakeAnchor(anchorRef.current, current, busyRef.current);
+      busyRef.current = true;
+      showAnchorSoon(rendition);
+    };
+    topLineRef.current = scrolled ? topLineCfi(rendition) : null;
+    if (scrolled) rendition.on("relocated", onRelocated);
+    rendition.on("resized", onResized);
+    return () => {
+      rendition.off("relocated", onRelocated);
+      rendition.off("resized", onResized);
+      forgetNudge();
+    };
+  }, [rendition, showAnchorSoon, forgetNudge]);
 }
 
 function keepOrTakeAnchor(
@@ -270,8 +309,74 @@ function startCfi(rendition: Rendition): string | null {
   }
 }
 
+function reportedStartCfi(rendition: Rendition): string | null {
+  const reported = rendition.location as unknown as { start?: { cfi?: string } } | undefined;
+  return reported?.start?.cfi ?? null;
+}
+
+function isScrolled(rendition: Rendition): boolean {
+  return (rendition as unknown as { settings?: { flow?: string } }).settings?.flow === "scrolled";
+}
+
+/** Where the reader is. Scroll view reads its own top line, since epub.js names a paragraph's start there when only
+ * the paragraph's last line is left on screen. */
+function placeNow(rendition: Rendition): string | null {
+  return isScrolled(rendition) ? topLineCfi(rendition) : startCfi(rendition);
+}
+
+interface ShownText {
+  document?: Document;
+  cfiFromRange(range: Range): string;
+}
+
+/** Scroll view: the first character of the first line that reaches below the view's top edge. */
+function topLineCfi(rendition: Rendition): string | null {
+  try {
+    for (const text of rendition.getContents() as unknown as ShownText[]) {
+      const frame = text.document?.defaultView?.frameElement;
+      const view = frame?.closest(".epub-container");
+      if (!text.document || !frame || !view) continue;
+      const edge = view.getBoundingClientRect().top - frame.getBoundingClientRect().top + 1;
+      const start = firstLineBelow(text.document, edge);
+      if (start) return text.cfiFromRange(start);
+    }
+  } catch {
+    /* no text is shown */
+  }
+  return null;
+}
+
+function firstLineBelow(doc: Document, edge: number): Range | null {
+  const walker = doc.createTreeWalker(doc.body, NodeFilter.SHOW_TEXT);
+  const range = doc.createRange();
+  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+    const length = node.textContent?.length ?? 0;
+    if ((node.textContent ?? "").trim() === "") continue;
+    range.selectNodeContents(node);
+    const box = range.getBoundingClientRect();
+    if (box.height === 0 || box.bottom <= edge) continue;
+    // The text from the node's start reaches below the edge with the first character of that line, and from there on.
+    let low = 1;
+    let high = length;
+    while (low < high) {
+      const middle = Math.floor((low + high) / 2);
+      range.setStart(node, 0);
+      range.setEnd(node, middle);
+      if (range.getBoundingClientRect().bottom > edge) high = middle;
+      else low = middle + 1;
+    }
+    range.setStart(node, low - 1);
+    range.collapse(true);
+    return range;
+  }
+  return null;
+}
+
 async function redisplayAt(rendition: Rendition, cfi: string, isStale: () => boolean): Promise<void> {
   try {
+    // First in line behind what epub.js is still showing: clearing under a text that is loading leaves its queue stuck.
+    await rendition.display(cfi);
+    if (isStale()) return;
     (rendition as unknown as { clear(): void }).clear();
     await rendition.display(cfi);
     if (isStale()) return;
@@ -281,6 +386,25 @@ async function redisplayAt(rendition: Rendition, cfi: string, isStale: () => boo
   } catch {
     /* repaint nudge is best-effort */
   }
+}
+
+/** A text's fonts are loaded, or epub.js has dropped the text. A dropped text never says that its fonts are ready. */
+function fontsReadyOrGone(text: Document): Promise<void> {
+  return new Promise((resolve) => {
+    let waiting = true;
+    const done = () => {
+      waiting = false;
+      resolve();
+    };
+    if (!text.fonts) return done();
+    void text.fonts.ready.then(done, done);
+    const look = () => {
+      if (!waiting) return;
+      if (text.defaultView) requestAnimationFrame(look);
+      else done();
+    };
+    look();
+  });
 }
 
 const STABLE_FRAMES = 6;
@@ -295,13 +419,14 @@ export async function settledLayout(rendition: Rendition, isStale: () => boolean
     docs()
       .map((d) => {
         const frameEl = d.defaultView?.frameElement as HTMLElement | null | undefined;
-        return `${d.documentElement.scrollWidth}x${frameEl?.offsetWidth ?? 0}`;
+        const page = d.documentElement;
+        return `${page.scrollWidth}x${page.scrollHeight}x${frameEl?.offsetWidth ?? 0}x${frameEl?.offsetHeight ?? 0}`;
       })
       .join(",");
   const frame = () => new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
 
   const started = performance.now();
-  await Promise.all(docs().map((d) => d.fonts?.ready));
+  await Promise.all(docs().map(fontsReadyOrGone));
   let last = signature();
   let still = 0;
   while (still < STABLE_FRAMES && performance.now() - started < SETTLE_CAP_MS) {

@@ -1,6 +1,6 @@
 ---
 summary: The reader experience — PDF + EPUB renderers sharing one Kindle-style frame: nav, TOC, search, themes, progress rail, resume, a paged⇄scroll mode toggle, and a shared running header.
-updated: 2026-12-23
+updated: 2026-12-24
 ---
 
 # Reader
@@ -136,7 +136,7 @@ Shared, format-agnostic chrome lives in `apps/web/src/reader/chrome/`:
   own `formatControls` (PDF = zoom/fit/invert; EPUB = font/theme). This is the
   reuse contract — the EPUB reader (2026-07-02) fills the slot, doesn't fork the toolbar.
 - `PageNav` (visible full-height edge bars — see above), `use-page-nav-keys`
-  (Arrow/PageUp-Down/Space), `use-auto-hide-chrome` (idle-hide → Zustand
+  (Arrow/PageUp-Down/Space; keys in an EPUB's text and "Go": [reader-place.md](reader-place.md)), `use-auto-hide-chrome` (idle-hide → Zustand
   `chromeVisible`), `ProgressIndicator`, `ProgressRail` (bottom-edge scrub strip,
   moved here from `epub/` in the progress rail (2026-07-07): hover tooltip, chapter ticks,
   pointer-capture drag with live preview + commit-on-release, touch-safe),
@@ -173,7 +173,7 @@ one — a ±1px width mismatch would jump the count at chapter boundaries, epub.
 `offset[section] + displayed.page` → ticks by exactly 1, book-wide total is
 exact. The walk runs **behind a full loading veil** on open (the book isn't
 shown until pages are counted) and is recomputed (debounced, veil, position
-preserved) on font size/family/spacing/margin change + viewport resize — the
+preserved; how the place is kept: [reader-place.md](reader-place.md)) on font size/family/spacing/margin change + viewport resize — the
 only inputs that change visual page counts. Char-based `locations` are retained
 **only** for the % rail + seek + chapter ticks (they're layout-independent, so
 the rail stays stable across font changes). Superseded: the old

@@ -47,3 +47,18 @@ All settled. None is open.
 - A pinch and a pan add none.
 - A box with three written lines shows three at 390 px and at 1280 px, and still does after a reload.
 - `npm run check` exits 0. Deploy step: web only, the owner's.
+
+## Outcome (2026-12-24)
+
+Built in the commit whose subject ends in "(brief 70)". Needs the web deploy, the owner's.
+
+- **A stroke is dropped only when it has no point.** A pinch or a pan still takes the first finger's stroke away.
+- **A text box is measured from its scroll height** after each change of its text, width, font size or the sheet's
+  width, and when a font finishes loading.
+- **Tests** are browser specs, `apps/web/e2e/note-marks.spec.ts`, outside the gate: run with one worker against a
+  scratch server. All six failed on the code before. With the pinch no longer dropping the first finger's stroke, the
+  pinch and the pan tests failed.
+- **Looked at** at 390 and 1280 px with invented notes: taps with both tools, a two-finger tap (no mark), a three-line
+  box before and after a reload, the PNG and the PDF.
+- Not checked: a real phone or stylus. The touches were Chromium's.
+- Seen, not changed: at 390 px the "Reset zoom" button lies under the bottom bar and can't be tapped.

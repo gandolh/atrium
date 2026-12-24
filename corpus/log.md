@@ -3354,7 +3354,7 @@ brief. Nothing was built.
   newer one: a downloaded book opens at the newest place, and a place read offline no longer replaces a later one.
 - [Brief 69](briefs/done/69-the-readers-bar-fits-on-a-phone.md), The reader's bar fits on a phone: on a phone the
   zoom, the inversion and the scroll switch sit in the reader's settings, and nothing overlaps.
-- [Brief 70](briefs/todo/70-a-dot-is-kept-and-a-text-box-shows-every-line.md), A dot is kept and a text box shows
+- [Brief 70](briefs/done/70-a-dot-is-kept-and-a-text-box-shows-every-line.md), A dot is kept and a text box shows
   every line: a tap with the pen draws a dot, and a text box in a note grows with its text.
 - [Brief 71](briefs/todo/71-romanian-letters-stay-in-a-notes-pdf.md), Romanian letters stay in a note's PDF: ș, ț and
   ă are printed in a note's PDF instead of a question mark.
@@ -3614,3 +3614,8 @@ browser specs outside the gate, a file name that can still grow, a locked parser
 
 Nine exported names that nothing used are deleted, and the docs name the settings the code reads. Nothing to deploy
 on its own. [Brief](briefs/done/65-exports-nobody-uses-go.md).
+
+## [2026-12-24] done | Brief 70 — a dot is kept and a text box shows every line
+
+A tap with the pen or the highlighter leaves a dot, and a text box is as high as its text. Needs the web deploy.
+[Brief](briefs/done/70-a-dot-is-kept-and-a-text-box-shows-every-line.md).

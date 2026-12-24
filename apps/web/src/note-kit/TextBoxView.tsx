@@ -1,4 +1,4 @@
-import { useRef, type PointerEvent as ReactPointerEvent } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, type PointerEvent as ReactPointerEvent } from "react";
 import type { TextBox } from "@ebook-reader/shared";
 
 import { CloseIcon } from "./icons";
@@ -19,6 +19,20 @@ export function TextBoxView({
   onRemove: () => void;
 }) {
   const dragging = useRef<{ dx: number; dy: number } | null>(null);
+
+  const field = useRef<HTMLTextAreaElement>(null);
+  const fit = useCallback(() => {
+    const el = field.current;
+    if (!el) return;
+    el.style.height = "auto";
+    el.style.height = `${el.scrollHeight}px`;
+  }, []);
+  useLayoutEffect(fit, [fit, box.text, box.w, box.size, width]);
+  // A font that arrives late wraps the same text differently.
+  useEffect(() => {
+    document.fonts.addEventListener("loadingdone", fit);
+    return () => document.fonts.removeEventListener("loadingdone", fit);
+  }, [fit]);
 
   function onGripDown(e: ReactPointerEvent<HTMLButtonElement>) {
     e.stopPropagation();
@@ -71,13 +85,14 @@ export function TextBoxView({
         </div>
       )}
       <textarea
+        ref={field}
         value={box.text}
         readOnly={!editable}
         onChange={(e) => onChange({ text: e.target.value })}
         onFocus={onBeginChange}
         rows={1}
         placeholder={editable ? "Type…" : ""}
-        className="w-full resize-none bg-transparent leading-snug text-note-sheet-ink outline-none"
+        className="block w-full resize-none overflow-hidden bg-transparent leading-snug text-note-sheet-ink outline-none"
         style={{ fontSize: box.size * width, fontFamily: "var(--font-ui)" }}
       />
     </div>

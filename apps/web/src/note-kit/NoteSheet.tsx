@@ -202,7 +202,7 @@ export function NoteSheet({ kit }: NoteSheetProps) {
     const pts = pointsRef.current;
     pointsRef.current = [];
     setLive(null);
-    if (pts.length < 2) {
+    if (pts.length === 0) {
       reader.onPointerUp(null);
       return;
     }

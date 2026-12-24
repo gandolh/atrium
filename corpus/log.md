@@ -3721,3 +3721,11 @@ with the colours, the thickness, the pages, the paper and "Handwriting to text",
 180 px at 390 (366 before) and the page starts at 204 (390 before); unfolding moves nothing. A touch on the page folds
 it, Escape too, and it opens folded every time. From 768 px up no pixel changed. Held by a browser spec of its own;
 two older specs that press a folded tool at 390 px wait for one more step. Web only, not deployed.
+
+## [2026-12-24] todo | What the fold brief left, and its two specs unfold first
+
+The two older browser specs that press a folded tool at 390 px now press "More tools" first, and the handwriting spec
+folds again before it writes. Six things brief 85 saw and left are in
+[a todo](todos/what-the-fold-brief-left.md): no sign of "Handwriting to text" while folded, the black swatch in the
+dark theme, three header rows at 360 px, a tap right after a fast stroke, a message over the page's top, and a spec
+that times a pause with the wall clock.

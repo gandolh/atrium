@@ -131,3 +131,7 @@ Built in the commit whose subject ends in "(brief 85)". Web only.
 `overflow`, 36 passed; all against a scratch copy with invented notes. **Checks skipped:** a real phone; the other
 browser specs. **Owner steps:** write on a phone (a quick line, then at once "More tools"); the two older specs' extra
 step; `node cli.ts atrium deploy` from vps-deploy.
+
+**Added 2026-12-24, after the hand-back:** the two older specs took their extra step in the next commit, as the
+drawing has both tools in the panel. With it `note-tools`, `field-size` and `writing-assist` pass on the committed
+code. What is left is in [the todo](../../todos/what-the-fold-brief-left.md).

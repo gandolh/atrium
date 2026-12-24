@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { createWriteStream } from "node:fs";
-import { lstat, mkdir, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
+import { lstat, mkdir, rename, rm, stat, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { pipeline } from "node:stream/promises";
 import type { FastifyPluginAsyncZod } from "@fastify/type-provider-zod";
@@ -8,19 +8,18 @@ import type { FastifyRequest } from "fastify";
 import { z } from "zod";
 import {
   documentVersionSchema,
-  kindForFormat,
   libraryBookSchema,
   latexCompileResultSchema,
   latexFileSchema,
   latexProjectSchema,
 } from "@ebook-reader/shared";
-import { DOCUMENT_VERSIONS_DIR } from "../../config.js";
+
 import { attachmentDisposition } from "../../lib/content-disposition.js";
-import { coverPathFor, filePathFor, projectDirFor, versionPdfPathFor, versionZipPathFor } from "../../lib/paths.js";
-import { toLibraryBook } from "../library/index.js";
-import { deleteBook, getBook, insertBook } from "../../db/library-store.js";
-import { deleteBookWithArtifacts } from "../library/index.js";
-import { getProfileProgress, resetProgressOnVersion } from "../../db/profiles-store.js";
+import { projectDirFor } from "../../lib/paths.js";
+
+import { getBook } from "../../db/library-store.js";
+
+import { getProfileProgress } from "../../db/profiles-store.js";
 import {
   cancelAndSettleLatexCompile,
   draftPdfPathFor,
@@ -30,21 +29,14 @@ import {
   startLatexCompile,
 } from "./compile.service.js";
 import {
-  appendDocumentVersion,
-  countDocumentVersions,
-  deleteDocumentVersion,
   deleteLatexProject,
-  getDocumentVersion,
-  getLatestDocumentVersion,
   getLatexProject,
   getRunningLatexCompile,
   insertLatexProject,
   listDocumentVersions,
   listLatexProjects,
-  setLatexPublishedBook,
   touchLatexProject,
   updateLatexProject,
-  type DocumentVersionRow,
   type LatexProjectRow,
 } from "../../db/latex-store.js";
 import {
@@ -69,16 +61,15 @@ import {
   requireProject,
   saveProjectFile,
   sendFile,
-  toDocumentVersion,
   toLatexProject,
   totalBytes,
   uid,
   updateProjectSchema,
   versionToWire,
-  writeLibraryArtifacts,
   zipProjectTree,
   type ExpectedFile,
 } from "./service.js";
+import { deleteVersion, publishProject } from "./publish.service.js";
 import { removeProjectTree } from "./project-tree.service.js";
 import { present } from "../../lib/present.js";
 import { errorBody } from "../../plugins/errors.js";
@@ -560,110 +551,27 @@ export const latexRoutes: FastifyPluginAsyncZod = async (app) => {
       const project = await requireProject(request, reply);
       if (!project) return reply;
 
-      const started = await startLatexCompile(project, uid(request));
-      if (started.kind === "busy") {
-        return reply.status(409).send({
-          error: "COMPILE_BUSY",
-          message: started.message,
-          runningProjectId: started.runningProject.id,
-        });
-      }
-      const result = await started.done;
-      if (result.status !== "ready") {
-        return reply.status(422).send({
-          error: "COMPILE_FAILED",
-          message:
-            "This document does not compile, so there is nothing to save to the gallery. Fix the errors in the log and try again.",
-          result,
-        });
-      }
-
-      let pdfBytes: Buffer;
-      try {
-        pdfBytes = await readFile(draftPdfPathFor(project.id));
-      } catch (err) {
-        request.log.error({ err, projectId: project.id }, "publish: compile reported ready with no PDF");
-        return reply.status(500).send({
-          error: "NO_PDF",
-          message: "The compile succeeded but its PDF could not be read. Try compiling again.",
-        });
-      }
-
-      const now = new Date().toISOString();
-
-      const archive = await zipProjectTree(project.id);
-      if (!archive.ok) {
-        return reply.status(409).send({ error: "PROJECT_TREE_TRUNCATED", message: archive.message });
-      }
-
-      const fresh = await getLatexProject(pid(request), project.id);
-      if (!fresh) {
-        return reply.status(404).send({ error: "NOT_FOUND" });
-      }
-
-      const existingBook = fresh.published_book_id ? await getBook(fresh.published_book_id) : undefined;
-      const bookId = existingBook?.id ?? randomUUID();
-      const createdBook = existingBook === undefined;
-      if (createdBook) {
-        await insertBook({
-          id: bookId,
-          title: fresh.title,
-          author: null,
-          format: "pdf",
-          size_bytes: pdfBytes.byteLength,
-          progress: 0,
-          created_at: now,
-          last_opened_at: null,
-          series: null,
-          series_index: null,
-          subjects: JSON.stringify([]),
-          source: "latex",
-          source_id: project.id,
-          kind: kindForFormat("pdf"),
-          duration_seconds: null,
-        });
-        if (!(await setLatexPublishedBook(project.id, bookId))) {
-          await deleteBook(bookId);
+      const outcome = await publishProject(project, request);
+      switch (outcome.kind) {
+        case "published":
+          return reply.status(outcome.created ? 201 : 200).send({ book: outcome.book, version: outcome.version });
+        case "busy":
           return reply.status(409).send({
-            error: "PUBLISH_RACED",
-            message:
-              "Another save of this project to the gallery finished first. Save again to add your version to it.",
+            error: "COMPILE_BUSY",
+            message: outcome.message,
+            runningProjectId: outcome.runningProjectId,
           });
-        }
+        case "compile-failed":
+          return reply.status(422).send({ error: "COMPILE_FAILED", message: outcome.message, result: outcome.result });
+        case "no-pdf":
+          return reply.status(500).send({ error: "NO_PDF", message: outcome.message });
+        case "tree-truncated":
+          return reply.status(409).send({ error: "PROJECT_TREE_TRUNCATED", message: outcome.message });
+        case "not-found":
+          return reply.status(404).send({ error: "NOT_FOUND" });
+        case "raced":
+          return reply.status(409).send({ error: "PUBLISH_RACED", message: outcome.message });
       }
-
-      const superseded = createdBook ? undefined : await getLatestDocumentVersion(bookId);
-
-      let version: DocumentVersionRow | undefined;
-      try {
-        version = await appendDocumentVersion(bookId, now);
-        await mkdir(DOCUMENT_VERSIONS_DIR, { recursive: true });
-        await writeFile(versionPdfPathFor(version.id), pdfBytes);
-        await writeFile(versionZipPathFor(version.id), archive.bytes);
-        await writeLibraryArtifacts(bookId, pdfBytes, fresh.title, request);
-      } catch (err) {
-        if (version !== undefined) {
-          await deleteDocumentVersion(version.id);
-          await rm(versionPdfPathFor(version.id), { force: true });
-          await rm(versionZipPathFor(version.id), { force: true });
-        }
-        if (createdBook) {
-          await deleteBook(bookId);
-          await rm(filePathFor(bookId, "pdf"), { force: true });
-          await rm(coverPathFor(bookId), { force: true });
-        }
-        throw err;
-      }
-
-      if (superseded) await resetProgressOnVersion(bookId, superseded.id);
-
-      return reply.status(createdBook ? 201 : 200).send({
-        book: toLibraryBook(
-          present(await getBook(bookId), "the book just published"),
-          (await getProfileProgress(pid(request), bookId)) ?? { progress: 0, locator: null },
-        ),
-        version: toDocumentVersion(version, pdfBytes.byteLength),
-      });
     },
   );
 
@@ -692,34 +600,9 @@ export const latexRoutes: FastifyPluginAsyncZod = async (app) => {
       },
     },
     async (request, reply) => {
-      const { id, versionId } = request.params;
-      const book = await getBook(id);
-      if (!book) return reply.status(404).send({ error: "Book not found." });
-      const version = await getDocumentVersion(versionId);
-      if (!version || version.book_id !== id) {
-        return reply.status(404).send({ error: "Version not found." });
-      }
-
-      const wasLatest = (await getLatestDocumentVersion(id))?.id === version.id;
-      // Once the version is gone a place no longer says which one it was in, and its page would count in another.
-      await resetProgressOnVersion(id, version.id);
-      await deleteDocumentVersion(version.id);
-      await rm(versionPdfPathFor(version.id), { force: true });
-      await rm(versionZipPathFor(version.id), { force: true });
-
-      if ((await countDocumentVersions(id)) === 0) {
-        await deleteBookWithArtifacts(book, request.log);
-        return reply.status(204).send(null);
-      }
-
-      if (wasLatest) {
-        const latest = present(await getLatestDocumentVersion(id), "the latest document version");
-        try {
-          await writeLibraryArtifacts(id, await readFile(versionPdfPathFor(latest.id)), book.title, request);
-        } catch (err) {
-          request.log.warn({ err, bookId: id }, "version delete: library file could not follow the new newest version");
-        }
-      }
+      const outcome = await deleteVersion(request.params.id, request.params.versionId, request);
+      if (outcome.kind === "no-book") return reply.status(404).send({ error: "Book not found." });
+      if (outcome.kind === "no-version") return reply.status(404).send({ error: "Version not found." });
       return reply.status(204).send(null);
     },
   );

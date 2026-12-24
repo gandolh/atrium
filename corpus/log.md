@@ -3334,7 +3334,7 @@ before it became a brief. Nothing was built.
   option nobody uses could lose the converted copy.
 - [Brief 62](briefs/done/62-gutenberg-books-take-the-librarys-import-step.md), Gutenberg books take the library's
   import step: a second copy of the import had lost its protection against a kill.
-- [Brief 63](briefs/todo/63-latex-publishing-leaves-the-routes-file.md), LaTeX publishing leaves the routes file: a
+- [Brief 63](briefs/done/63-latex-publishing-leaves-the-routes-file.md), LaTeX publishing leaves the routes file: a
   pure move out of a file of 718 lines.
 - [Brief 64](briefs/done/64-a-music-fetch-leaves-nothing-behind-and-takes-long-names.md), A music fetch leaves nothing
   behind and takes long names: from the todo of the same day.
@@ -3650,3 +3650,10 @@ books where they are. Needs the web deploy.
 Seven items from briefs 72, 74 and 83: the delete button's words, what an empty upload shows, a search that comes
 back with all its pages, and what was not run.
 [Todo](todos/what-the-profile-delete-empty-file-and-more-briefs-left.md).
+
+## [2026-12-24] done | [Brief 63](briefs/done/63-latex-publishing-leaves-the-routes-file.md): LaTeX publishing leaves the routes file
+
+Saving to the gallery and deleting a version are in `features/latex/publish.service.ts`, moved line for line, with 26
+tests through the routes that passed before and after. `routes.ts` went from 726 lines to 609, not under the 560 the
+brief asked for. Seven things that looked wrong are in the outcome note, none repaired. Nothing to see; goes out with
+the next API deploy.

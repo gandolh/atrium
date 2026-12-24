@@ -1,6 +1,6 @@
 ---
 summary: How apps/api is organised (the house code structure since 2026-11-12, D62) — server.ts and app.ts, config.ts, plugins/, features/<name>/ used through their index, the stores in db/, zod route schemas through the type provider, what routes/service/store may do, the tagged-union outcome convention, profile scoping in SQL, the error bodies, Knex migrations, and the test harness.
-updated: 2026-12-22
+updated: 2026-12-24
 ---
 
 # API layering (`apps/api/src`)
@@ -32,7 +32,7 @@ src/
     library/      routes · service · mapper + extract · calibre · convert · maintenance services
     catalog/      routes · service · store · mapper · refresh · sources services + catalog-csv · download-counts
     notes/        routes · service · store · folders-store · mapper · note-pdf service
-    latex/        routes · service · compile service · latex-paths · latex-worker · project-tree service
+    latex/        routes · service · compile service · publish service · latex-paths · latex-worker · project-tree service
     jukebox/      routes · service · store · mapper · types
     lookup/       routes · service · musicbrainz · openlibrary services
                   + lookup-http (User-Agent, timeouts, RateGate, TtlCache)

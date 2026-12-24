@@ -10,6 +10,7 @@ WORKDIR /app
 COPY package.json package-lock.json tsconfig.base.json ./
 COPY --parents apps/*/package.json ./
 COPY --parents packages/*/package.json ./
+COPY vendor/domutils-compat ./vendor/domutils-compat
 RUN npm ci -w @ebook-reader/api -w @ebook-reader/shared -w @ebook-reader/typeset --include-workspace-root
 
 FROM deps AS builder
@@ -34,6 +35,7 @@ WORKDIR /app
 COPY package.json package-lock.json ./
 COPY --parents apps/*/package.json ./
 COPY --parents packages/*/package.json ./
+COPY vendor/domutils-compat ./vendor/domutils-compat
 RUN npm ci --omit=dev \
       --workspace @ebook-reader/api \
       --workspace @ebook-reader/shared \

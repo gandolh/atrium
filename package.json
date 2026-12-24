@@ -25,6 +25,9 @@
     "check:fast": "npm run typecheck && node vendor/house-style/bin/check-fast.mjs",
     "check:conventions": "knip && depcruise apps/web/src apps/api/src packages/shared/src packages/typeset/src --cache node_modules/.cache/dependency-cruiser && node vendor/house-style/bin/check-base-ui.mjs && node vendor/house-style/bin/check-structure.mjs && node vendor/house-style/bin/check-models.mjs"
   },
+  "dependencies": {
+    "domutils": "file:./vendor/domutils-compat"
+  },
   "devDependencies": {
     "@eslint/js": "10.0.1",
     "@vitest/eslint-plugin": "1.6.28",
@@ -55,7 +58,8 @@
     "workbox-build": {
       "glob": "^14.0.9"
     },
-    "parse5": "^8.1.1"
+    "parse5": "^8.1.1",
+    "domutils": "$domutils"
   },
   "engines": {
     "node": ">=26",

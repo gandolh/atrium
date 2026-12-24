@@ -114,7 +114,7 @@ in `briefs/todo/`, and briefs 53 and 54 wait in `briefs/blocked/`.
 - **Dependencies and the image** (2026-12-14, briefs 45 and 46). better-sqlite3 13.2.0 (SQLite 3.54.1), Node 26.15.0
   with npm 11.21.3 locally and in the image, which stays on Debian 12 because Debian 13's calibre 8.5 loses chapters
   turning a PDF into an EPUB. `npm audit` reports 0 findings: the docs site dropped typedoc on 2026-12-15 (brief 47), and with it the
-  generated packages reference. Debian 12 stays an accepted call ([dependency-audit.md](dependency-audit.md)). Built and
+  generated packages reference, and takes the fixed `domutils` through a layer of our own since 2026-12-24 (D66). Debian 12 stays an accepted call ([dependency-audit.md](dependency-audit.md)). Built and
   checked; needs the deploy (`atrium` and its docs).
 - **AI tells in the UI text and look** (2026-12-01, brief 16, research only). 63 word findings (41 Change, 5 Owner, 17 Keep) and 15 look findings (8 Change, 7 Keep); the Change rows wait in [the todo](../todos/unslop-the-ui.md) for the owner's go ([ai-tells.md](ai-tells.md)).
 

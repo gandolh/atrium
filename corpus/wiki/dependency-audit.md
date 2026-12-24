@@ -1,6 +1,6 @@
 ---
-summary: Where Atrium stands on its dependency audit (2026-12-15). What briefs 45 and 46 moved and why (better-sqlite3 13.2.0, the overrides, Node 26.15.0 with npm 11.21.3), the one finding accepted with its audit-accepted marker (Debian 12 in the image, because calibre 8.5 loses chapters), and how the image and calibre were checked. Read before running npm audit, moving a dependency for security, or changing the image's Debian.
-updated: 2026-12-15
+summary: Where Atrium stands on its dependency audit (2026-12-24). What briefs 45 and 46 moved and why (better-sqlite3 13.2.0, the overrides, Node 26.15.0 with npm 11.21.3), the one finding accepted with its audit-accepted marker (Debian 12 in the image, because calibre 8.5 loses chapters), the layer that lets the docs build run on the fixed domutils, and how the image and calibre were checked. Read before running npm audit, moving a dependency for security, or changing the image's Debian.
+updated: 2026-12-24
 ---
 
 # The dependency audit
@@ -28,6 +28,18 @@ reason. The older triage on reachability is D43 in [decisions.md](decisions.md).
 (GHSA-g3hv-75wg-m249, GHSA-c859-jr93-m5j4). typedoc 0.28.20 broke on minimatch 11 and no 10.x carries the fixes.
 The generated packages reference at `/atrium/docs/reference/` is gone, and nothing replaces it
 ([brief 47](../briefs/done/47-the-docs-site-drops-typedoc.md)).
+
+## Through a layer of our own: domutils
+
+2026-12-24, [brief 90](../briefs/done/90-the-docs-build-takes-domutils-through-a-layer-of-our-own.md), the reason in
+D66 of [decisions.md](decisions.md). `npm audit` had grown to 33 high findings: six advisories against `domutils` up
+to 4.0.2 and every package above it, all in the docs build. It reports 0 now. The lockfile holds one
+`node_modules/domutils`, a link to `vendor/domutils-compat/`, and the fixed 4.1.2 as `domutils-upstream`.
+
+- After any change to the lockfile, `npm ls domutils` must exit 0 with every user on `./vendor/domutils-compat`. A
+  clean audit alone proves nothing: a lockfile with broken links gives one too.
+- `npm update domutils-upstream` takes a patch release. For a `domutils` 5, check the seven names again.
+- The image's two `npm ci` stages copy the folder in first. The API uses none of it, and the running image has none.
 
 ## Accepted: Debian 12 in the image
 

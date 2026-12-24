@@ -3686,7 +3686,7 @@ the place saved in scroll view and the place a book opens at there. The numbers 
 
 ## [2026-12-24] todo | Briefs 90 and 91 filed, and what the resize brief left
 
-[Brief 90](briefs/todo/90-the-docs-build-takes-domutils-through-a-layer-of-our-own.md): six advisories name `domutils`
+[Brief 90](briefs/done/90-the-docs-build-takes-domutils-through-a-layer-of-our-own.md): six advisories name `domutils`
 up to 4.0.2 and no package above it takes the fix; the lockfile takes the fixed 4.1.2 through a 29-line layer, as nine
 other lockfiles of the estate did the same day.
 [Brief 91](briefs/todo/91-a-save-to-the-gallery-that-fails-leaves-nothing-half-done.md): saving a LaTeX project to the
@@ -3694,3 +3694,10 @@ gallery writes four rows and three files one after the other; a failure in the m
 1 to 6 of [what the LaTeX publishing move found](todos/what-the-latex-publishing-move-found.md). Four things brief 82
 left are in [a todo](todos/what-the-resize-brief-left.md): two of them are a brief to come, a book in scroll view opens
 on the line it was left at.
+
+## [2026-12-24] done | [Brief 90](briefs/done/90-the-docs-build-takes-domutils-through-a-layer-of-our-own.md): the docs build runs on the fixed `domutils`
+
+`npm audit` goes from 33 high findings to 0, with and without dev packages. `domutils` is a link to
+`vendor/domutils-compat/`, 29 lines over the fixed 4.1.2 (D66). The docs site builds the same 133 files, byte for byte,
+and its search opens a hit. knip and the Dockerfile's two `npm ci` stages know the folder. Not deployed; the next API
+deploy carries the new lockfile.

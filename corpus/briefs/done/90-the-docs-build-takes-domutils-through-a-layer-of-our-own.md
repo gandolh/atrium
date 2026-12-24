@@ -95,3 +95,28 @@ All settled. None is open.
   differs is named with its reason, and no page's text differs.
 - A search in the built site opens a hit.
 - `npm run check` exits 0. Nothing deploys on its own.
+
+## Outcome (2026-12-24)
+
+Built in the commit whose subject ends in "(brief 90)". Both steps went as written, and npm wrote the lockfile.
+
+- **Who asked for `domutils` before:** only the docs site. 3.2.2 under `svgo`, the blog plugin's `cheerio` and the
+  search plugin's `cheerio`; 2.8.0 under `renderkid`. No other workspace uses it, so no other build was compared.
+- **The lockfile:** added `domutils-upstream` 4.1.2 with `dom-serializer` 3.2.0, `domelementtype` 3.0.0 and
+  `domhandler` 6.0.1 under it, and the folder. Removed `renderkid`'s own `domutils` 2.8.0 and `dom-serializer` 1.4.1.
+  `node_modules/domutils` is a link. 2,196 entries are unchanged. `entities` 9.0.0 was already there at the top.
+- **After step 1's `npm install`** both old copies were still in place; `npm update domutils` moved them. A third
+  `npm install` after step 2 changes nothing.
+- **The docs build:** exit 0 before and after, 133 files, every one the same byte for byte, `search-index.json` too.
+  Both builds started without a cache.
+- **The search,** on a plain static server: "allowlist" gives eight hits, and Enter on the second opens the Jukebox page.
+- **The root had no `dependencies` block;** it has one now, with this one line.
+- **knip** named `domutils` as unused, so it has an entry in `ignoreDependencies` of the root. Prettier and ESLint
+  didn't ask for one.
+- **The Dockerfile** copies the folder before `npm ci` in `deps` and `proddeps`. Only `deps` installs it.
+  `proddeps` leaves the root's own dependencies out, so it installs the same 129 folders with the folder and without
+  it, and `prod` needs no line. Seen with the two install commands in a scratch folder, not in an image.
+
+**Checks run:** `npm run check`, `npm run docs`, both audits, `npm ls domutils`, `bash corpus/lint.sh`, all exit 0.
+**Checks skipped:** the image build. **Owner steps:** none now. The next `node cli.ts atrium server` from vps-deploy carries
+the lockfile and the Dockerfile.

@@ -216,9 +216,16 @@ export function useLibraryList(sort: LibrarySort): LibraryListResult {
   const query = useLibrary(sort);
   const offline = useOfflineBooksQuery();
 
+  // The list that was kept may be older than a page this device has sent since. Only a list that came from the server while
+  // this is on the screen is handed over. A new list that says the same is the same array, so the time it came tells.
+  const { data, dataUpdatedAt: cameAt } = query;
+  const seen = useRef<{ list: string; cameAt: number } | null>(null);
   useEffect(() => {
-    if (query.data) void refreshOfflineSnapshots(query.data, profileId);
-  }, [query.data, profileId]);
+    const list = `${profileId ?? ""}|${sort}`;
+    const hasCome = seen.current?.list === list && seen.current.cameAt !== cameAt;
+    seen.current = { list, cameAt };
+    if (hasCome && data) void refreshOfflineSnapshots(data, profileId);
+  }, [data, cameAt, profileId, sort]);
 
   const serverBooks = query.data ?? null;
   const cachedBooks = offline.data ?? EMPTY_SUMMARIES;

@@ -22,16 +22,18 @@ The three rules, as the brief that asked for the model words them:
 
 ## What it found
 
-The code of 2026-12-24 breaks the first rule in two ways. Each path was replayed on the real code and has a brief.
-Nothing is repaired yet.
+The code of 2026-12-24 broke the first rule in three ways. Each path was replayed on the real code. The two that go
+through Home's list and an answer were repaired the same day, and the one with two page turns is open.
 
-- **`LastReadWins`, open: Home's kept list replaces a page that was sent** (`today-list`). You turn pages in a
-  downloaded book, the place is sent and marked as sent. Back at Home, `useLibraryList` first draws the list react-query
-  kept, with the place from before, and `refreshOfflineSnapshots` writes that over the record. A new list corrects it,
-  unless the network is gone by then: the book then opens at the old place.
-  [Brief 93](../../../corpus/briefs/todo/93-the-list-home-kept-does-not-replace-a-page-that-was-sent.md). Handing over
-  only a list that has just come is half a fix (`fresh-lists`): one that was asked for before the write was answered
-  still arrives after it.
+- **`LastReadWins`, repaired 2026-12-24: Home's kept list replaced a page that was sent** (`kept-list` still has that
+  list and breaks the rule, `today-list` holds). You turned pages in a downloaded book, the place was sent and marked
+  as sent. Back at Home, `useLibraryList` first drew the list react-query kept, with the place from before, and
+  `refreshOfflineSnapshots` wrote that over the record. A new list corrected it, unless the network was gone by then:
+  the book then opened at the old place.
+  [Brief 93](../../../corpus/briefs/done/93-the-list-home-kept-does-not-replace-a-page-that-was-sent.md). Home now
+  hands over only a list that came from the server while it is on the screen. That alone was half a fix
+  (`fresh-lists`): a list that was asked for before a write was answered still arrived after it. So a list that is on
+  its way when an answer is taken is dropped and asked for again, before the record is marked (`refreshList`).
 - **`LastReadWins`, open: of two page turns the earlier one wins** (`today-turns`). `flush` sends a page turn without
   a time and without waiting for the one before it, and the server keeps what arrives last. When the writes arrive the
   other way round the server has the earlier page, and the device holds the later one as sent.
@@ -39,10 +41,13 @@ Nothing is repaired yet.
   write before it is half a fix (`waits`): the page that waited is read before the earlier write arrives, so when it
   goes later with its own time the server refuses it and answers with the earlier page. The fix that holds is a server
   that knows which page turn of which device it has.
-- **`LastReadWins`, a suspicion with no replay: an answer is taken twice** (`answer-twice`). A place that is still to be
-  sent goes twice, by Home and by an opening. A page turned elsewhere arrives between the two. The second answer has the
-  newer place and is taken first, then the first answer puts the older one back. Brief 93 has it as a point that is
-  dropped if it can't be made to fail.
+- **`LastReadWins`, repaired 2026-12-24: an answer was taken twice** (`answer-twice` still takes each and breaks the
+  rule). A place that was still to be sent went twice, by an opening whose answer was slow and by Home. A page turned
+  elsewhere had arrived before the second one. The second answer had the newer place and was taken first, then the
+  first answer put the older one back. `markLocalProgressSynced` now takes the server's place only from the answer
+  that finds the record still to be sent. The replay holds every list back, because a list that arrives after the late
+  answer puts the newer place there again. Before the repair above it could not be made to fail at all: the list Home
+  kept was written over the record first, with a new time, and the late answer was then for no page the record knew.
 - **`UnsentIsKept` and `SentHoldsWhatWasSent` hold today** (`today-kept`, `today-kept-turns`). Two guards keep them: the
   list leaves a place that is still to be sent (`list-over-unsent` breaks the second rule without it), and an answer
   marks the record only if it still holds that page turn (`marks-whatever` breaks the third).
@@ -92,21 +97,26 @@ A change that touches a covered file and none of the steps needs only step 3, af
 - Two devices and one book. Three places, the start included, in `fixed` (the list and a slow network together),
   `today-kept` and `answer-twice`, and four in the others. One write fails: it never arrives, or its answer never does.
   The first device loses its network once.
-- Every config ends in seconds, one after the other on a laptop: `fixed-list` 407,192 states in 19 s, `today-kept`
-  240,638 in 10 s, `fixed` 149,060 in 7 s, `today-kept-turns` 80,908 in 6 s, `fixed-turns` 69,112 in 4 s, and each config
-  that breaks a rule stops within 2 s and 5,000 states.
+- Every config ends in seconds, one after the other on a laptop: `fixed-list` 407,192 states in 19 s, `today-list`
+  328,232 in 12 s, `fixed` 149,060 in 7 s, `today-kept-turns` 77,608 in 3 s, `fixed-turns` 69,112 in 4 s, `today-kept`
+  18,256 in 2 s, and each config that breaks a rule stops within 2 s and 5,000 states.
 - `today-kept` has the list, no slow network and no failing write. `today-kept-turns` has a slow network, the failing
-  write and no list. Today's code with all of it together was run once by hand: with three places the second and third
-  rule held in 1,542,336 states and 41 s, and with four it did not finish in 160 s. A run is cut off at 120 s, so that
-  size has no config.
-- Each `today` config that breaks the first rule looks at one path: `today-list` has no slow network, `today-turns` no
-  list.
+  write and no list. The code from before the list was repaired, with all of it together, was run once by hand: with
+  three places the second and third rule held in 1,542,336 states and 41 s, and with four it did not finish in 160 s. A
+  run is cut off at 120 s, so that size has no config.
+- Each `today` config looks at one part: `today-list` has the list and no slow network, and `today-turns`, the one that
+  still breaks the first rule, has a slow network and no list.
+- The model drops a list on its way only when the answer is for the page the record holds. The code drops it at every
+  answer, which leaves out nothing the model walks: a list that was dropped was never asked for, as far as the places
+  go.
 - The model says that a device does not lose the last place once its record held it. It does not say when a device hears
   of a page turned elsewhere.
 - `OthersWait`: while a write of one device is on its way, or its answer is, nobody turns a page on the other one.
   `slow-elsewhere` shows what happens without it.
 - When a device loses its network, what had left it has arrived by then or never does.
 - A place is a number. Which line or page it stands for, and what an EPUB does while it is laid out, are the reader's.
+- `invalidateQueries` drops a list on its way only when an earlier one is kept. A first list, such as Home's in an
+  order it hasn't shown yet, is not dropped when an answer is taken while it is on its way. Nobody has replayed that.
 - Left out: documents and their versions, a page kept in memory because the copy is another version, the pair of a
   converted book, a second profile, saving a book for offline reading (`putServerPlace`), a second list in another
   order, and a clock that is set back. `markLocalProgressSynced` compares times of the device's own clock: when that

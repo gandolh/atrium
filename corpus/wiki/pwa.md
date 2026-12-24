@@ -103,8 +103,19 @@ The later reading, not the later sending. Only the server compares times, becaus
 - **A place read without a network goes first,** also when the book isn't downloaded and Home wasn't open in between.
 - **The reader sends only for a book it has opened itself** (`isOpen`). While Home is on its way in, the router draws the
   reader once more, and that one would send the place again with the time of leaving.
+- **Home gives the places kept here only a list that has just come from the server** (2026-12-24), never the one
+  react-query kept: that one may be older than a page this device has sent since. A new list that says the same is the
+  same array, so the effect in `useLibraryList` hangs on when the list came (`dataUpdatedAt`), for each profile and order.
+- **A list that is on its way when a write of a place is answered is dropped and asked for again** (2026-12-24,
+  `refreshList` in `use-progress-sync.ts`), before the place here is marked as sent: it was asked for before the answer
+  and may have the place from before. The reader's own write does so too, so Home shows the new place when it is drawn
+  next, also without a network. The cost is one list for every page turn that is sent.
+- **An answer for a page is taken once** (2026-12-24). The same page can go twice, by an opening whose answer is slow and
+  by Home, and the answer that comes second may be the earlier one, from before a page turned elsewhere arrived.
+  `markLocalProgressSynced` takes the server's place only while the page is still to be sent.
 
 `apps/api/test/reading-place.test.ts` has the server's half and `apps/web/e2e/reading-place.spec.ts` the phone's.
+`apps/web/e2e/progress.replay.spec.ts` has the paths that the checked model found.
 `downloaded-document.spec.ts` beside it has the new version of a document.
 
 ## Which version of a document opens (2026-12-23)
@@ -151,12 +162,15 @@ rules, `use-hydrate-book.ts` uses them in one place, and the version menu only s
 
 ## Known edges
 
-- **Two ways an older place wins are open** (2026-12-24, found by the checked model in
-  `.claude/skills/verify-reading-place/` and replayed). Home first draws the list it kept and hands it to
-  `refreshOfflineSnapshots`, which writes the place from before over a page that was just sent: without a network the
-  book then opens there ([brief 93](../briefs/todo/93-the-list-home-kept-does-not-replace-a-page-that-was-sent.md)).
-  And of two page turns on a slow network the server keeps the one whose write arrives last, or refuses the later one
-  when it comes with its own time ([brief 94](../briefs/todo/94-the-page-turned-last-wins-when-its-write-arrives-first.md)).
+- **One way an older place wins is open** (2026-12-24, found by the checked model in
+  `.claude/skills/verify-reading-place/` and replayed). Of two page turns on a slow network the server keeps the one
+  whose write arrives last, or refuses the later one when it comes with its own time
+  ([brief 94](../briefs/todo/94-the-page-turned-last-wins-when-its-write-arrives-first.md)). The model's other two
+  paths are closed ([brief 93](../briefs/done/93-the-list-home-kept-does-not-replace-a-page-that-was-sent.md)): the
+  list Home kept written over a page that was just sent, and one answer taken twice.
+- **A first list is not dropped.** `invalidateQueries` drops a list on its way only when an earlier one is kept. Home's
+  list in an order it hasn't shown yet, asked for while a place is being sent, can still arrive after the answer with
+  the place from before. The next list corrects it. Nobody has replayed that.
 - A page turned on one device while a write without a time is still on its way from another loses to that write. Only
   the server compares times, and it takes such a write as read when it arrives.
 

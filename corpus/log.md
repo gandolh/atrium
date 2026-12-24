@@ -3740,9 +3740,18 @@ changed, and nothing is deployed.
 
 ## [2026-12-24] todo | Briefs 93 and 94 filed: the two ways an older place wins
 
-[Brief 93](briefs/todo/93-the-list-home-kept-does-not-replace-a-page-that-was-sent.md) gives
+[Brief 93](briefs/done/93-the-list-home-kept-does-not-replace-a-page-that-was-sent.md) gives
 `refreshOfflineSnapshots` only a list that has just come, and asks for the list again when a write is answered.
 [Brief 94](briefs/todo/94-the-page-turned-last-wins-when-its-write-arrives-first.md) lets the server know which page
 turn of which device it holds: a migration and two new fields of the progress write. Both fixes hold in the model of
 brief 81; waiting for the write before it, the obvious repair of the second, does not.
+
+## [2026-12-24] done | [Brief 93](briefs/done/93-the-list-home-kept-does-not-replace-a-page-that-was-sent.md): the list Home kept does not replace a page that was sent
+
+Three repairs in the web app, each with a browser spec that failed first. Home hands the places kept in the browser
+only a list that came from the server while it is on the screen. A list that is on its way when a write of a place is
+answered is dropped and asked for again, before the place is marked as sent. An answer for a page is taken once. The
+answer that is taken twice, which the model of brief 81 had as a suspicion, was replayed: it fails once the kept list
+no longer rewrites the record first. The model's `today` configs have the fixed values, `today-list` holds, and
+`kept-list` keeps the old list. One way an older place wins is left, brief 94's. Web only, the owner deploys.
 

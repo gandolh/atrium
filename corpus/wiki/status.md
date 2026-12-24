@@ -44,9 +44,9 @@ in `briefs/todo/`, and briefs 53 and 54 wait in `briefs/blocked/`.
 - **Checked models** (2026-12-22, brief 55). Saving a note and converting a book each have a TLA+ model that TLC walks in
   every order: the `verify-notes` and `verify-conversions` skills. Both hold with today's code
   ([note-saving.md](note-saving.md), [conversion-end.md](conversion-end.md)). The reading place kept for reading
-  without a network has a third, `verify-reading-place` (2026-12-24, brief 81): today's code breaks its first rule in
-  two ways, each replayed and filed (briefs 93 and 94, [pwa.md](pwa.md)). `npm run check` fails when a file a model
-  covers changes without it. The five main
+  without a network has a third, `verify-reading-place` (2026-12-24, brief 81): it found three ways its first rule
+  broke, each replayed. Two are repaired (brief 93) and one is open (brief 94, [pwa.md](pwa.md)). `npm run check` fails
+  when a file a model covers changes without it. The five main
   flows are drawn in [`docs/user-flows.md`](../../docs/user-flows.md).
 - **LaTeX** (2026-08-27). An editor with projects, drafts and published
   versions, on Atrium's own TypeScript typesetting engine (D38): a declared

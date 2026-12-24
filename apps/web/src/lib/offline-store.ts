@@ -499,7 +499,10 @@ export async function markLocalProgressSynced(
       const existing = (await reqDone(store.get(key))) as StoredProgress | undefined;
       if (!existing) return;
       const syncedAt = Math.max(existing.syncedAt, updatedAt);
-      const { progress, locator } = (existing.updatedAt === updatedAt && onServer) || existing;
+      // The same page may have gone twice. Its second answer can be the earlier one, from before a page turned elsewhere
+      // arrived, so the server's place is taken only while the page is still to be sent.
+      const isFirstAnswer = existing.updatedAt === updatedAt && existing.updatedAt > existing.syncedAt;
+      const { progress, locator } = (isFirstAnswer && onServer) || existing;
       // The server may have kept a later place, in whichever version that was.
       const versionId = locator === existing.locator ? existing.versionId : null;
       await reqDone(store.put({ ...existing, progress, locator, versionId, syncedAt } satisfies StoredProgress));

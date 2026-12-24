@@ -86,7 +86,7 @@ Built in the commit whose subject ends in "(brief 81)". No product code changed,
 - **Suspicion 1 is a bug.** Briefs 68 and 87 did not close it: 87 left `refreshOfflineSnapshots` to this brief, and
   `flush` never asks for a new list. `Reading.today-list.cfg` breaks `LastReadWins` in five steps, and the first case
   of `apps/web/e2e/progress.replay.spec.ts` shows it: a downloaded book read to page 3 with a network opens at page 1
-  once Home was drawn without one. [Brief 93](../todo/93-the-list-home-kept-does-not-replace-a-page-that-was-sent.md).
+  once Home was drawn without one. [Brief 93](../done/93-the-list-home-kept-does-not-replace-a-page-that-was-sent.md).
 - **Suspicion 2 is a bug.** Brief 68 sends `readAt` with a place that waited, and brief 87 keeps it off a page turned
   with a network, so that a phone whose clock is behind doesn't lose it. Such a write still counts as read when it
   arrives. `Reading.today-turns.cfg` breaks `LastReadWins` in five steps. `apps/api/test/progress.replay.test.ts` and

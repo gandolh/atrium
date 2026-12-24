@@ -103,6 +103,8 @@ function isGone(err: unknown): boolean {
   return err instanceof ApiError && err.status === 404;
 }
 
+// A list that is on its way was asked for before the answer that is taken now, and may have the place from before it: it
+// is dropped and asked for again. So this comes before the place here is marked as sent.
 function refreshList(): void {
   void queryClient.invalidateQueries({ queryKey: libraryProfileKey(useAuthStore.getState().activeProfileId) });
 }
@@ -176,6 +178,7 @@ export function useProgressSync({
         readAt,
       });
       forget(page);
+      refreshList();
       await markLocalProgressSynced(p.bookId, p.profileId, updatedAt, onServer);
     };
     send().catch((err: unknown) => {
@@ -272,16 +275,13 @@ export function flushPendingProgress(rows: LibraryBook[]): Promise<void> {
 
 async function doFlushPendingProgress(rows: LibraryBook[]): Promise<void> {
   const documents = new Set(rows.filter((r) => r.source === "latex").map((r) => r.id));
-  let sent = false;
   for (const place of await listPendingProgress()) {
     try {
-      if (await sendPendingPlace(place, documents.has(place.id))) sent = true;
+      await sendPendingPlace(place, documents.has(place.id));
     } catch {
       // It stays pending.
     }
   }
-  // The list on the screen is from before.
-  if (sent) refreshList();
   await sendFromMemory();
 }
 
@@ -309,6 +309,7 @@ export async function sendPendingPlace(
     }
     const readAt = new Date(updatedAt).toISOString();
     const onServer = await updateProgress(id, progress, locator, reader, versionId, { readAt });
+    refreshList();
     await markLocalProgressSynced(id, profileId, updatedAt, onServer);
     return onServer;
   } catch (err) {

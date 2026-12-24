@@ -16,17 +16,17 @@ CONSTANTS
   OthersWait,      \* TRUE: while a write of one device is on its way, or its answer is, nobody turns a page on the
                    \* other one. The server takes a write without a time as read when it arrives
   Lists,           \* which list of books refreshOfflineSnapshots is given:
-                   \*   "kept too"            also the one Home kept in memory (the code today)
+                   \*   "kept too"            also the one Home kept in memory
                    \*   "fresh"               only one that has just come from the server
                    \*   "fresh, asked again"  the same, and a list that is on its way when a write is answered is
-                   \*                         dropped and asked for again
+                   \*                         dropped and asked for again (the code today)
   ListSkipsUnsent, \* TRUE: the list leaves a place that is still to be sent (the code today)
   Marks,           \* what markLocalProgressSynced marks as sent:
                    \*   "its own page"       the record, if it still holds the page that was sent (the code today)
                    \*   "whatever is there"  the record, whatever it holds by now
   Answers,         \* which answers for one page turn markLocalProgressSynced takes the server's place from:
-                   \*   "each"       every one, also when the same page was sent twice (the code today)
-                   \*   "the first"  only the one that finds the record still to be sent
+                   \*   "each"       every one, also when the same page was sent twice
+                   \*   "the first"  only the one that finds the record still to be sent (the code today)
   Flush,           \* when flush sends a page turn:
                    \*   "at once"  without waiting for the write before it (the code today)
                    \*   "waits"    one write of a device at a time, and the page that waited goes after it

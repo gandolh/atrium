@@ -78,3 +78,48 @@ All settled. None is open. `Reading.fixed.cfg` and `Reading.fixed-list.cfg` hold
   passes unchanged.
 - `check-models.mjs run verify-reading-place` gives the recorded result for every config.
 - `npm run check` exits 0. Deploy step: web only, the owner's.
+
+## Outcome (2026-12-24)
+
+Built in the commit whose subject ends in "(brief 93)". Web only: nothing under `apps/api/` changed. The owner deploys
+the web app.
+
+- **The three repairs are in.** `useLibraryList` hands `refreshOfflineSnapshots` a list only when it came while Home is
+  on the screen: it remembers, for each profile and order, when the list it first saw came (`dataUpdatedAt`), and
+  compares for "another time", not "a later time", so a clock that is set back changes nothing. `flush` and
+  `sendPendingPlace` call `refreshList()` between the answer and `markLocalProgressSynced`. `markLocalProgressSynced`
+  takes the server's place only while the page is still to be sent.
+- **The first replay passes without `test.fail()`,** and holds every list back while the pages are turned. With the
+  second repair the reader's own write asks for a new list, so the list Home keeps is no longer old by itself, and the
+  replay would pass with the first repair taken out.
+- **The answer that is taken twice could be made to fail, but not on the code as it was.** There the list Home kept was
+  written over the record first, with a new time, and the late answer was for no page the record knew. With the first
+  two repairs in, and every list held back, the spec failed at the rule: the phone held page 1 where the answer it took
+  first had given it page 5. The opening sends first and its answer is held back, a page is read elsewhere, Home sends
+  second. The other order (Home first) can't fail: every opening writes its own place 1.2 s later, as a new page turn.
+- **The list spec has two places that wait.** Home sends one after the other, so a list from before can arrive between
+  the two answers. With one place Home's own flush already asked for a new list right after the mark. The spec failed on
+  the code as it was and with the first repair alone, at "the list from before changes nothing".
+- **One more spec, for the reader's own write:** Home, drawn without a network, shows how far the page is that was just
+  sent. It failed until `flush` asked for the list.
+- **Each repair was broken once in a scratch copy, and a spec caught it:** the kept list handed over again (the first
+  replay, page 1 for page 3), no new list in `sendPendingPlace` (the list spec), none in `flush` (the Home spec), every
+  answer taken (the answer-twice spec). One break has no spec: asking for the list after the mark and not before it.
+  A list would have to land inside the one transaction that marks.
+- **`refreshList()` after the loop in `doFlushPendingProgress` is gone.** Every place that was sent has asked by then.
+- **A cost:** the reader keeps a list too, so every page turn that is sent now asks for one.
+- **A hole that stays, outside what the model walks:** `invalidateQueries` drops a list on its way only when an earlier
+  one is kept. Home's list in an order it hasn't shown yet, asked for while a place is being sent, can still arrive
+  after the answer with the place from before. The next list corrects it. It is in `corpus/wiki/pwa.md` under Known
+  edges and in the skill.
+- **The model:** the four `today` configs have the fixed values (`Lists = "fresh, asked again"`,
+  `Answers = "the first"`), and `today-list` now holds, in 328,232 states. `Reading.kept-list.cfg` is new: it has the
+  old list and nothing else of before, and breaks `LastReadWins`, as `answer-twice` still does with every answer taken.
+  `check-models.mjs sync verify-reading-place` and a `run` after it gave the recorded result for all fourteen configs.
+  No action of the model changed. It drops a list only at an answer for the page the record holds, and the code at
+  every answer, which adds no path.
+- **Checks:** `npm run check` exits 0. `progress.replay.spec.ts` on a scratch server: five cases, exit 0, the second
+  one the expected failure of brief 94. `reading-place.spec.ts`, unchanged: all 27 cases passed at the end, and after
+  each repair its nine cases on a page read without a network and on a book saved for offline reading.
+- **Not run:** a replay of Home's first list in another order, a phone, and the image build, which is the owner's.
+

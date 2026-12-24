@@ -292,9 +292,8 @@ function CreateProfileForm({
   );
 }
 
-function deleteLabel(kept: { noteCount: number } | null) {
-  if (kept === null) return "Delete";
-  return kept.noteCount > 0 ? "Move notes & delete" : "Move projects & delete";
+function deleteLabel(somethingMoves: boolean) {
+  return somethingMoves ? "Move & delete" : "Delete";
 }
 
 function DeleteProfileDialog({
@@ -372,7 +371,7 @@ function DeleteProfileDialog({
             onClick={() => void confirm(kept !== null)}
             className="rounded-sm bg-ink-fill px-3 py-1.5 font-ui text-sm font-semibold text-on-ink-fill transition hover:opacity-90 disabled:opacity-50"
           >
-            {busy ? "Deleting…" : deleteLabel(kept)}
+            {busy ? "Deleting…" : deleteLabel(kept !== null)}
           </button>
         </div>
       </DialogPopup>

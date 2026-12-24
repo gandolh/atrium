@@ -3668,7 +3668,7 @@ paged view, the keys in the text and "Go" passed their new specs and are unchang
 ## [2026-12-24] todo | Brief 89 filed: the delete button says "Move & delete"
 
 The owner's answer of today: when a profile's work moves to the default profile, the button reads "Move & delete",
-whatever moves. [Brief 89](briefs/todo/89-the-delete-button-says-move-and-delete.md).
+whatever moves. [Brief 89](briefs/done/89-the-delete-button-says-move-and-delete.md).
 
 ## [2026-12-24] todo | What the LaTeX publishing move found
 
@@ -3701,3 +3701,8 @@ on the line it was left at.
 `vendor/domutils-compat/`, 29 lines over the fixed 4.1.2 (D66). The docs site builds the same 133 files, byte for byte,
 and its search opens a hit. knip and the Dockerfile's two `npm ci` stages know the folder. Not deployed; the next API
 deploy carries the new lockfile.
+
+## [2026-12-24] done | [Brief 89](briefs/done/89-the-delete-button-says-move-and-delete.md): the delete button says "Move & delete"
+
+One label for a profile whose work moves to the default one, whatever moves; "Delete" stays where nothing does. Held by
+a browser spec of its own. Web only, not deployed.

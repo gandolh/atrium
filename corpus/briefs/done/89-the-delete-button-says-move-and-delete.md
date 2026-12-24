@@ -42,3 +42,22 @@ All settled. None is open.
 
 - The three cases read "Move & delete".
 - `npm run check` exits 0. Deploy step: web only, the owner's.
+
+## Outcome (2026-12-24)
+
+Built in the commit whose subject ends in "(brief 89)". Web only.
+
+- **The label:** before, "Move notes & delete" with notes (also when projects moved with them) and "Move projects &
+  delete" with projects alone. Now "Move & delete" for all three. "Delete" and "Deleting…" are as they were.
+- **The test is a browser spec,** `apps/web/e2e/profile-delete.spec.ts`, because this repo's other tests of a dialog's
+  buttons are browser specs, and the label shows only after the server has refused the first press. No function was
+  exported for a test. It makes a second profile through the API with a note, a LaTeX project, both or nothing, opens
+  the dialog and presses the button. `npm run check` doesn't run browser specs: it needs a running app.
+- **Seen to fail:** on the old label the three "Move & delete" cases fail and the fourth passes. With "Move & delete"
+  written for every case, all four fail, since each first expects "Delete".
+- **Looked at** at 390 px wide in the light theme, with an invented profile: the button is 115 px wide (154 before), its
+  text whole, on one row with "Cancel".
+
+**Checks run:** `npm run check` exit 0; the new spec, 4 passed, against a scratch copy with invented people.
+**Checks skipped:** the other browser specs; the dialog in sepia and dark, since only the words changed. **Owner steps:**
+`node cli.ts atrium deploy` from vps-deploy.

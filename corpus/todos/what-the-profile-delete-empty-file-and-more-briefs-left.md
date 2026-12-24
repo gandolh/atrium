@@ -10,7 +10,7 @@ and 83 ("More" in Discover adds books). None of it blocks them.
 1. **The delete button names one kind when two move.** With notes and LaTeX projects it reads "Move notes & delete",
    with projects alone "Move projects & delete" (`apps/web/src/profiles/ManageProfiles.tsx`, `deleteLabel`). Brief 72
    gave the sentence above it and no words for the button. "Move & delete" would be right in every case. The owner's
-   wording.
+   wording. Closed on 2026-12-24 by [brief 89](../briefs/done/89-the-delete-button-says-move-and-delete.md).
 2. **What the web app shows for an empty upload was not looked at.** The API answers 400 "This file is empty." and
    the test holds that. Whether the upload dialog shows that sentence or its own general one is open.
 3. **A search opened a few minutes ago comes back with all its pages** while the query cache holds it

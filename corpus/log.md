@@ -3755,3 +3755,11 @@ answer that is taken twice, which the model of brief 81 had as a suspicion, was 
 no longer rewrites the record first. The model's `today` configs have the fixed values, `today-list` holds, and
 `kept-list` keeps the old list. One way an older place wins is left, brief 94's. Web only, the owner deploys.
 
+
+## [2026-12-24] brief | Brief 95 filed, brief 94 amended, and what the kept-list brief left
+
+Since brief 93 every page turn that is sent fetches the whole library list, because the reader holds that list itself.
+[Brief 95](briefs/todo/95-a-page-that-is-sent-no-longer-fetches-the-whole-library.md) corrects the kept lists from
+the write's answer and fetches nothing, and closes the first-fetch hole brief 93 named. Brief 94 is amended: its count
+of page turns is the device's, kept beside its id, because three writers replace a place's record without its fields.
+Four smaller things are in [a todo](todos/what-the-kept-list-brief-left.md).

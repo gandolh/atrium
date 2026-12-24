@@ -1,7 +1,7 @@
 # Brief 94: The page turned last wins when its write arrives first
 
-**Depends on:** none. Brief 93 changes `use-progress-sync.ts` and `offline-store.ts` too: build them one after the
-other, in either order.
+**Depends on:** 93, which is built, and 95, which changes what happens where an answer is taken in
+`use-progress-sync.ts`: build this one after it, and keep the order of the steps there as 93 and 95 left it.
 
 **Builder:** Opus: a migration, a rule inside one SQL statement, two new fields of a request, and a checked model to
 keep in step.
@@ -36,9 +36,16 @@ All settled. None is open. `Reading.fixed.cfg` and `Reading.fixed-turns.cfg` hol
 - **The server keeps which page turn of which device it holds.** `reading_progress` gets two columns that may be empty,
   `device` (text) and `turn` (a whole number), in a Knex migration. Rows from before have neither.
 - **A write of a place carries `device` and `turn`.** `device` is a random id, made once in a browser and kept in the
-  offline store's database, so it goes when the places go. `turn` is a count in the place's record, one higher for
-  every page that `putLocalProgress` keeps, raised in the same transaction. A count, not a time: a clock can be set
+  offline store's database, so it goes when the places go. `turn` is one count for the device, kept beside its id,
+  one higher for every page that `putLocalProgress` keeps, raised in the same transaction. The place's record keeps
+  the count it was given, so a place that is sent later goes with its own. A count, not a time: a clock can be set
   back. A browser that can't keep them sends neither.
+- **The count is not only in the place's record** (ruled 2026-12-24, from brief 93's hand-back). Three writers put a
+  record in the place of the old one without its fields: `refreshOfflineSnapshots`, `putServerPlace` and
+  `replaceOfflineFile` in `offline-store.ts`. A count that lived only there would start again below what the server
+  holds for the device, and the device's next page turn would be ignored. The server compares `turn` only with a row
+  from the same device, so one count for the whole device orders that device's page turns in every book. Hold it with
+  a case: a place that the server's list replaced, then a page turn, and the write is taken.
 - **The rule is in the one statement that writes** (`upsertProfileProgress`). From the device the row is from, the
   same `turn` or a lower one changes nothing. A higher one replaces the row whatever the times say, and the row's time
   becomes the later of the two. From another device, or without the two fields, a write works as it does today, and
@@ -68,7 +75,7 @@ All settled. None is open. `Reading.fixed.cfg` and `Reading.fixed-turns.cfg` hol
 ## Files you must NOT touch
 
 - What a write with `readAt` from another device does: `apps/api/test/reading-place.test.ts` passes unchanged
-- The reader's engines, and `refreshOfflineSnapshots` (brief 93)
+- The reader's engines, and what `refreshOfflineSnapshots` does with a list (brief 93)
 
 ## What to do
 
@@ -81,8 +88,9 @@ All settled. None is open. `Reading.fixed.cfg` and `Reading.fixed-turns.cfg` hol
 
 ## Acceptance
 
-- Both `expectFailure` marks in `progress.replay.test.ts` are gone, and so is `test.fail()` in the second case of
-  `progress.replay.spec.ts`.
+- Both `expectFailure` marks in `progress.replay.test.ts` are gone, and so is the last `test.fail()` in
+  `progress.replay.spec.ts`, in its second case.
+- After the server's list has replaced a place here, the next page turn is taken.
 - From another device, and without the two fields, the server does what it does today.
 - A browser whose database was cleared sends a new id, and its first page turn is taken.
 - `check-models.mjs run verify-reading-place` gives the recorded result for every config.

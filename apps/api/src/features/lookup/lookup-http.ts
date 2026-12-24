@@ -50,8 +50,13 @@ const realClock: Clock = {
   sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
 };
 
+/**
+ * Lets callers through one at a time, in the order they came, with at least the interval between two of them. It counts
+ * from the moment the last one was let through, because a timer on a busy machine ends late.
+ */
 export class RateGate {
   private nextAt = 0;
+  private lastInLine: Promise<void> = Promise.resolve();
   private readonly intervalMs: number;
   private readonly clock: Clock;
 
@@ -60,11 +65,20 @@ export class RateGate {
     this.clock = clock;
   }
 
-  async take(): Promise<void> {
-    const now = this.clock.now();
-    const at = Math.max(now, this.nextAt);
-    this.nextAt = at + this.intervalMs;
-    if (at > now) await this.clock.sleep(at - now);
+  take(): Promise<void> {
+    const turn = this.lastInLine.then(() => this.waitUntilNext());
+    // A sleep that fails is its own caller's error. The next one still gets a turn.
+    this.lastInLine = turn.catch(() => undefined);
+    return turn;
+  }
+
+  private async waitUntilNext(): Promise<void> {
+    let now = this.clock.now();
+    while (now < this.nextAt) {
+      await this.clock.sleep(this.nextAt - now);
+      now = this.clock.now();
+    }
+    this.nextAt = now + this.intervalMs;
   }
 }
 

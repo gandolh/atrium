@@ -3529,7 +3529,7 @@ Moved from `blocked/` to `todo/`.
 `npm run check` failed once in the build of briefs 67 and 57, on `apps/api/test/lookup.test.ts`: two requests that must
 be a second apart were measured 908 ms apart. The gate and the test were read; the failure was not reproduced.
 
-- [Brief 88](briefs/todo/88-the-musicbrainz-pause-counts-from-the-last-request-let-through.md), The MusicBrainz pause
+- [Brief 88](briefs/done/88-the-musicbrainz-pause-counts-from-the-last-request-let-through.md), The MusicBrainz pause
   counts from the last request let through: a late timer no longer shortens the next pause, and no test in the file
   measures a real second.
 
@@ -3575,3 +3575,10 @@ first, in a browser.
 time for every book that isn't one of a pair.
 
 Web deploy only, the owner's. See [pwa.md](wiki/pwa.md).
+
+## [2026-12-24] done | The MusicBrainz pause counts from the last request let through (brief 88)
+
+[Brief 88](briefs/done/88-the-musicbrainz-pause-counts-from-the-last-request-let-through.md). A timer that ended late on a
+busy machine made the next pause shorter than the second that MusicBrainz asks for. The gate now lets one caller through at
+a time and counts from that moment. No test in `lookup.test.ts` measures a real second any more. Needs the API deploy, the
+owner's.

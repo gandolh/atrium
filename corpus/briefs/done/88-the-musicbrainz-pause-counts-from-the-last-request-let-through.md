@@ -69,3 +69,21 @@ All settled. None is open.
 - Three callers at once are let through in the order they came. A caller after a quiet spell doesn't wait.
 - `lookup.test.ts` compares no real time, and passes twenty times in a row, five of them beside the other API tests.
 - `npm run check` exits 0. Deploy step: the API, the owner's.
+
+## Outcome (2026-12-24)
+
+Built in the commit whose subject ends in "(brief 88)". Needs the API deploy, the owner's.
+
+- **The gate lets one caller through at a time and counts from that moment.** Callers wait in the order they came, and one
+  whose sleep ended early sleeps again. When a sleep fails, only its own caller gets the error.
+- **The gate's tests have a clock whose sleeps can be late or early.** Nothing in them waits. On the gate before, with a
+  timer 90 ms late, the second and the third caller were 910 ms apart. The case with an early sleep and the one with a
+  failing sleep failed there too. Each rule was broken once, and a test failed for each.
+- **The two comparisons with 990 ms are gone.** One test counts how often the gate is asked. The other holds both searches
+  at the gate and sees that nothing was sent before it let them through.
+- `lookup.test.ts` passed twenty times in a row, five of them with the other API tests beside it.
+- **Other API tests that compare real time, not changed:**
+  - `jukebox.test.ts`, "the long-poll answers within a second of a command, and empty once wait runs out": under 1,000 ms,
+    and between 4,500 and 10,000 ms, both with `Date.now()`. A machine clock that is set while it runs can fail it too.
+  - `write-races.test.ts`, two tests: under 5 seconds, with `performance.now()`.
+  - `reading-place.test.ts`: a time that the server stamped is within a minute of `Date.now()`.

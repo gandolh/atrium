@@ -7,6 +7,7 @@ import type { FileType, MediaKind } from "@ebook-reader/shared";
 import { coverPathFor, filePathFor } from "../src/lib/paths.js";
 import { knex } from "../src/db/knex.js";
 import { RateGate } from "../src/features/lookup/lookup-http.js";
+import { musicBrainzGate } from "../src/features/lookup/musicbrainz.service.js";
 import { clearLookupCaches } from "../src/features/lookup/service.js";
 import { buildTestApp, type TestApp } from "./harness.js";
 
@@ -15,7 +16,6 @@ type Handler = (url: URL, init: RequestInit | undefined) => Response | Promise<R
 interface Sent {
   url: URL;
   userAgent: string | null;
-  at: number;
 }
 
 const realFetch = globalThis.fetch;
@@ -25,7 +25,7 @@ let sent: Sent[] = [];
 function installFakeNetwork(): void {
   globalThis.fetch = async (input: string | URL | Request, init?: RequestInit) => {
     const url = new URL(typeof input === "string" ? input : input instanceof URL ? input.href : input.url);
-    sent.push({ url, userAgent: new Headers(init?.headers).get("user-agent"), at: performance.now() });
+    sent.push({ url, userAgent: new Headers(init?.headers).get("user-agent") });
     const handler = routes[url.hostname];
     if (!handler) throw new Error(`No network in tests: ${url.hostname} was not stubbed`);
     return handler(url, init);
@@ -165,20 +165,88 @@ async function writeCover(id: string): Promise<Buffer> {
 const row = (id: string) => knex("books").where({ id }).first();
 
 describe("the rate gate", () => {
-  it("spaces request starts a second apart, concurrent callers included", async () => {
-    let now = 0;
-    const slept: number[] = [];
+  // Nothing here waits. A sleep moves the clock by the time it was asked for, and by so much more or less as the test says.
+  function gateAndClock(...offBy: number[]) {
+    let time = 0;
+    let lastSleep: Promise<void> = Promise.resolve();
+    const letThrough: Array<[name: string, at: number]> = [];
     const gate = new RateGate(1_000, {
-      now: () => now,
-      sleep: async (ms) => {
-        slept.push(ms);
+      now: () => time,
+      sleep: (ms) => {
+        const end = time + ms + (offBy.shift() ?? 0);
+        // Whoever slept until then goes on before the clock moves again.
+        lastSleep = lastSleep.then(nextRound).then(() => {
+          time = Math.max(time, end);
+        });
+        return lastSleep;
       },
     });
-    await Promise.all([gate.take(), gate.take(), gate.take()]);
-    assert.deepEqual(slept, [1_000, 2_000]);
-    now = 5_000;
+    const take = async (name: string) => {
+      await gate.take();
+      letThrough.push([name, time]);
+    };
+    return { take, letThrough, passTime: (ms: number) => (time += ms) };
+  }
+  const nextRound = () => new Promise<void>((resolve) => setImmediate(resolve));
+
+  it("lets callers who come at once through a second apart, in the order they came", async () => {
+    const { take, letThrough } = gateAndClock();
+    await Promise.all([take("first"), take("second"), take("third")]);
+    assert.deepEqual(letThrough, [
+      ["first", 0],
+      ["second", 1_000],
+      ["third", 2_000],
+    ]);
+  });
+
+  it("counts the second from the caller who was let through late", async () => {
+    const { take, letThrough } = gateAndClock(90, 0, 90);
+    await Promise.all([take("first"), take("second"), take("third")]);
+    await take("fourth");
+    assert.deepEqual(letThrough, [
+      ["first", 0],
+      ["second", 1_090],
+      ["third", 2_090],
+      ["fourth", 3_180],
+    ]);
+  });
+
+  it("sleeps again when a sleep ended early", async () => {
+    const { take, letThrough } = gateAndClock(-5);
+    await Promise.all([take("first"), take("second")]);
+    assert.deepEqual(letThrough, [
+      ["first", 0],
+      ["second", 1_000],
+    ]);
+  });
+
+  it("doesn't hold a caller after a quiet spell", async () => {
+    const { take, letThrough, passTime } = gateAndClock();
+    await take("first");
+    passTime(5_000);
+    await take("second");
+    assert.deepEqual(letThrough, [
+      ["first", 0],
+      ["second", 5_000],
+    ]);
+  });
+
+  it("lets the next caller through when a sleep fails", async () => {
+    let time = 0;
+    let sleeps = 0;
+    const gate = new RateGate(1_000, {
+      now: () => time,
+      sleep: async (ms) => {
+        sleeps += 1;
+        if (sleeps === 1) throw new Error("no timer");
+        time += ms;
+      },
+    });
     await gate.take();
-    assert.deepEqual(slept, [1_000, 2_000], "a caller after a quiet spell does not wait");
+    const [second, third] = await Promise.allSettled([gate.take(), gate.take()]);
+    assert.equal(second.status, "rejected");
+    assert.equal(third.status, "fulfilled");
+    assert.equal(time, 1_000, "and still a second after the first");
   });
 });
 
@@ -257,31 +325,37 @@ describe("Look up", () => {
     await knex("books").where({ id: "song" }).update({ title: "Track 01" });
   });
 
-  it("asks again without the official filter when it finds nothing", async () => {
+  it("asks again without the official filter when it finds nothing", async (test) => {
+    const take = test.mock.method(musicBrainzGate, "take", async () => undefined);
     routes["musicbrainz.org"] = (url) =>
       json(url.searchParams.get("query")?.endsWith("status:official") ? { recordings: [] } : MB_RECORDINGS);
     const res = await search("song", "?title=get%20lucky&author=");
     assert.equal(res.statusCode, 200, res.body);
     assert.equal(sent.length, 2);
-    const [firstSent, secondSent] = sent;
-    assert.ok(firstSent && secondSent);
-    assert.equal(secondSent.url.searchParams.get("query"), 'recording:"get lucky"');
-    assert.ok(
-      secondSent.at - firstSent.at >= 990,
-      `MusicBrainz is held to one request a second (${secondSent.at - firstSent.at}ms)`,
-    );
+    assert.equal(sent[1]?.url.searchParams.get("query"), 'recording:"get lucky"');
+    assert.equal(take.mock.callCount(), 2, "the gate is asked for each request");
     assert.ok(res.json().candidates.length > 0);
   });
 
-  it("holds two searches arriving together to one MusicBrainz request a second", async () => {
+  it("sends nothing for two searches arriving together before the gate lets each through", async (test) => {
+    const waiting: Array<() => void> = [];
+    let bothWait = () => undefined as void;
+    const areBothWaiting = new Promise<void>((resolve) => (bothWait = resolve));
+    test.mock.method(musicBrainzGate, "take", () => {
+      const isLetThrough = new Promise<void>((resolve) => waiting.push(resolve));
+      if (waiting.length === 2) bothWait();
+      return isLetThrough;
+    });
     routes["musicbrainz.org"] = () => json(MB_RECORDINGS);
-    const [a, b] = await Promise.all([search("song", "?title=one&author=a"), search("song", "?title=two&author=b")]);
+    const both = Promise.all([search("song", "?title=one&author=a"), search("song", "?title=two&author=b")]);
+    await areBothWaiting;
+    assert.equal(sent.length, 0);
+    for (const letThrough of waiting) letThrough();
+    const [a, b] = await both;
     assert.equal(a.statusCode, 200);
     assert.equal(b.statusCode, 200);
     assert.equal(sent.length, 2);
-    const [firstSent, secondSent] = sent;
-    assert.ok(firstSent && secondSent);
-    assert.ok(Math.abs(secondSent.at - firstSent.at) >= 990, `${secondSent.at - firstSent.at}ms apart`);
+    assert.equal(waiting.length, 2, "the gate is asked once for each");
   });
 
   it("answers a repeat search from the cache", async () => {

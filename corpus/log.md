@@ -3320,7 +3320,7 @@ From a dependency audit. `vite` 6.4.5 to 6.4.6 (GHSA-p4f5-76q4-ffq7, critical, t
 Agents read this repo on 2026-12-22 for faults, dead code and structure, and each finding was read again in the code
 before it became a brief. Nothing was built.
 
-- [Brief 56](briefs/todo/56-removing-a-book-asks-first.md), Removing a book asks first: one tap in a cover's menu
+- [Brief 56](briefs/done/56-removing-a-book-asks-first.md), Removing a book asks first: one tap in a cover's menu
   deleted a book and its files for everyone.
 - [Brief 57](briefs/done/57-an-action-that-failed-says-so.md), An action that failed says so: with the server away,
   delete, rename and new note did nothing, in silence.
@@ -3588,3 +3588,8 @@ owner's.
 Six things the builder of briefs 87 and 88 saw and did not change: Home opening the older copy (seen in a browser
 now), a page lost for a book that is not one of a pair, a page lost when the tab closes, and tests that read the real
 clock. [Todo](todos/what-the-reading-place-and-lookup-pause-briefs-left.md).
+
+## [2026-12-24] done | Brief 56 — removing a book asks first
+
+"Remove" on a cover, "Delete" on a note and the delete of a converted copy whose file is gone ask before anything is sent,
+and the focus stays where the thing was. Needs the web deploy.

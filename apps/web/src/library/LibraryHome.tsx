@@ -3,7 +3,9 @@ import { Link, useNavigate, useSearch } from "@tanstack/react-router";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { LIBRARY_SORTS, MEDIA_KINDS, type LibraryBook, type LibrarySort, type MediaKind } from "@ebook-reader/shared";
 
+import { ConfirmDialog } from "../components/ConfirmDialog";
 import { useApplyTheme } from "../reader/chrome/use-apply-theme";
+import { elementsMarked, neighbourAfterRemoval } from "../lib/neighbour-after-removal";
 import { useDeleteBook, useLibraryList, useOfflineDownload, useUploadQueue } from "../lib/use-library";
 import { useReconnectProgressSync } from "../lib/use-progress-sync";
 import { STAGGER_MS, motionTransition, usePrefersReducedMotion } from "../lib/motion";
@@ -88,6 +90,22 @@ export function LibraryHome() {
       ? `Adding ${uploads.progress.current} of ${uploads.progress.total}…`
       : "Uploading…";
   const remove = useDeleteBook();
+  const [asked, setAsked] = useState<LibraryBook | null>(null);
+  const [asking, setAsking] = useState(false);
+  const focusAfterAsking = useRef<HTMLElement | null>(null);
+  const askToRemove = useCallback((book: LibraryBook) => {
+    focusAfterAsking.current = elementsMarked("data-cover-open").find((el) => el.dataset.coverOpen === book.id) ?? null;
+    setAsked(book);
+    setAsking(true);
+  }, []);
+
+  function confirmRemove() {
+    if (!asked) return;
+    const cover = focusAfterAsking.current;
+    if (cover) focusAfterAsking.current = neighbourAfterRemoval(elementsMarked("data-cover-open"), cover);
+    setAsking(false);
+    remove.mutate(asked);
+  }
   const jukeboxPlayers = useJukeboxPlayers({ poll: false });
   const queueOnDiscord = useAddToQueue();
   const discord = useMemo<CoverDiscordProps | undefined>(() => {
@@ -141,7 +159,7 @@ export function LibraryHome() {
       <CoverCard
         book={book}
         onOpen={openBook}
-        onDelete={(b) => remove.mutate(b)}
+        onDelete={askToRemove}
         deleteDisabled={isOffline}
         lookupDisabled={isOffline}
         discord={discord}
@@ -158,7 +176,7 @@ export function LibraryHome() {
         }
       />
     ),
-    [isOffline, offlineDownload, remove, openBook, discord],
+    [isOffline, offlineDownload, askToRemove, openBook, discord],
   );
 
   const browse = () => uploadHandle.current?.browse();
@@ -332,6 +350,18 @@ export function LibraryHome() {
           </div>
         )}
       </section>
+
+      <ConfirmDialog
+        open={asking}
+        title={`Remove \u201c${asked?.title ?? ""}\u201d from the library?`}
+        confirmLabel="Remove"
+        danger
+        finalFocus={focusAfterAsking}
+        onCancel={() => setAsking(false)}
+        onConfirm={confirmRemove}
+      >
+        Its file is deleted for everyone.
+      </ConfirmDialog>
     </main>
   );
 }

@@ -49,3 +49,18 @@ All settled. None is open.
 
 - No request is sent before "Remove" or "Delete" in the dialog.
 - `npm run check` exits 0. Deploy step: web only, the owner's.
+
+## Outcome (2026-12-24)
+
+Built in the commit whose subject ends in "(brief 56)". Needs the web deploy, the owner's.
+
+- **A book and a note ask before they go,** with the brief's words in `ConfirmDialog` (the apostrophe is the curly one the
+  folder's question already uses). Cancel puts the focus back on the cover or the note. After a delete it goes to the next
+  one, or to the one before when the last went.
+- **A third place deleted at once:** the reader's page for a converted copy whose file is gone. It now asks with the same
+  question the reader's popover asks, "Delete the converted EPUB?". A failed delete is said in that question.
+- **The Jukebox's songs asked already.** A test holds it now.
+- **The tests are browser specs,** `removing.spec.ts` and `converted-copy.spec.ts`, so they are outside `npm run check`.
+  The cover's and the note's failed on the web app before the change. The converted copy's step failed with the reader's
+  page put back.
+- The dialog was looked at over a cover and over a note at 390 and 1280 px.

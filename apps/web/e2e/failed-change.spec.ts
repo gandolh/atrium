@@ -104,7 +104,10 @@ test.describe("a change that can't be saved", () => {
     };
     const changes: (() => Promise<void>)[] = [
       () => page.getByRole("button", { name: "New note" }).click(),
-      () => fromMenu(page, "Failing note", "Delete"),
+      async () => {
+        await fromMenu(page, "Failing note", "Delete");
+        await page.getByRole("dialog").getByRole("button", { name: "Delete" }).click();
+      },
       () => moveTo("Failing note"),
       () => moveTo("Failing folder"),
       () => fromMenu(page, "Failing folder", "Delete"),
@@ -195,6 +198,7 @@ test.describe("a change that can't be saved", () => {
       .getByRole("menuitem", { name: /remove|delete/i })
       .last()
       .click();
+    await page.getByRole("dialog").getByRole("button", { name: "Remove" }).click();
     await saysOnce(page);
   });
 

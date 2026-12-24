@@ -93,6 +93,7 @@ export function CoverCard({
         <button
           type="button"
           onClick={() => onOpen(book)}
+          data-cover-open={book.id}
           aria-label={`Open ${book.title}`}
           className="absolute inset-0 text-left focus-visible:outline-2 focus-visible:outline-accent"
         >

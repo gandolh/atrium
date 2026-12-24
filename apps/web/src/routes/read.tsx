@@ -8,6 +8,7 @@ import { keepBookOnScreen, useReaderStore } from "../store/reader-store";
 import { coverUrl, fetchBookById, fetchLibrary, updateProgress } from "../lib/library-api";
 import { useActiveProfileId, useAuthStore } from "../lib/auth";
 import { libraryKey, useCancelConvert } from "../lib/use-library";
+import { ConfirmDialog } from "../components/ConfirmDialog";
 import { useProgressSync } from "../lib/use-progress-sync";
 import { useHydrateBook, useOpening } from "../lib/use-hydrate-book";
 import { useDevSampleFile } from "../reader/pdf/dev/use-dev-sample-file";
@@ -164,6 +165,7 @@ function BookReader() {
               ? {
                   name: row.format.toUpperCase(),
                   originalName: originalFormat.toUpperCase(),
+                  onAsk: () => deletion.reset(),
                   onDelete: () => deleteCopyOf(original, originalFormat),
                   isDeleting: deletion.isPending,
                   isDeleteFailed: deletion.isError,
@@ -315,6 +317,7 @@ function OpeningState({
 interface ConvertedCopy {
   name: string;
   originalName: string;
+  onAsk: () => void;
   onDelete: () => void;
   isDeleting: boolean;
   isDeleteFailed: boolean;
@@ -334,6 +337,7 @@ function OpeningErrorState({
   /** A converted copy that can only be deleted. */
   copy?: ConvertedCopy | null;
 }) {
+  const [asking, setAsking] = useState(false);
   return (
     <main className="grid min-h-[calc(100vh-var(--dock-height,0px))] place-items-center bg-reader-bg px-4">
       <div className="flex w-full max-w-xs flex-col items-center gap-5 text-center">
@@ -366,18 +370,31 @@ function OpeningErrorState({
           {copy && (
             <button
               type="button"
-              disabled={copy.isDeleting}
-              onClick={copy.onDelete}
+              onClick={() => {
+                copy.onAsk();
+                setAsking(true);
+              }}
               className="rounded-card border border-reader-border px-4 py-2 text-sm font-medium text-danger transition hover:bg-reader-surface disabled:opacity-50"
             >
-              {copy.isDeleting ? "Deleting…" : `Delete the ${copy.name}`}
+              Delete the {copy.name}
             </button>
           )}
         </div>
-        {copy?.isDeleteFailed && (
-          <p role="alert" className="text-sm text-danger">
-            Couldn't delete it. Try again.
-          </p>
+        {copy && (
+          <ConfirmDialog
+            open={asking}
+            title={`Delete the converted ${copy.name}?`}
+            confirmLabel="Delete"
+            pendingLabel="Deleting…"
+            danger
+            pending={copy.isDeleting}
+            error={copy.isDeleteFailed ? "Couldn't delete it. Try again." : null}
+            onCancel={() => setAsking(false)}
+            onConfirm={copy.onDelete}
+          >
+            The original {copy.originalName} stays. Your place in the {copy.name} is lost. You can convert it again
+            later.
+          </ConfirmDialog>
         )}
       </div>
     </main>

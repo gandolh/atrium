@@ -6,6 +6,7 @@ import { useApplyTheme } from "../reader/chrome/use-apply-theme";
 import { AppHeader } from "../components/AppHeader";
 import { BUTTON, BUTTON_SOLID } from "../components/button-styles";
 import { ConfirmDialog } from "../components/ConfirmDialog";
+import { elementsMarked, neighbourAfterRemoval } from "../lib/neighbour-after-removal";
 import { PAGE_FRAME, PAGE_TITLE } from "../components/page-frame";
 import { FolderPlusIcon, PlusIcon } from "../components/places";
 import { useActiveProfileId } from "../lib/auth";
@@ -30,6 +31,9 @@ export function NotesList() {
   const { data: folders } = useNoteFolders();
   const create = useCreateNote();
   const remove = useDeleteNote();
+  const [asked, setAsked] = useState<NoteSummary | null>(null);
+  const [asking, setAsking] = useState(false);
+  const focusAfterAsking = useRef<HTMLElement | null>(null);
   const createFolder = useCreateFolder();
   const updateFolder = useUpdateFolder();
   const deleteFolder = useDeleteFolder();
@@ -69,6 +73,20 @@ export function NotesList() {
       { id: note.id, folderId },
       { onSuccess: () => say(`Moved \u201c${note.title}\u201d to ${target}.`) },
     );
+  }
+
+  function askToDelete(note: NoteSummary) {
+    focusAfterAsking.current = elementsMarked("data-note-open").find((el) => el.dataset.noteOpen === note.id) ?? null;
+    setAsked(note);
+    setAsking(true);
+  }
+
+  function confirmDelete() {
+    if (!asked) return;
+    const row = focusAfterAsking.current;
+    if (row) focusAfterAsking.current = neighbourAfterRemoval(elementsMarked("data-note-open"), row);
+    setAsking(false);
+    remove.mutate(asked);
   }
 
   function endDrag() {
@@ -241,7 +259,7 @@ export function NotesList() {
                   onMove={(folderId) => placeNote(row.note, folderId)}
                   onDragStart={() => setDragging(row.note)}
                   onDragEnd={endDrag}
-                  onDelete={() => remove.mutate(row.note)}
+                  onDelete={() => askToDelete(row.note)}
                 />
               ),
             )}
@@ -255,6 +273,17 @@ export function NotesList() {
           {status}
         </p>
       </section>
+      <ConfirmDialog
+        open={asking}
+        title={`Delete \u201c${asked?.title ?? ""}\u201d?`}
+        confirmLabel="Delete"
+        danger
+        finalFocus={focusAfterAsking}
+        onCancel={() => setAsking(false)}
+        onConfirm={confirmDelete}
+      >
+        This can&rsquo;t be undone.
+      </ConfirmDialog>
     </main>
   );
 }
@@ -557,6 +586,7 @@ function NoteRow({
         type="button"
         onClick={onOpen}
         aria-label={`Open ${note.title}`}
+        data-note-open={note.id}
         style={indentFor(depth)}
         className="flex min-w-0 flex-1 items-center gap-3 rounded-card text-left focus-visible:outline-2 focus-visible:outline-accent"
       >

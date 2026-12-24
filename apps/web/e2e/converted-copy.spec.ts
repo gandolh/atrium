@@ -148,6 +148,14 @@ test.describe("a book whose file is gone", () => {
     expect(deletes, "nothing goes without a press").toEqual([]);
 
     await deleteButton(phone).click();
+    await expect(question(phone)).toBeVisible();
+    expect(deletes).toEqual([]);
+    await question(phone).getByRole("button", { name: "Cancel" }).click();
+    await expect(deleteButton(phone)).toBeFocused();
+    expect(deletes).toEqual([]);
+
+    await deleteButton(phone).click();
+    await question(phone).getByRole("button", { name: "Delete" }).click();
     await expect(pageField(phone)).toHaveValue("5", { timeout: 20_000 });
     expect(deletes).toEqual([`/${book.id}/convert`]);
     expect(new URL(phone.url()).searchParams.get("book")).toBe(book.id);
@@ -170,6 +178,7 @@ test.describe("a book whose file is gone", () => {
     expect(new URL(phone.url()).searchParams.get("book")).toBe(copy);
 
     await deleteButton(phone).click();
+    await question(phone).getByRole("button", { name: "Delete" }).click();
     await expect(pageField(phone)).toBeVisible({ timeout: 20_000 });
     expect(new URL(phone.url()).searchParams.get("book")).toBe(book.id);
     await expect(convertButton(phone)).toBeVisible();
@@ -184,6 +193,7 @@ test.describe("a book whose file is gone", () => {
 
     await openCopyFromHome(devices, book, copy);
     await deleteButton(phone).click();
+    await question(phone).getByRole("button", { name: "Delete" }).click();
     await expect(phone.getByRole("alert").filter({ hasText: "Couldn't delete it. Try again." })).toBeVisible();
     await expect(phone.locator("[data-type=error]")).toHaveCount(0);
     expect((await devices.conversionOf(book)).convertedTo).toBe(copy);

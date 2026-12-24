@@ -30,6 +30,7 @@ import {
   sweepInterruptedOutputs,
   sweepOrphanThumbnails,
 } from "./features/library/index.js";
+import { sweepAbandonedFetches } from "./features/music-fetch/index.js";
 import { cancelAllLatexCompiles } from "./features/latex/index.js";
 import { startCatalogRefresh, stopCatalogRefresh } from "./features/catalog/index.js";
 import { createWardClient, wardClientOptionsFromEnv } from "../vendor/ward/ward-auth.js";
@@ -90,12 +91,22 @@ async function sweepOutputs(): Promise<void> {
   }
 }
 
+async function sweepFetchFolders(): Promise<void> {
+  try {
+    const removed = await sweepAbandonedFetches();
+    if (removed > 0) app.log.info({ removed }, "removed the folders of killed music fetches");
+  } catch (err) {
+    app.log.error({ err }, "music fetch folder sweep failed");
+  }
+}
+
 async function start(): Promise<void> {
   try {
     await checkCalibre();
     checkTrustedProxies();
     logMigratedAccounts(app.log, migratedAccounts, { signInWithWard: wardClient !== undefined });
     await sweepOutputs();
+    await sweepFetchFolders();
     await app.listen({ port: PORT, host: HOST });
     app.log.info(
       {

@@ -2,14 +2,24 @@ import { after, afterEach, before, describe, it, mock } from "node:test";
 import assert from "node:assert/strict";
 import { execFile, spawn } from "node:child_process";
 import { once } from "node:events";
-import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  lutimesSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+  utimesSync,
+  writeFileSync,
+} from "node:fs";
 import { join } from "node:path";
 import { setInterval as every } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
-import { INBOX_DIR } from "../src/config.js";
+import { DATA_DIR, INBOX_DIR } from "../src/config.js";
 import { knex } from "../src/db/knex.js";
 import { scanInbox } from "../src/features/library/index.js";
-import { fetchMusic } from "../src/features/music-fetch/index.js";
+import { fetchMusic, sweepAbandonedFetches } from "../src/features/music-fetch/index.js";
 import { buildTestApp } from "./harness.js";
 
 const INCOMING = join(INBOX_DIR, ".incoming");
@@ -117,6 +127,16 @@ describe("a fetch", () => {
     const imported = await knex("books").select("title", "author", "source");
     assert.deepEqual(imported, [{ title: "Inbox Tone", author: "Fixture Artist", source: "inbox" }]);
     assert.deepEqual(songs(), []);
+  });
+
+  it("fetches a title and an artist longer than a file name may be", async () => {
+    const result = await fetchMusic("a very long title");
+    assert.ok(result.ok, JSON.stringify(result));
+    // 16 and 49 characters of 3 bytes: 48 and 147 bytes, which leaves room for a job id in front.
+    assert.deepEqual(songs(), [`${"歌".repeat(16)} - ${"长".repeat(49)}.mp3`]);
+    writeFileSync(join(INBOX_DIR, songs()[0]!), "another recording");
+    assert.ok((await fetchMusic("a very long title")).ok);
+    assert.equal(songs().length, 2);
   });
 
   it("drops the dot a name starts with, which the inbox would skip", async () => {
@@ -246,5 +266,35 @@ describe("the music:fetch command", () => {
     const [code] = (await once(child, "exit")) as [number | null];
     assert.equal(code, 1);
     await assertAllStopped(started);
+  });
+});
+
+describe("the folders a killed fetch left", () => {
+  it("go when they are older than a fetch may take, and nothing else does", async () => {
+    const outside = join(DATA_DIR, "outside-the-inbox");
+    const [old, recent, linked] = ["a", "b", "c"].map((c) => `${c.repeat(8)}-0000-4000-8000-000000000000`);
+    const hourAgo = new Date(Date.now() - 60 * MINUTE);
+    mkdirSync(outside, { recursive: true });
+    after(() => rmSync(outside, { recursive: true, force: true }));
+    writeFileSync(join(outside, "keep.mp3"), "keep");
+    utimesSync(outside, hourAgo, hourAgo);
+    mkdirSync(join(INCOMING, old!), { recursive: true });
+    writeFileSync(join(INCOMING, old!, "half.webm.part"), "");
+    symlinkSync(outside, join(INCOMING, old!, "way-out"));
+    mkdirSync(join(INCOMING, recent!));
+    symlinkSync(outside, join(INCOMING, linked!));
+    lutimesSync(join(INCOMING, linked!), hourAgo, hourAgo);
+    mkdirSync(join(INCOMING, "not-a-job"));
+    for (const name of [old!, "not-a-job"]) utimesSync(join(INCOMING, name), hourAgo, hourAgo);
+
+    await sweepAbandonedFetches();
+
+    assert.deepEqual(readdirSync(INCOMING).sort(), [recent, linked, "not-a-job"]);
+    assert.equal(readFileSync(join(outside, "keep.mp3"), "utf8"), "keep");
+  });
+
+  it("are no trouble on a server that never fetched", async () => {
+    assert.equal(await sweepAbandonedFetches(), 0);
+    assert.equal(existsSync(INCOMING), false);
   });
 });

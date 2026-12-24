@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 import { spawn } from "node:child_process";
 import { copyFileSync, renameSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { basename, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const FIXTURE = fileURLToPath(new URL("./inbox-tone.mp3", import.meta.url));
@@ -15,6 +15,19 @@ function write(name: string): void {
   const file = join(folder, name);
   copyFileSync(FIXTURE, file);
   process.stdout.write(`${file}\n`);
+}
+
+/** The file's name as yt-dlp makes it from `-o`, where `.NB` cuts a field to N bytes of whole characters. */
+function fromTemplate(fields: Record<string, string>): string {
+  const template = basename(args[args.indexOf("-o") + 1] ?? "");
+  return template.replace(/%\(([^)]*)\)(?:\.(\d+)B|s)/g, (_, field: string, bytes?: string) => {
+    const value = fields[field] ?? "NA";
+    if (bytes === undefined) return value;
+    return Buffer.from(value)
+      .subarray(0, Number(bytes))
+      .toString("utf8")
+      .replace(/\uFFFD+$/, "");
+  });
 }
 
 function record(facts: object): void {
@@ -59,6 +72,11 @@ switch (song) {
     writeFileSync(join(folder, "half.webm.part"), "");
     setInterval(() => {}, 1000);
     record({ pids: [process.pid, converter.pid] });
+    break;
+  }
+  case "a very long title": {
+    write(fromTemplate({ "artists.0,uploader": "歌".repeat(60), "track,title": "长".repeat(120), ext: "mp3" }));
+    record({});
     break;
   }
   case "38 special":

@@ -1,1 +1,1 @@
-export { fetchMusic } from "./fetch.service.js";
+export { fetchMusic, sweepAbandonedFetches } from "./fetch.service.js";

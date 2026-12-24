@@ -1,12 +1,13 @@
 import { randomUUID } from "node:crypto";
-import { lstat, mkdir, rename, rm, utimes } from "node:fs/promises";
+import { lstat, mkdir, readdir, rename, rm, utimes } from "node:fs/promises";
 import { basename, dirname, join } from "node:path";
 import { INBOX_DIR } from "../../config.js";
 import { readFetchRequest } from "./request.js";
-import { runYtDlp } from "./yt-dlp.service.js";
+import { TIMEOUT_MS, runYtDlp } from "./yt-dlp.service.js";
 
 const INCOMING_DIR = join(INBOX_DIR, ".incoming");
 const OLDER_THAN_THE_INBOX_WAITS_MS = 60_000;
+const JOB_FOLDER = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export type FetchResult = { ok: true; file: string } | { ok: false; message: string };
 
@@ -22,6 +23,23 @@ export async function fetchMusic(input: string, stop?: AbortSignal): Promise<Fet
   } finally {
     fetching = false;
   }
+}
+
+/** A killed fetch leaves its folder. One older than a fetch may take has nobody working in it. */
+export async function sweepAbandonedFetches(): Promise<number> {
+  const entries = await readdir(INCOMING_DIR, { withFileTypes: true }).catch((err: NodeJS.ErrnoException) => {
+    if (err.code === "ENOENT") return [];
+    throw err;
+  });
+  let removed = 0;
+  for (const entry of entries) {
+    if (!entry.isDirectory() || !JOB_FOLDER.test(entry.name)) continue;
+    const folder = join(INCOMING_DIR, entry.name);
+    if (Date.now() - (await lstat(folder)).mtimeMs <= TIMEOUT_MS) continue;
+    await rm(folder, { recursive: true, force: true });
+    removed += 1;
+  }
+  return removed;
 }
 
 async function fetchIntoInbox(url: string, stop?: AbortSignal): Promise<FetchResult> {

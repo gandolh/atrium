@@ -3336,7 +3336,7 @@ before it became a brief. Nothing was built.
   import step: a second copy of the import had lost its protection against a kill.
 - [Brief 63](briefs/todo/63-latex-publishing-leaves-the-routes-file.md), LaTeX publishing leaves the routes file: a
   pure move out of a file of 718 lines.
-- [Brief 64](briefs/todo/64-a-music-fetch-leaves-nothing-behind-and-takes-long-names.md), A music fetch leaves nothing
+- [Brief 64](briefs/done/64-a-music-fetch-leaves-nothing-behind-and-takes-long-names.md), A music fetch leaves nothing
   behind and takes long names: from the todo of the same day.
 - [Brief 65](briefs/todo/65-exports-nobody-uses-go.md), Exports nobody uses go: ten names that appear in no other
   place.
@@ -3598,3 +3598,8 @@ and the focus stays where the thing was. Needs the web deploy.
 
 Uploads, inbox files and Gutenberg books enter the library by one step, and a server killed while adding one leaves
 nothing the next start doesn't remove. Needs the API deploy.
+
+## [2026-12-24] done | Brief 64 — a music fetch leaves nothing behind and takes long names
+
+A server start removes the folders killed fetches left, and a long title no longer makes a file name Linux refuses.
+Needs the `all` deploy.

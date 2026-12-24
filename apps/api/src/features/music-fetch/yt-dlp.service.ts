@@ -2,7 +2,7 @@ import { spawn } from "node:child_process";
 import { join } from "node:path";
 import { YTDLP_PATH, ytDlpEnv } from "../../config.js";
 
-const TIMEOUT_MS = 10 * 60_000;
+export const TIMEOUT_MS = 10 * 60_000;
 const OUTPUT_KEPT = 8_192;
 
 export type YtDlpResult = { ok: true; printed: string | undefined } | { ok: false; message: string };
@@ -73,7 +73,7 @@ function fetchArgs(url: string, folder: string): string[] {
     "--print",
     "after_move:filepath",
     "-o",
-    join(folder, "%(artists.0,uploader)s - %(track,title)s.%(ext)s"),
+    join(folder, "%(artists.0,uploader).50B - %(track,title).147B.%(ext)s"),
     "--",
     url,
   ];

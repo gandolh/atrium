@@ -29,7 +29,7 @@
       "apps/api/src/features/library/service.ts": "a3ab67e8b0bbb1470bc4a9f52c75988902600dfc",
       "apps/api/src/db/library-store.ts": "88197a6dd3976c5b7b365791321fab8474138865",
       "apps/api/src/db/bootstrap.ts": "570462503be1e6802b7b4abbd60eb866dcc64846",
-      "apps/api/src/server.ts": "a9dd6dbf22c388e84f060272c07a9a7d65733b8c"
+      "apps/api/src/server.ts": "5f748552798fa533f5f5c49a716183a69d783c41"
     },
     "model": "c738ac3e507ecd3a8a27613f5d4434d55e0f4172f49f9c09b8de4a34923bf10e"
   }

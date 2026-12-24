@@ -1,6 +1,6 @@
 ---
 summary: The music fetch (D65) — one song by name or YouTube link, through yt-dlp and ffmpeg, into the inbox as an MP3. What the input means, how the process is run and stopped, how the file reaches the inbox, what each failure says, how to update the pinned yt-dlp, and what was checked against YouTube.
-updated: 2026-12-22
+updated: 2026-12-24
 ---
 
 # The music fetch
@@ -37,7 +37,11 @@ a time per process.
   Killing yt-dlp alone would leave its ffmpeg writing. The group doesn't get the terminal's Ctrl-C, so the command
   passes SIGINT and SIGTERM on.
 - **It writes in `.incoming/<job id>/`** inside the inbox, which the pass skips. The folder is removed whatever
-  happens, except when the process running the fetch is killed outright.
+  happens, except when the process running the fetch is killed outright. The server's next start removes the job
+  folders older than the 10 minutes a fetch may take, before the first inbox pass.
+- **The file's name is cut by yt-dlp**, to 50 bytes of the artist and 147 of the title (`%(…).147B` in the output
+  template), whole characters only. That leaves room for a job id in front. The tags, and so the song's title in the
+  library, aren't cut.
 - **Then the MP3 moves to the inbox's top level.** Its modification time goes back a minute first, or the pass would
   leave it for later as a file still being copied. Leading dots are dropped (yt-dlp keeps the one in ".38 Special", and
   the inbox skips dot names), and a file of the same name that is waiting is kept, the new one taking the job id as a
@@ -69,5 +73,5 @@ It needs Python 3.11 or later (Debian 12 has 3.11) and Node, which it uses for Y
 Spinning Monkeys" (Creative Commons) took 15 seconds and wrote a 185 kbps MP3 with title, artist, album, year and a
 JPEG cover. Stopped half way, it left no process and no folder.
 
-Not handled: a file name over 255 bytes, the file system's limit. Nothing shortens the name, and an artist of 8 and a
-title of 90 Chinese characters made one of about 300 bytes. No such song was fetched to see how it fails.
+2026-12-24, the same yt-dlp on this side of the network, given a made-up song served from the same machine with a title
+of 120 Chinese characters: the file's name was 166 bytes and the imported title had all 120.

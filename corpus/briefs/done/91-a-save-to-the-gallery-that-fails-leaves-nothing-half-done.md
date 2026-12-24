@@ -94,3 +94,53 @@ All settled. None is open.
 - Deleting one of several with a file that can't be removed answers "deleted" and logs the path.
 - A save and a delete that work give the same answers as before, word for word.
 - `npm run check` exits 0. No migration.
+
+## Outcome (2026-12-25)
+
+Built in the commit whose subject ends in "(brief 91)". A save or a delete that works answers as before. It goes out
+with the next API deploy, the owner's.
+
+- **A save writes its files, then every row in one transaction, then the cover.** `savePublishedVersion` returns the
+  version's row, the book's row and the caller's place, and nothing is read from the database after it. A step that
+  fails takes the version's two files back, and the library file: removed on a first save, written from the version
+  before on a later one. Each of those steps runs on its own and logs its path at `error` when it fails. "Raced" takes
+  the files back the same way.
+- **The transactions are in a new file, `apps/api/src/db/publish-store.ts`, not in `latex-store.ts`.** `profiles-store`
+  imports `latex-store`, so a function there that ends the readers' places would close a cycle, which
+  dependency-cruiser refuses. The store functions they call have the transaction as an optional last parameter.
+- **The count before a delete is inside the delete's transaction.** Counted before it, two deletes at the same moment
+  would each see the other's version and leave a book with none, and the same version deleted twice at once would
+  take the whole book. It counts the other versions, so the second of two deletes of one version does nothing.
+- **A book deleted while its next version is written leaves no file.** The write-back finds no version and removes the
+  library file.
+- **The pinned tests, each rewritten and seen to fail on the old code:** "at the project's link to the book" and "at
+  the book's size and title" are now cases of the two lists that end in "as they were" or "no file, and the next save
+  works", and "at moving readers off the old version leaves them, the book and every file as they were, and the next
+  save works" replaces the one that kept the new version.
+- **Two tests make their failure another way, with the same assertions.** The archive's write failed through a link
+  placed when the version's row went in, and the row now goes in after the files: one `writeFile` call throws
+  instead. The rival save was a trigger inside the save's own insert, and a rollback takes a trigger's write back too:
+  it is now a write of its own, finished while this save writes its archive.
+- **18 more tests in `apps/api/test/latex-publish.test.ts`,** 44 in all, about a minute and a half. `buildTestApp`
+  takes a `log` function that gets each line at `warn` and above.
+- **Walked through the routes** of a server on a throwaway data folder, on the old code and on the new, with the
+  repo's own engine compiling. The answers of the saves and deletes that work are the same, ids and times aside.
+- **Each new rule was broken once in a scratch copy, 17 breaks, and a test failed each time.** Sixteen in
+  `latex-publish.test.ts`; a delete that keeps the places in the version is caught by `publish-positions.test.ts` alone.
+- **Checks:** typecheck, lint, the format check, knip, dependency-cruiser, the Base UI and structure checks and every
+  test pass. **`npm run check` exits 1, at `check-models` alone:** `profiles-store.ts` and `library-store.ts` are
+  covered by the `verify-reading-place` and `verify-conversions` models, and both changed. The change is the optional
+  transaction parameter, with the same SQL. Both models were run on this
+  code afterwards, 15 of 15 configs as recorded in each, and confirmed.
+- **Not run:** the image build. No migration.
+
+Left as it is:
+
+1. `deleteBookWithArtifacts` removes a book's files one after the other, unguarded. When one can't be removed the
+   answer is 500 with the book's rows gone, and the files after it stay. A second try answers 404.
+2. A save and a delete of the newest version at the same moment can still cross: the library file is written before
+   the save's rows are in, and a delete that finishes in between writes the older version over it.
+3. The answer's cover is looked up on the disk after the save. A covers folder that can't be read (not a missing one)
+   would answer 500, as it does for the whole library.
+4. A server killed between the library file and the transaction leaves the new PDF as the library file and two files
+   with no row. The next save, or deleting the newest version, puts the library file right.

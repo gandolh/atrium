@@ -3689,7 +3689,7 @@ the place saved in scroll view and the place a book opens at there. The numbers 
 [Brief 90](briefs/done/90-the-docs-build-takes-domutils-through-a-layer-of-our-own.md): six advisories name `domutils`
 up to 4.0.2 and no package above it takes the fix; the lockfile takes the fixed 4.1.2 through a 29-line layer, as nine
 other lockfiles of the estate did the same day.
-[Brief 91](briefs/todo/91-a-save-to-the-gallery-that-fails-leaves-nothing-half-done.md): saving a LaTeX project to the
+[Brief 91](briefs/done/91-a-save-to-the-gallery-that-fails-leaves-nothing-half-done.md): saving a LaTeX project to the
 gallery writes four rows and three files one after the other; a failure in the middle leaves some of them. From items
 1 to 6 of [what the LaTeX publishing move found](todos/what-the-latex-publishing-move-found.md). Four things brief 82
 left are in [a todo](todos/what-the-resize-brief-left.md): two of them are a brief to come, a book in scroll view opens
@@ -3812,3 +3812,15 @@ after a resize was undone; it now waits until the kept place is shown. Dropping 
 said, turned the book to its next chapter. Web only, the owner deploys.
 [The brief](briefs/done/92-a-book-in-scroll-view-opens-on-the-line-it-was-left-at.md),
 [reader-place.md](wiki/reader-place.md).
+
+## [2026-12-25] done | Brief 91: a save to the gallery that fails leaves nothing half-done
+
+Saving a LaTeX project to the gallery writes its files first and then every row in one transaction
+(`savePublishedVersion` in `apps/api/src/db/publish-store.ts`, a new file: in `latex-store.ts` it would close an import
+cycle with `profiles-store.ts`). A step that fails takes the files back, each on its own, the library file goes back to
+the PDF of the version before, and the caller gets the first error. Nothing answers as failed once the rows are in.
+Deleting one of several versions takes its rows in one transaction and then its files, and a file that can't be
+removed is logged and doesn't fail the delete. Deleting the only version is deleting the book, counted inside the
+transaction. No migration, and a save or a delete that works answers as before. Items 1 to 6 of
+[the todo](todos/what-the-latex-publishing-move-found.md) are closed. The API is the owner's to deploy.
+[The brief](briefs/done/91-a-save-to-the-gallery-that-fails-leaves-nothing-half-done.md), [latex.md](wiki/latex.md).

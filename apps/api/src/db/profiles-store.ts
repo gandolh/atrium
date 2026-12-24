@@ -1,4 +1,5 @@
 import type { ProfileColor } from "@ebook-reader/shared";
+import type { Knex } from "knex";
 import { knex } from "./knex.js";
 import { countLatexProjects, reassignLatexProjects } from "./latex-store.js";
 
@@ -104,15 +105,19 @@ export async function listProfileProgress(profileId: string): Promise<ProfilePro
     .where({ profile_id: profileId })) as ProfileProgressRow[];
 }
 
-export async function getProfileProgress(profileId: string, bookId: string): Promise<ProfileProgressRow | undefined> {
-  return (await knex("reading_progress")
+export async function getProfileProgress(
+  profileId: string,
+  bookId: string,
+  db: Knex = knex,
+): Promise<ProfileProgressRow | undefined> {
+  return (await db("reading_progress")
     .select(...PROGRESS_COLUMNS)
     .where({ profile_id: profileId, book_id: bookId })
     .first()) as ProfileProgressRow | undefined;
 }
 
-export async function resetProgressOnVersion(bookId: string, versionId: string): Promise<number> {
-  return knex("reading_progress")
+export async function resetProgressOnVersion(bookId: string, versionId: string, db: Knex = knex): Promise<number> {
+  return db("reading_progress")
     .where({ book_id: bookId, version_id: versionId })
     .update({ version_id: null, locator: null, progress: 0 });
 }

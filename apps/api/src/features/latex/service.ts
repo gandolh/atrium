@@ -27,7 +27,6 @@ import {
 import { LATEX_MAX_PROJECT_BYTES, LIBRARY_FILES_DIR, THUMBNAILS_DIR } from "../../config.js";
 import { coverPathFor, filePathFor, projectDirFor, versionPdfPathFor } from "../../lib/paths.js";
 import { extractMeta } from "../library/index.js";
-import { updatePublishedBook } from "../../db/library-store.js";
 import { isBuildArtifactPath, latexBuildDirFor, writeAtomic } from "./compile.service.js";
 import { confineProjectPath, type ConfinedPath } from "./latex-paths.js";
 import { getLatexProject, type DocumentVersionRow, type LatexProjectRow } from "../../db/latex-store.js";
@@ -422,15 +421,17 @@ export async function zipProjectTree(projectId: string): Promise<ProjectArchive>
   return { ok: true, bytes: zip.toBuffer() };
 }
 
-export async function writeLibraryArtifacts(
+export async function writeLibraryFile(bookId: string, pdfBytes: Buffer): Promise<void> {
+  await mkdir(LIBRARY_FILES_DIR, { recursive: true });
+  await writeAtomic(filePathFor(bookId, "pdf"), pdfBytes);
+}
+
+export async function writeLibraryCover(
   bookId: string,
   pdfBytes: Buffer,
   fallbackTitle: string,
   request: FastifyRequest,
 ): Promise<void> {
-  await mkdir(LIBRARY_FILES_DIR, { recursive: true });
-  await writeAtomic(filePathFor(bookId, "pdf"), pdfBytes);
-  await updatePublishedBook(bookId, fallbackTitle, pdfBytes.byteLength);
   try {
     const meta = await extractMeta(pdfBytes, "pdf", `${fallbackTitle}.pdf`);
     if (meta.cover) {

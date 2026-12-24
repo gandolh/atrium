@@ -1,4 +1,3 @@
-import { randomUUID } from "node:crypto";
 import type { CompileStatus } from "@ebook-reader/shared";
 import type { Knex } from "knex";
 import { knex } from "./knex.js";
@@ -69,8 +68,8 @@ export async function setLatexCompileStatus(id: string, status: CompileStatus): 
   return changed > 0;
 }
 
-export async function setLatexPublishedBook(id: string, bookId: string | null): Promise<boolean> {
-  const changed = await knex("latex_projects")
+export async function setLatexPublishedBook(id: string, bookId: string | null, db: Knex = knex): Promise<boolean> {
+  const changed = await db("latex_projects")
     .where({ id })
     .andWhere((builder) => {
       builder.whereNull("published_book_id");
@@ -102,32 +101,39 @@ export async function listDocumentVersions(bookId: string): Promise<DocumentVers
     .orderBy("version_no", "desc")) as DocumentVersionRow[];
 }
 
-export async function getDocumentVersion(id: string): Promise<DocumentVersionRow | undefined> {
-  return (await knex("document_versions").where({ id }).first()) as DocumentVersionRow | undefined;
+export async function getDocumentVersion(id: string, db: Knex = knex): Promise<DocumentVersionRow | undefined> {
+  return (await db("document_versions").where({ id }).first()) as DocumentVersionRow | undefined;
 }
 
-export async function getLatestDocumentVersion(bookId: string): Promise<DocumentVersionRow | undefined> {
-  return (await knex("document_versions").where({ book_id: bookId }).orderBy("version_no", "desc").first()) as
+export async function getLatestDocumentVersion(
+  bookId: string,
+  db: Knex = knex,
+): Promise<DocumentVersionRow | undefined> {
+  return (await db("document_versions").where({ book_id: bookId }).orderBy("version_no", "desc").first()) as
     DocumentVersionRow | undefined;
 }
 
-export async function countDocumentVersions(bookId: string): Promise<number> {
-  const [row] = await knex("document_versions").where({ book_id: bookId }).count({ n: "*" });
+export async function countOtherDocumentVersions(bookId: string, id: string, db: Knex = knex): Promise<number> {
+  const [row] = await db("document_versions").where({ book_id: bookId }).whereNot({ id }).count({ n: "*" });
   return Number(row?.n ?? 0);
 }
 
-export async function appendDocumentVersion(bookId: string, now: string): Promise<DocumentVersionRow> {
-  const id = randomUUID();
-  await knex.raw(
+export async function appendDocumentVersion(
+  id: string,
+  bookId: string,
+  now: string,
+  db: Knex = knex,
+): Promise<DocumentVersionRow> {
+  await db.raw(
     `INSERT INTO document_versions (id, book_id, version_no, published_at)
      SELECT ?, ?, COALESCE(MAX(version_no), 0) + 1, ?
        FROM document_versions WHERE book_id = ?`,
     [id, bookId, now, bookId],
   );
-  return (await getDocumentVersion(id)) as DocumentVersionRow;
+  return (await getDocumentVersion(id, db)) as DocumentVersionRow;
 }
 
-export async function deleteDocumentVersion(id: string): Promise<boolean> {
-  const changed = await knex("document_versions").where({ id }).delete();
+export async function deleteDocumentVersion(id: string, db: Knex = knex): Promise<boolean> {
+  const changed = await db("document_versions").where({ id }).delete();
   return changed > 0;
 }

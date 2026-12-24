@@ -12,10 +12,25 @@ export interface TestApp {
   close: () => Promise<void>;
 }
 
-export async function buildTestApp(options: { wardClient?: WardClient } = {}): Promise<TestApp> {
+export interface LogLine {
+  level: number;
+  msg: string;
+  path?: string;
+  err?: { message: string };
+}
+
+/** Logs nothing, or gives `log` each line at `warn` and above. */
+export async function buildTestApp({
+  wardClient,
+  log,
+}: { wardClient?: WardClient; log?: (line: LogLine) => void } = {}): Promise<TestApp> {
   const { accounts } = await initDatabase();
-  const app = await buildApp({ accounts, wardClient: options.wardClient });
-  app.log.level = "silent";
+  const stream = { write: (line: string) => log?.(JSON.parse(line) as LogLine) };
+  const app = await buildApp({
+    accounts,
+    wardClient,
+    server: { logger: { level: log === undefined ? "silent" : "warn", stream } },
+  });
   await app.ready();
   return {
     app,

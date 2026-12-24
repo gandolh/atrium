@@ -3,24 +3,20 @@ import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import type { FastifyRequest } from "fastify";
 import { kindForFormat, type DocumentVersion, type LatexCompileResult, type LibraryBook } from "@ebook-reader/shared";
 import { DOCUMENT_VERSIONS_DIR } from "../../config.js";
-import { coverPathFor, filePathFor, versionPdfPathFor, versionZipPathFor } from "../../lib/paths.js";
+import { filePathFor, versionPdfPathFor, versionZipPathFor } from "../../lib/paths.js";
 import { present } from "../../lib/present.js";
-import { deleteBook, getBook, insertBook } from "../../db/library-store.js";
-import { getProfileProgress, resetProgressOnVersion } from "../../db/profiles-store.js";
+import { getBook, updatePublishedBook } from "../../db/library-store.js";
+import type { NewBookRow } from "../../db/library-types.js";
 import {
-  appendDocumentVersion,
-  countDocumentVersions,
-  deleteDocumentVersion,
   getDocumentVersion,
   getLatestDocumentVersion,
   getLatexProject,
-  setLatexPublishedBook,
-  type DocumentVersionRow,
   type LatexProjectRow,
 } from "../../db/latex-store.js";
+import { deleteOneOfSeveralVersions, savePublishedVersion, type SavedVersion } from "../../db/publish-store.js";
 import { deleteBookWithArtifacts, toLibraryBook } from "../library/index.js";
 import { draftPdfPathFor, startLatexCompile } from "./compile.service.js";
-import { pid, toDocumentVersion, uid, writeLibraryArtifacts, zipProjectTree } from "./service.js";
+import { pid, toDocumentVersion, uid, writeLibraryCover, writeLibraryFile, zipProjectTree } from "./service.js";
 
 export type PublishOutcome =
   | { kind: "published"; created: boolean; book: LibraryBook; version: DocumentVersion }
@@ -33,9 +29,32 @@ export type PublishOutcome =
 
 export type DeleteVersionOutcome = { kind: "deleted" } | { kind: "no-book" } | { kind: "no-version" };
 
+type FileStep = [path: string, run: (path: string) => Promise<void>];
+
+const remove = (path: string) => rm(path, { force: true });
+
+/** Each step on its own: one that fails is handed on with its path, and the next one runs. */
+async function runEach(steps: FileStep[], failed: (failure: { err: unknown; path: string }) => void): Promise<void> {
+  for (const [path, run] of steps) {
+    try {
+      await run(path);
+    } catch (err) {
+      failed({ err, path });
+    }
+  }
+}
+
+/** The library file becomes the PDF of the newest version the database knows. It goes when there is none. */
+async function putLibraryFileBack(bookId: string): Promise<void> {
+  const newest = await getLatestDocumentVersion(bookId);
+  if (newest) await writeLibraryFile(bookId, await readFile(versionPdfPathFor(newest.id)));
+  else await remove(filePathFor(bookId, "pdf"));
+}
+
 /**
  * Compiles the project and saves the PDF to the gallery as the next version of its book, making the book on the first
- * save. The version's row and files, and a book made here, are taken back by hand when a later step throws.
+ * save. The files are written first, then every row in one transaction. When a step up to there fails, the files are
+ * taken back, and once the rows are in nothing can fail the save.
  */
 export async function publishProject(project: LatexProjectRow, request: FastifyRequest): Promise<PublishOutcome> {
   const started = await startLatexCompile(project, uid(request));
@@ -74,73 +93,82 @@ export async function publishProject(project: LatexProjectRow, request: FastifyR
 
   const existingBook = fresh.published_book_id ? await getBook(fresh.published_book_id) : undefined;
   const bookId = existingBook?.id ?? randomUUID();
-  const createdBook = existingBook === undefined;
-  if (createdBook) {
-    await insertBook({
-      id: bookId,
-      title: fresh.title,
-      author: null,
-      format: "pdf",
-      size_bytes: pdfBytes.byteLength,
-      progress: 0,
-      created_at: now,
-      last_opened_at: null,
-      series: null,
-      series_index: null,
-      subjects: JSON.stringify([]),
-      source: "latex",
-      source_id: project.id,
-      kind: kindForFormat("pdf"),
-      duration_seconds: null,
+  const sizeBytes = pdfBytes.byteLength;
+  const newBook: NewBookRow | undefined =
+    existingBook === undefined
+      ? {
+          id: bookId,
+          title: fresh.title,
+          author: null,
+          format: "pdf",
+          size_bytes: sizeBytes,
+          progress: 0,
+          created_at: now,
+          last_opened_at: null,
+          series: null,
+          series_index: null,
+          subjects: JSON.stringify([]),
+          source: "latex",
+          source_id: project.id,
+          kind: kindForFormat("pdf"),
+          duration_seconds: null,
+        }
+      : undefined;
+
+  const versionId = randomUUID();
+  const versionPdf = versionPdfPathFor(versionId);
+  const versionZip = versionZipPathFor(versionId);
+  const undo: FileStep[] = [
+    [versionPdf, remove],
+    [versionZip, remove],
+  ];
+  const takeFilesBack = () =>
+    runEach(undo, (failure) => {
+      request.log.error(failure, "publish: a file of a save that failed could not be taken back");
     });
-    if (!(await setLatexPublishedBook(project.id, bookId))) {
-      await deleteBook(bookId);
-      return {
-        kind: "raced",
-        message: "Another save of this project to the gallery finished first. Save again to add your version to it.",
-      };
-    }
-  }
 
-  const superseded = createdBook ? undefined : await getLatestDocumentVersion(bookId);
-
-  let version: DocumentVersionRow | undefined;
+  let saved: SavedVersion | "raced";
   try {
-    version = await appendDocumentVersion(bookId, now);
     await mkdir(DOCUMENT_VERSIONS_DIR, { recursive: true });
-    await writeFile(versionPdfPathFor(version.id), pdfBytes);
-    await writeFile(versionZipPathFor(version.id), archive.bytes);
-    await writeLibraryArtifacts(bookId, pdfBytes, fresh.title, request);
+    await writeFile(versionPdf, pdfBytes);
+    await writeFile(versionZip, archive.bytes);
+    await writeLibraryFile(bookId, pdfBytes);
+    undo.push([filePathFor(bookId, "pdf"), newBook ? remove : () => putLibraryFileBack(bookId)]);
+    saved = await savePublishedVersion({
+      versionId,
+      bookId,
+      newBook,
+      projectId: project.id,
+      profileId: pid(request),
+      title: fresh.title,
+      sizeBytes,
+      now,
+    });
   } catch (err) {
-    if (version !== undefined) {
-      await deleteDocumentVersion(version.id);
-      await rm(versionPdfPathFor(version.id), { force: true });
-      await rm(versionZipPathFor(version.id), { force: true });
-    }
-    if (createdBook) {
-      await deleteBook(bookId);
-      await rm(filePathFor(bookId, "pdf"), { force: true });
-      await rm(coverPathFor(bookId), { force: true });
-    }
+    await takeFilesBack();
     throw err;
   }
-
-  if (superseded) await resetProgressOnVersion(bookId, superseded.id);
+  if (saved === "raced") {
+    await takeFilesBack();
+    return {
+      kind: "raced",
+      message: "Another save of this project to the gallery finished first. Save again to add your version to it.",
+    };
+  }
+  await writeLibraryCover(bookId, pdfBytes, fresh.title, request);
 
   return {
     kind: "published",
-    created: createdBook,
-    book: toLibraryBook(
-      present(await getBook(bookId), "the book just published"),
-      (await getProfileProgress(pid(request), bookId)) ?? { progress: 0, locator: null },
-    ),
-    version: toDocumentVersion(version, pdfBytes.byteLength),
+    created: newBook !== undefined,
+    book: toLibraryBook(saved.book, saved.place ?? { progress: 0, locator: null }),
+    version: toDocumentVersion(saved.version, sizeBytes),
   };
 }
 
 /**
- * Deletes one version of a published book, with its files. The book goes with its last version; when the newest one
- * goes, the library file becomes the PDF of the version before it.
+ * Deletes one version of a published book, with its files. Deleting the only one is deleting the book. When the newest
+ * one goes, the library file becomes the PDF of the version before it. A file that can't be removed is logged and
+ * stays: no row names it.
  */
 export async function deleteVersion(
   bookId: string,
@@ -155,21 +183,28 @@ export async function deleteVersion(
   }
 
   const wasLatest = (await getLatestDocumentVersion(bookId))?.id === version.id;
-  // Once the version is gone a place no longer says which one it was in, and its page would count in another.
-  await resetProgressOnVersion(bookId, version.id);
-  await deleteDocumentVersion(version.id);
-  await rm(versionPdfPathFor(version.id), { force: true });
-  await rm(versionZipPathFor(version.id), { force: true });
-
-  if ((await countDocumentVersions(bookId)) === 0) {
+  if (!(await deleteOneOfSeveralVersions(version))) {
     await deleteBookWithArtifacts(book, request.log);
     return { kind: "deleted" };
   }
 
+  await runEach(
+    [
+      [versionPdfPathFor(version.id), remove],
+      [versionZipPathFor(version.id), remove],
+    ],
+    (failure) => {
+      request.log.warn(failure, "version delete: a file of the version could not be removed");
+    },
+  );
+
   if (wasLatest) {
-    const latest = present(await getLatestDocumentVersion(bookId), "the latest document version");
     try {
-      await writeLibraryArtifacts(bookId, await readFile(versionPdfPathFor(latest.id)), book.title, request);
+      const latest = present(await getLatestDocumentVersion(bookId), "the latest document version");
+      const pdfBytes = await readFile(versionPdfPathFor(latest.id));
+      await writeLibraryFile(bookId, pdfBytes);
+      await updatePublishedBook(bookId, book.title, pdfBytes.byteLength);
+      await writeLibraryCover(bookId, pdfBytes, book.title, request);
     } catch (err) {
       request.log.warn({ err, bookId }, "version delete: library file could not follow the new newest version");
     }

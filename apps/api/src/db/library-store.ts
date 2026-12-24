@@ -13,12 +13,12 @@ function selectBooks(db: Knex = knex): Knex.QueryBuilder<BookRow, BookRow[]> {
 
 const NOT_CONVERTED = "b.converted_from IS NULL";
 
-export async function insertBook(row: NewBookRow): Promise<void> {
-  await knex("books").insert(row);
+export async function insertBook(row: NewBookRow, db: Knex = knex): Promise<void> {
+  await db("books").insert(row);
 }
 
-export async function getBook(id: string): Promise<BookRow | undefined> {
-  return await selectBooks().where("b.id", id).first();
+export async function getBook(id: string, db: Knex = knex): Promise<BookRow | undefined> {
+  return await selectBooks(db).where("b.id", id).first();
 }
 
 export async function listBooks(sort: LibrarySort): Promise<BookRow[]> {
@@ -75,8 +75,13 @@ export async function setBookMetadata(
   await knex("books").whereIn("id", ids).update(fields);
 }
 
-export async function updatePublishedBook(id: string, title: string, sizeBytes: number): Promise<void> {
-  await knex("books").where({ id }).update({ title, size_bytes: sizeBytes });
+export async function updatePublishedBook(
+  id: string,
+  title: string,
+  sizeBytes: number,
+  db: Knex = knex,
+): Promise<void> {
+  await db("books").where({ id }).update({ title, size_bytes: sizeBytes });
 }
 
 export async function getConvertedBook(sourceBookId: string): Promise<BookRow | undefined> {

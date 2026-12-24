@@ -31,7 +31,7 @@
       "apps/web/src/lib/use-library.ts": "e75833a0e3b6945e2a47c5545d7a4215712db2c7",
       "apps/web/src/lib/use-hydrate-book.ts": "0e25639a4ace0d4223efdf7bb7d5757e05dfee4b",
       "apps/api/src/features/library/routes.ts": "18e43b390314c76c42a9aa1ea1c3d306f44f18f5",
-      "apps/api/src/db/profiles-store.ts": "448450acd962273580a51c19c3d343142a7409b0"
+      "apps/api/src/db/profiles-store.ts": "fa91968c7b06a176415ca787a65c490a3b7b69fa"
     },
     "model": "f0961789035ae5391b7f5b0803d503ef0695893140fae4da3e883f7249bc9dd7"
   }

@@ -1,6 +1,6 @@
 ---
-summary: The /latex destination — projects, the compile job, publishing into the library as versioned documents, where the sandbox actually lives now that the engine is pure, the worker thread the engine is hosted on, and the editor's panes and its own PDF preview viewer.
-updated: 2026-12-23
+summary: The /latex destination — projects, the compile job, publishing into the library as versioned documents, the order a save and a delete work in and what a failure leaves (2026-12-25), where the sandbox actually lives now that the engine is pure, the worker thread the engine is hosted on, and the editor's panes and its own PDF preview viewer.
+updated: 2026-12-25
 ---
 
 # LaTeX in Atrium
@@ -22,8 +22,7 @@ version can actually be rebuilt; a version that cannot be rebuilt is not a
 version.
 Deleting its profile moves it to the default profile, as it does notes (2026-12-24); its folder stays.
 
-Deleting a version removes its row and its files. Deleting the last version
-removes the entry — an entry with no versions has nothing to show. Deleting the
+Deleting the last version removes the entry — an entry with no versions has nothing to show. Deleting the
 **draft** leaves published documents untouched: publishing is the act of making
 something independent. That asymmetry is the schema's, not the code's —
 `latex_projects.published_book_id` is `ON DELETE SET NULL` while
@@ -32,6 +31,27 @@ something independent. That asymmetry is the schema's, not the code's —
 A **new version starts at page 0**. `reading_progress.version_id` records which
 version a saved locator was measured in, and a locator is only ever applied to
 its own version — page 40 of v3 is not page 40 of v4.
+
+## A save is whole or not there
+
+`publishProject` and `deleteVersion` are in `features/latex/publish.service.ts`, their transactions in
+`db/publish-store.ts` (2026-12-25).
+
+- **A save writes its files first, then every row in one transaction.** The version's PDF and archive, the library
+  file, then the book and the project's link to it (a first save), the version, the book's title and size, and the end
+  of the places in the version before. The transaction returns what the answer needs. The cover comes last, and one
+  that fails is only logged.
+- **A step that fails up to the commit takes the files back,** each removal on its own: the version's two files, and
+  the library file, which goes on a first save and is written back from the version before on a later one. What can't
+  be taken back is logged at `error` with its path. The caller gets the first error. "Raced" (another save linked the
+  project first) goes the same way.
+- **Deleting one of several versions takes its row and the places in it in one transaction,** then its files. A file
+  that can't be removed is logged at `warn` with its path and stays, and the version is deleted all the same: no row
+  names the file. The library file then follows the newest version that is left.
+- **Deleting the only version is deleting the book** (`deleteBookWithArtifacts`) and nothing else. Whether it is the
+  only one is counted inside the transaction, so two deletes at the same moment can't leave a book with no version,
+  and the same one deleted twice doesn't take the book.
+- **Nothing sweeps left-over files.** The log lines are the only trace of one.
 
 ## Where the sandbox lives now
 

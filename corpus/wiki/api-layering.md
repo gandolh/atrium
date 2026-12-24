@@ -24,6 +24,7 @@ src/
                   auth/  the guard: Ward's vendored library + atrium's jukebox and profile hook (D58)
   db/             knex.ts · bootstrap.ts · errors.ts · migrations/ · auth-store.ts · ward-subjects.ts
                   profiles-store · profile-selection-store · library-store (+ library-types) · latex-store
+                  publish-store (the transactions of a save to the gallery, over three of these)
   lib/            paths.ts · present.ts   (no Fastify)
   scripts/        seed-user.ts   (npm run seed:user) · fetch-music.ts   (npm run music:fetch)
   features/       each: index.ts (the only way in) · routes.ts (a FastifyPluginAsyncZod plugin)
@@ -45,6 +46,11 @@ library (catalog, lookup and LaTeX insert and read books) and LaTeX (the library
 reads document versions). With them below the features, no feature imports
 another's store and no feature index closes a cycle; dependency-cruiser fails
 a reach past an index (`feature-through-index`) and any cycle in the API.
+
+**A transaction over several stores' tables** calls their functions with the
+transaction as an optional last parameter. The ones for saving to the gallery
+have a file of their own, `db/publish-store.ts` (2026-12-25): `profiles-store`
+imports `latex-store`, so neither of the two can hold them without a cycle.
 
 **Every route declares its schemas** through `@fastify/type-provider-zod`:
 `params`, `querystring` and `body` as it takes them, and a `response` for each
@@ -111,7 +117,7 @@ after it is an ordinary forward migration and must not be.**
 `npm run test -w @ebook-reader/api` runs `node --import tsx --import ./test/setup.ts --test 'test/**/*.test.ts'`. Each file is its own process and so owns its own database.
 
 - **`test/setup.ts` refuses to be unsafe.** It points all six storage roots at a fresh `mkdtemp` directory, sets the env `src/config.ts` requires, imports `config.ts`, and **throws unless every resolved root is inside that directory**, before anything opens `knex.ts`. Drop one root and the run stops, naming it. The scratch directory is removed on exit.
-- **`test/harness.ts`'s `buildTestApp()`** migrates, opens the accounts, builds the app (with no Ward unless a test passes a client), silences its logger, and returns `signIn(id, role)`, which creates a local account and a session and answers its cookie, and `close()`. Close it: the knex pool otherwise keeps the process alive and the run hangs.
+- **`test/harness.ts`'s `buildTestApp()`** migrates, opens the accounts, builds the app (with no Ward unless a test passes a client), silences its logger (or hands `log` each line at `warn` and above), and returns `signIn(id, role)`, which creates a local account and a session and answers its cookie, and `close()`. Close it: the knex pool otherwise keeps the process alive and the run hangs.
 - **"Sign in with Ward"** is tested with a real `createWardClient` over a fake `fetch` (`test/ward-routes.test.ts`); `buildApp({ accounts, wardClient })` is the seam. The library's own suite drives the whole flow against a real Ward.
 - A fix in `apps/api` should land with a test here. Typecheck covers `test/` (`tsconfig.test.json`); nothing under `test/` is emitted.
 

@@ -3838,7 +3838,7 @@ code before it became a brief. Nothing was built.
 
 - [Brief 96](briefs/done/96-a-page-is-marked-as-sent-by-its-count.md), A page is marked as sent by its count, not by
   the phone's clock: an answer marks a kept page as sent only when it is for that page turn.
-- [Brief 97](briefs/todo/97-a-page-turned-elsewhere-stays-when-any-book-opens.md), A page turned on another device
+- [Brief 97](briefs/done/97-a-page-turned-elsewhere-stays-when-any-book-opens.md), A page turned on another device
   stays when you open the book: opening any book goes with the time the server was asked, so a page turned elsewhere
   since stays.
 - [Brief 98](briefs/todo/98-both-rows-of-a-pair-follow-a-sent-page.md), Both formats of a book show the page you just
@@ -3896,3 +3896,12 @@ three ways in the browser first. One edge is new on [pwa.md](wiki/pwa.md): after
 by the times. Item 3 of [the kept-list todo](todos/what-the-kept-list-brief-left.md) is closed. Web only, the owner
 deploys. [The brief](briefs/done/96-a-page-is-marked-as-sent-by-its-count.md). An older race was found on the
 way and is [a todo](todos/a-list-that-is-being-handed-over-replaces-a-page-just-sent.md).
+
+## [2026-12-25] done | Brief 97: a page turned on another device stays when you open the book
+
+A second after a book opens the reader sends the place it opened at. That write counted as read now, so it replaced a
+page turned on another device in that second. Since 2026-12-24 one of a converted pair sent the time at which the server
+was asked instead, and now every book does. The first page turn counts as read now, as before. The price: with a phone
+clock behind the last reading an opening alone leaves the time of that reading as it was. The second item of
+[the reading-place todo](todos/what-the-reading-place-and-lookup-pause-briefs-left.md) is closed. Web only, the owner
+deploys. [The brief](briefs/done/97-a-page-turned-elsewhere-stays-when-any-book-opens.md), [pwa.md](wiki/pwa.md).

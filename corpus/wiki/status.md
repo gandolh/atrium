@@ -49,7 +49,7 @@ in `briefs/todo/`, and briefs 53 and 54 wait in `briefs/blocked/`.
   broke, each replayed. All three are repaired: two by brief 93, and the one of two page turns by brief 94, where a
   browser counts its page turns and the server takes only a later one from the same browser ([pwa.md](pwa.md)). An
   answer corrects the lists that are kept and fetches none (brief 95), and marks only the page turn it is for as sent
-  (2026-12-25, brief 96). `npm run check` fails
+  (2026-12-25, brief 96). The opening of any book gives way to a page turned elsewhere meanwhile (brief 97). `npm run check` fails
   when a file a model covers changes without it. The five main
   flows are drawn in [`docs/user-flows.md`](../../docs/user-flows.md).
 - **LaTeX** (2026-08-27). An editor with projects, drafts and published

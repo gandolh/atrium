@@ -56,3 +56,31 @@ All settled. None is open.
 - The two cases for a pair pass unchanged, and so does `apps/web/e2e/downloaded-document.spec.ts`.
 - On a throwaway database, opening one book leaves the other books' rows as they were.
 - The model run holds, and `npm run check` exits 0.
+
+## Outcome (2026-12-25)
+
+Built in the commit whose subject ends in "(brief 97)". Web only, nothing new on the screen, and the server's rule is as
+it was. The owner deploys the web app.
+
+- **The change is one name.** `useProgressSync` takes `askedAt` as `openingAt` for every book. The check for one of a
+  pair is gone, and so is the case "the server said where" of the line that counts an opening as a page turn: without a
+  time to go with, only another version that was picked is left there.
+- **Four cases in `reading-place.spec.ts` for a book without a converted copy.** A page turned elsewhere while the book
+  opens stays, for a PDF and for an EPUB, which moves a little while it is laid out. A page turned right after the
+  opening counts as read now with the phone's clock behind, which passed before too. And the price, below. The other
+  three failed first.
+- **The price is held by a case, and is smaller than the brief says.** With a phone clock behind the last reading, an
+  opening alone leaves the book's last reading as it was, and the first page turn moves it. The brief says that the book
+  then doesn't move up in Home. Nothing changes there: Home's order and its Continue row go by when the file was last
+  asked for (`lastOpenedAt`), which no write of a place touches. The time of the last reading only settles which place
+  wins, and which one of a pair opens.
+- **Each rule was broken once in a scratch copy, and a case caught it:** a page turn that goes with the opening's time
+  too (the page turned right after the opening, of a pair as well, and the price's page turn), and an opening that
+  leaves its time out (the page turned elsewhere for both formats, and the price).
+- **Stored places:** the same four invented books as in brief 96, kept by the code from before both briefs. After a walk
+  of a fifth book their records in the browser and their rows on the server were the same, field by field.
+- **The model** opens a book without a write, so no step of it changed: all fifteen configs gave the recorded result in a
+  `run`, then `sync`.
+- **Checks:** `reading-place.spec.ts` (35), `progress.replay.spec.ts` (15), `downloaded-document.spec.ts` (25) and
+  `document-place.spec.ts` (47) pass whole with one worker, the last three unchanged. The full `npm run check` runs once for this run of briefs, after the last one that is built.
+- **Not run:** a phone, and the image build.

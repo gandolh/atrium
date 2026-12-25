@@ -7,7 +7,7 @@ tags: [reader, reading-place, tests]
 
 # What the reading-place and lookup-pause briefs left open
 
-Promoted on 2026-12-25 to [brief 97](../briefs/todo/97-a-page-turned-elsewhere-stays-when-any-book-opens.md), [brief
+Promoted on 2026-12-25 to [brief 97](../briefs/done/97-a-page-turned-elsewhere-stays-when-any-book-opens.md), [brief
 101](../briefs/todo/101-a-page-of-an-older-version-outlives-the-tab.md) and [brief
 112](../briefs/todo/112-the-tests-no-longer-measure-the-machine.md).
 
@@ -21,7 +21,7 @@ was changed.
   The list row already carries the copy's time, so the copy never counts as newer.
 - **A book that isn't one of a pair still loses a page turned elsewhere.** The write 1.2 seconds after the opening
   replaces a page turned on another device in that time (`flush` in `apps/web/src/lib/use-progress-sync.ts`). Brief 87
-  repaired this for a converted pair only.
+  repaired this for a converted pair only. Brief 97 repaired it for every book on 2026-12-25.
 - **A page that could be neither kept nor sent is lost when the tab closes.** It is held in memory until the network is
   back or Home opens.
 - **Three API tests compare real time.** `apps/api/test/jukebox.test.ts` measures with `Date.now()`, so a clock that is

@@ -65,7 +65,7 @@ The later reading, not the later sending. Only the server compares times, becaus
 - **So is a page of a document that opened without the server's word** ([below](#which-version-of-a-document-opens-2026-12-23)),
   when the answer about the versions took more than three seconds (2026-12-24, on the clock of `performance.now()`). After
   a quicker one the page counts as read now, so a phone whose clock is behind doesn't lose it.
-- **Every other write has no `readAt`** and counts as read now, but for the opening of one of a pair (below). An API from
+- **Every other write has no `readAt`** and counts as read now, but for the opening of a book (below). An API from
   before this ignores the field, and a phone app from before this doesn't send it: for both the later sending wins, as it
   did.
 - **A book whose file is in the browser asks for its place when it opens,** downloaded or still loaded from before. A
@@ -85,10 +85,12 @@ The later reading, not the later sending. Only the server compares times, becaus
   the screen may be the older one. The write that remembers which of two converted copies was open waits too. An EPUB
   moves a little while it is laid out, so it opened where it first stands still, unless that is past the place it was
   given. Moving after that counts as a page turn, also when a resize or continuous scrolling caused it.
-- **Opening one of a pair is sent with the time at which the server was asked for its place** (2026-12-24), so a page
-  turned on another device since stays the server's. Two writes do that: the one that remembers which of the two was open
-  (`routes/read.tsx`), and the reader's own, a second after the opening (`openingAt` in `use-progress-sync.ts`). The first
-  page turn counts as read now again. When the phone's clock is behind, the other one of the pair may open next time.
+- **The opening of a book is sent with the time at which the server was asked for its place** (of a pair since
+  2026-12-24, of every book since 2026-12-25), so a page turned on another device since stays the server's. The reader
+  sends it a second after the opening (`openingAt` in `use-progress-sync.ts`), and of a pair another write remembers which
+  of the two was open (`routes/read.tsx`). The first page turn counts as read now again.
+- **The price is a phone whose clock is behind the last reading:** an opening alone leaves the book's last reading as it
+  was, until the first page turn. Of a pair the other one may open next time.
 - **The pages of an open book are its opener's.** `setLoadedBook` is told whose place it is, also when the profile changed
   while the book was opening or another version is picked (2026-12-24).
 - **A place read without a network goes first,** also when the book isn't downloaded and Home wasn't open in between.

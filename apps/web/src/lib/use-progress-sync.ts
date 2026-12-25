@@ -52,7 +52,7 @@ interface PendingWrite {
   isDocument: boolean;
   /** Nobody has said yet whether the version on the screen is still read. */
   isUnsure: boolean;
-  /** The time it goes with, when no page was turned yet. Null for now. */
+  /** The time it goes with, when no page was turned yet. Null for a page turn, which is read now. */
   openingAt: number | null;
 }
 
@@ -129,12 +129,13 @@ async function takeIntoLists(onServer: LibraryBook, profileId: string | null): P
 // Nothing is sent for a book this reader hasn't opened yet: it may still be loaded from before, at an old place. One that
 // opened at its own place, without the server's word, is sent from the first page turn on.
 //
-// The place that a book opened at counts as read now, with one exception: of a pair it goes with the time at which the
-// server was asked for it, as in `routes/read.tsx`. So a page turned on another device since stays the server's.
+// The place that a book opened at goes with the time at which the server was asked for it, as the write in
+// `routes/read.tsx` does. So a page turned on another device since stays the server's. The first page turn counts as read
+// now.
 export function useProgressSync({
   isOpen,
   isOwnPlace,
-  askedAt,
+  askedAt: openingAt,
   book,
 }: {
   isOpen: boolean;
@@ -144,8 +145,6 @@ export function useProgressSync({
 }) {
   const isDocument = book?.source === "latex";
   const isUnsure = isOwnPlace && isDocument;
-  const isOneOfPair = book !== null && (book.convertedFrom !== null || book.convertedTo !== null);
-  const openingAt = isOneOfPair ? askedAt : null;
   const bookId = useReaderStore((s) => s.loadedBookId);
   const profileId = useReaderStore((s) => s.loadedProfileId);
   const fraction = useReaderStore((s) => s.progressFraction);
@@ -221,7 +220,7 @@ export function useProgressSync({
     const cfi = typeof location === "string" && typeof initialLocation === "string" ? initialLocation : null;
     if (opening.current?.bookId !== bookId)
       opening.current = { bookId, place: cfi === null ? place : null, turned: false };
-    // The server said where, or the reader picked another version since.
+    // The reader picked another version since.
     if (!isOwnPlace && openingAt === null) opening.current.turned = true;
     if (!opening.current.turned && opening.current.place !== place)
       opening.current.turned = opening.current.place !== null || (cfi !== null && isAfter(locator ?? "", cfi));

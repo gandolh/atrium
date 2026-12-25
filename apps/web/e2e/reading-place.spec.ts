@@ -1,5 +1,5 @@
 import { it, PAST_THE_DEBOUNCE_MS, pageField, type Book, type Devices } from "./devices";
-import { expect, test } from "./fixtures";
+import { apiJson, expect, test } from "./fixtures";
 
 const SERVER_WAIT_MS = 2000;
 const ROOM_MS = 900;
@@ -458,6 +458,71 @@ test.describe("a book with a converted copy", () => {
     letGo();
     await devices.settledPage();
     expect(await devices.placeOnServer(book)).toBe("7");
+  });
+});
+
+test.describe("a book without a converted copy", () => {
+  it("goes on at its own page, turned right after it opened with the phone's clock behind", async ({ devices }) => {
+    await devices.setPhoneClock(-30);
+    const book = await devices.upload("pdf");
+    await devices.readElsewhere(book, "2");
+    await devices.openByAddress(book);
+    await devices.goToPage("5");
+    expect(await devices.placeOnServer(book)).toBe("5");
+  });
+
+  for (const format of ["pdf", "epub"] as const) {
+    it(`gives way to a page of its ${format} that was turned on another device while it opened`, async ({
+      devices,
+    }) => {
+      const { phone } = devices;
+      await devices.setPhoneClock(-30);
+      const book = await devices.upload(format);
+      await devices.openByAddress(book);
+      await devices.turnPages(1);
+      const early = await devices.placeOnServer(book);
+      await devices.turnPages(3);
+      const late = await devices.placeOnServer(book);
+      if (early === null || late === null) throw new Error("the page turns weren't saved");
+      expect(late).not.toBe(early);
+      await devices.readElsewhere(book, early);
+
+      let letGo = () => undefined as void;
+      const isLetGo = new Promise<void>((resolve) => (letGo = resolve));
+      await phone.route("**/progress", async (route) => {
+        await isLetGo;
+        await route.fallback();
+      });
+      devices.writes.length = 0;
+      await devices.openByAddress(book);
+      await expect.poll(() => devices.writes, "it says that it was opened").not.toHaveLength(0);
+      await devices.readElsewhere(book, late);
+      letGo();
+      await devices.settledPage();
+      expect(await devices.placeOnServer(book)).toBe(late);
+    });
+  }
+
+  it("keeps the time it was read last when it is only opened with the phone's clock behind, until a page is turned", async ({
+    devices,
+    baseURL,
+  }) => {
+    if (!baseURL) throw new Error("no base URL");
+    const { phone } = devices;
+    await devices.setPhoneClock(-30);
+    const book = await devices.upload("pdf");
+    await devices.readElsewhere(book, "2", undefined, 10);
+    const lastReadAt = async () =>
+      (await apiJson<{ lastReadAt: string }>(phone, baseURL, `/library/${book.id}`)).lastReadAt;
+    const before = await lastReadAt();
+
+    await devices.openByAddress(book);
+    expect(await devices.settledPage()).toBe("2");
+    expect(devices.writes, "it says that it was opened").toHaveLength(1);
+    expect(await lastReadAt()).toBe(before);
+
+    await devices.goToPage("3");
+    expect(Date.parse(await lastReadAt()), "a page turn counts as read now").toBeGreaterThan(Date.parse(before));
   });
 });
 

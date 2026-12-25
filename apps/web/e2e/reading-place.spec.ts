@@ -101,6 +101,106 @@ test.describe("a page read without a network", () => {
     expect(await devices.settledPage()).toBe("3");
     expect(await devices.placeOnServer(book)).toBe("3");
   });
+
+  it("is sent once too when it was kept by an app that counted no page turns", async ({ devices }) => {
+    const { phone } = devices;
+    const book = await devices.upload("pdf");
+    await devices.download(book);
+    await devices.openFromHome(book);
+    devices.libraryNetwork("refuses");
+    expect(await devices.turnPages(2)).toBe("3");
+    await devices.backToHome(book);
+    await phone.evaluate(async (id) => {
+      const db = await new Promise<IDBDatabase>((resolve, reject) => {
+        const request = indexedDB.open("ebook-reader:offline");
+        request.onsuccess = () => resolve(request.result);
+        request.onerror = () => reject(request.error);
+      });
+      const store = db.transaction("profile-progress", "readwrite").objectStore("profile-progress");
+      const rows = await new Promise<Record<string, unknown>[]>((resolve) => {
+        const request = store.getAll();
+        request.onsuccess = () => resolve(request.result);
+      });
+      const row = rows.find((kept) => kept.id === id);
+      if (!row?.turn) throw new Error("the place already has no count");
+      delete row.turn;
+      store.put(row);
+      await new Promise((resolve) => (store.transaction.oncomplete = resolve));
+      db.close();
+    }, book.id);
+
+    devices.writes.length = 0;
+    await devices.networkComesBack();
+    expect(await devices.placeOnServer(book)).toBe("3");
+    await devices.networkComesBack();
+    expect(devices.writes, "it was marked as sent").toHaveLength(1);
+  });
+});
+
+test.describe("a page turned after the phone's clock was set back, while the answer for the one before is on its way", () => {
+  // The server has no count for a page that went on the way out without one, and goes by the times. So that phone's clock
+  // was ahead, and is still not behind the server's once it is set back.
+  for (const { way, minutesAhead } of [
+    { way: "by the reader", minutesAhead: 0 },
+    { way: "when the book opened", minutesAhead: 0 },
+    { way: "on the way out, before the browser held a count back", minutesAhead: 60 },
+  ]) {
+    it(`is still sent when its own write was refused and the one before went ${way}`, async ({ devices }) => {
+      const { phone } = devices;
+      await devices.setPhoneClock(minutesAhead);
+      const book = await devices.upload("pdf");
+      await devices.download(book);
+      const opened = phone.waitForResponse((answer) => answer.request().method() === "PATCH");
+      await devices.openFromHome(book);
+      await opened;
+
+      const isEarlierPage = (body: string | null) => (JSON.parse(body ?? "{}") as Partial<Book>).locator === "2";
+      let isAnswered = false;
+      let letGo = () => undefined as void;
+      const isLetGo = new Promise<void>((resolve) => (letGo = resolve));
+      const holdTheEarlier = () =>
+        phone.route("**/progress", async (route) => {
+          if (isAnswered || !isEarlierPage(route.request().postData())) return route.fallback();
+          const response = await route.fetch();
+          isAnswered = true;
+          await isLetGo;
+          return route.fulfill({ response });
+        });
+      if (way === "by the reader") {
+        await holdTheEarlier();
+        await devices.goToPage("2");
+      } else if (way === "when the book opened") {
+        devices.libraryNetwork("refuses");
+        await devices.goToPage("2");
+        await holdTheEarlier();
+        // The opening sends the page that waits, and after two seconds it goes on without the answer.
+        devices.libraryNetwork("works");
+        await devices.openByAddress(book);
+      } else {
+        await holdTheEarlier();
+        // A page that has just been loaded has kept no place yet.
+        await devices.openByAddress(book);
+        await phone.keyboard.press("ArrowRight");
+        await expect(pageField(phone)).toHaveValue("2");
+        await phone.evaluate(() => window.dispatchEvent(new Event("pagehide")));
+      }
+      await expect.poll(() => isAnswered, "page 2 is on the server, and the answer is on its way").toBe(true);
+      expect(await devices.placeOnServer(book)).toBe("2");
+
+      await devices.turnPhoneClockBack(10);
+      devices.libraryNetwork("refuses");
+      await devices.goToPage("3");
+      const taken = phone.waitForResponse((answer) => isEarlierPage(answer.request().postData()));
+      letGo();
+      await taken;
+      await devices.backToHome(book);
+
+      await devices.networkComesBack();
+      await expect.poll(() => devices.placeOnServer(book), "page 3 is sent").toBe("3");
+      await devices.openFromHome(book);
+      expect(await devices.settledPage()).toBe("3");
+    });
+  }
 });
 
 test.describe("a page of a LaTeX document read without a network", () => {

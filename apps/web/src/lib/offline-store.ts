@@ -557,10 +557,16 @@ export async function putServerPlace(id: string, place: LocalProgress, before: P
   });
 }
 
+/**
+ * `updatedAt` and `pageTurn` are those of the page that was answered. When the place here is from another page turn by
+ * now, nothing changes: that one is still to be sent, also when the phone's clock was set back between the two. Where
+ * either has no count, the times decide.
+ */
 export async function markLocalProgressSynced(
   id: string,
   profileId: string | null,
   updatedAt: number,
+  pageTurn: PageTurn | null,
   onServer?: Pick<LibraryBook, "progress" | "locator">,
 ): Promise<void> {
   if (!isOfflineSupported()) return;
@@ -570,6 +576,7 @@ export async function markLocalProgressSynced(
       const key = progressKey(id, profileId);
       const existing = (await reqDone(store.get(key))) as StoredProgress | undefined;
       if (!existing) return;
+      if (existing.turn !== undefined && pageTurn !== null && existing.turn !== pageTurn.turn) return;
       const syncedAt = Math.max(existing.syncedAt, updatedAt);
       // The same page may have gone twice. Its second answer can be the earlier one, from before a page turned elsewhere
       // arrived, so the server's place is taken only while the page is still to be sent.

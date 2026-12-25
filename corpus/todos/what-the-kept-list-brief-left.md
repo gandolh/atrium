@@ -4,7 +4,7 @@ created: 2026-12-24
 status: promoted
 ---
 
-Promoted on 2026-12-25 to [brief 96](../briefs/todo/96-a-page-is-marked-as-sent-by-its-count.md), [brief
+Promoted on 2026-12-25 to [brief 96](../briefs/done/96-a-page-is-marked-as-sent-by-its-count.md), [brief
 98](../briefs/todo/98-both-rows-of-a-pair-follow-a-sent-page.md), [brief
 99](../briefs/todo/99-every-page-on-the-way-out-has-its-count.md), [brief
 100](../briefs/todo/100-a-browser-behind-the-server-counts-on-from-it.md), [brief
@@ -22,7 +22,8 @@ Left by brief 93 (the list Home kept does not replace a page that was sent). The
    stops opening a transaction when an answer is taken makes them run into their time limit, with no word on why.
 3. **`markLocalProgressSynced` takes the later of two device times** (`apps/web/src/lib/offline-store.ts`). If the
    clock goes back between two page turns, the first answer can mark the second as sent. Read by brief 81, not
-   replayed. Brief 94 is built: a place's record keeps `turn`, so the mark could go by the count. It doesn't yet.
+   replayed. Brief 94 is built: a place's record keeps `turn`, so the mark could go by the count. Done by
+   brief 96 on 2026-12-25.
 4. **`apps/api/test/note-pdf.test.ts:93` compares the sizes of two PDFs made at different moments.** It failed once
    in a full gate on 2026-12-24 by one byte and passed alone three times.
 5. **A book with another format has two rows, and one answer corrects one of them.** The list shows the place of the

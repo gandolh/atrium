@@ -3836,7 +3836,7 @@ The owner had the Backlog's open todos read on 2026-12-25 and asked for every it
 data stays as it is, and a person sees no difference without an approved drawing. Each item was checked again in the
 code before it became a brief. Nothing was built.
 
-- [Brief 96](briefs/todo/96-a-page-is-marked-as-sent-by-its-count.md), A page is marked as sent by its count, not by
+- [Brief 96](briefs/done/96-a-page-is-marked-as-sent-by-its-count.md), A page is marked as sent by its count, not by
   the phone's clock: an answer marks a kept page as sent only when it is for that page turn.
 - [Brief 97](briefs/todo/97-a-page-turned-elsewhere-stays-when-any-book-opens.md), A page turned on another device
   stays when you open the book: opening any book goes with the time the server was asked, so a page turned elsewhere
@@ -3886,3 +3886,13 @@ code before it became a brief. Nothing was built.
   has two rows on a small phone too: at 360 px the note's Save button is in the second row and no longer in a third.
 - [Brief 118](briefs/blocked/118-reset-zoom-stands-above-the-bottom-bar.md), waits for its drawing, The Reset zoom
   button of a note can be pressed on a phone: a note's Reset zoom button stands above the bottom bar.
+
+## [2026-12-25] done | Brief 96: a page is marked as sent by its count, not by the phone's clock
+
+When the phone's clock was set back between two page turns, the answer for the first marked the second as sent, and
+the second was lost if it couldn't be sent at once. `markLocalProgressSynced` now takes the page turn the answer is for
+and leaves a record of another page turn alone; where either has no count the times decide, as before. Seen to fail in
+three ways in the browser first. One edge is new on [pwa.md](wiki/pwa.md): after a write without a count the server goes
+by the times. Item 3 of [the kept-list todo](todos/what-the-kept-list-brief-left.md) is closed. Web only, the owner
+deploys. [The brief](briefs/done/96-a-page-is-marked-as-sent-by-its-count.md). An older race was found on the
+way and is [a todo](todos/a-list-that-is-being-handed-over-replaces-a-page-just-sent.md).

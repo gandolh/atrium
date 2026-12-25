@@ -203,7 +203,8 @@ export function useProgressSync({
       });
       forget(page);
       await takeIntoLists(onServer, p.profileId);
-      await markLocalProgressSynced(p.bookId, p.profileId, updatedAt, onServer);
+      // The count that the page is kept with, also when it went without one on the way out.
+      await markLocalProgressSynced(p.bookId, p.profileId, updatedAt, await counted, onServer);
     };
     send().catch((err: unknown) => {
       // Offline / server down: the local record stays pending and is sent later, with the time it was read.
@@ -334,7 +335,7 @@ export async function sendPendingPlace(
     const readAt = new Date(updatedAt).toISOString();
     const onServer = await updateProgress(id, progress, locator, reader, versionId, { readAt, pageTurn });
     await takeIntoLists(onServer, profileId);
-    await markLocalProgressSynced(id, profileId, updatedAt, onServer);
+    await markLocalProgressSynced(id, profileId, updatedAt, pageTurn, onServer);
     return onServer;
   } catch (err) {
     if (isGone(err)) await deleteLocalProgress(id, profileId);

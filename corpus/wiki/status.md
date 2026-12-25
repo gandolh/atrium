@@ -71,7 +71,7 @@ in `briefs/todo/`, and briefs 53 and 54 wait in `briefs/blocked/`.
   not deployed) linking and unlinking Ward ask for the password again,
   and Account settings let a person change their username (a look-alike of another name is
   refused). Profiles are keyed by the account id, so a rename cuts nothing off. Since 2026-12-22 (built,
-  not deployed) on ward-auth 1.3.0: the sign-in words and the sign-in form's submit are the library's, and the
+  not deployed) on ward-auth 1.3.0, 1.4.0 since 2026-12-25: the sign-in words and the sign-in form's submit are the library's, and the
   API refuses a write from another origin.
 - **The Jukebox** (2026-10-08 to 2026-10-09, fixes 2026-10-27). Atrium owns
   every Player and its Queue (D57); the Discord bot is a speaker limited to the

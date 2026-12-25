@@ -3824,3 +3824,8 @@ removed is logged and doesn't fail the delete. Deleting the only version is dele
 transaction. No migration, and a save or a delete that works answers as before. Items 1 to 6 of
 [the todo](todos/what-the-latex-publishing-move-found.md) are closed. The API is the owner's to deploy.
 [The brief](briefs/done/91-a-save-to-the-gallery-that-fails-leaves-nothing-half-done.md), [latex.md](wiki/latex.md).
+
+## [2026-12-25] maintenance | ward-auth 1.4.0
+
+`apps/api/vendor/ward/` and `apps/web/vendor/ward/` hold ward-auth 1.4.0, byte for byte the libraries repository's copy.
+No code of Atrium changed: its one public route is named by its pattern. It deploys with the next change.

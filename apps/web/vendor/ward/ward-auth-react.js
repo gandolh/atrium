@@ -1,4 +1,4 @@
-// ward-auth 1.3.0 — built from https://github.com/gandolh/ward-auth (shared-library/).
+// ward-auth 1.4.0 — built from https://github.com/gandolh/ward-auth (shared-library/).
 // MIT licensed; see LICENSE beside this file. Do not edit a vendored copy: copy a newer build in.
 import { useState, useCallback, useSyncExternalStore, useEffect, useRef } from 'react';
 
@@ -131,15 +131,17 @@ function createAuthClient(options) {
             return { code: "network" };
         }
     }
-    async function errorFrom(response) {
-        let payload;
+    async function readObject(response) {
         try {
-            payload = await response.json();
+            const payload = await response.json();
+            return typeof payload === "object" && payload !== null ? payload : undefined;
         }
         catch {
-            payload = undefined;
+            return undefined;
         }
-        const record = typeof payload === "object" && payload !== null ? payload : {};
+    }
+    async function errorFrom(response) {
+        const record = (await readObject(response)) ?? {};
         const error = {
             code: typeof record.error === "string" ? record.error : "unknown",
             status: response.status,
@@ -147,6 +149,13 @@ function createAuthClient(options) {
         if (typeof record.retryAfterSeconds === "number")
             error.retryAfterSeconds = record.retryAfterSeconds;
         return error;
+    }
+    /** A success that carries no JSON object, such as a proxy's own page, is an error like any unreadable answer. */
+    async function bodyFrom(response) {
+        const body = await readObject(response);
+        if (body === undefined)
+            return { ok: false, error: { code: "unknown", status: response.status } };
+        return { ok: true, body: body };
     }
     async function refresh() {
         inflight ??= (async () => {
@@ -159,7 +168,8 @@ function createAuthClient(options) {
                     setState({ status: "error", error: await errorFrom(response) });
                 }
                 else {
-                    setState(stateFromBody((await response.json())));
+                    const read = await bodyFrom(response);
+                    setState(read.ok ? stateFromBody(read.body) : { status: "error", error: read.error });
                 }
                 return state;
             }
@@ -179,8 +189,10 @@ function createAuthClient(options) {
                 setState(signedOut());
             return { ok: false, error };
         }
-        const { url } = (await response.json());
-        navigate(url);
+        const read = await bodyFrom(response);
+        if (!read.ok)
+            return read;
+        navigate(read.body.url);
         return { ok: true };
     }
     async function act(path, body) {
@@ -201,7 +213,10 @@ function createAuthClient(options) {
             return { ok: false, error: response };
         if (!response.ok)
             return { ok: false, error: await errorFrom(response) };
-        setState(stateFromBody((await response.json())));
+        const read = await bodyFrom(response);
+        if (!read.ok)
+            return read;
+        setState(stateFromBody(read.body));
         return { ok: true };
     }
     return {
@@ -243,7 +258,10 @@ function createAuthClient(options) {
             const result = await act("/username", { username });
             if (!result.ok)
                 return result;
-            setState(stateFromBody((await result.response.json())));
+            const read = await bodyFrom(result.response);
+            if (!read.ok)
+                return read;
+            setState(stateFromBody(read.body));
             return { ok: true };
         },
         startWardSignIn: (startOptions = {}) => goToWard("/ward/start", startOptions.returnTo === undefined ? {} : { returnTo: startOptions.returnTo }),
@@ -253,8 +271,10 @@ function createAuthClient(options) {
             const result = await act("/ward/unlink", { currentPassword });
             if (!result.ok)
                 return result;
-            const { signedOut: ended } = (await result.response.json());
-            if (ended)
+            const read = await bodyFrom(result.response);
+            if (!read.ok)
+                return read;
+            if (read.body.signedOut)
                 setState(signedOut());
             else
                 await refresh();
@@ -271,10 +291,12 @@ function createAuthClient(options) {
             const result = await act("/ward/logout");
             if (!result.ok)
                 return result;
-            const { url } = (await result.response.json());
+            const read = await bodyFrom(result.response);
+            if (!read.ok)
+                return read;
             setState(signedOut());
-            if (url !== null)
-                navigate(url);
+            if (read.body.url !== null)
+                navigate(read.body.url);
             return { ok: true };
         },
         getWardResult: () => wardResult,

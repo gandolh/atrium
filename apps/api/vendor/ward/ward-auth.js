@@ -1,4 +1,4 @@
-// ward-auth 1.3.0 — built from https://github.com/gandolh/ward-auth (shared-library/).
+// ward-auth 1.4.0 — built from https://github.com/gandolh/ward-auth (shared-library/).
 // MIT licensed; see LICENSE beside this file. Do not edit a vendored copy: copy a newer build in.
 import { randomBytes as randomBytes$1, createHash, scrypt as scrypt$1, timingSafeEqual, webcrypto, randomUUID } from 'node:crypto';
 import { promisify } from 'node:util';
@@ -6988,14 +6988,33 @@ function createAccounts(options) {
         });
         return toAuthUser(created);
     }
-    async function verifyCredentials(username, password) {
+    async function provenUser(username, password) {
         const user = await store.findUserByFoldedUsername(foldUsername(username));
         const ok = user === undefined || user.passwordHash === null
             ? await spendDummyHash(password)
             : await verifyPassword(password, user.passwordHash);
-        if (user === undefined || !ok || user.disabledAt !== null)
+        return user === undefined || !ok || user.disabledAt !== null ? undefined : user;
+    }
+    async function verifyCredentials(username, password) {
+        const user = await provenUser(username, password);
+        return user === undefined ? undefined : toAuthUser(user);
+    }
+    /** The user as stored now, unless the password checked against `proven` is gone or the user is disabled. */
+    async function stillProven(proven) {
+        const current = await store.findUserById(proven.id);
+        return current?.passwordHash === proven.passwordHash && current.disabledAt === null ? current : undefined;
+    }
+    async function signIn(username, password) {
+        const proven = await provenUser(username, password);
+        if (proven === undefined)
             return undefined;
-        return toAuthUser(user);
+        const opened = await storeSession(proven.id, "local", null);
+        const current = await stillProven(proven);
+        if (current === undefined) {
+            await store.deleteSession(opened.session.idHash);
+            return undefined;
+        }
+        return { user: toAuthUser(current), ...opened };
     }
     async function checkPassword(userId, password) {
         const user = await store.findUserById(userId);
@@ -7014,11 +7033,17 @@ function createAccounts(options) {
             : await verifyPassword(currentPassword, user.passwordHash);
         if (user === undefined || !ok)
             return false;
-        await setPassword(userId, newPassword, keepSessionIdHash);
+        const hash = await hashPassword(newPassword);
+        if ((await stillProven(user)) === undefined)
+            return false;
+        await storePassword(userId, hash, keepSessionIdHash);
         return true;
     }
     async function setPassword(userId, newPassword, keepSessionIdHash) {
-        const hash = await hashPassword(newPassword);
+        await storePassword(userId, await hashPassword(newPassword), keepSessionIdHash);
+    }
+    /** The hash first, then the sessions: `signIn` relies on this order. */
+    async function storePassword(userId, hash, keepSessionIdHash) {
         await store.setPasswordHash(userId, hash, now());
         await store.deleteUserSessions(userId, keepSessionIdHash);
     }
@@ -7031,6 +7056,9 @@ function createAccounts(options) {
         const user = await store.findUserById(userId);
         if (user !== undefined && user.disabledAt !== null)
             throw new UserDisabledError();
+        return storeSession(userId, origin, wardSid);
+    }
+    async function storeSession(userId, origin, wardSid) {
         const token = generateSessionToken();
         const at = now();
         const session = {
@@ -7120,6 +7148,7 @@ function createAccounts(options) {
             return toAuthUser({ ...user, disabledAt: null });
         },
         verifyCredentials,
+        signIn,
         checkPassword,
         changePassword,
         setPassword,
@@ -10356,7 +10385,7 @@ function base64url(text) {
  *   against Ward's published keys and not only trusted because it arrived over
  *   the authenticated token request.
  */
-/** Answers are cached this long per Ward session: the revoke-everywhere bound. */
+/** Answers are cached this long per Ward session, counted from the question: the revoke-everywhere bound. */
 const SESSION_STATUS_CACHE_SECONDS = 30;
 /** Default timeout for discovery, the code exchange and the session check. */
 const DEFAULT_WARD_TIMEOUT_MS = 5_000;
@@ -10444,11 +10473,13 @@ async function createWardClient(options) {
         const pending = statusInflight.get(cacheKey);
         if (pending !== undefined)
             return pending;
+        // Ward may end the session right after it answered, so the 30 seconds start before the question leaves.
+        const askedAt = now();
         const request = askSessionStatus(wardSid, subject)
             .then((status) => {
             statusCache.set(cacheKey, {
                 status,
-                expiresAt: now() + SESSION_STATUS_CACHE_SECONDS * 1000,
+                expiresAt: askedAt + SESSION_STATUS_CACHE_SECONDS * 1000,
             });
             pruneStatusCache();
             return status;
@@ -11583,7 +11614,7 @@ const wardAuthPlugin = async (app, options) => {
             if (publicRoutes.has(`* ${pattern}`) || publicRoutes.has(`${method} ${pattern}`))
                 return true;
         }
-        return options.isPublic?.(request) ?? false;
+        return options.isPublic?.(request, pattern ?? withoutQuery(request.url)) ?? false;
     }
     function sessionCookie(token, expiresAt) {
         return serializeCookie({
@@ -11673,8 +11704,8 @@ const wardAuthPlugin = async (app, options) => {
                     return reply.code(400).send({ error: "invalid_request" });
                 }
                 const account = foldUsername(body.username);
-                const user = await accounts.verifyCredentials(body.username, body.password);
-                if (user === undefined) {
+                const signedIn = await accounts.signIn(body.username, body.password);
+                if (signedIn === undefined) {
                     attempt.fail(account);
                     return reply.code(401).send({ error: "invalid_credentials" });
                 }
@@ -11683,7 +11714,7 @@ const wardAuthPlugin = async (app, options) => {
                 if (previous !== undefined)
                     await accounts.endSession(previous);
                 await accounts.deleteExpiredSessions();
-                const { token, session } = await accounts.startSession(user.id);
+                const { user, token, session } = signedIn;
                 reply.header("set-cookie", sessionCookie(token, session.expiresAt));
                 return reply.code(200).send(await sessionBody(user, session));
             }
@@ -11879,6 +11910,9 @@ function resolveTrustedProxies(option) {
     catch (error) {
         throw new TypeError(`wardAuth: ${source}: ${error.message}`, { cause: error });
     }
+}
+function withoutQuery(url) {
+    return url.split("?", 1)[0] ?? "";
 }
 function normaliseRoutePrefix(prefix) {
     const trimmed = prefix.replace(/\/+$/, "");

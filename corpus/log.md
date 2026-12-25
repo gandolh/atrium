@@ -3875,16 +3875,16 @@ code before it became a brief. Nothing was built.
   machine is slow or its clock steps: nine tests wait for the thing or fix the clock and no longer time the machine.
 - [Brief 113](briefs/todo/113-the-raw-html-parser-moves-to-9-2-2.md), The raw HTML parser moves to 9.2.2:
   hast-util-raw moves to 9.2.2, which reads raw HTML with the forced parse5 8.
-- [Brief 114](briefs/blocked/114-a-question-in-the-jukebox-is-answered-with-cancel.md), waits for its drawing, Every
+- [Brief 114](briefs/todo/114-a-question-in-the-jukebox-is-answered-with-cancel.md), waits for its drawing, Every
   question that can be called off says Cancel: the Jukebox and the version picker say Cancel where they said No.
-- [Brief 115](briefs/blocked/115-the-folded-tools-show-that-handwriting-to-text-is-on.md), waits for its drawing, The
+- [Brief 115](briefs/todo/115-the-folded-tools-show-that-handwriting-to-text-is-on.md), waits for its drawing, The
   folded note tools show that handwriting to text is on: folded, the note tools show that handwriting to text is on,
   and a message no longer covers the page.
-- [Brief 116](briefs/blocked/116-the-black-ink-has-an-edge-in-the-dark.md), waits for its drawing, The black ink can
+- [Brief 116](briefs/todo/116-the-black-ink-has-an-edge-in-the-dark.md), waits for its drawing, The black ink can
   be seen in the dark theme: each ink swatch lies on a disc in the paper's colour.
-- [Brief 117](briefs/blocked/117-the-note-header-has-two-rows-at-360-px.md), waits for its drawing, The note header
+- [Brief 117](briefs/todo/117-the-note-header-has-two-rows-at-360-px.md), waits for its drawing, The note header
   has two rows on a small phone too: at 360 px the note's Save button is in the second row and no longer in a third.
-- [Brief 118](briefs/blocked/118-reset-zoom-stands-above-the-bottom-bar.md), waits for its drawing, The Reset zoom
+- [Brief 118](briefs/todo/118-reset-zoom-stands-above-the-bottom-bar.md), waits for its drawing, The Reset zoom
   button of a note can be pressed on a phone: a note's Reset zoom button stands above the bottom bar.
 
 ## [2026-12-25] done | Brief 96: a page is marked as sent by its count, not by the phone's clock
@@ -3923,3 +3923,13 @@ the same record and the same transaction, and two tabs never get the same one. A
 count, as before. Five assertions and one title of `progress.replay.spec.ts` counted on one and say eight now. Item 8 of
 [the kept-list todo](todos/what-the-kept-list-brief-left.md) is closed. Web only, the owner deploys.
 [The brief](briefs/done/99-every-page-on-the-way-out-has-its-count.md), [pwa.md](wiki/pwa.md).
+
+## [2026-12-25] approved | Briefs 114 to 118: the owner's yes to the drawings
+
+[114](briefs/todo/114-a-question-in-the-jukebox-is-answered-with-cancel.md),
+[115](briefs/todo/115-the-folded-tools-show-that-handwriting-to-text-is-on.md),
+[116](briefs/todo/116-the-black-ink-has-an-edge-in-the-dark.md),
+[117](briefs/todo/117-the-note-header-has-two-rows-at-360-px.md) and
+[118](briefs/todo/118-reset-zoom-stands-above-the-bottom-bar.md) are free to build. The pictures are in `design/`, one
+folder for each. What the drawings showed is in the briefs: the longer word needs two widths, a message must not move
+the page while somebody writes, and a thin edge does what a disc of paper did.

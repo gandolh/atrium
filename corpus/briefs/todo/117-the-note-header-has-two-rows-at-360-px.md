@@ -1,6 +1,7 @@
 # Brief 117: The note header has two rows on a small phone too
 
-**Blocked by:** the owner's yes to its drawing on the design board
+**Drawing:** design/117-the-note-header-has-two-rows-at-360-px/, approved 2026-12-25. Where a number here and the
+drawing differ, the drawing wins.
 
 **Depends on:** none.
 
@@ -21,18 +22,19 @@ The second row is Undo, Redo, the export buttons and Save, and it may wrap (`app
 header, from "Back to notes" down). Save's label is longest once it has saved: a check mark and "Saved" with the time
 (`apps/web/src/notes/SaveButton.tsx`). Seen by the builder of brief 85.
 
-## To draw first
+## As drawn
 
-- The header at 360 px, just saved, not yet saved, and with "Not saved, retrying". Proposal: below 380 px Undo, Redo
-  and the export buttons stand closer together and Save drops its check mark, so everything fits in one row with the
-  time still in words. The words don't change.
+- The header at 360 px in three states: just saved, not yet saved, and "Not saved, retrying". The numbers of the
+  Context (228 and 180 px) are the bottom of the note tools, not the page's edge.
 
 ## Decisions
 
 All settled. None is open.
 
 - **Only widths below 380 px change.** At 390 px and up it is as approved with brief 85.
-- **Nothing is hidden or renamed,** and each button stays 44 px high.
+- **The class is `max-[380px]`:** Tailwind leaves the number itself out, so `max-[379px]` would miss a phone of 379
+  px.
+- **Nothing is hidden or renamed** but the check mark, and each button stays 44 px high.
 - **The failure words may still take a row of their own,** because they matter more than the height.
 - **Stored data stays as it is:** when and how a note is saved isn't touched.
 
@@ -54,7 +56,10 @@ All settled. None is open.
 
 ## Acceptance
 
-- The spec passes at 360 px, and the page starts at most 184 px down.
+- The built page is captured beside the pictures in `design/117-the-note-header-has-two-rows-at-360-px/`, and the
+  outcome names every difference.
+- The spec passes at 360 px. The bottom of the note tools is at most 184 px down when the note is saved or not yet
+  saved, and at most 204 px with "Not saved, retrying". The page's own edge is 24 px lower.
 - A capture at 390 px is the same as before the change.
 - Captures at 360 px match the drawing in all three states.
 - `npm run check` exits 0.

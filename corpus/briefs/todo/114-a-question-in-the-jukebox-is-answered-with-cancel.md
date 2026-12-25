@@ -1,6 +1,7 @@
 # Brief 114: Every question that can be called off says Cancel
 
-**Blocked by:** the owner's yes to its drawing on the design board
+**Drawing:** design/114-a-question-in-the-jukebox-is-answered-with-cancel/, approved 2026-12-25. Where a number here
+and the drawing differ, the drawing wins.
 
 **Depends on:** none.
 
@@ -21,22 +22,25 @@ and the list of a document's versions. This makes all of them say "Cancel".
 and `apps/web/src/jukebox/PlaylistPanel.tsx`. The version list is `apps/web/src/reader/chrome/VersionPicker.tsx:230`.
 The app's word is at `apps/web/src/components/ConfirmDialog.tsx:60`.
 
-## To draw first
+## As drawn
 
-- The Jukebox's question in the queue and in a playlist, with "Cancel" for "No", at 390 px and on a wide screen. The
-  word is longer: does the pair of buttons stay on one line beside a long song title?
-- The version list with "Delete?" and "Cancel" in the row of a version, at 390 px.
+- The question in the queue, in a playlist and in the version list, on a phone and on a wide screen, each with
+  "Cancel".
 
 ## Decisions
 
 All settled. None is open.
 
-- **Only the word changes.** Place, colour and order of the buttons stay, and so does what they do.
+- **The word changes, and two widths with it.** The longer word alone breaks "Version 2" into two lines, and at 430 px
+  it squeezes a playlist's title into a column of letters. So the version list gets 32 px wider, and in a playlist the
+  title keeps at least 160 px while the question is open. The same fault is there today at 412 px, and goes too.
+- **The colour and the order of the buttons stay,** and so does what they do. The buttons stay 24 px high.
 - **Stored data stays as it is.**
 
 ## Files you OWN
 
-- `apps/web/src/jukebox/controls.tsx`, `apps/web/src/reader/chrome/VersionPicker.tsx`, `apps/web/e2e/removing.spec.ts`
+- `apps/web/src/jukebox/controls.tsx`, `apps/web/src/jukebox/PlaylistPanel.tsx` (the title's least width),
+  `apps/web/src/reader/chrome/VersionPicker.tsx`, `apps/web/e2e/removing.spec.ts`
 
 ## Files you must NOT touch
 
@@ -44,12 +48,16 @@ All settled. None is open.
 
 ## What to do
 
-1. Change the two words.
+1. Change the two words and the two widths.
 2. `apps/web/e2e/removing.spec.ts:112` presses "No": change it to "Cancel".
 3. Compare both places with the drawing.
 
 ## Acceptance
 
+- The built page is captured beside the pictures in `design/114-a-question-in-the-jukebox-is-answered-with-cancel/`,
+  and the outcome names every difference.
+- At 360, 390, 412, 430 and 1280 px "Version 2" stands on one line, and a long song title in a playlist takes no more
+  lines with the question open than the drawing shows.
 - `apps/web/e2e/removing.spec.ts` and `apps/web/e2e/document-place.spec.ts` pass.
 - No button in `apps/web/src` is named "No" any more.
 - Captures of the three places at 390 px and 1280 px match the drawing.

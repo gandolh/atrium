@@ -4,8 +4,8 @@ created: 2026-12-24
 status: promoted
 ---
 
-Promoted on 2026-12-25 to [brief 118](../briefs/blocked/118-reset-zoom-stands-above-the-bottom-bar.md) (waits for its
-drawing).
+Promoted on 2026-12-25 to [brief 118](../briefs/todo/118-reset-zoom-stands-above-the-bottom-bar.md) (approved, free to
+build).
 
 Left by briefs 65 (exports nobody uses go), 70 (a tap leaves a dot, a text box shows every line) and 71 (Romanian
 letters stay in a note's PDF). None of it blocks them.

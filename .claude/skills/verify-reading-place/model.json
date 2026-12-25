@@ -27,7 +27,7 @@
   "confirmed": {
     "code": {
       "apps/web/src/lib/use-progress-sync.ts": "8360c14f47dad1184b751ebfe5ce0a3204c9839e",
-      "apps/web/src/lib/offline-store.ts": "754f614dfd35051ba6e6a041a0d995d1d8ef8998",
+      "apps/web/src/lib/offline-store.ts": "2d8896ce85108df19d3fce4ae12c72ad2e603ed3",
       "apps/web/src/lib/use-library.ts": "e75833a0e3b6945e2a47c5545d7a4215712db2c7",
       "apps/web/src/lib/use-hydrate-book.ts": "0e25639a4ace0d4223efdf7bb7d5757e05dfee4b",
       "apps/api/src/features/library/routes.ts": "18e43b390314c76c42a9aa1ea1c3d306f44f18f5",

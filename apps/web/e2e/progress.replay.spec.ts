@@ -9,6 +9,9 @@ import { expect, test } from "./fixtures";
 
 test.describe.configure({ timeout: 90_000 });
 
+// In a new browser the opening takes the first count, and the eight after it are held back for pages that are left by.
+const FIRST_PAGE_TURN = 1 + 8 + 1;
+
 interface PlaceHere {
   locator: string | null;
   isSent: boolean;
@@ -341,7 +344,7 @@ test.describe("the next page turned in a browser that counts its page turns", ()
     const before = sentBy(devices);
     const last = before.at(-1);
     expect(last?.device, "the id is made in the browser").toMatch(/^[0-9a-f]{32}$/);
-    expect(last?.turn, "the opening and one page turn, each with a count held back after it").toBe(3);
+    expect(last?.turn, "the opening and one page turn, with eight counts held back after each").toBe(FIRST_PAGE_TURN);
 
     // Another page of the same site clears them, once the app has let go of them.
     const elsewhere = new URL("/atrium-api/health", phone.url()).toString();
@@ -410,7 +413,9 @@ test.describe("a page written on the way out of the reader, in a browser that co
     await expect.poll(() => placeHere(phone, book)).toEqual({ locator: "4", isSent: true });
   });
 
-  it("goes without a count when the page before it went the same way and neither was kept", async ({ devices }) => {
+  it("goes with a count of its own when the page before it went the same way and neither was kept", async ({
+    devices,
+  }) => {
     const { phone } = devices;
     const book = await devices.upload("pdf");
     await phone.goto("");
@@ -435,8 +440,8 @@ test.describe("a page written on the way out of the reader, in a browser that co
     });
     expect(first?.turn).toBeGreaterThan(kept?.turn ?? Infinity);
     expect(second?.locator).toBe("4");
-    expect(second, "the second has no count that this browser has kept").not.toHaveProperty("turn");
-    expect(second).not.toHaveProperty("device");
+    expect(second?.turn, "the second went with the count after it").toBeGreaterThan(first?.turn ?? Infinity);
+    expect(second?.device).toBe(first?.device);
   });
 
   it("is kept with the count it was sent with, and the next page turn has a higher one", async ({ devices }) => {
@@ -480,7 +485,10 @@ test.describe("a page turned without a network in a browser that counts its page
     expect(await devices.turnPages(1)).toBe("2");
     await expect.poll(() => placeHere(phone, book), "page 2 waits to be sent").toEqual({ locator: "2", isSent: false });
     const refused = sentBy(devices).at(-1);
-    expect(refused, "the write that found no network had no time").toMatchObject({ locator: "2", turn: 3 });
+    expect(refused, "the write that found no network had no time").toMatchObject({
+      locator: "2",
+      turn: FIRST_PAGE_TURN,
+    });
     expect(refused).not.toHaveProperty("readAt");
 
     devices.libraryNetwork("works");
@@ -490,7 +498,7 @@ test.describe("a page turned without a network in a browser that counts its page
     expect(later, "it goes as the same page turn of the same browser").toMatchObject({
       locator: "2",
       device: refused?.device,
-      turn: 3,
+      turn: FIRST_PAGE_TURN,
     });
     expect(later).toHaveProperty("readAt");
     expect(await devices.placeOnServer(book)).toBe("2");

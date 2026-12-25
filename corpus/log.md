@@ -3843,7 +3843,7 @@ code before it became a brief. Nothing was built.
   since stays.
 - [Brief 98](briefs/done/98-both-rows-of-a-pair-follow-a-sent-page.md), Both formats of a book show the page you just
   read, also without a network: a kept list takes a sent page for both formats of a book.
-- [Brief 99](briefs/todo/99-every-page-on-the-way-out-has-its-count.md), Every page you leave by has its own count: a
+- [Brief 99](briefs/done/99-every-page-on-the-way-out-has-its-count.md), Every page you leave by has its own count: a
   browser holds back eight counts, so a second page on the way out has one too.
 - [Brief 100](briefs/todo/100-a-browser-behind-the-server-counts-on-from-it.md), A browser put back from a backup
   keeps the pages you turn: a browser whose count is behind the server's counts on from it and sends its page again.
@@ -3914,3 +3914,12 @@ could put an older page over the copy's. `rowAfter` in `use-progress-sync.ts` no
 row says what the next list will say. Each case compares the two. Item 5 of
 [the kept-list todo](todos/what-the-kept-list-brief-left.md) is closed. Web only, the owner deploys.
 [The brief](briefs/done/98-both-rows-of-a-pair-follow-a-sent-page.md), [pwa.md](wiki/pwa.md).
+
+## [2026-12-26] done | Brief 99: every page you leave by has its own count
+
+The page a book is left by is sent at once, with a count that was held back for it. Only one was, so a second page left
+in the same moment went without, and a slow write from before it could replace it. The browser holds eight back now, in
+the same record and the same transaction, and two tabs never get the same one. After the eighth a write goes without a
+count, as before. Five assertions and one title of `progress.replay.spec.ts` counted on one and say eight now. Item 8 of
+[the kept-list todo](todos/what-the-kept-list-brief-left.md) is closed. Web only, the owner deploys.
+[The brief](briefs/done/99-every-page-on-the-way-out-has-its-count.md), [pwa.md](wiki/pwa.md).

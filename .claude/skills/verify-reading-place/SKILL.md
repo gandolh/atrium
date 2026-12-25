@@ -129,11 +129,11 @@ A change that touches a covered file and none of the steps needs only step 3, af
 - The model has one list. The first fetch of a second one, Home's in an order it hasn't shown yet, is dropped by the
   code too (`cancelQueries`), and a replay holds it: `invalidateQueries` alone left it on its way.
 - A device in the model has one tab, and its count is the number of the place. The write on the way out of the reader
-  can't wait until its page is counted: it goes with a count that an earlier transaction held back and wrote down as
-  used, or with none (`pageTurnAhead`). A count that the browser kept behind the one it sent is not in the model. That
-  needs a count apart from the place on every write and on the server's row, and a step that loses the keep: three
-  actions change, not one variable. Three replays hold it (`progress.replay.spec.ts`, a page written on the way out).
-  A second tab that turned pages of the same book is not in the model either.
+  can't wait until its page is counted: it goes with one of the eight counts that an earlier transaction held back and
+  wrote down as used, or with none after the eighth (`pageTurnAhead`). A count that the browser kept behind the one it
+  sent is not in the model. That needs a count apart from the place on every write and on the server's row, and a step
+  that loses the keep: three actions change, not one variable. Three replays hold it (`progress.replay.spec.ts`, a page
+  written on the way out). A second tab that turned pages of the same book is not in the model either.
 - Left out: documents and their versions, a page kept in memory because the copy is another version, the pair of a
   converted book, a second profile, saving a book for offline reading (`putServerPlace`), a second list in another
   order, and a clock that is set back. Until 2026-12-25 `markLocalProgressSynced` compared times of the device's own clock,

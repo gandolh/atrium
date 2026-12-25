@@ -1,3 +1,5 @@
+import type { Page } from "@playwright/test";
+
 import { it, PAST_THE_DEBOUNCE_MS, pageField, type Book, type Devices } from "./devices";
 import { apiJson, expect, test } from "./fixtures";
 
@@ -715,4 +717,150 @@ test.describe("a downloaded book opened by its address", () => {
       expect(turned).not.toBe(ownPlace);
     });
   }
+});
+
+test.describe("a page that is left by, with a count of its own", () => {
+  interface Sent {
+    locator?: string;
+    device?: string;
+    turn?: number;
+  }
+  const sentBy = (devices: Devices): Sent[] => devices.writes.map((body) => JSON.parse(body || "{}") as Sent);
+
+  /** No place is kept in this browser until it is let go: a transaction that stays open is before every other one. */
+  async function holdTheKeeping(phone: Page): Promise<{ letGo: () => Promise<void> }> {
+    await phone.evaluate(async () => {
+      const db = await new Promise<IDBDatabase>((resolve, reject) => {
+        const request = indexedDB.open("ebook-reader:offline");
+        request.onsuccess = () => resolve(request.result);
+        request.onerror = () => reject(request.error);
+      });
+      const store = db.transaction("profile-progress", "readwrite").objectStore("profile-progress");
+      const held = window as unknown as { isLetGo?: boolean };
+      held.isLetGo = false;
+      const stayOpen = () => {
+        store.get("none").onsuccess = () => {
+          if (held.isLetGo) db.close();
+          else stayOpen();
+        };
+      };
+      stayOpen();
+    });
+    return { letGo: () => phone.evaluate(() => void ((window as unknown as { isLetGo: boolean }).isLetGo = true)) };
+  }
+
+  async function leaveBy(devices: Devices, page: string): Promise<void> {
+    await pageField(devices.phone).fill(page);
+    await devices.phone.keyboard.press("Enter");
+    await expect(pageField(devices.phone)).toHaveValue(page);
+    await devices.phone.evaluate(() => window.dispatchEvent(new Event("pagehide")));
+  }
+
+  it("stays when it is the second one left before the first is kept, and an earlier page turn arrives last", async ({
+    devices,
+  }) => {
+    const { phone } = devices;
+    const book = await devices.upload("pdf");
+    await devices.openByAddress(book);
+    await devices.settledPage();
+
+    let letGo = () => undefined as void;
+    const isLetGo = new Promise<void>((resolve) => (letGo = resolve));
+    const isPage = (body: string | null, page: string) => (JSON.parse(body ?? "{}") as Sent).locator === page;
+    await phone.route("**/progress", async (route) => {
+      if (isPage(route.request().postData(), "2")) await isLetGo;
+      await route.fallback();
+    });
+    await devices.goToPage("2");
+    const keeping = await holdTheKeeping(phone);
+    await leaveBy(devices, "3");
+    await leaveBy(devices, "4");
+    await expect.poll(() => devices.placeOnServer(book), "both are sent at once").toBe("4");
+    await keeping.letGo();
+
+    const answered = phone.waitForResponse((answer) => isPage(answer.request().postData(), "2"));
+    letGo();
+    await answered;
+    expect(await devices.placeOnServer(book)).toBe("4");
+    const [first, second] = sentBy(devices).slice(-2);
+    expect([first?.locator, second?.locator]).toEqual(["3", "4"]);
+    expect(first?.turn).toBeGreaterThan(0);
+    expect(second?.turn).toBeGreaterThan(first?.turn ?? Infinity);
+  });
+
+  it("goes without a count and without the browser's id once the eight that were held back are used up", async ({
+    devices,
+  }) => {
+    const book = await devices.upload("pdf");
+    await devices.openByAddress(book);
+    await devices.settledPage();
+    await holdTheKeeping(devices.phone);
+    const pages = ["2", "3", "4", "5", "6", "7", "8", "7", "6"];
+    for (const page of pages) {
+      await leaveBy(devices, page);
+      await expect.poll(() => devices.placeOnServer(book), `page ${page} is taken`).toBe(page);
+    }
+    const sent = sentBy(devices).slice(-pages.length);
+    const turns = sent.map(({ turn }) => turn);
+    const first = turns[0] ?? NaN;
+    expect(turns).toEqual([...Array.from({ length: 8 }, (_, i) => first + i), undefined]);
+    expect(sent.at(-1)).not.toHaveProperty("device");
+  });
+
+  it("never has the count of a page that another tab of the browser left by", async ({ devices }) => {
+    const tab = await devices.anotherTab();
+    const books = [await devices.upload("pdf"), await devices.upload("pdf")] as const;
+    await devices.openByAddress(books[0]);
+    await tab.openByAddress(books[1]);
+    await devices.settledPage();
+    await tab.settledPage();
+    await devices.goToPage("2");
+    await tab.goToPage("2");
+    const keeping = await holdTheKeeping(devices.phone);
+    for (const page of ["3", "4", "5"]) {
+      await leaveBy(devices, page);
+      await leaveBy(tab, page);
+    }
+    await keeping.letGo();
+    await devices.goToPage("6");
+    await tab.goToPage("6");
+
+    const sent = [...sentBy(devices), ...sentBy(tab)];
+    expect(sent.filter(({ locator }) => locator === "5")).toHaveLength(2);
+    expect(new Set(sent.map(({ device }) => device)).size, "it is one browser").toBe(1);
+    const turns = sent.map(({ turn }) => turn);
+    expect(turns).not.toContain(undefined);
+    expect(new Set(turns).size, turns.join(" ")).toBe(turns.length);
+  });
+
+  it("goes up from each page turn to the next, whichever way the book is left", async ({ devices }) => {
+    const { phone } = devices;
+    const book = await devices.upload("pdf");
+    await devices.openByAddress(book);
+    await devices.settledPage();
+    const [byClosing, byHiding, byGoingHome] = ["5", "3", "7"] as const;
+    for (const page of ["2", "3", "4"]) await devices.goToPage(page);
+    await leaveBy(devices, byClosing);
+    for (const page of ["6", "4"]) await devices.goToPage(page);
+    await pageField(phone).fill(byHiding);
+    await phone.keyboard.press("Enter");
+    await expect(pageField(phone)).toHaveValue(byHiding);
+    await phone.evaluate(() => {
+      Object.defineProperty(document, "visibilityState", { configurable: true, value: "hidden" });
+      document.dispatchEvent(new Event("visibilitychange"));
+      Reflect.deleteProperty(document, "visibilityState");
+    });
+    for (const page of ["2", "8"]) await devices.goToPage(page);
+    await pageField(phone).fill(byGoingHome);
+    await phone.keyboard.press("Enter");
+    await expect(pageField(phone)).toHaveValue(byGoingHome);
+    await devices.backToHome(book);
+    await expect.poll(() => devices.placeOnServer(book)).toBe(byGoingHome);
+
+    const sent = sentBy(devices);
+    expect(sent.map(({ locator }) => locator)).toEqual(["1", "2", "3", "4", "5", "6", "4", "3", "2", "8", "7"]);
+    const turns = sent.map(({ turn }) => turn ?? 0);
+    expect(turns).toEqual([...new Set(turns)].sort((a, b) => a - b));
+    expect(turns[0]).toBeGreaterThan(0);
+  });
 });

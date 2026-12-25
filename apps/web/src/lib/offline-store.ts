@@ -48,10 +48,20 @@ interface StoredBrowser extends PageTurn {
   key: typeof THIS_BROWSER_KEY;
 }
 
-// The count that the last transaction of this tab held back, once that transaction is through: the browser's record
-// has it as used by then. No write carries a count that this browser could give out again, also when the page is torn
+// Leaving, hiding and closing can each send a page, for a few books at most.
+const HELD_BACK = 8;
+
+/** Counts that no other page gets, from the lowest to the highest that is left. */
+interface HeldBack {
+  device: string;
+  from: number;
+  to: number;
+}
+
+// The counts that the last transaction of this tab held back, once that transaction is through: the browser's record
+// has them as used by then. No write carries a count that this browser could give out again, also when the page is torn
 // down before it has kept anything.
-let heldBack: PageTurn | null = null;
+let heldBack: HeldBack | null = null;
 
 async function browserIn(places: IDBObjectStore): Promise<StoredBrowser | undefined> {
   return (await reqDone(places.get(THIS_BROWSER_KEY))) as StoredBrowser | undefined;
@@ -62,31 +72,34 @@ function newDeviceId(): string {
 }
 
 /**
- * The count for a page that can't wait until it is kept, the one written on the way out of the reader: the one that
- * was held back for it, handed out once. Null when none is held back, and the write then goes without a count.
+ * The count for a page that can't wait until it is kept, the one written on the way out of the reader: the lowest that
+ * is held back, handed out once. Null when none is left, and the write then goes without a count.
  */
 export function pageTurnAhead(): PageTurn | null {
-  const ahead = heldBack;
-  heldBack = null;
-  return ahead;
+  if (heldBack === null || heldBack.from > heldBack.to) return null;
+  const { device, from: turn } = heldBack;
+  heldBack = { ...heldBack, from: turn + 1 };
+  return { device, turn };
 }
 
 // The count goes up in the transaction that keeps the page, so two tabs never give out the same one. It is the
 // browser's, not the place's: a record that the server's place replaces has none, and a count that started again there
 // would be below the one the server holds for this browser. The page takes the count after the highest in the record,
-// and the one after that is held back for a write on the way out, so counts go up by two. A page that went already
-// (`ahead`) keeps the count it went with.
+// and the eight after that are held back for writes on the way out. They replace what is left of the ones before, and
+// are higher. The server only asks which count is higher, so a gap costs nothing. A page that went already (`ahead`)
+// keeps the count it went with.
 async function countPageTurn(
   places: IDBObjectStore,
   ahead: PageTurn | null,
-): Promise<{ pageTurn: PageTurn; held: PageTurn }> {
+): Promise<{ pageTurn: PageTurn; held: HeldBack }> {
   const browser = await browserIn(places);
   const device = browser?.device ?? newDeviceId();
   const highest = browser?.turn ?? 0;
   const turn = ahead?.device === device ? ahead.turn : highest + 1;
-  const held = Math.max(highest, turn) + 1;
-  await reqDone(places.put({ key: THIS_BROWSER_KEY, device, turn: held } satisfies StoredBrowser));
-  return { pageTurn: { device, turn }, held: { device, turn: held } };
+  const used = Math.max(highest, turn);
+  const to = used + HELD_BACK;
+  await reqDone(places.put({ key: THIS_BROWSER_KEY, device, turn: to } satisfies StoredBrowser));
+  return { pageTurn: { device, turn }, held: { device, from: used + 1, to } };
 }
 
 function pageTurnOf(record: StoredProgress, browser: StoredBrowser | undefined): PageTurn | null {
@@ -535,7 +548,7 @@ export async function putLocalProgress(
       );
       return { isKept: true, pageTurn, held };
     });
-    // The transaction is through, so the browser's record has that count as used.
+    // The transaction is through, so the browser's record has those counts as used.
     heldBack = held;
     return kept;
   } catch {

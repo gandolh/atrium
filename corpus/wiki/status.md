@@ -50,7 +50,8 @@ in `briefs/todo/`, and briefs 53 and 54 wait in `briefs/blocked/`.
   browser counts its page turns and the server takes only a later one from the same browser ([pwa.md](pwa.md)). An
   answer corrects the lists that are kept and fetches none (brief 95), and marks only the page turn it is for as sent
   (2026-12-25, brief 96). The opening of any book gives way to a page turned elsewhere meanwhile (brief 97),
-  and a kept row has the later place of a book and its converted copy (brief 98). `npm run check` fails
+  and a kept row has the later place of a book and its converted copy (brief 98). Eight
+  counts are held back for the pages a book is left by (brief 99). `npm run check` fails
   when a file a model covers changes without it. The five main
   flows are drawn in [`docs/user-flows.md`](../../docs/user-flows.md).
 - **LaTeX** (2026-08-27). An editor with projects, drafts and published

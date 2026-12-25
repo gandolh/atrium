@@ -6,7 +6,7 @@ status: promoted
 
 Promoted on 2026-12-25 to [brief 96](../briefs/done/96-a-page-is-marked-as-sent-by-its-count.md), [brief
 98](../briefs/done/98-both-rows-of-a-pair-follow-a-sent-page.md), [brief
-99](../briefs/todo/99-every-page-on-the-way-out-has-its-count.md), [brief
+99](../briefs/done/99-every-page-on-the-way-out-has-its-count.md), [brief
 100](../briefs/todo/100-a-browser-behind-the-server-counts-on-from-it.md), [brief
 106](../briefs/todo/106-a-start-that-stopped-between-two-steps-starts-again.md) and [brief
 107](../briefs/todo/107-an-older-server-starts-on-a-newer-database.md).
@@ -46,7 +46,7 @@ Left by brief 93 (the list Home kept does not replace a page that was sent). The
    browser held back, and a second one before the next counted write has none, so the server orders it by arrival
    (`pageTurnAhead` in `apps/web/src/lib/offline-store.ts`, `use-progress-sync.ts`). A slower counted write from
    before it can then replace it, which is the path brief 94 closed everywhere else. Found by the auditor of brief 94
-   on 2026-12-24, read from the code, not replayed.
+   on 2026-12-24, read from the code, not replayed. Done by brief 99 on 2026-12-26: eight are held back.
 9. **A start that stops between a migration's commit and its record can't start again.** Knex writes the row in
    `knex_migrations` after the migration's own transaction. Three migrations add columns with no check for a column
    that is already there (`20261027000000-jukebox-idle-report.ts`, `20261027000001-jukebox-failures.ts`,

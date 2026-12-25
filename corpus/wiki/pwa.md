@@ -115,9 +115,10 @@ The later reading, not the later sending. Only the server compares times, becaus
   each write of a page carries `device` and `turn`. From the browser its row is from, the server takes only a higher
   count, whatever the times say; otherwise the times decide. A list, a download and a new version replace a place's
   record, so the count is not kept there.
-- **The write on the way out of the reader can't wait for a transaction:** it goes with a count that an earlier one
-  held back and wrote down as used (`pageTurnAhead`), or with none. An API or a web app from before knows no count,
-  and the later arrival wins for them as it did: the API is deployed first.
+- **The write on the way out of the reader can't wait for a transaction:** it goes with one of the eight counts
+  that an earlier one held back and wrote down as used, the lowest first (2026-12-26, `pageTurnAhead`). After the eighth
+  it goes with none. An API or a web app from before knows no count, and the later arrival wins for them as it did: the
+  API is deployed first.
 - **An answer for a page is taken once** (2026-12-24). The same page can go twice, by an opening whose answer is slow and
   by Home, and the answer that comes second may be the earlier one, from before a page turned elsewhere arrived.
   `markLocalProgressSynced` takes the server's place only while the page is still to be sent.

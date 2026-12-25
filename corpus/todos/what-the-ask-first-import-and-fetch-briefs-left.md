@@ -1,8 +1,12 @@
 ---
 title: What the ask-first, import and music-fetch briefs left
 created: 2026-12-24
-status: open
+status: promoted
 ---
+
+Promoted on 2026-12-25 to [brief 111](../briefs/todo/111-a-fetched-songs-name-always-fits.md), [brief
+113](../briefs/todo/113-the-raw-html-parser-moves-to-9-2-2.md) and [brief
+114](../briefs/blocked/114-a-question-in-the-jukebox-is-answered-with-cancel.md) (waits for its drawing).
 
 Seen by the builder of briefs 56, 62 and 64 and by the check after them. None of it was changed.
 

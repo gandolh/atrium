@@ -3829,3 +3829,60 @@ transaction. No migration, and a save or a delete that works answers as before. 
 
 `apps/api/vendor/ward/` and `apps/web/vendor/ward/` hold ward-auth 1.4.0, byte for byte the libraries repository's copy.
 No code of Atrium changed: its one public route is named by its pattern. It deploys with the next change.
+
+## [2026-12-25] todo | Briefs 96 to 118 filed: the open todos become briefs
+
+The owner had the Backlog's open todos read on 2026-12-25 and asked for every item to be built, with two rules: stored
+data stays as it is, and a person sees no difference without an approved drawing. Each item was checked again in the
+code before it became a brief. Nothing was built.
+
+- [Brief 96](briefs/todo/96-a-page-is-marked-as-sent-by-its-count.md), A page is marked as sent by its count, not by
+  the phone's clock: an answer marks a kept page as sent only when it is for that page turn.
+- [Brief 97](briefs/todo/97-a-page-turned-elsewhere-stays-when-any-book-opens.md), A page turned on another device
+  stays when you open the book: opening any book goes with the time the server was asked, so a page turned elsewhere
+  since stays.
+- [Brief 98](briefs/todo/98-both-rows-of-a-pair-follow-a-sent-page.md), Both formats of a book show the page you just
+  read, also without a network: a kept list takes a sent page for both formats of a book.
+- [Brief 99](briefs/todo/99-every-page-on-the-way-out-has-its-count.md), Every page you leave by has its own count: a
+  browser holds back eight counts, so a second page on the way out has one too.
+- [Brief 100](briefs/todo/100-a-browser-behind-the-server-counts-on-from-it.md), A browser put back from a backup
+  keeps the pages you turn: a browser whose count is behind the server's counts on from it and sends its page again.
+- [Brief 101](briefs/todo/101-a-page-of-an-older-version-outlives-the-tab.md), A page read in an older version of a
+  document is kept when the tab closes: a page that can't be kept as the copy's place has a record of its own until it
+  is sent.
+- [Brief 102](briefs/todo/102-home-opens-the-format-you-read-last.md), Home opens the format you read last: a book
+  with a converted copy opens in the format that was read last.
+- [Brief 103](briefs/todo/103-closing-a-book-while-it-starts-breaks-nothing.md), Closing a book while it starts no
+  longer breaks the next one: an EPUB closed before its first page is drawn no longer takes the reader down.
+- [Brief 104](briefs/todo/104-a-missing-version-file-says-so.md), A document whose file is gone says so: a document's
+  missing version file has the sentence a book's missing file has.
+- [Brief 105](briefs/todo/105-a-scroll-right-after-a-resize-is-kept.md), A scroll right after the window changes its
+  size is kept: what the reader scrolls while a resize settles is added to the kept place.
+- [Brief 106](briefs/todo/106-a-start-that-stopped-between-two-steps-starts-again.md), A server stopped in the middle
+  of an upgrade starts again by itself: a migration that ran and wasn't noted yet runs again without an error.
+- [Brief 107](briefs/todo/107-an-older-server-starts-on-a-newer-database.md), The server from before an upgrade can be
+  put back: the server starts on a database that has a migration it doesn't know.
+- [Brief 108](briefs/todo/108-the-version-routes-are-a-plugin-and-publish-takes-a-logger.md), Saving to the gallery
+  has its own routes and doesn't know the request: the three version routes are a plugin of their own, and the publish
+  service takes ids and a logger.
+- [Brief 109](briefs/todo/109-an-empty-catalog-download-tries-the-next-source.md), An empty download from Project
+  Gutenberg tries the next source: an empty EPUB from one Gutenberg source is asked for at the next one.
+- [Brief 110](briefs/todo/110-a-test-run-can-leave-the-catalog-alone.md), A test server can start without fetching the
+  catalog: CATALOG_REFRESH=off starts the server without fetching the Gutenberg catalog.
+- [Brief 111](briefs/todo/111-a-fetched-songs-name-always-fits.md), A fetched song's file name always fits: a fetched
+  song's name is cleaned before it is cut, so it never passes 255 bytes.
+- [Brief 112](briefs/todo/112-the-tests-no-longer-measure-the-machine.md), The tests no longer fail because the
+  machine is slow or its clock steps: nine tests wait for the thing or fix the clock and no longer time the machine.
+- [Brief 113](briefs/todo/113-the-raw-html-parser-moves-to-9-2-2.md), The raw HTML parser moves to 9.2.2:
+  hast-util-raw moves to 9.2.2, which reads raw HTML with the forced parse5 8.
+- [Brief 114](briefs/blocked/114-a-question-in-the-jukebox-is-answered-with-cancel.md), waits for its drawing, Every
+  question that can be called off says Cancel: the Jukebox and the version picker say Cancel where they said No.
+- [Brief 115](briefs/blocked/115-the-folded-tools-show-that-handwriting-to-text-is-on.md), waits for its drawing, The
+  folded note tools show that handwriting to text is on: folded, the note tools show that handwriting to text is on,
+  and a message no longer covers the page.
+- [Brief 116](briefs/blocked/116-the-black-ink-has-an-edge-in-the-dark.md), waits for its drawing, The black ink can
+  be seen in the dark theme: each ink swatch lies on a disc in the paper's colour.
+- [Brief 117](briefs/blocked/117-the-note-header-has-two-rows-at-360-px.md), waits for its drawing, The note header
+  has two rows on a small phone too: at 360 px the note's Save button is in the second row and no longer in a third.
+- [Brief 118](briefs/blocked/118-reset-zoom-stands-above-the-bottom-bar.md), waits for its drawing, The Reset zoom
+  button of a note can be pressed on a phone: a note's Reset zoom button stands above the bottom bar.

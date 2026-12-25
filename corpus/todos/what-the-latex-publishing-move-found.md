@@ -1,8 +1,11 @@
 ---
 title: What the LaTeX publishing move found
 created: 2026-12-24
-status: open
+status: promoted
 ---
+
+Promoted on 2026-12-25 to [brief
+108](../briefs/todo/108-the-version-routes-are-a-plugin-and-publish-takes-a-logger.md).
 
 Left by brief 63 (saving to the gallery and deleting a version are in `features/latex/publish.service.ts`). Items 1 to
 6 were about a save or a delete that fails halfway. They are closed by

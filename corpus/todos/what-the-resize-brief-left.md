@@ -1,8 +1,10 @@
 ---
 title: What the resize brief left
 created: 2026-12-24
-status: open
+status: promoted
 ---
+
+Promoted on 2026-12-25 to [brief 105](../briefs/todo/105-a-scroll-right-after-a-resize-is-kept.md).
 
 Left by brief 82 (a key in a book's text turns one page, and an EPUB keeps its line when the window changes its
 size). The numbers are on [the reader-place page](../wiki/reader-place.md). Items 1 to 4 are closed by

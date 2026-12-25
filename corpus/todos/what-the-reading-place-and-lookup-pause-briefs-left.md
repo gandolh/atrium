@@ -1,11 +1,15 @@
 ---
 title: What the reading-place and lookup-pause briefs left open
 created: 2026-12-24
-status: open
+status: promoted
 tags: [reader, reading-place, tests]
 ---
 
 # What the reading-place and lookup-pause briefs left open
+
+Promoted on 2026-12-25 to [brief 97](../briefs/todo/97-a-page-turned-elsewhere-stays-when-any-book-opens.md), [brief
+101](../briefs/todo/101-a-page-of-an-older-version-outlives-the-tab.md) and [brief
+112](../briefs/todo/112-the-tests-no-longer-measure-the-machine.md).
 
 Seen by the builder of briefs [87](../briefs/done/87-the-page-you-turned-last-wins.md) and
 [88](../briefs/done/88-the-musicbrainz-pause-counts-from-the-last-request-let-through.md) on 2026-12-24. Nothing here

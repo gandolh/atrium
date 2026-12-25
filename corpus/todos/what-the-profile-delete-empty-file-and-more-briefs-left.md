@@ -1,8 +1,11 @@
 ---
 title: What the profile-delete, empty-file and "More" briefs left
 created: 2026-12-24
-status: open
+status: promoted
 ---
+
+Promoted on 2026-12-25 to [brief 109](../briefs/todo/109-an-empty-catalog-download-tries-the-next-source.md) and
+[brief 110](../briefs/todo/110-a-test-run-can-leave-the-catalog-alone.md).
 
 Left by briefs 72 (a deleted profile keeps its LaTeX projects), 74 (every book has a name, an empty file is refused)
 and 83 ("More" in Discover adds books). None of it blocks them.

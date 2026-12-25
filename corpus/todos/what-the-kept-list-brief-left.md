@@ -1,8 +1,15 @@
 ---
 title: What the kept-list brief left
 created: 2026-12-24
-status: open
+status: promoted
 ---
+
+Promoted on 2026-12-25 to [brief 96](../briefs/todo/96-a-page-is-marked-as-sent-by-its-count.md), [brief
+98](../briefs/todo/98-both-rows-of-a-pair-follow-a-sent-page.md), [brief
+99](../briefs/todo/99-every-page-on-the-way-out-has-its-count.md), [brief
+100](../briefs/todo/100-a-browser-behind-the-server-counts-on-from-it.md), [brief
+106](../briefs/todo/106-a-start-that-stopped-between-two-steps-starts-again.md) and [brief
+107](../briefs/todo/107-an-older-server-starts-on-a-newer-database.md).
 
 Left by brief 93 (the list Home kept does not replace a page that was sent). The rules are on
 [the PWA page](../wiki/pwa.md), "Which place wins".

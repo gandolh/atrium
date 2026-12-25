@@ -1,8 +1,11 @@
 ---
 title: What the unused-exports, note-marks and note-PDF briefs left
 created: 2026-12-24
-status: open
+status: promoted
 ---
+
+Promoted on 2026-12-25 to [brief 118](../briefs/blocked/118-reset-zoom-stands-above-the-bottom-bar.md) (waits for its
+drawing).
 
 Left by briefs 65 (exports nobody uses go), 70 (a tap leaves a dot, a text box shows every line) and 71 (Romanian
 letters stay in a note's PDF). None of it blocks them.

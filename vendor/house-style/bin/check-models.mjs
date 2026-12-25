@@ -146,7 +146,10 @@ function verdictOf(code, output) {
 
 function runTlc({ jar, dir, config, scratch }) {
   return new Promise((done, fail) => {
-    const args = ["-cp", jar, "tlc2.TLC", "-workers", "1", "-fp", "0", "-metadir", join(scratch, config)];
+    // TLC writes files of fixed names into java.io.tmpdir, so two runs that share one break each other.
+    const tmp = join(scratch, `${config}.tmp`);
+    mkdirSync(tmp);
+    const args = [`-Djava.io.tmpdir=${tmp}`, "-cp", jar, "tlc2.TLC", "-workers", "1", "-fp", "0", "-metadir", join(scratch, config)];
     const child = spawn(process.env.JAVA || "java", [...args, "-config", config, specOf(config)], {
       cwd: dir,
       stdio: ["ignore", "pipe", "pipe"],

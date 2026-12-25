@@ -14,6 +14,7 @@ import {
   maskSource,
   parseArgs,
   run,
+  splitArguments,
   walk,
 } from "./conventions.mjs";
 
@@ -230,8 +231,9 @@ function checkSource(repo, file, { inUi, uiNames, test }, report) {
     report.add({ file, line: lineOf(index), rule: 18, message });
   }
 
-  const local = localDialogNames(bare);
-  for (const match of bare.matchAll(/(?<![\w$.])(?:(window|globalThis|self)\s*\.\s*)?(confirm|alert|prompt)\s*\(/g)) {
+  const dialogs = [...bare.matchAll(/(?<![\w$.])(?:(window|globalThis|self)\s*\.\s*)?(confirm|alert|prompt)\s*\(/g)];
+  const local = dialogs.length > 0 ? localDialogNames(bare) : new Set();
+  for (const match of dialogs) {
     const owner = match[1];
     const name = match[2];
     if (owner === undefined) {
@@ -239,7 +241,8 @@ function checkSource(repo, file, { inUi, uiNames, test }, report) {
         continue;
       const open = match.index + match[0].length - 1;
       const close = closingBracket(bare, open);
-      if (close !== -1 && /^\s*(?:\{|:)/.test(bare.slice(close, close + 40))) continue;
+      const opensBody = close !== -1 && /^\s*[{:]/.test(bare.slice(close, close + 40));
+      if (opensBody && (inMemberPlace(bare, match.index) || followsProse(bare, match.index))) continue;
     }
     report.add({
       file,
@@ -454,11 +457,68 @@ function localDialogNames(bare) {
       new RegExp(`\\b(?:const|let|var|function|class)\\s+${name}\\b`),
       new RegExp(`\\b(?:const|let|var)\\s*[{[][^=;]*\\b${name}\\b[^=;]*[}\\]]\\s*=`),
       new RegExp(`\\bimport\\s+(?:type\\s+)?(?:${name}\\b|\\{[^}]*\\b${name}\\b[^}]*\\})`),
-      new RegExp(`\\(\\s*\\{[^)]*\\b${name}\\b[^)]*\\}`),
     ];
     if (patterns.some((pattern) => pattern.test(bare))) names.add(name);
   }
+  for (const name of parameterNames(bare)) names.add(name);
   return names;
+}
+
+const MODIFIER = /(?:\b(?:abstract|async|declare|get|override|private|protected|public|readonly|set|static)|\*)\s*$/;
+const KEYWORD =
+  /\b(?:await|case|catch|delete|do|else|for|if|in|instanceof|new|of|return|switch|throw|typeof|void|while|with|yield)\s*$/;
+
+function inMemberPlace(bare, index) {
+  let before = bare.slice(Math.max(0, index - 200), index);
+  while (MODIFIER.test(before)) before = before.replace(MODIFIER, "");
+  if (/(?:^|[{},;])\s*$/.test(before)) return true;
+  return /[\w$)\]>"'`]\s*\n\s*$/.test(before) && !KEYWORD.test(before);
+}
+
+function followsProse(bare, index) {
+  const before = bare.slice(Math.max(0, index - 200), index);
+  return /[\w$][ \t]+$/.test(before) && !KEYWORD.test(before);
+}
+
+function parameterNames(bare) {
+  const names = new Set();
+  for (let open = bare.indexOf("("); open !== -1; open = bare.indexOf("(", open + 1)) {
+    const close = closingBracket(bare, open);
+    if (close === -1 || !isParameterList(bare, open, close)) continue;
+    for (const [from, to] of splitArguments(bare, open, close)) bindingNames(bare.slice(from, to), names);
+  }
+  return names;
+}
+
+function isParameterList(bare, open, close) {
+  const after = bare.slice(close, close + 200);
+  if (/^\s*=>/.test(after)) return true;
+  if (!/^\s*[{:]/.test(after)) return false;
+  const before = bare.slice(Math.max(0, open - 200), open);
+  if (/\bfunction\b\s*\*?\s*[\w$]*\s*(?:<[^()]*>)?\s*$/.test(before)) return true;
+  const member = /([\w$]+)\s*$/.exec(before);
+  if (member && !KEYWORD.test(before) && member[1] !== "async")
+    return inMemberPlace(bare, open - before.length + member.index);
+  return /^\s*:[^;=]*=>/.test(after);
+}
+
+function bindingNames(parameter, names) {
+  const text = parameter.replace(
+    /^\s*(?:@[\w$.]+(?:\([^)]*\))?\s*)*(?:(?:private|protected|public|readonly|override)\s+)*(?:\.\.\.)?\s*/,
+    "",
+  );
+  if (text[0] !== "{" && text[0] !== "[") {
+    const name = /^[\w$]+/.exec(text);
+    if (name) names.add(name[0]);
+    return;
+  }
+  const close = closingBracket(text, 0);
+  if (close === -1) return;
+  for (const [from, to] of splitArguments(text, 0, close)) {
+    const part = text.slice(from, to);
+    const renamed = text[0] === "{" ? /^\s*(?:[\w$]+|"[^"]*"|'[^']*'|\[[^\]]*\])\s*:/.exec(part) : null;
+    bindingNames(renamed ? part.slice(renamed[0].length) : part, names);
+  }
 }
 
 run(NAME, main);

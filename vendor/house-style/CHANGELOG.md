@@ -4,6 +4,34 @@ house-style's versions, newest first. Each section is the upgrade note for a
 repo moving to that version: what changed, and what to fix before syncing it.
 Tags are `house-style-v<version>`.
 
+## 1.11.2 (2026-12-22)
+
+Fixes `check-models`, where two runs of TLC at once could write the same file in the system's temporary folder and one
+ended in "did not finish". Each run has a temporary folder of its own now. No rule, preset, pin or `houseStyle()`
+default changed.
+
+To move a repo from 1.11.1:
+
+1. `npm run house-style:sync -- house-style-v1.11.2`.
+2. Drop a `JAVA_TOOL_OPTIONS=-Djava.io.tmpdir=...` put in front of a model run for this.
+
+## 1.11.1 (2026-12-22)
+
+Fixes rule 11 in `check-base-ui`, which missed three kinds of native dialog. No rule, preset, pin or `houseStyle()` default
+changed.
+
+- `a ? confirm("Delete?") : false` was read as a definition, because a colon follows the call.
+- After `useState({ alert: false })` every `alert("x")` in the file passed: any object argument counted as a parameter.
+- A prop renamed away (`{ confirm: sure }`) still counted as a local `confirm`.
+
+A plain parameter and a prop with a default, `(confirm) =>` and `{ alert = log }`, are the file's own names now, so they
+no longer report.
+
+To move a repo from 1.11.0:
+
+1. `npm run house-style:sync -- house-style-v1.11.1`.
+2. `npm run check:conventions`. A new rule 11 finding is a native dialog that was always there.
+
 ## 1.11.0 (2026-12-22)
 
 Ships `bin/check-models.mjs`, for a repo with a TLA+ model of its own code in `.claude/skills/verify-<subsystem>/`. No

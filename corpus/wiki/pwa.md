@@ -106,6 +106,8 @@ The later reading, not the later sending. Only the server compares times, becaus
   so Home asks again when it is drawn next with a network. Only a list that was dropped while it is drawn is asked for
   again, or Home would wait for one that never comes. A page turn that is sent costs one small write, and Home drawn
   without a network shows the new place on the book's row.
+- **A book and its converted copy have one row in a list,** with the place of the two that was read later. An answer for
+  either goes by that rule too (2026-12-25, `rowAfter`), so the kept row says what the server's next list will say.
 - **A list that took a row keeps its order and the time it came** (`updatedAt` of `setQueryData`). Home would take a
   list with a new time for one that has just come, and hand its other rows to the places kept here.
 - **Of two page turns of one browser the later one wins, whichever write arrives first** (2026-12-24). A browser makes

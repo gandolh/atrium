@@ -461,6 +461,127 @@ test.describe("a book with a converted copy", () => {
   });
 });
 
+test.describe("the row that Home has for a book and its converted copy", () => {
+  const NO_BAR = "none";
+
+  /** How wide the bar of that row is. There is none for a place at the start. */
+  async function bar(devices: Devices, book: Book): Promise<string | null> {
+    const row = devices.phone.getByRole("button", { name: `Open ${book.title}` }).first();
+    await expect(row).toBeVisible();
+    const line = row.locator('[style^="width"]');
+    return (await line.count()) === 0 ? NO_BAR : line.getAttribute("style");
+  }
+
+  /** The bar of that row as the server's next list would draw it. */
+  async function nextBar(devices: Devices, baseURL: string | undefined, book: Book): Promise<string> {
+    if (!baseURL) throw new Error("no base URL");
+    const rows = await apiJson<Book[]>(devices.phone, baseURL, "/library?sort=recent");
+    const row = rows.find(({ id }) => id === book.id);
+    if (!row) throw new Error("the list doesn't have the book");
+    const percent = Math.round(row.progress * 100);
+    return percent === 0 ? NO_BAR : `width: ${percent}%;`;
+  }
+
+  async function withCopy(devices: Devices, format: "pdf" | "epub"): Promise<{ book: Book; copy: Book }> {
+    const book = await devices.upload(format);
+    return { book, copy: { ...book, id: await devices.convert(book) } };
+  }
+
+  /** Home draws the list the server has now, and only then the page that waited goes. Resolves when its answer is taken. */
+  async function sendTheWaitingPageAfterTheList(devices: Devices, book: Book, listed: string): Promise<void> {
+    const { phone } = devices;
+    let letGo = () => undefined as void;
+    const isLetGo = new Promise<void>((resolve) => (letGo = resolve));
+    await phone.route("**/progress", async (route) => {
+      await isLetGo;
+      await route.fallback();
+    });
+    devices.writes.length = 0;
+    devices.libraryNetwork("works");
+    await devices.backToHome(book);
+    await expect.poll(() => bar(devices, book), "the list has come").toBe(listed);
+    await expect.poll(() => devices.writes, "Home sends the page that waited").toHaveLength(1);
+    const answered = phone.waitForResponse((answer) => answer.request().method() === "PATCH");
+    letGo();
+    await answered;
+    devices.libraryNetwork("refuses");
+    await phone.waitForTimeout(PAST_THE_DEBOUNCE_MS);
+  }
+
+  async function expectTheSameFromTheServer(devices: Devices, baseURL: string | undefined, book: Book): Promise<void> {
+    const shown = await bar(devices, book);
+    expect(shown).toBe(await nextBar(devices, baseURL, book));
+    devices.libraryNetwork("works");
+    const list = devices.phone.waitForResponse((answer) => answer.url().includes("/library?sort="));
+    await devices.phone.reload();
+    await list;
+    await expect.poll(() => bar(devices, book), "the server's list says the same").toBe(shown);
+  }
+
+  it("has the page that was just read in the copy when it is drawn without a network", async ({ devices, baseURL }) => {
+    const { book, copy } = await withCopy(devices, "epub");
+    await devices.readElsewhere(book, "epubcfi(/6/2!/4/2)");
+    await devices.openByAddress(copy);
+    await devices.goToPage("3");
+
+    devices.libraryNetwork("refuses");
+    await devices.backToHome(book);
+    expect(await bar(devices, book), "not the page of the original").not.toBe("width: 50%;");
+    await expectTheSameFromTheServer(devices, baseURL, book);
+  });
+
+  it("has the page that was just read in the original, after the copy was read", async ({ devices, baseURL }) => {
+    const { book, copy } = await withCopy(devices, "pdf");
+    await devices.readElsewhere(copy, "epubcfi(/6/2!/4/2)");
+    await devices.openByAddress(book);
+    await devices.goToPage("3");
+
+    devices.libraryNetwork("refuses");
+    await devices.backToHome(book);
+    expect(await bar(devices, book)).toBe("width: 38%;");
+    await expectTheSameFromTheServer(devices, baseURL, book);
+  });
+
+  for (const { read, other } of [
+    { read: "original", other: "copy" },
+    { read: "copy", other: "original" },
+  ]) {
+    it(`keeps the page of the ${other} when an earlier one of the ${read} is sent after it`, async ({
+      devices,
+      baseURL,
+    }) => {
+      await devices.setPhoneClock(-30);
+      const { book, copy } = await withCopy(devices, read === "original" ? "pdf" : "epub");
+      const [here, elsewhere] = read === "original" ? [book, copy] : [copy, book];
+      await devices.openByAddress(here);
+      await devices.settledPage();
+      devices.libraryNetwork("refuses");
+      await devices.goToPage("3");
+      await devices.readElsewhere(elsewhere, "epubcfi(/6/2!/4/2)");
+
+      await sendTheWaitingPageAfterTheList(devices, book, "width: 50%;");
+      expect(await devices.placeOnServer(here)).toBe("3");
+      expect(await bar(devices, book)).toBe("width: 50%;");
+      await expectTheSameFromTheServer(devices, baseURL, book);
+    });
+  }
+
+  it("has the later of two pages of the copy when the phone's clock is behind", async ({ devices, baseURL }) => {
+    await devices.setPhoneClock(-30);
+    const { book, copy } = await withCopy(devices, "epub");
+    await devices.openByAddress(copy);
+    await devices.goToPage("3");
+    const earlier = await nextBar(devices, baseURL, book);
+    devices.libraryNetwork("refuses");
+    await devices.goToPage("6");
+
+    // The server keeps the time of the page before for this one, so the row and the answer have the same.
+    await sendTheWaitingPageAfterTheList(devices, book, earlier);
+    expect(await bar(devices, book)).not.toBe(earlier);
+    await expectTheSameFromTheServer(devices, baseURL, book);
+  });
+});
+
 test.describe("a book without a converted copy", () => {
   it("goes on at its own page, turned right after it opened with the phone's clock behind", async ({ devices }) => {
     await devices.setPhoneClock(-30);

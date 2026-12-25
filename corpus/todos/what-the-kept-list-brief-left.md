@@ -5,7 +5,7 @@ status: promoted
 ---
 
 Promoted on 2026-12-25 to [brief 96](../briefs/done/96-a-page-is-marked-as-sent-by-its-count.md), [brief
-98](../briefs/todo/98-both-rows-of-a-pair-follow-a-sent-page.md), [brief
+98](../briefs/done/98-both-rows-of-a-pair-follow-a-sent-page.md), [brief
 99](../briefs/todo/99-every-page-on-the-way-out-has-its-count.md), [brief
 100](../briefs/todo/100-a-browser-behind-the-server-counts-on-from-it.md), [brief
 106](../briefs/todo/106-a-start-that-stopped-between-two-steps-starts-again.md) and [brief
@@ -31,7 +31,8 @@ Left by brief 93 (the list Home kept does not replace a page that was sent). The
    book's own place only, and `takeIntoLists` puts it on that book's row. So after a page turn in one format, the
    other format's row in a kept list has the place from before until the next list comes, and a source's row can show
    its own older place where the list would show the copy's. Read from the code on 2026-12-24, not replayed. Home
-   asks for the list again when it is drawn with a network, so it shows only without one.
+   asks for the list again when it is drawn with a network, so it shows only without one. Done by brief 98 on
+   2026-12-25.
 6. **`reading-place.spec.ts:417` compares an opening with a silent server against a usual one plus 2.9 seconds.** It
    failed once on 2026-12-24 on a busy machine (5.0 s where 4.5 s was the limit) and passed six times of six alone.
    The time is the browser's own clock, so the machine's stepping clock isn't the cause; the load is.

@@ -107,6 +107,20 @@ function isGone(err: unknown): boolean {
   return err instanceof ApiError && err.status === 404;
 }
 
+// A book and its converted copy have one row, the book's, with the place of the two that was read later. That is the
+// server's rule for a list, so the row says what the next list will say. With the same time the answer's place counts: it
+// is a later page turn of the same browser, whose clock was behind.
+function rowAfter(row: LibraryBook, onServer: LibraryBook): LibraryBook {
+  const { progress, locator, lastReadAt } = row;
+  const isRowLater = (lastReadAt ?? "") > (onServer.lastReadAt ?? "");
+  if (row.id === onServer.convertedFrom) {
+    if (isRowLater) return row;
+    return { ...row, progress: onServer.progress, locator: onServer.locator, lastReadAt: onServer.lastReadAt };
+  }
+  if (row.id !== onServer.id) return row;
+  return onServer.convertedTo !== null && isRowLater ? { ...onServer, progress, locator, lastReadAt } : onServer;
+}
+
 // A list that is on its way was asked for before the answer that is taken now, and may have the place from before it: it
 // is dropped, its first fetch too. The lists that are kept take the book's row from the answer, each in its own order
 // and with the time it came: Home hands a list with a new time to the places kept here. No list is fetched for it. Only
@@ -118,8 +132,8 @@ async function takeIntoLists(onServer: LibraryBook, profileId: string | null): P
   const dropped = queryClient.getQueryCache().findAll({ queryKey, predicate: isOnItsWay });
   await queryClient.cancelQueries({ queryKey });
   for (const [list, rows] of queryClient.getQueriesData<LibraryBook[]>({ queryKey })) {
-    if (!rows?.some((row) => row.id === onServer.id)) continue;
-    const withAnswer = rows.map((row) => (row.id === onServer.id ? onServer : row));
+    if (!rows?.some((row) => row.id === onServer.id || row.id === onServer.convertedFrom)) continue;
+    const withAnswer = rows.map((row) => rowAfter(row, onServer));
     queryClient.setQueryData(list, withAnswer, { updatedAt: queryClient.getQueryState(list)?.dataUpdatedAt });
   }
   void queryClient.invalidateQueries({ queryKey, refetchType: "none" });

@@ -3841,7 +3841,7 @@ code before it became a brief. Nothing was built.
 - [Brief 97](briefs/done/97-a-page-turned-elsewhere-stays-when-any-book-opens.md), A page turned on another device
   stays when you open the book: opening any book goes with the time the server was asked, so a page turned elsewhere
   since stays.
-- [Brief 98](briefs/todo/98-both-rows-of-a-pair-follow-a-sent-page.md), Both formats of a book show the page you just
+- [Brief 98](briefs/done/98-both-rows-of-a-pair-follow-a-sent-page.md), Both formats of a book show the page you just
   read, also without a network: a kept list takes a sent page for both formats of a book.
 - [Brief 99](briefs/todo/99-every-page-on-the-way-out-has-its-count.md), Every page you leave by has its own count: a
   browser holds back eight counts, so a second page on the way out has one too.
@@ -3905,3 +3905,12 @@ was asked instead, and now every book does. The first page turn counts as read n
 clock behind the last reading an opening alone leaves the time of that reading as it was. The second item of
 [the reading-place todo](todos/what-the-reading-place-and-lookup-pause-briefs-left.md) is closed. Web only, the owner
 deploys. [The brief](briefs/done/97-a-page-turned-elsewhere-stays-when-any-book-opens.md), [pwa.md](wiki/pwa.md).
+
+## [2026-12-25] done | Brief 98: both formats of a book show the page you just read, also without a network
+
+A book and its converted copy have one row in Home's list, with the place of the two that was read later. When a page
+was sent, the kept list took the answer by its id only: an answer for the copy changed no row, and one for the original
+could put an older page over the copy's. `rowAfter` in `use-progress-sync.ts` now goes by the server's rule, so the kept
+row says what the next list will say. Each case compares the two. Item 5 of
+[the kept-list todo](todos/what-the-kept-list-brief-left.md) is closed. Web only, the owner deploys.
+[The brief](briefs/done/98-both-rows-of-a-pair-follow-a-sent-page.md), [pwa.md](wiki/pwa.md).

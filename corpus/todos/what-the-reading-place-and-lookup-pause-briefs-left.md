@@ -28,6 +28,9 @@ was changed.
   set back or forward can fail it. `write-races.test.ts` and `reading-place.test.ts` compare real time too, with wide
   margins.
 - **`apps/web/e2e/document-place.spec.ts` sets no phone clock in its table of cases,** so a clock step can fail them.
+  Seen on 2026-12-25: the clock was 35 seconds behind for 15 seconds, and one case of the 47 failed. Alone it passed 10
+  times of 10. With the phone's clock put 35 seconds back it failed 2 times of 2, on the code from before brief 98 too.
+  [Brief 112](../briefs/todo/112-the-tests-no-longer-measure-the-machine.md) has it.
 - **`check:fast` doesn't run the conventions check.** A circular import between two files in `lib/` shows only in the
   full gate; `npm run check:conventions` finds it sooner.
 

@@ -41,6 +41,7 @@ export type { PdfMimeType, EpubMimeType, FileType, MediaKind } from "./file-vali
 export {
   libraryBookSchema,
   libraryListSchema,
+  progressAnswerSchema,
   updateProgressSchema,
   LIBRARY_SORTS,
   librarySortSchema,

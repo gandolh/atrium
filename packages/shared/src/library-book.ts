@@ -109,6 +109,12 @@ export const updateProgressSchema = z.object({
 });
 export type UpdateProgressRequest = z.infer<typeof updateProgressSchema>;
 
+/**
+ * `PATCH /library/:id/progress` response: the book with the place the server has now. `turn` is that place's count, and
+ * is there only when the place is from the browser that wrote, so no browser learns about another one.
+ */
+export const progressAnswerSchema = libraryBookSchema.extend({ turn: z.number().int().optional() });
+
 /** Sort options for the gallery (mirrors the mockup's "Sort by" control). */
 export const LIBRARY_SORTS = ["recent", "title", "author"] as const;
 export const librarySortSchema = z.enum(LIBRARY_SORTS);

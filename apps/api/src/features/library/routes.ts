@@ -8,6 +8,7 @@ import {
   libraryBookSchema,
   libraryListSchema,
   librarySortSchema,
+  progressAnswerSchema,
   updateProgressSchema,
   type FileType,
 } from "@ebook-reader/shared";
@@ -291,7 +292,7 @@ export const libraryRoutes: FastifyPluginAsyncZod = async (app) => {
       schema: {
         params: idParams,
         body: updateProgressSchema,
-        response: { 200: libraryBookSchema, 401: errorBody, 404: errorBody },
+        response: { 200: progressAnswerSchema, 401: errorBody, 404: errorBody },
       },
     },
     async (request, reply) => {
@@ -333,7 +334,11 @@ export const libraryRoutes: FastifyPluginAsyncZod = async (app) => {
         unlessReadSince: body.readAt !== undefined,
         pageTurn,
       });
-      return reply.send(toLibraryBook(row, await getProfileProgress(targetProfileId, id)));
+      const place = await getProfileProgress(targetProfileId, id);
+      // A browser whose stored data is an older copy counts from there, and learns here that its count is behind.
+      const isFromThisBrowser = pageTurn !== null && place?.device === pageTurn.device;
+      const placeTurn = isFromThisBrowser ? (place.turn ?? undefined) : undefined;
+      return reply.send({ ...toLibraryBook(row, place), turn: placeTurn });
     },
   );
 

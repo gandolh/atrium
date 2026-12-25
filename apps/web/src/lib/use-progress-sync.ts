@@ -8,6 +8,7 @@ import { useAuthStore } from "./auth";
 import { isStillRead, versionOfCopy } from "./document-version";
 import { fetchBookVersions, updateProgress } from "./library-api";
 import {
+  countOnFrom,
   deleteLocalProgress,
   listPendingProgress,
   markLocalProgressSynced,
@@ -91,8 +92,8 @@ async function doSendFromMemory(): Promise<void> {
       if (!isDocument || (await isInVersionStillRead(id, versionId))) {
         const readAt = new Date(updatedAt).toISOString();
         const to = { readAt, pageTurn };
-        const onServer = await updateProgress(id, progress, locator, profileId ?? undefined, versionId, to);
-        await takeIntoLists(onServer, profileId);
+        const { book } = await updateProgress(id, progress, locator, profileId ?? undefined, versionId, to);
+        await takeIntoLists(book, profileId);
       }
       forget(page);
     } catch (err) {
@@ -138,6 +139,37 @@ async function takeIntoLists(onServer: LibraryBook, profileId: string | null): P
   }
   void queryClient.invalidateQueries({ queryKey, refetchType: "none" });
   void queryClient.refetchQueries({ queryKey, type: "active", predicate: (list) => dropped.includes(list) });
+}
+
+interface Sending {
+  reader: string | undefined;
+  readAt?: string;
+  keepalive?: boolean;
+  /** Settles once the page is kept here. */
+  kept?: Promise<unknown>;
+}
+
+/**
+ * Sends a page, and once more with a higher count when the server refused it only because this browser's count was
+ * behind. Resolves to the server's word, and to the page's new count if it got one. It never goes a third time: the
+ * second answer counts, whatever it says.
+ */
+async function sendPage(
+  page: LocalProgress & { id: string },
+  pageTurn: PageTurn | null,
+  { reader, readAt, keepalive, kept }: Sending,
+): Promise<{ onServer: LibraryBook; countedOn: PageTurn | null }> {
+  const { id, progress, locator, updatedAt, versionId } = page;
+  const first = await updateProgress(id, progress, locator, reader, versionId, { readAt, keepalive, pageTurn });
+  if (pageTurn === null || first.turn === undefined || first.turn <= pageTurn.turn)
+    return { onServer: first.book, countedOn: null };
+
+  await kept;
+  const countedOn = await countOnFrom(page, pageTurn, { turn: first.turn, lastReadAt: first.book.lastReadAt });
+  if (countedOn === null) return { onServer: first.book, countedOn };
+  const again = { readAt: new Date(updatedAt).toISOString(), keepalive, pageTurn: countedOn };
+  const second = await updateProgress(id, progress, locator, reader, versionId, again);
+  return { onServer: second.book, countedOn };
 }
 
 // Nothing is sent for a book this reader hasn't opened yet: it may still be loaded from before, at an old place. One that
@@ -209,15 +241,12 @@ export function useProgressSync({
       // one the page is read now, whatever the phone's clock says.
       const isLate = performance.now() - askedVersionsAt > LONG_WAIT_MS;
       const readAt = isLate || p.openingAt !== null ? new Date(updatedAt).toISOString() : undefined;
-      const onServer = await updateProgress(p.bookId, p.fraction, p.locator, reader, p.versionId, {
-        keepalive: exit,
-        readAt,
-        pageTurn,
-      });
+      const options = { reader, readAt, keepalive: exit, kept: counted };
+      const { onServer, countedOn } = await sendPage({ ...place, id: p.bookId }, pageTurn, options);
       forget(page);
       await takeIntoLists(onServer, p.profileId);
       // The count that the page is kept with, also when it went without one on the way out.
-      await markLocalProgressSynced(p.bookId, p.profileId, updatedAt, await counted, onServer);
+      await markLocalProgressSynced(p.bookId, p.profileId, updatedAt, countedOn ?? (await counted), onServer);
     };
     send().catch((err: unknown) => {
       // Offline / server down: the local record stays pending and is sent later, with the time it was read.
@@ -336,7 +365,7 @@ export async function sendPendingPlace(
   place: LocalProgress & { id: string; pageTurn: PageTurn | null },
   isDocument: boolean,
 ): Promise<LibraryBook | null> {
-  const { id, progress, locator, updatedAt, profileId, pageTurn } = place;
+  const { id, updatedAt, profileId, pageTurn } = place;
   const reader = profileId ?? useAuthStore.getState().activeProfileId ?? undefined;
   try {
     let versionId: string | null = null;
@@ -346,9 +375,9 @@ export async function sendPendingPlace(
       if (!isStillRead(versionId, versions)) return null;
     }
     const readAt = new Date(updatedAt).toISOString();
-    const onServer = await updateProgress(id, progress, locator, reader, versionId, { readAt, pageTurn });
+    const { onServer, countedOn } = await sendPage({ ...place, versionId }, pageTurn, { reader, readAt });
     await takeIntoLists(onServer, profileId);
-    await markLocalProgressSynced(id, profileId, updatedAt, pageTurn, onServer);
+    await markLocalProgressSynced(id, profileId, updatedAt, countedOn ?? pageTurn, onServer);
     return onServer;
   } catch (err) {
     if (isGone(err)) await deleteLocalProgress(id, profileId);

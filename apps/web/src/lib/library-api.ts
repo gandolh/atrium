@@ -2,6 +2,7 @@ import {
   documentVersionSchema,
   libraryBookSchema,
   libraryListSchema,
+  progressAnswerSchema,
   type DocumentVersion,
   type FileType,
   type LibraryBook,
@@ -45,6 +46,12 @@ export async function cancelConvert(id: string): Promise<void> {
   await apiFetch(`/library/${id}/convert`, { method: "DELETE" });
 }
 
+/** `turn` is the count of the place the server has, when that is from this browser. A server from before doesn't say. */
+export interface ProgressAnswer {
+  book: LibraryBook;
+  turn: number | undefined;
+}
+
 export async function updateProgress(
   id: string,
   progress: number,
@@ -52,7 +59,7 @@ export async function updateProgress(
   profileId?: string,
   versionId?: string | null,
   options?: { keepalive?: boolean; readAt?: string; pageTurn?: { device: string; turn: number } | null },
-): Promise<LibraryBook> {
+): Promise<ProgressAnswer> {
   // It says whose place it is, so it needn't wait until the server has heard who is reading.
   const goesFirst = profileId !== undefined;
   const { device, turn } = options?.pageTurn ?? {};
@@ -67,7 +74,8 @@ export async function updateProgress(
     },
     { goesFirst },
   );
-  return libraryBookSchema.parse(await res.json());
+  const { turn: placeTurn, ...book } = progressAnswerSchema.parse(await res.json());
+  return { book, turn: placeTurn };
 }
 
 const libraryVersionsResponseSchema = z.object({

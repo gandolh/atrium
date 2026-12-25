@@ -1,5 +1,6 @@
 import { after, before, beforeEach, describe, it } from "node:test";
 import assert from "node:assert/strict";
+import { libraryBookSchema } from "@ebook-reader/shared";
 import { knex } from "../src/db/knex.js";
 import { buildTestApp, type TestApp } from "./harness.js";
 
@@ -7,6 +8,7 @@ interface Place {
   locator: string | null;
   progress: number;
   lastReadAt: string | null;
+  turn?: number;
 }
 
 const BOOK = "a-book-read-on-two-devices";
@@ -227,6 +229,47 @@ describe("a reading place sent later than it was read", () => {
       it("counts as none when only one of the two is sent", async () => {
         assert.equal((await turned(7, { device: "phone" })).locator, "7");
         assert.equal((await turned(6, { turn: 1 })).locator, "6");
+      });
+    });
+
+    describe("the count of the place the server has, in the answer", () => {
+      beforeEach(async () => {
+        await turned(20, { device: "phone", turn: 5, readAt: at("11:00:00.000") });
+      });
+
+      it("is there for the device the place is from, whether its page was taken or not", async () => {
+        assert.equal((await turned(4, { device: "phone", turn: 4 })).turn, 5);
+        assert.equal((await turned(21, { device: "phone", turn: 5 })).turn, 5);
+        assert.equal((await turned(22, { device: "phone", turn: 9 })).turn, 9);
+      });
+
+      it("isn't there for another device, nor its id, until the place is its own", async () => {
+        const gaveWay = await turned(7, { device: "tablet", turn: 3, readAt: at("10:00:00.000") });
+        assert.equal(gaveWay.locator, "20");
+        assert.ok(!("turn" in gaveWay));
+        assert.ok(!JSON.stringify(gaveWay).includes("phone"));
+        assert.equal((await turned(7, { device: "tablet", turn: 4 })).turn, 4);
+      });
+
+      it("isn't there when the write has no count, or half of one", async () => {
+        const readAt = at("10:00:00.000");
+        for (const sender of [{ readAt }, { readAt, device: "phone" }, { readAt, turn: 5 }]) {
+          assert.ok(!("turn" in (await turned(7, sender))), JSON.stringify(sender));
+        }
+      });
+
+      it("isn't there when the place has none", async () => {
+        await turned(8, { readAt: at("12:00:00.000") });
+        const gaveWay = await turned(7, { device: "phone", turn: 6, readAt: at("10:00:00.000") });
+        assert.equal(gaveWay.locator, "8");
+        assert.ok(!("turn" in gaveWay));
+      });
+
+      it("is nothing to a web app from before, which reads the answer as a book", async () => {
+        const answer = await turned(21, { device: "phone", turn: 6 });
+        const res = await t.app.inject({ method: "GET", url: `/library/${BOOK}`, headers: { cookie } });
+        assert.ok(!("turn" in res.json<Place>()));
+        assert.deepEqual(libraryBookSchema.parse(answer), res.json());
       });
     });
 

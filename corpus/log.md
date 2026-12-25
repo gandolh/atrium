@@ -3845,7 +3845,7 @@ code before it became a brief. Nothing was built.
   read, also without a network: a kept list takes a sent page for both formats of a book.
 - [Brief 99](briefs/done/99-every-page-on-the-way-out-has-its-count.md), Every page you leave by has its own count: a
   browser holds back eight counts, so a second page on the way out has one too.
-- [Brief 100](briefs/todo/100-a-browser-behind-the-server-counts-on-from-it.md), A browser put back from a backup
+- [Brief 100](briefs/done/100-a-browser-behind-the-server-counts-on-from-it.md), A browser put back from a backup
   keeps the pages you turn: a browser whose count is behind the server's counts on from it and sends its page again.
 - [Brief 101](briefs/todo/101-a-page-of-an-older-version-outlives-the-tab.md), A page read in an older version of a
   document is kept when the tab closes: a page that can't be kept as the copy's place has a record of its own until it
@@ -3933,3 +3933,13 @@ count, as before. Five assertions and one title of `progress.replay.spec.ts` cou
 [118](briefs/todo/118-reset-zoom-stands-above-the-bottom-bar.md) are free to build. The pictures are in `design/`, one
 folder for each. What the drawings showed is in the briefs: the longer word needs two widths, a message must not move
 the page while somebody writes, and a thin edge does what a disc of paper did.
+
+## [2026-12-26] done | Brief 100: a browser put back from a backup keeps the pages you turn
+
+A browser counts the pages it turns, and the server takes only a higher count from it. After its data was put back from
+an older copy its pages were refused until it had caught up, and nobody saw it; the second of two tabs on one book lost
+a page the same way. The answer to a progress write now says the count of the place the server has, to the browser that
+place is from and to no other. The browser counts on from there and sends the page once more, only when it is still the
+one kept here and was read after the server's place. An older server or web app goes on as before. Item 7 of
+[the kept-list todo](todos/what-the-kept-list-brief-left.md) is closed. Server and web, the owner deploys both.
+[The brief](briefs/done/100-a-browser-behind-the-server-counts-on-from-it.md), [pwa.md](wiki/pwa.md).

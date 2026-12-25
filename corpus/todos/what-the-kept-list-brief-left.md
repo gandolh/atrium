@@ -7,7 +7,7 @@ status: promoted
 Promoted on 2026-12-25 to [brief 96](../briefs/done/96-a-page-is-marked-as-sent-by-its-count.md), [brief
 98](../briefs/done/98-both-rows-of-a-pair-follow-a-sent-page.md), [brief
 99](../briefs/done/99-every-page-on-the-way-out-has-its-count.md), [brief
-100](../briefs/todo/100-a-browser-behind-the-server-counts-on-from-it.md), [brief
+100](../briefs/done/100-a-browser-behind-the-server-counts-on-from-it.md), [brief
 106](../briefs/todo/106-a-start-that-stopped-between-two-steps-starts-again.md) and [brief
 107](../briefs/todo/107-an-older-server-starts-on-a-newer-database.md).
 
@@ -41,7 +41,7 @@ Left by brief 93 (the list Home kept does not replace a page that was sent). The
    its row's (`upsertProfileProgress`). The second of two tabs on one book has the same for one page: a page turned
    and left within the second goes with the count that its own tab held back. Not built: the answer says whether the
    page was taken, and a browser that was refused by its own older count lifts its count above the row's and sends
-   again. Read from the code on 2026-12-24, not replayed.
+   again. Read from the code on 2026-12-24, not replayed. Done by brief 100 on 2026-12-26.
 8. **A second page on the way out goes without a count.** The first page turned and left takes the count the
    browser held back, and a second one before the next counted write has none, so the server orders it by arrival
    (`pageTurnAhead` in `apps/web/src/lib/offline-store.ts`, `use-progress-sync.ts`). A slower counted write from

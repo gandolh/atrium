@@ -19,9 +19,12 @@ export interface ProfileProgressRow {
   locator: string | null;
   updated_at: string;
   version_id: string | null;
+  /** The browser that turned this page, and which of its page turns it was. Null when the write didn't say. */
+  device: string | null;
+  turn: number | null;
 }
 
-const PROGRESS_COLUMNS = ["book_id", "progress", "locator", "updated_at", "version_id"] as const;
+const PROGRESS_COLUMNS = ["book_id", "progress", "locator", "updated_at", "version_id", "device", "turn"] as const;
 
 export async function listProfiles(subject: string): Promise<ProfileRow[]> {
   return (await knex("profiles")

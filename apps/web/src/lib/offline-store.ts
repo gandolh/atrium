@@ -82,6 +82,13 @@ export function pageTurnAhead(): PageTurn | null {
   return { device, turn };
 }
 
+/** The browser's record has the eight counts after `used` as used from here on. */
+async function holdBackAfter(places: IDBObjectStore, device: string, used: number): Promise<HeldBack> {
+  const to = used + HELD_BACK;
+  await reqDone(places.put({ key: THIS_BROWSER_KEY, device, turn: to } satisfies StoredBrowser));
+  return { device, from: used + 1, to };
+}
+
 // The count goes up in the transaction that keeps the page, so two tabs never give out the same one. It is the
 // browser's, not the place's: a record that the server's place replaces has none, and a count that started again there
 // would be below the one the server holds for this browser. The page takes the count after the highest in the record,
@@ -96,10 +103,7 @@ async function countPageTurn(
   const device = browser?.device ?? newDeviceId();
   const highest = browser?.turn ?? 0;
   const turn = ahead?.device === device ? ahead.turn : highest + 1;
-  const used = Math.max(highest, turn);
-  const to = used + HELD_BACK;
-  await reqDone(places.put({ key: THIS_BROWSER_KEY, device, turn: to } satisfies StoredBrowser));
-  return { pageTurn: { device, turn }, held: { device, from: used + 1, to } };
+  return { pageTurn: { device, turn }, held: await holdBackAfter(places, device, Math.max(highest, turn)) };
 }
 
 function pageTurnOf(record: StoredProgress, browser: StoredBrowser | undefined): PageTurn | null {
@@ -553,6 +557,41 @@ export async function putLocalProgress(
     return kept;
   } catch {
     return { isKept: false, pageTurn: null };
+  }
+}
+
+/**
+ * The count for a page to be sent once more, after the server refused it for its count: the server has a higher one of
+ * this browser, whose data was put back from an older copy, or whose other tab was ahead. Null when the page isn't the
+ * later one: another was turned here since, or this one was read before the server's.
+ */
+export async function countOnFrom(
+  { id, profileId, locator, updatedAt }: LocalProgress & { id: string },
+  sent: PageTurn,
+  onServer: { turn: number; lastReadAt: string | null },
+): Promise<PageTurn | null> {
+  if (onServer.lastReadAt === null || updatedAt <= Date.parse(onServer.lastReadAt)) return null;
+  try {
+    const { pageTurn, held } = await tx(PROFILE_PROGRESS_STORE, "readwrite", async (getStore) => {
+      const none = { pageTurn: null, held: null };
+      const places = getStore(PROFILE_PROGRESS_STORE);
+      const browser = await browserIn(places);
+      const kept = (await reqDone(places.get(progressKey(id, profileId)))) as StoredProgress | undefined;
+      if (kept?.turn === undefined || browser?.device !== sent.device) return none;
+      const { device } = browser;
+      // The same page went twice, and the other one's answer was here first: it has its new count already.
+      const hasNewCount = kept.turn > onServer.turn && kept.updatedAt === updatedAt && kept.locator === locator;
+      if (hasNewCount) return { pageTurn: { device, turn: kept.turn }, held: null };
+      if (kept.turn !== sent.turn) return none;
+      const turn = Math.max(browser.turn, onServer.turn) + 1;
+      await reqDone(places.put({ ...kept, turn } satisfies StoredProgress));
+      return { pageTurn: { device, turn }, held: await holdBackAfter(places, device, turn) };
+    });
+    // The counts that this tab held back before are below the server's.
+    if (held) heldBack = held;
+    return pageTurn;
+  } catch {
+    return null;
   }
 }
 

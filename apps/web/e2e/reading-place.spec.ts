@@ -8,6 +8,24 @@ const ROOM_MS = 900;
 
 test.describe.configure({ timeout: 90_000 });
 
+interface Sent {
+  locator?: string;
+  device?: string;
+  turn?: number;
+  readAt?: string;
+}
+
+function sentBy(devices: Devices): Sent[] {
+  return devices.writes.map((body) => JSON.parse(body || "{}") as Sent);
+}
+
+async function leaveBy(devices: Devices, page: string): Promise<void> {
+  await pageField(devices.phone).fill(page);
+  await devices.phone.keyboard.press("Enter");
+  await expect(pageField(devices.phone)).toHaveValue(page);
+  await devices.phone.evaluate(() => window.dispatchEvent(new Event("pagehide")));
+}
+
 test.describe("a page read without a network", () => {
   it("gives way to one that was read later on another device", async ({ devices }) => {
     const { phone } = devices;
@@ -720,13 +738,6 @@ test.describe("a downloaded book opened by its address", () => {
 });
 
 test.describe("a page that is left by, with a count of its own", () => {
-  interface Sent {
-    locator?: string;
-    device?: string;
-    turn?: number;
-  }
-  const sentBy = (devices: Devices): Sent[] => devices.writes.map((body) => JSON.parse(body || "{}") as Sent);
-
   /** No place is kept in this browser until it is let go: a transaction that stays open is before every other one. */
   async function holdTheKeeping(phone: Page): Promise<{ letGo: () => Promise<void> }> {
     await phone.evaluate(async () => {
@@ -747,13 +758,6 @@ test.describe("a page that is left by, with a count of its own", () => {
       stayOpen();
     });
     return { letGo: () => phone.evaluate(() => void ((window as unknown as { isLetGo: boolean }).isLetGo = true)) };
-  }
-
-  async function leaveBy(devices: Devices, page: string): Promise<void> {
-    await pageField(devices.phone).fill(page);
-    await devices.phone.keyboard.press("Enter");
-    await expect(pageField(devices.phone)).toHaveValue(page);
-    await devices.phone.evaluate(() => window.dispatchEvent(new Event("pagehide")));
   }
 
   it("stays when it is the second one left before the first is kept, and an earlier page turn arrives last", async ({
@@ -862,5 +866,251 @@ test.describe("a page that is left by, with a count of its own", () => {
     const turns = sent.map(({ turn }) => turn ?? 0);
     expect(turns).toEqual([...new Set(turns)].sort((a, b) => a - b));
     expect(turns[0]).toBeGreaterThan(0);
+  });
+});
+
+// The server takes only a higher count from the browser its place is from. The phone's clock is ten minutes away from the
+// server's wherever the times decide, so the machine's own clock can't turn them round.
+test.describe("a browser whose count is behind the server's", () => {
+  type Records = Record<string, unknown>[];
+
+  /** The browser's places and its own count, or with `records` the ones from before in their stead. */
+  async function placesOf(phone: Page, records?: Records): Promise<Records> {
+    return phone.evaluate(async (putBack) => {
+      const db = await new Promise<IDBDatabase>((resolve, reject) => {
+        const request = indexedDB.open("ebook-reader:offline");
+        request.onsuccess = () => resolve(request.result);
+        request.onerror = () => reject(request.error);
+      });
+      const store = db.transaction("profile-progress", "readwrite").objectStore("profile-progress");
+      if (putBack) {
+        store.clear();
+        for (const record of putBack) store.put(record);
+      }
+      const all = await new Promise<Records>((resolve) => {
+        const request = store.getAll();
+        request.onsuccess = () => resolve(request.result as Records);
+      });
+      db.close();
+      return all;
+    }, records);
+  }
+
+  /** Pages 2 to 6 are read, and then the browser has its places from before them again. */
+  async function readOnAndPutBack(devices: Devices, book: Book): Promise<void> {
+    await devices.openByAddress(book);
+    await devices.settledPage();
+    const before = await placesOf(devices.phone);
+    for (const page of ["2", "3", "4", "5", "6"]) await devices.goToPage(page);
+    expect(await devices.placeOnServer(book)).toBe("6");
+    await placesOf(devices.phone, before);
+    devices.writes.length = 0;
+  }
+
+  for (const isOpenedAgain of [false, true]) {
+    it(`keeps the page that is turned after its data was put back${isOpenedAgain ? " and the book opened again" : ""}`, async ({
+      devices,
+    }) => {
+      await devices.setPhoneClock(10);
+      const book = await devices.upload("pdf");
+      await readOnAndPutBack(devices, book);
+      if (isOpenedAgain) {
+        await devices.openByAddress(book);
+        expect(await devices.settledPage()).toBe("6");
+      }
+
+      await devices.goToPage("7");
+      expect(await devices.placeOnServer(book)).toBe("7");
+      devices.writes.length = 0;
+      await devices.backToHome(book);
+      await devices.networkComesBack();
+      expect(devices.writes, "it is marked as sent").toEqual([]);
+      await devices.openByAddress(book);
+      expect(await devices.settledPage()).toBe("7");
+      expect(await devices.placeOnServer(book)).toBe("7");
+    });
+  }
+
+  it("goes on above the server's count, also with the page it is left by, and sends a page twice at most", async ({
+    devices,
+  }) => {
+    await devices.setPhoneClock(10);
+    const book = await devices.upload("pdf");
+    await readOnAndPutBack(devices, book);
+    await devices.goToPage("7");
+    await leaveBy(devices, "4");
+    await expect.poll(() => devices.placeOnServer(book)).toBe("4");
+    await devices.settledPage();
+
+    const sent = sentBy(devices);
+    expect(sent.map(({ locator }) => locator)).toEqual(["7", "7", "4"]);
+    const [refused, taken, left] = sent.map(({ turn }) => turn ?? 0);
+    expect(taken).toBeGreaterThan(refused ?? Infinity);
+    expect(left).toBeGreaterThan(taken ?? Infinity);
+    expect(sent[0]).not.toHaveProperty("readAt");
+    expect(sent[1], "it goes with the time it was read").toHaveProperty("readAt");
+  });
+
+  it("stops after the second time when the server has a higher count again", async ({ devices }) => {
+    const { phone } = devices;
+    await devices.setPhoneClock(10);
+    const book = await devices.upload("pdf");
+    await devices.openByAddress(book);
+    await devices.settledPage();
+    await phone.route("**/progress", async (route) => {
+      const { turn = 0 } = JSON.parse(route.request().postData() ?? "{}") as Sent;
+      const answer = await apiJson<Book>(phone, new URL(phone.url()).origin, `/library/${book.id}`);
+      await route.fulfill({ json: { ...answer, turn: turn + 100 } });
+    });
+    devices.writes.length = 0;
+    await devices.goToPage("2");
+    const turns = sentBy(devices).map(({ turn }) => turn ?? 0);
+    expect(turns).toHaveLength(2);
+    expect(turns[1]).toBe((turns[0] ?? NaN) + 101);
+  });
+
+  it("goes on as before with a server that doesn't say its count", async ({ devices }) => {
+    const { phone } = devices;
+    await devices.setPhoneClock(10);
+    const book = await devices.upload("pdf");
+    await phone.route("**/progress", async (route) => {
+      const response = await route.fetch();
+      const { turn: _turn, ...json } = (await response.json()) as Book & { turn?: number };
+      await route.fulfill({ response, json });
+    });
+    await readOnAndPutBack(devices, book);
+    await devices.goToPage("7");
+    expect(sentBy(devices).map(({ locator }) => locator)).toEqual(["7"]);
+    expect(await devices.placeOnServer(book)).toBe("6");
+    await devices.openByAddress(book);
+    expect(await devices.settledPage()).toBe("6");
+  });
+
+  it("leaves the server's newer page when the data that was put back has an old page that was never sent", async ({
+    devices,
+  }) => {
+    const { phone } = devices;
+    await devices.setPhoneClock(-10);
+    const book = await devices.upload("pdf");
+    await devices.openByAddress(book);
+    await devices.settledPage();
+    devices.libraryNetwork("refuses");
+    await devices.goToPage("2");
+    const before = await placesOf(phone);
+    devices.libraryNetwork("works");
+    for (const page of ["3", "4", "5"]) await devices.goToPage(page);
+    expect(await devices.placeOnServer(book)).toBe("5");
+    await placesOf(phone, before);
+
+    devices.writes.length = 0;
+    await phone.goto("");
+    await expect.poll(() => sentBy(devices).map(({ locator }) => locator)).toEqual(["2"]);
+    await phone.waitForTimeout(PAST_THE_DEBOUNCE_MS);
+    expect(await devices.placeOnServer(book)).toBe("5");
+    expect(sentBy(devices).map(({ locator }) => locator)).toEqual(["2"]);
+    await devices.openFromHome(book);
+    expect(await devices.settledPage()).toBe("5");
+  });
+
+  it("leaves the later page when the write of an earlier one arrives after it, also with the phone's clock ahead", async ({
+    devices,
+  }) => {
+    const { phone } = devices;
+    await devices.setPhoneClock(10);
+    const book = await devices.upload("pdf");
+    await devices.openByAddress(book);
+    await devices.settledPage();
+    let letGo = () => undefined as void;
+    const isLetGo = new Promise<void>((resolve) => (letGo = resolve));
+    const isEarlier = (body: string | null) => (JSON.parse(body ?? "{}") as Sent).locator === "2";
+    await phone.route("**/progress", async (route) => {
+      if (isEarlier(route.request().postData())) await isLetGo;
+      await route.fallback();
+    });
+    await devices.goToPage("2");
+    await devices.goToPage("3");
+    const answered = phone.waitForResponse((answer) => isEarlier(answer.request().postData()));
+    letGo();
+    await answered;
+    expect(await devices.settledPage()).toBe("3");
+    expect(await devices.placeOnServer(book)).toBe("3");
+    expect(sentBy(devices).filter(({ locator }) => locator === "2")).toHaveLength(1);
+  });
+
+  for (const isClosed of [false, true]) {
+    it(`keeps the page that the first of two tabs on one book is left by, ${isClosed ? "when it is closed before the answer" : "after the second one"}`, async ({
+      devices,
+    }) => {
+      const first = await devices.anotherTab();
+      await first.setPhoneClock(10);
+      await devices.setPhoneClock(10);
+      const book = await devices.upload("pdf");
+      await devices.phone.goto("");
+      await first.openByAddress(book);
+      await first.settledPage();
+      await first.goToPage("2");
+      await devices.openByAddress(book);
+      await devices.settledPage();
+      await devices.goToPage("5");
+      await leaveBy(devices, "6");
+      await expect.poll(() => devices.placeOnServer(book)).toBe("6");
+
+      let hasArrived = false;
+      if (isClosed)
+        await first.phone.route("**/progress", async (route) => {
+          await route.fetch();
+          hasArrived = true;
+        });
+      await leaveBy(first, "3");
+      if (isClosed) {
+        await expect.poll(() => hasArrived).toBe(true);
+        await first.phone.close();
+        await devices.phone.goto("");
+      }
+      await expect.poll(() => devices.placeOnServer(book)).toBe("3");
+      if (isClosed) {
+        await devices.phone.waitForTimeout(PAST_THE_DEBOUNCE_MS);
+        devices.writes.length = 0;
+        await devices.networkComesBack();
+        expect(devices.writes, "it is marked as sent").toEqual([]);
+      }
+      await devices.openByAddress(book);
+      expect(await devices.settledPage()).toBe("3");
+      expect(await devices.placeOnServer(book)).toBe("3");
+    });
+  }
+
+  it("opens a downloaded book at a page that waited while Home sends it too", async ({ devices }) => {
+    const { phone } = devices;
+    await devices.setPhoneClock(10);
+    const book = await devices.upload("pdf");
+    await devices.download(book);
+    await readOnAndPutBack(devices, book);
+    devices.libraryNetwork("refuses");
+    await devices.goToPage("7");
+
+    // Both writes reach the server with the count from before. Home hears first and sends the page again, and the opening
+    // hears its answer after that.
+    const steps = { opening: () => undefined as void, homeAgain: () => undefined as void };
+    const openingArrived = new Promise<void>((resolve) => (steps.opening = resolve));
+    const homeSentAgain = new Promise<void>((resolve) => (steps.homeAgain = resolve));
+    let arrived = 0;
+    await phone.route("**/progress", async (route) => {
+      const nth = ++arrived;
+      const response = await route.fetch();
+      if (nth === 1) await openingArrived;
+      if (nth === 2) {
+        steps.opening();
+        await Promise.race([homeSentAgain, phone.waitForTimeout(1000)]);
+      }
+      await route.fulfill({ response });
+      if (nth === 3) steps.homeAgain();
+    });
+    devices.libraryNetwork("works");
+    await phone.goto("");
+    await expect.poll(() => arrived).toBe(1);
+    await devices.openFromHome(book);
+    expect(await devices.settledPage()).toBe("7");
+    expect(await devices.placeOnServer(book)).toBe("7");
   });
 });

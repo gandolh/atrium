@@ -184,8 +184,11 @@ function resumeLocation(locator: string | null, format: LibraryBook["format"]): 
   return locator;
 }
 
+// What the server says when it has the book, or the version of a document, without its file.
+const FILE_IS_GONE = ["Book file not found.", "Version file not found."];
+
 function isFileMissing(err: unknown): boolean {
-  return err instanceof ApiError && err.status === 404 && serverSentence(err) === "Book file not found.";
+  return err instanceof ApiError && err.status === 404 && FILE_IS_GONE.includes(serverSentence(err) ?? "");
 }
 
 function cachedLibraryRow(client: QueryClient, profileId: string | null, bookId: string): LibraryBook | null {

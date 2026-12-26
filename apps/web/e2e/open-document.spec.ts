@@ -1,5 +1,6 @@
 import type { Page, Route } from "@playwright/test";
 
+import { it } from "./devices";
 import { expect, test } from "./fixtures";
 
 const TITLE = "Stays open";
@@ -141,5 +142,35 @@ test.describe("a LaTeX project", () => {
     await page.keyboard.type(" More.");
     await expect(source).toContainText("The paragraph. More.");
     await expect(page.getByRole("complementary", { name: "Project files" })).toContainText("main.tex");
+  });
+});
+
+test.describe("a published document", () => {
+  const FILE = /\/atrium-api\/library\/[^/]+\/file(\?.*)?$/;
+  const NOT_ON_THE_SERVER = "Its file isn't on the server.";
+  const NOT_FINISHED = "The download didn't finish. The connection may have dropped.";
+
+  it("whose file is gone says so, has no delete, and opens once the file is back", async ({ devices }) => {
+    const { phone } = devices;
+    const book = await devices.publish("First");
+    await phone.route(FILE, (route) => route.fulfill({ status: 404, json: { error: "Version file not found." } }));
+    await phone.goto(`read?book=${book.id}`);
+    await expect(phone.getByRole("heading", { name: `Couldn't open “${book.title}”` })).toBeVisible();
+    await expect(phone.getByText(NOT_ON_THE_SERVER)).toBeVisible();
+    await expect(phone.getByText(NOT_FINISHED)).toHaveCount(0);
+    await expect(phone.getByRole("button", { name: /^Delete/ })).toHaveCount(0);
+
+    await phone.unroute(FILE);
+    await phone.getByRole("button", { name: "Try again" }).click();
+    await expect(phone.getByText("First edition, sheet 1.").first()).toBeVisible({ timeout: 20_000 });
+  });
+
+  it("whose download drops says that it didn't finish", async ({ devices }) => {
+    const { phone } = devices;
+    const book = await devices.publish("First");
+    await phone.route(FILE, (route) => route.abort());
+    await phone.goto(`read?book=${book.id}`);
+    await expect(phone.getByText(NOT_FINISHED)).toBeVisible();
+    await expect(phone.getByText(NOT_ON_THE_SERVER)).toHaveCount(0);
   });
 });

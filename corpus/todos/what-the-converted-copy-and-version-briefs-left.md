@@ -9,7 +9,7 @@ tags: [reader, reading-place, conversion]
 
 Promoted on 2026-12-25 to [brief 102](../briefs/done/102-home-opens-the-format-you-read-last.md), [brief
 103](../briefs/done/103-closing-a-book-while-it-starts-breaks-nothing.md) and [brief
-104](../briefs/todo/104-a-missing-version-file-says-so.md).
+104](../briefs/done/104-a-missing-version-file-says-so.md).
 
 Seen by the builder of briefs [84](../briefs/done/84-a-converted-copy-can-be-deleted.md) and
 [86](../briefs/done/86-another-version-of-a-document-opens-at-its-own-page.md) on 2026-12-23. The first two and the

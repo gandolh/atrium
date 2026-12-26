@@ -29,7 +29,7 @@
       "apps/web/src/lib/use-progress-sync.ts": "eae78dc7cf99b6ab5bb6da0db9daeb2d7b83e71f",
       "apps/web/src/lib/offline-store.ts": "0a19c5435b442dae1ae655a59dc24877b776baf1",
       "apps/web/src/lib/use-library.ts": "e75833a0e3b6945e2a47c5545d7a4215712db2c7",
-      "apps/web/src/lib/use-hydrate-book.ts": "0e25639a4ace0d4223efdf7bb7d5757e05dfee4b",
+      "apps/web/src/lib/use-hydrate-book.ts": "9592e7d4b12fe8efb2891d07191a0c4bfda01923",
       "apps/api/src/features/library/routes.ts": "6aa1914649c8f8326ce28fb2d91c8a0d2232149c",
       "apps/api/src/db/profiles-store.ts": "3011045f24f0a4d26cec5229bf2da70908903b75"
     },

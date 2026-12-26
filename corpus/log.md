@@ -3854,7 +3854,7 @@ code before it became a brief. Nothing was built.
   with a converted copy opens in the format that was read last.
 - [Brief 103](briefs/done/103-closing-a-book-while-it-starts-breaks-nothing.md), Closing a book while it starts no
   longer breaks the next one: an EPUB closed before its first page is drawn no longer takes the reader down.
-- [Brief 104](briefs/todo/104-a-missing-version-file-says-so.md), A document whose file is gone says so: a document's
+- [Brief 104](briefs/done/104-a-missing-version-file-says-so.md), A document whose file is gone says so: a document's
   missing version file has the sentence a book's missing file has.
 - [Brief 105](briefs/todo/105-a-scroll-right-after-a-resize-is-kept.md), A scroll right after the window changes its
   size is kept: what the reader scrolls while a resize settles is added to the kept place.
@@ -4038,3 +4038,10 @@ original", because its address opens the copy now. Web only, the owner deploys.
 walks on the code from before brief 102. Such a rendition empties its queue and lets go of its manager now, and it was 0
 of 20. A spec closes a book after each of its first steps, in both views. Web only, the owner deploys.
 [The brief](briefs/done/103-closing-a-book-while-it-starts-breaks-nothing.md).
+
+## [2026-12-26] done | Brief 104: a document whose file is gone says so
+
+The reader blamed the connection when the file of a document's version was gone from the server. It says "Its file isn't
+on the server." now, as it does for a book. Two browser specs hold both sentences, and a third one holds that deleting a
+converted copy asks for the list again before its question ends. The model of the reading place ran and was synced.
+Web only, the owner deploys. [The brief](briefs/done/104-a-missing-version-file-says-so.md).

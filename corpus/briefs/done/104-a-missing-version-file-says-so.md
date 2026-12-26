@@ -57,3 +57,26 @@ All settled. None is open.
   looked at.
 - "The download didn't finish" still shows when the connection drops.
 - `npm run check` exits 0.
+
+## Outcome (2026-12-26)
+
+Built in the commit whose subject ends in "(brief 104)". Web only. The owner deploys the web app.
+
+- **`isFileMissing` knows both sentences,** so a document whose file is gone says "Its file isn't on the server." A
+  document isn't a converted copy, so there is no delete button.
+- **Two specs in `open-document.spec.ts`.** With the server's 404 and "Version file not found." the first one failed on the
+  code from before, where the page blamed the connection. It also opens the document once the file is back. The second
+  drops the connection and expects "The download didn't finish." It passed before too: it holds the other side.
+- **On a scratch server** the version's two files were moved away. The server answered 404 "Version file not found.", and
+  the page showed the sentence with "Try again" and "Back to library". The picture was looked at. With the files back,
+  "Try again" opened the document.
+- **The missing test,** in `converted-copy.spec.ts`: after the delete's answer the list is asked for, and the question
+  stays until that has come. With the list's refresh taken out of `useCancelConvert` in a scratch copy it failed: the
+  list was asked for 0 times.
+- **The model** `verify-reading-place`: all its configs gave the recorded result in a `run`, then `sync`. No step of it
+  changed.
+- **Checks:** `converted-copy.spec.ts` (18) passes whole. `open-document.spec.ts` ran whole: 8 of 9. The ninth, "a LaTeX
+  project stays open, with its text, files and cursor, when a second load fails", counts 7 requests where it expects 6.
+  It does so without this change too, 2 times of 2, and this brief touches nothing of that page. `check:fast` and
+  `check:conventions` pass. The full `npm run check` runs once for briefs 102 to 105, after the last of them.
+- **Not run:** a phone, and the image build.

@@ -201,6 +201,24 @@ test.describe("the popover of a finished conversion", () => {
     await expect(pageField(phone), "the original stays where it was").toHaveValue("4");
   });
 
+  it("asks for the list again after the delete, and the question ends once that has come", async ({ devices }) => {
+    const { phone } = devices;
+    const book = await devices.upload("pdf");
+    await devices.convert(book);
+    await devices.openByAddress(book);
+    await askToDelete(phone);
+    const list = await devices.holdFirstAnswer(/\/atrium-api\/library\?sort=/);
+
+    const deleted = phone.waitForResponse((answer) => answer.request().method() === "DELETE");
+    await question(phone).getByRole("button", { name: "Delete" }).click();
+    await deleted;
+    await expect.poll(list.asked, "the list is asked for").toBeGreaterThan(0);
+    await expect(question(phone)).toBeVisible();
+    list.letGo();
+    await expect(question(phone)).toBeHidden();
+    await expect(convertButton(phone)).toBeVisible();
+  });
+
   it("is used with the keyboard alone", async ({ devices }) => {
     const { phone } = devices;
     const book = await devices.upload("pdf");

@@ -5,6 +5,9 @@ import { YTDLP_PATH, ytDlpEnv } from "../../config.js";
 export const TIMEOUT_MS = 10 * 60_000;
 const OUTPUT_KEPT = 8_192;
 
+// yt-dlp turns these into look-alikes of three bytes, but only after the template has cut the name to its length.
+const REPLACED_BY_LONGER_ONES = String.raw`["*:<>?|/\\]`;
+
 export type YtDlpResult = { ok: true; printed: string | undefined } | { ok: false; message: string };
 
 export function runYtDlp(url: string, folder: string, stop?: AbortSignal): Promise<YtDlpResult> {
@@ -65,6 +68,14 @@ function fetchArgs(url: string, folder: string): string[] {
     "2",
     "--parse-metadata",
     "%(artists.0|)s:(?P<meta_artist>.+)",
+    "--parse-metadata",
+    "%(artists.0,uploader)s:file_artist",
+    "--parse-metadata",
+    "%(track,title)s:file_title",
+    "--replace-in-metadata",
+    "file_artist,file_title",
+    REPLACED_BY_LONGER_ONES,
+    "_",
     "--embed-metadata",
     "--embed-thumbnail",
     "--convert-thumbnails",
@@ -73,7 +84,7 @@ function fetchArgs(url: string, folder: string): string[] {
     "--print",
     "after_move:filepath",
     "-o",
-    join(folder, "%(artists.0,uploader).50B - %(track,title).147B.%(ext)s"),
+    join(folder, "%(file_artist).50B - %(file_title).147B.%(ext)s"),
     "--",
     url,
   ];

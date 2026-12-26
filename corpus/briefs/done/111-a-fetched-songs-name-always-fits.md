@@ -60,3 +60,26 @@ All settled. None is open.
 - The test "fetches a title and an artist longer than a file name may be" (`apps/api/test/music-fetch.test.ts:132`)
   passes unchanged.
 - `npm run check` exits 0.
+
+## Outcome (2026-12-26)
+
+Built in the commit whose subject ends in "(brief 111)". API only. The owner deploys the server.
+
+- **Shown first, with the pinned yt-dlp 2026.12.12** (its hash is the Dockerfile's) and a made-up song served from the same
+  machine, whose title is 147 colons and slashes. The fetch failed: "yt-dlp failed: unable to open for writing: [Errno
+  36] File name too long".
+- **After the change it is fetched,** as a file of 166 bytes ("Made Up Band - " and 147 underscores), and a server of its
+  own imported it with all 147 signs in the title. "Night Walk: Part 2" became "Made Up Band - Night Walk_ Part 2.mp3"
+  and kept its colon in the library. A third song had all nine characters in its title and five of them in its artist's
+  name: 173 bytes, title and artist whole in the library.
+- **The arguments are the brief's:** two `--parse-metadata`, one `--replace-in-metadata`, and the template with the two
+  new fields.
+- **The fake yt-dlp** reads both options now and turns the nine characters into look-alikes after its cut, as the real one
+  does. The new test "fetches a title full of characters that yt-dlp replaces by longer ones" expects
+  "AC_DC - " and 147 underscores.
+- **Broken three times, and that test failed each time:** the old template (the name is too long for the disk), the artist
+  left out of the cleaning ("AC⧸DC"), and the backslash left out of the nine ("⧹" in the name).
+- "Fetches a title and an artist longer than a file name may be" passes unchanged.
+- **Checks:** the whole `music-fetch.test.ts` (36), `check:fast` and `check:conventions`. The full `npm run check` runs once
+  for the briefs 111, 113 and 112, and its result is in brief 112's outcome.
+- **Not run:** a fetch from the real YouTube, and the image build.

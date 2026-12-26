@@ -139,6 +139,12 @@ describe("a fetch", () => {
     assert.equal(songs().length, 2);
   });
 
+  it("fetches a title full of characters that yt-dlp replaces by longer ones", async () => {
+    const result = await fetchMusic("a title full of signs");
+    assert.ok(result.ok, JSON.stringify(result));
+    assert.deepEqual(songs(), [`AC_DC - ${"_".repeat(147)}.mp3`]);
+  });
+
   it("drops the dot a name starts with, which the inbox would skip", async () => {
     assert.ok((await fetchMusic("38 special")).ok);
     assert.deepEqual(songs(), ["38 Special - Hold On Loosely.mp3"]);

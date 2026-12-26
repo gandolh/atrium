@@ -3869,7 +3869,7 @@ code before it became a brief. Nothing was built.
   Gutenberg tries the next source: an empty EPUB from one Gutenberg source is asked for at the next one.
 - [Brief 110](briefs/done/110-a-test-run-can-leave-the-catalog-alone.md), A test server can start without fetching the
   catalog: CATALOG_REFRESH=off starts the server without fetching the Gutenberg catalog.
-- [Brief 111](briefs/todo/111-a-fetched-songs-name-always-fits.md), A fetched song's file name always fits: a fetched
+- [Brief 111](briefs/done/111-a-fetched-songs-name-always-fits.md), A fetched song's file name always fits: a fetched
   song's name is cleaned before it is cut, so it never passes 255 bytes.
 - [Brief 112](briefs/todo/112-the-tests-no-longer-measure-the-machine.md), The tests no longer fail because the
   machine is slow or its clock steps: nine tests wait for the thing or fix the clock and no longer time the machine.
@@ -4060,3 +4060,10 @@ only, the owner deploys. [The brief](briefs/done/105-a-scroll-right-after-a-resi
 file twice. Since brief 67 it reads it again when the window comes back, so the case counted one request too many. It
 expects that one read now, and a new case holds that the window's focus reads nothing while the file has unsaved text.
 Tests only, nothing to deploy.
+
+## [2026-12-26] done | Brief 111: a fetched song's file name always fits
+
+A song whose title is full of `:` and `/` couldn't be fetched: yt-dlp replaces such characters by longer ones after the
+name is cut, and the disk refused the name. They become `_` before the cut now. Tried with the pinned yt-dlp on made-up
+songs from the same machine: 166 bytes, and the whole title in the library. API only, the owner deploys the server.
+[The brief](briefs/done/111-a-fetched-songs-name-always-fits.md), [music-fetch.md](wiki/music-fetch.md).

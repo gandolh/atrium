@@ -1,6 +1,6 @@
 ---
 summary: The music fetch (D65) — one song by name or YouTube link, through yt-dlp and ffmpeg, into the inbox as an MP3. What the input means, how the process is run and stopped, how the file reaches the inbox, what each failure says, how to update the pinned yt-dlp, and what was checked against YouTube.
-updated: 2026-12-24
+updated: 2026-12-26
 ---
 
 # The music fetch
@@ -39,9 +39,13 @@ a time per process.
 - **It writes in `.incoming/<job id>/`** inside the inbox, which the pass skips. The folder is removed whatever
   happens, except when the process running the fetch is killed outright. The server's next start removes the job
   folders older than the 10 minutes a fetch may take, before the first inbox pass.
-- **The file's name is cut by yt-dlp**, to 50 bytes of the artist and 147 of the title (`%(…).147B` in the output
-  template), whole characters only. That leaves room for a job id in front. The tags, and so the song's title in the
-  library, aren't cut.
+- **The file's name is cleaned first and cut after.** The template takes two fields of our own, `file_artist` and
+  `file_title`, copied from the artist (or the uploader) and the title with `--parse-metadata`.
+  `--replace-in-metadata` turns each of `"`, `*`, `:`, `<`, `>`, `?`, `|`, `/` and `\` in them into `_`. Then yt-dlp
+  cuts them to 50 bytes of the artist and 147 of the title (`%(…).147B`), whole characters only, which leaves room for a
+  job id in front. The order matters: yt-dlp replaces those nine characters by itself too, with look-alikes of three
+  bytes, but only after the cut, so a title full of them made a name the disk refused. The tags, and so the song's title
+  and artist in the library, are neither cleaned nor cut.
 - **Then the MP3 moves to the inbox's top level.** Its modification time goes back a minute first, or the pass would
   leave it for later as a file still being copied. Leading dots are dropped (yt-dlp keeps the one in ".38 Special", and
   the inbox skips dot names), and a file of the same name that is waiting is kept, the new one taking the job id as a
@@ -75,3 +79,8 @@ JPEG cover. Stopped half way, it left no process and no folder.
 
 2026-12-24, the same yt-dlp on this side of the network, given a made-up song served from the same machine with a title
 of 120 Chinese characters: the file's name was 166 bytes and the imported title had all 120.
+
+2026-12-26, the same way, with a title of 147 colons and slashes. With the cut before the cleaning the fetch failed:
+"unable to open for writing: [Errno 36] File name too long". With today's arguments the file is
+"Made Up Band - ___….mp3", 166 bytes with 147 underscores, and the imported title has all 147 signs. A normal title,
+"Night Walk: Part 2", makes "Made Up Band - Night Walk_ Part 2.mp3" and keeps its colon in the library.

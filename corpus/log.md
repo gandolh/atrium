@@ -4087,8 +4087,16 @@ for each now. Tests only, nothing to deploy. One flaky case of `reading-place.sp
 ## [2026-12-26] todo | Brief 119 filed: a page that is sometimes not sent
 
 The flaky case that brief 112 left is a brief of its own:
-[brief 119](briefs/todo/119-a-page-turned-behind-a-late-answer-is-sent-every-time.md). A page turned while the answer for
+[brief 119](briefs/done/119-a-page-turned-behind-a-late-answer-is-sent-every-time.md). A page turned while the answer for
 the one before is on its way didn't reach the server in 3 of 36 runs alone. For one browser the server goes by the count of page
 turns and not by the times, so the stepping clock doesn't explain it. The brief shows the fault first, then mends the test
 or the reader, whichever is wrong.
 
+## [2026-12-26] done | Brief 119: a page turned behind a late answer is sent every time
+
+A page that was turned without a network stayed on the phone when the network came back a moment before Home's try to send
+it had failed: `online` was given the run that was under way, and nothing set off another. One of the three flaky cases
+met that in 10 of 50 runs. A call that comes during a run sets one more off after it now, and the model of the reading place
+has a fourth rule for it. Another of the three cases failed once in 92 because the server's clock stepped back between two
+pages. That case no longer measures it, and is as strict as it was. The owner deploys web and server (`all`).
+[The brief](briefs/done/119-a-page-turned-behind-a-late-answer-is-sent-every-time.md), [pwa.md](wiki/pwa.md).

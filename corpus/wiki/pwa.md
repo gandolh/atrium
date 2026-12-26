@@ -51,9 +51,14 @@ online-only.
   cover toggle ([OfflineToggle.tsx](../../apps/web/src/library/OfflineToggle.tsx), top-left on the card), the storage
   caption in `LibraryHeader`, and remove.
 - Progress: every debounced sync tick also writes the local row; `useReconnectProgressSync` (mounted once on Home)
-  flushes pending rows (`updatedAt > syncedAt`) **once** on start/`online` — guarded by an in-flight latch and
+  flushes pending rows (`updatedAt > syncedAt`) **once** on start/`online` — guarded by one run at a time and
   identity-stable row arrays (review caught a live 3×-duplicate-PATCH bug from unstable references; fixed and
   re-verified at exactly 1 PATCH).
+- **A call that comes while a run is under way sets one more off after it** (2026-12-26, `oneAtATime` in
+  `use-progress-sync.ts`). The run may still fail for the network it began with, when `online` has already come, or a
+  page was turned after it looked. Until then such a call got the run that was under way, and the page stayed here until
+  Home was drawn again or the book was opened. However many calls come, one run follows, and it finds only what is
+  still unsent. The pages in memory and beside a copy's place (`sendTheRest`) go by the same rule.
 
 ## Which place wins (2026-12-23)
 

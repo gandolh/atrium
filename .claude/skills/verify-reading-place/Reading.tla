@@ -30,6 +30,12 @@ CONSTANTS
   Flush,           \* when flush sends a page turn:
                    \*   "at once"  without waiting for the write before it (the code today)
                    \*   "waits"    one write of a device at a time, and the page that waited goes after it
+  Calls,           \* what sets off flushPendingProgress, which sends the place that is still to be sent:
+                   \*   "any time"    Home does it whenever it can. That covers whatever sets it off, and is enough
+                   \*                 for the first three rules
+                   \*   "dropped"     Home that is drawn, and the network that is back while it is. One run at a
+                   \*                 time: a call that comes while one is under way does nothing
+                   \*   "remembered"  the same, but that call sets one more run off after it (the code today)
   Server           \* what the progress route knows about a write:
                    \*   "arrival"           one without a time was read when it arrives, whoever sent it
                    \*   "knows the device"  it also keeps which device sent the place it holds. That page turn of the
@@ -60,10 +66,12 @@ VARIABLES
   way,       \* [device -> its writes on their way: the place, whether its time goes along (readAt), "going" or
              \*  "back", and the place in the answer]
   queued,    \* [device -> a page waits for the write before it]
+  run,       \* [device -> the run of flushPendingProgress: "none", "called", or "trying" once it has sent the place or
+             \*  was refused, and whether one more goes after it. Always "none" with Calls = "any time"]
   own,       \* [device -> the last place that was read on it, 0 for none]
   had        \* [device -> its record has held the place that was read last: it was read here, or taken from the server]
 
-vars == <<read, failures, srv, reached, net, wasOff, where, rec, list, asked, way, queued, own, had>>
+vars == <<read, failures, srv, reached, net, wasOff, where, rec, list, asked, way, queued, run, own, had>>
 
 Init ==
   /\ read = 0
@@ -78,6 +86,7 @@ Init ==
   /\ asked = [d \in Devices |-> NoList]
   /\ way = [d \in Devices |-> {}]
   /\ queued = [d \in Devices |-> FALSE]
+  /\ run = [d \in Devices |-> [stage |-> "none", again |-> FALSE]]
   /\ own = [d \in Devices |-> 0]
   /\ had = [d \in Devices |-> TRUE]
 
@@ -85,22 +94,31 @@ Write(p, timed) == [place |-> p, timed |-> timed, stage |-> "going", got |-> 0]
 
 IsBusy(d) == way[d] # {} \/ queued[d]
 
+(* oneAtATime in use-progress-sync.ts: a run is asked for, and a run is over. *)
+Called(r) ==
+  IF Calls = "any time" THEN r
+  ELSE IF r.stage = "none" THEN [r EXCEPT !.stage = "called"]
+  ELSE [r EXCEPT !.again = Calls = "remembered"]
+Ended(r) == [stage |-> IF r.again THEN "called" ELSE "none", again |-> FALSE]
+
 (* useHydrateBook. A book whose file is here opens at the server's place or at its own, and writes neither. *)
 Open(d) ==
   /\ where[d] = "home"
   /\ where' = [where EXCEPT ![d] = "book"]
-  /\ UNCHANGED <<read, failures, srv, reached, net, wasOff, rec, list, asked, way, queued, own, had>>
+  /\ UNCHANGED <<read, failures, srv, reached, net, wasOff, rec, list, asked, way, queued, run, own, had>>
 
 (* refreshOfflineSnapshots, for the one book. *)
 Refreshed(r, p) ==
   IF (ListSkipsUnsent /\ ~r.sent) \/ p = r.place THEN r ELSE [place |-> p, turn |-> 0, sent |-> TRUE]
 
-(* Back to Home. useLibraryList draws the list it kept and hands it to refreshOfflineSnapshots. *)
+(* Back to Home. useLibraryList draws the list it kept and hands it to refreshOfflineSnapshots, and *)
+(* useReconnectProgressSync sends what is still to be sent.                                        *)
 Home(d) ==
   /\ where[d] = "book"
   /\ where' = [where EXCEPT ![d] = "home"]
   /\ rec' = [rec EXCEPT ![d] = IF ListsInPlay /\ Lists = "kept too" THEN Refreshed(@, list[d]) ELSE @]
   /\ had' = [had EXCEPT ![d] = @ \/ rec'[d].place = read]
+  /\ run' = [run EXCEPT ![d] = Called(@)]
   /\ UNCHANGED <<read, failures, srv, reached, net, wasOff, list, asked, way, queued, own>>
 
 (* A page turn, and flush in use-progress-sync.ts: putLocalProgress, then updateProgress without a time. *)
@@ -119,7 +137,7 @@ Read(d) ==
   /\ had' = [e \in Devices |-> e = d]
   /\ way' = [way EXCEPT ![d] = IF goes THEN @ \cup {Write(n, FALSE)} ELSE @]
   /\ queued' = [queued EXCEPT ![d] = net[d] /\ ~goes]
-  /\ UNCHANGED <<failures, srv, reached, net, wasOff, where, list, asked>>
+  /\ UNCHANGED <<failures, srv, reached, net, wasOff, where, list, asked, run>>
 
 (* Flush = "waits": the page that waited goes once the write before it is done, as read now. *)
 SendWaiting(d) ==
@@ -128,12 +146,12 @@ SendWaiting(d) ==
   /\ ~rec[d].sent
   /\ way' = [way EXCEPT ![d] = {Write(rec[d].place, FALSE)}]
   /\ queued' = [queued EXCEPT ![d] = FALSE]
-  /\ UNCHANGED <<read, failures, srv, reached, net, wasOff, where, rec, list, asked, own, had>>
+  /\ UNCHANGED <<read, failures, srv, reached, net, wasOff, where, rec, list, asked, run, own, had>>
 
 (* sendPendingPlace, from flushPendingProgress when Home has its list, or when the book opens: the place that *)
 (* is still to be sent goes with the time it was read.                                                      *)
 SendPending(d) ==
-  /\ where[d] = "home"
+  /\ IF Calls = "any time" THEN where[d] = "home" ELSE run[d].stage = "called"
   /\ net[d]
   /\ ~rec[d].sent
   /\ Cardinality(way[d]) < 2
@@ -141,7 +159,24 @@ SendPending(d) ==
   /\ ~\E w \in way[d] : w.timed /\ w.stage = "going" /\ w.place = rec[d].place
   /\ way' = [way EXCEPT ![d] = @ \cup {Write(rec[d].place, TRUE)}]
   /\ queued' = [queued EXCEPT ![d] = FALSE]
+  /\ run' = [run EXCEPT ![d].stage = IF Calls = "any time" THEN @ ELSE "trying"]
   /\ UNCHANGED <<read, failures, srv, reached, net, wasOff, where, rec, list, asked, own, had>>
+
+(* The same without a network. The write is refused, and the run doesn't know it yet: the network may be back by *)
+(* the time it does.                                                                                           *)
+RefusePending(d) ==
+  /\ run[d].stage = "called"
+  /\ ~net[d]
+  /\ ~rec[d].sent
+  /\ run' = [run EXCEPT ![d].stage = "trying"]
+  /\ UNCHANGED <<read, failures, srv, reached, net, wasOff, where, rec, list, asked, way, queued, own, had>>
+
+(* The run found nothing that is still to be sent, or its write was answered, refused or lost. *)
+EndRun(d) ==
+  /\ \/ run[d].stage = "called" /\ rec[d].sent
+     \/ run[d].stage = "trying" /\ ~\E w \in way[d] : w.timed
+  /\ run' = [run EXCEPT ![d] = Ended(@)]
+  /\ UNCHANGED <<read, failures, srv, reached, net, wasOff, where, rec, list, asked, way, queued, own, had>>
 
 (* PATCH /library/:id/progress and upsertProfileProgress, one statement. *)
 Stored(d, w) ==
@@ -161,7 +196,7 @@ ArriveWrite(d, w) ==
   /\ srv' = Stored(d, w)
   /\ reached' = reached \cup {w.place}
   /\ way' = [way EXCEPT ![d] = (@ \ {w}) \cup {[w EXCEPT !.stage = "back", !.got = srv'.place]}]
-  /\ UNCHANGED <<read, failures, net, wasOff, where, rec, list, asked, queued, own, had>>
+  /\ UNCHANGED <<read, failures, net, wasOff, where, rec, list, asked, queued, run, own, had>>
 
 (* The answer is here: takeIntoLists, then markLocalProgressSynced with the place the server has. *)
 AnswerWrite(d, w) ==
@@ -177,7 +212,7 @@ AnswerWrite(d, w) ==
   /\ way' = [way EXCEPT ![d] = @ \ {w}]
   /\ asked' = [asked EXCEPT ![d] = IF corrects THEN NoList ELSE @]
   /\ list' = [list EXCEPT ![d] = IF corrects THEN w.got ELSE @]
-  /\ UNCHANGED <<read, failures, srv, reached, net, wasOff, where, queued, own>>
+  /\ UNCHANGED <<read, failures, srv, reached, net, wasOff, where, queued, run, own>>
 
 (* The write never arrives, or its answer never does. The place stays as it is in the browser. *)
 LoseWrite(d, w) ==
@@ -185,7 +220,7 @@ LoseWrite(d, w) ==
   /\ failures < MaxFailures
   /\ failures' = failures + 1
   /\ way' = [way EXCEPT ![d] = @ \ {w}]
-  /\ UNCHANGED <<read, srv, reached, net, wasOff, where, rec, list, asked, queued, own, had>>
+  /\ UNCHANGED <<read, srv, reached, net, wasOff, where, rec, list, asked, queued, run, own, had>>
 
 (* useLibrary and GET /library: the list is asked for when Home is drawn, again when one was dropped while it *)
 (* is drawn, and by the reader too. The server answers with the place it has then. A list that only the     *)
@@ -196,7 +231,7 @@ AskList(d) ==
   /\ net[d]
   /\ asked[d].stage = "none"
   /\ asked' = [asked EXCEPT ![d] = [stage |-> "back", place |-> srv.place]]
-  /\ UNCHANGED <<read, failures, srv, reached, net, wasOff, where, rec, list, way, queued, own, had>>
+  /\ UNCHANGED <<read, failures, srv, reached, net, wasOff, where, rec, list, way, queued, run, own, had>>
 
 (* The list is here, and is the one that is kept. Home hands it to refreshOfflineSnapshots; with the book *)
 (* open it is only kept.                                                                                 *)
@@ -208,7 +243,7 @@ TakeList(d) ==
   /\ list' = [list EXCEPT ![d] = IF Lists = "fresh" THEN @ ELSE p]
   /\ rec' = [rec EXCEPT ![d] = IF isAtHome THEN Refreshed(@, p) ELSE @]
   /\ had' = [had EXCEPT ![d] = @ \/ rec'[d].place = read]
-  /\ UNCHANGED <<read, failures, srv, reached, net, wasOff, where, way, queued, own>>
+  /\ UNCHANGED <<read, failures, srv, reached, net, wasOff, where, way, queued, run, own>>
 
 (* The network is gone. What had left the device has arrived by now or never does, and no answer comes. *)
 LoseNetwork(d) ==
@@ -219,11 +254,13 @@ LoseNetwork(d) ==
   /\ way' = [way EXCEPT ![d] = {}]
   /\ asked' = [asked EXCEPT ![d] = NoList]
   /\ queued' = [queued EXCEPT ![d] = FALSE]
-  /\ UNCHANGED <<read, failures, srv, reached, where, rec, list, own, had>>
+  /\ UNCHANGED <<read, failures, srv, reached, where, rec, list, run, own, had>>
 
+(* The browser says so with `online`, and Home listens. *)
 NetworkIsBack(d) ==
   /\ ~net[d]
   /\ net' = [net EXCEPT ![d] = TRUE]
+  /\ run' = [run EXCEPT ![d] = IF where[d] = "home" THEN Called(@) ELSE @]
   /\ UNCHANGED <<read, failures, srv, reached, wasOff, where, rec, list, asked, way, queued, own, had>>
 
 Next == \E d \in Devices :
@@ -232,6 +269,8 @@ Next == \E d \in Devices :
   \/ Read(d)
   \/ SendWaiting(d)
   \/ SendPending(d)
+  \/ RefusePending(d)
+  \/ EndRun(d)
   \/ AskList(d)
   \/ TakeList(d)
   \/ LoseNetwork(d)
@@ -253,4 +292,10 @@ UnsentIsKept == \A d \in Devices : own[d] # 0 /\ own[d] \notin reached => rec[d]
 
 (* A record that is marked as sent holds what was sent. *)
 SentHoldsWhatWasSent == \A d \in Devices : rec[d].sent => rec[d].place = 0 \/ rec[d].place \in reached
+
+(* Home with a network leaves no place unsent: once nothing is on its way and no run is left, there is none. *)
+(* Not with Calls = "any time", where nothing says when Home sends.                                         *)
+HomeSendsWhatIsUnsent ==
+  \A d \in Devices :
+    where[d] = "home" /\ net[d] /\ way[d] = {} /\ run[d].stage = "none" => rec[d].sent
 =============================================================================

@@ -54,7 +54,8 @@ in `briefs/todo/`, and briefs 53 and 54 wait in `briefs/blocked/`.
   and a kept row has the later place of a book and its converted copy (brief 98). Eight
   counts are held back for the pages a book is left by (brief 99). A browser whose
   count is behind the server's counts on from there (brief 100). A page of an older download outlives its
-  tab (brief 101). `npm run check` fails
+  tab (brief 101). A page is sent once more when the network comes back while a try to send it is
+  still failing (2026-12-26, brief 119). `npm run check` fails
   when a file a model covers changes without it. The five main
   flows are drawn in [`docs/user-flows.md`](../../docs/user-flows.md).
 - **LaTeX** (2026-08-27). An editor with projects, drafts and published

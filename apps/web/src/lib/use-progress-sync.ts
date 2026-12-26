@@ -79,15 +79,34 @@ function forget(page: PageInMemory): void {
   if (inMemory.get(readerAndBook(page)) === page) inMemory.delete(readerAndBook(page));
 }
 
-let sendingTheRest: Promise<void> | null = null;
+/**
+ * One run at a time, for everybody who asks. Whoever asks while one is under way may have a reason that is newer than
+ * the run: the network is back, and what the run has sent still fails for the one that was gone, or a page was turned
+ * after it looked. So one more goes after it, with what was asked last.
+ */
+function oneAtATime<Args extends unknown[]>(run: (...args: Args) => Promise<void>): (...args: Args) => Promise<void> {
+  let asked: Args | null = null;
+  let running: Promise<void> | null = null;
+  const runWhileAsked = async () => {
+    try {
+      while (asked) {
+        const args = asked;
+        asked = null;
+        await run(...args);
+      }
+    } finally {
+      running = null;
+    }
+  };
+  return (...args) => {
+    asked = args;
+    running ??= runWhileAsked();
+    return running;
+  };
+}
 
 /** The pages that are nobody's place here: those beside a copy's place, and those in memory. */
-function sendTheRest(): Promise<void> {
-  sendingTheRest ??= doSendTheRest().finally(() => {
-    sendingTheRest = null;
-  });
-  return sendingTheRest;
-}
+const sendTheRest = oneAtATime(doSendTheRest);
 
 async function doSendTheRest(): Promise<void> {
   const waiting = await listPendingProgress();
@@ -353,15 +372,7 @@ export function useProgressSync({
   }, [flush]);
 }
 
-let flushInFlight: Promise<void> | null = null;
-
-export function flushPendingProgress(rows: LibraryBook[]): Promise<void> {
-  if (flushInFlight) return flushInFlight;
-  flushInFlight = doFlushPendingProgress(rows).finally(() => {
-    flushInFlight = null;
-  });
-  return flushInFlight;
-}
+export const flushPendingProgress = oneAtATime(doFlushPendingProgress);
 
 async function doFlushPendingProgress(rows: LibraryBook[]): Promise<void> {
   const documents = new Set(rows.filter((r) => r.source === "latex").map((r) => r.id));

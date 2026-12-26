@@ -1,6 +1,6 @@
 ---
 name: verify-reading-place
-description: Model-checks the place of a book that is read on two devices and kept in the browser for reading without a network, so that the place read last wins, a place that was never sent is not replaced by an earlier one, and a record marked as sent holds what was sent. Use before and after a change to flush or sendPendingPlace in use-progress-sync.ts, the place functions of offline-store.ts, the list effect of useLibraryList, PATCH /library/:id/progress or upsertProfileProgress, and when check-models.mjs says verify-reading-place failed.
+description: Model-checks the place of a book that is read on two devices and kept in the browser for reading without a network, so that the place read last wins, a place that was never sent is not replaced by an earlier one, a record marked as sent holds what was sent, and Home with a network leaves no place unsent. Use before and after a change to flush, flushPendingProgress or sendPendingPlace in use-progress-sync.ts, the place functions of offline-store.ts, the list effect of useLibraryList, PATCH /library/:id/progress or upsertProfileProgress, and when check-models.mjs says verify-reading-place failed.
 ---
 
 # Verify the reading place
@@ -8,17 +8,19 @@ description: Model-checks the place of a book that is read on two devices and ke
 A small TLA+ model of the code, checked by TLC in every order the steps can happen, and a replay of each broken path on
 the real code.
 
-The three rules, as the brief that asked for the model words them:
+The rules. The first three are worded as in the brief that asked for the model, the fourth is from 2026-12-26:
 
 1. The place you read last wins, on the server and on every device that has been online since.
 2. A place that was never sent is not replaced by one from the server that was read earlier.
 3. A record that is marked as sent holds what was sent.
+4. Home with a network sends every place that was never sent.
 
 | Rule in `Reading.tla` | The harm when it breaks |
 |---|---|
 | `LastReadWins` (1): once the last place got as far as the server, the server has it, and a device whose record has held it still holds it | You are back on a page you read days ago, on every device |
 | `UnsentIsKept` (2): the last place read on a device is in its record until it got as far as the server | The pages you read on the train are gone |
 | `SentHoldsWhatWasSent` (3): a record marked as sent holds a place that reached the server | A page is never sent, because the record says it was |
+| `HomeSendsWhatIsUnsent` (4): on Home with a network, with nothing on its way and no run of `flushPendingProgress` left, no place is unsent | The page stays on this device until something else makes Home send it, and your other device opens at the one before |
 
 ## What it found
 
@@ -55,6 +57,14 @@ repaired the same day.
   that finds the record still to be sent. The replay holds every list back, because a list that arrives after the late
   answer puts the newer place there again. Before the repair above it could not be made to fail at all: the list Home
   kept was written over the record first, with a new time, and the late answer was then for no page the record knew.
+- **`HomeSendsWhatIsUnsent`, repaired 2026-12-26: a call that came while a run was under way was dropped**
+  (`call-dropped` still drops it and breaks the rule, `today-calls` holds). Home was drawn without a network and sent
+  the unsent page. The network came back before that try had failed, and `flushPendingProgress` had one run at a time:
+  `online` was given the run that was under way, that run failed for the network from before, and nothing set off
+  another. The place was kept as unsent and went at the next drawing of Home or opening of the book. The same happens
+  without `online`, when Home is left while its try is on its way and drawn again after a page was turned.
+  [Brief 119](../../../corpus/briefs/done/119-a-page-turned-behind-a-late-answer-is-sent-every-time.md). A call during
+  a run now sets one more off after it (`oneAtATime`), however many calls there were.
 - **`UnsentIsKept` and `SentHoldsWhatWasSent` hold today** (`today-kept`, `today-kept-turns`). Two guards keep them: the
   list leaves a place that is still to be sent (`list-over-unsent` breaks the second rule without it), and an answer
   marks the record only if it still holds that page turn (`marks-whatever` breaks the third).
@@ -112,6 +122,13 @@ A change that touches a covered file and none of the steps needs only step 3, af
   write and no list. The code from before the list was repaired, with all of it together, was run once by hand: with
   three places the second and third rule held in 1,542,336 states and 41 s, and with four it did not finish in 160 s. A
   run is cut off at 120 s, so that size has no config.
+- `Calls`: in every config but `call-dropped` and `today-calls`, Home sends an unsent place at any time. That covers
+  whatever sets it off, and is enough for the first three rules. The fourth needs what sets a run off, so those two have
+  it: Home that is drawn, and `online` while it is. They have a slow network, no list, and no write that fails while
+  the network works. After such a failure the place waits for the next call, which no rule forbids. A new list that
+  differs from the kept one sets a run off too, and an opening sends the place by itself: both only send more, and are
+  left out. `today-calls` has 100,300
+  states in 4 s.
 - Each `today` config looks at one part: `today-list` has the list and no slow network, and `today-turns` has a slow
   network and no list. Since the server knows the device they are `fixed-list` and `fixed-turns` under another name.
 - At every answer the model drops a list on its way and the list that is kept takes the answer's place, as the code
@@ -138,6 +155,7 @@ A change that touches a covered file and none of the steps needs only step 3, af
   sends a page once more (`countOnFrom`). `reading-place.spec.ts` replays it.
 - Left out: documents and their versions, a page kept beside its place because the copy is another version, the pair of a
   converted book, a second profile, saving a book for offline reading (`putServerPlace`), a second list in another
-  order, and a clock that is set back. Until 2026-12-25 `markLocalProgressSynced` compared times of the device's own clock,
-  so when that clock went back between two page turns, the answer for the first marked the second as sent. It goes by
-  the count now, as the model always did, and `reading-place.spec.ts` replays it.
+  order, the pages that are nobody's place here (`sendTheRest`, which has one run at a time in the same way), and a
+  clock that is set back. Until 2026-12-25 `markLocalProgressSynced` compared times of the device's own clock, so when
+  that clock went back between two page turns, the answer for the first marked the second as sent. It goes by the count
+  now, as the model always did, and `reading-place.spec.ts` replays it.

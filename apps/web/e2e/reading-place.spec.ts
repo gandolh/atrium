@@ -19,6 +19,20 @@ function sentBy(devices: Devices): Sent[] {
   return devices.writes.map((body) => JSON.parse(body || "{}") as Sent);
 }
 
+/**
+ * The server hears that this page was read minutes ago. For a page without a count it goes by the times, and one that
+ * says no time gets the server's own. When that clock is set back before the next page comes, the next one counts as
+ * the earlier one.
+ */
+async function hearMinutesAgo(phone: Page, page: string, minutes: number): Promise<void> {
+  await phone.route("**/progress", async (route) => {
+    const sent = JSON.parse(route.request().postData() ?? "{}") as Sent;
+    if (sent.locator !== page) return route.fallback();
+    const readAt = new Date(Date.now() - minutes * 60_000).toISOString();
+    return route.fallback({ postData: { ...sent, readAt } });
+  });
+}
+
 async function leaveBy(devices: Devices, page: string): Promise<void> {
   await pageField(devices.phone).fill(page);
   await devices.phone.keyboard.press("Enter");
@@ -170,6 +184,7 @@ test.describe("a page turned after the phone's clock was set back, while the ans
       await devices.setPhoneClock(minutesAhead);
       const book = await devices.upload("pdf");
       await devices.download(book);
+      if (minutesAhead > 0) await hearMinutesAgo(phone, "1", 10);
       const opened = phone.waitForResponse((answer) => answer.request().method() === "PATCH");
       await devices.openFromHome(book);
       await opened;
@@ -198,6 +213,7 @@ test.describe("a page turned after the phone's clock was set back, while the ans
         await devices.openByAddress(book);
       } else {
         await holdTheEarlier();
+        await hearMinutesAgo(phone, "2", 5);
         // A page that has just been loaded has kept no place yet.
         await devices.openByAddress(book);
         await phone.keyboard.press("ArrowRight");
@@ -221,6 +237,89 @@ test.describe("a page turned after the phone's clock was set back, while the ans
       expect(await devices.settledPage()).toBe("3");
     });
   }
+});
+
+test.describe("a page that was turned without a network, while an earlier try to send is still on its way", () => {
+  /** The next page that is sent waits, and is refused when it is let go. The ones after it go as the network says. */
+  async function holdNextTry(phone: Page): Promise<{ tries: () => (string | undefined)[]; refuse: () => void }> {
+    const tries: (string | undefined)[] = [];
+    let refuse = () => undefined as void;
+    const isRefused = new Promise<void>((resolve) => (refuse = resolve));
+    await phone.route("**/progress", async (route) => {
+      tries.push((JSON.parse(route.request().postData() ?? "{}") as Sent).locator);
+      if (tries.length > 1) return route.fallback();
+      await isRefused;
+      return route.abort();
+    });
+    return { tries: () => tries, refuse };
+  }
+
+  async function openAndLoseTheNetwork(devices: Devices): Promise<Book> {
+    const book = await devices.upload("pdf");
+    await devices.download(book);
+    const opened = devices.phone.waitForResponse((answer) => answer.request().method() === "PATCH");
+    await devices.openFromHome(book);
+    await opened;
+    devices.libraryNetwork("refuses");
+    return book;
+  }
+
+  it("is sent once more when the network comes back before that try has failed", async ({ devices }) => {
+    const book = await openAndLoseTheNetwork(devices);
+    await devices.goToPage("3");
+    const { tries, refuse } = await holdNextTry(devices.phone);
+    await devices.backToHome(book);
+    await expect.poll(tries, "Home sends it").toEqual(["3"]);
+
+    await devices.networkComesBack();
+    expect(await devices.placeOnServer(book)).toBe("1");
+    refuse();
+    await expect.poll(() => devices.placeOnServer(book), "page 3 is sent").toBe("3");
+    await devices.phone.waitForTimeout(PAST_THE_DEBOUNCE_MS);
+    expect(tries(), "and no more than once").toEqual(["3", "3"]);
+  });
+
+  it("is sent after a try for the page before it, which Home began and which fails", async ({ devices }) => {
+    const book = await openAndLoseTheNetwork(devices);
+    await devices.goToPage("2");
+    const { tries, refuse } = await holdNextTry(devices.phone);
+    await devices.backToHome(book);
+    await expect.poll(tries, "Home sends the page before it").toEqual(["2"]);
+    await devices.openFromHome(book);
+    await devices.goToPage("3");
+
+    // The network works again and the browser doesn't say so: a server that was away is no `online` event.
+    devices.libraryNetwork("works");
+    await devices.backToHome(book);
+    await devices.phone.waitForTimeout(PAST_THE_DEBOUNCE_MS);
+    expect(await devices.placeOnServer(book)).toBe("1");
+    refuse();
+    await expect.poll(() => devices.placeOnServer(book), "page 3 is sent").toBe("3");
+  });
+
+  it("is sent once more from the open book, when the browser couldn't keep it", async ({ devices }) => {
+    const { phone } = devices;
+    await hearMinutesAgo(phone, "1", 5);
+    const book = await openAndLoseTheNetwork(devices);
+    await phone.evaluate(() => {
+      const put = IDBObjectStore.prototype.put;
+      IDBObjectStore.prototype.put = function (value: unknown, key?: IDBValidKey) {
+        if (this.name === "profile-progress") throw new DOMException("the disk is full", "QuotaExceededError");
+        return key === undefined ? put.call(this, value) : put.call(this, value, key);
+      };
+    });
+    await devices.goToPage("3");
+    const { tries, refuse } = await holdNextTry(phone);
+    await phone.evaluate(() => window.dispatchEvent(new Event("online")));
+    await expect.poll(tries, "the browser says that the network is back, and it isn't yet").toEqual(["3"]);
+
+    await devices.networkComesBack();
+    expect(await devices.placeOnServer(book)).toBe("1");
+    refuse();
+    await expect.poll(() => devices.placeOnServer(book), "page 3 is sent").toBe("3");
+    await phone.waitForTimeout(PAST_THE_DEBOUNCE_MS);
+    expect(tries(), "and no more than once").toEqual(["3", "3"]);
+  });
 });
 
 test.describe("a page of a LaTeX document read without a network", () => {

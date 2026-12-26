@@ -737,6 +737,76 @@ test.describe("a move made at once after the window changed its size", () => {
       .toBeLessThanOrEqual(1);
   });
 
+  /** The reader rests on another line, and the line that was on top is that far above the view, by a line at most. */
+  async function restsBelow(page: Page, line: Place, distance: number): Promise<void> {
+    const LINE_PX = 33;
+    await expect
+      .poll(
+        async () => {
+          await settledTop(page);
+          return Math.abs(((await lineAt(page, line))?.below ?? NaN) + distance);
+        },
+        { timeout: 20_000, message: `the line that was on top is ${distance} px above it` },
+      )
+      .toBeLessThanOrEqual(LINE_PX);
+  }
+
+  test("a wheel turned in scroll view is kept, and the place it leads to is saved", async ({ page, baseURL }) => {
+    const saved = savedPlaces(page);
+    const { first } = await restInScroll(page, baseURL ?? "", 4);
+    await page.mouse.move(450, 300);
+    await page.setViewportSize(OTHER_SIZES[0] ?? FIRST_SIZE);
+    await page.mouse.wheel(0, 200);
+    await page.mouse.wheel(0, 100);
+    await restsBelow(page, first, 300);
+    const top = await settledTop(page);
+    await expect
+      .poll(async () => (await placeOfCfi(page, saved.at(-1)))?.offset, { message: "the place saved is the top line" })
+      .toBe(top.offset);
+
+    await page.mouse.wheel(0, 100);
+    await expect.poll(async () => (await topOfText(page))?.offset ?? 0).toBeGreaterThan(top.offset);
+    const lower = await settledTop(page);
+    await page.setViewportSize(FIRST_SIZE);
+    await restsOn(page, lower, "a wheel turned at rest isn't counted at the next change of the size");
+  });
+
+  test.describe("with a finger", () => {
+    test.use({ hasTouch: true });
+
+    // The text comes twice: epub.js lays it out for the new size, and the kept place is shown in another one.
+    for (const { when, texts } of [
+      { when: "right after the change", texts: 0 },
+      { when: "once the text is there for the second time", texts: 2 },
+    ]) {
+      test(`a slow drag in scroll view that starts ${when} is kept whole`, async ({ page, baseURL }) => {
+        const { view, first } = await restInScroll(page, baseURL ?? "", 4);
+        await view.evaluate((el) => {
+          const counted = window as unknown as { textsLoaded: number };
+          counted.textsLoaded = 0;
+          el.addEventListener("load", () => (counted.textsLoaded += 1), true);
+        });
+        const client = await page.context().newCDPSession(page);
+        const touch = (type: "touchStart" | "touchMove" | "touchEnd", y?: number) =>
+          client.send("Input.dispatchTouchEvent", { type, touchPoints: y === undefined ? [] : [{ x: 450, y }] });
+        await page.setViewportSize(OTHER_SIZES[0] ?? FIRST_SIZE);
+        await page.waitForFunction((n) => (window as unknown as { textsLoaded: number }).textsLoaded >= n, texts);
+        await touch("touchStart", 500);
+        for (let y = 480; y >= 200; y -= 20) {
+          await touch("touchMove", y);
+          await page.waitForTimeout(50);
+        }
+        // At rest before it lifts, so the text doesn't run on.
+        for (let i = 0; i < 3; i++) {
+          await page.waitForTimeout(50);
+          await touch("touchMove", 200);
+        }
+        await touch("touchEnd");
+        await restsBelow(page, first, 300);
+      });
+    }
+  });
+
   test("a page asked for by its number is shown", async ({ page, baseURL }) => {
     const pageField = await openAtPageFive(page, baseURL ?? "");
     const five = await settledTop(page);

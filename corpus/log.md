@@ -3856,7 +3856,7 @@ code before it became a brief. Nothing was built.
   longer breaks the next one: an EPUB closed before its first page is drawn no longer takes the reader down.
 - [Brief 104](briefs/done/104-a-missing-version-file-says-so.md), A document whose file is gone says so: a document's
   missing version file has the sentence a book's missing file has.
-- [Brief 105](briefs/todo/105-a-scroll-right-after-a-resize-is-kept.md), A scroll right after the window changes its
+- [Brief 105](briefs/done/105-a-scroll-right-after-a-resize-is-kept.md), A scroll right after the window changes its
   size is kept: what the reader scrolls while a resize settles is added to the kept place.
 - [Brief 106](briefs/done/106-a-start-that-stopped-between-two-steps-starts-again.md), A server stopped in the middle
   of an upgrade starts again by itself: a migration that ran and wasn't noted yet runs again without an error.
@@ -4045,3 +4045,11 @@ The reader blamed the connection when the file of a document's version was gone 
 on the server." now, as it does for a book. Two browser specs hold both sentences, and a third one holds that deleting a
 converted copy asks for the list again before its question ends. The model of the reading place ran and was synced.
 Web only, the owner deploys. [The brief](briefs/done/104-a-missing-version-file-says-so.md).
+
+## [2026-12-26] done | Brief 105: a scroll right after the window changes its size is kept
+
+In scroll view a wheel or a finger's drag in the first third of a second after a resize was undone whole, when the reader
+showed its kept place again. What the reader scrolls in that time is added up now and done again from that place: 300 px
+stay 300 px at every moment measured. A finger that is down is waited for. Three specs hold it, and the numbers are on
+[reader-place.md](wiki/reader-place.md). Item 5 of [the resize todo](todos/what-the-resize-brief-left.md) is closed. Web
+only, the owner deploys. [The brief](briefs/done/105-a-scroll-right-after-a-resize-is-kept.md).

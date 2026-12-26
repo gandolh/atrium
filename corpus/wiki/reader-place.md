@@ -1,6 +1,6 @@
 ---
-summary: Where the EPUB reader is and how it stays there. One function names the place for what is saved and for what is kept (`placeNow` in epub-place.ts; scroll view reads its own top line, because epub.js can name a paragraph's start), a place is shown twice because the first landing is early (opening, the view switch, a resize, a changed setting, with the numbers), a reader's move made right after a resize waits for the kept place, react-reader is given the place once per view, what a key does inside a book's text, and how "Go" beside the page field commits. Read before touching epub-place.ts, use-epub-theme.ts, EpubReader's place, the EPUB key listener or PageJumpInput.
-updated: 2026-12-25
+summary: Where the EPUB reader is and how it stays there. One function names the place for what is saved and for what is kept (`placeNow` in epub-place.ts; scroll view reads its own top line, because epub.js can name a paragraph's start), a place is shown twice because the first landing is early (opening, the view switch, a resize, a changed setting, with the numbers), a reader's move made right after a resize waits for the kept place, a scroll made then is added up and done again from it, react-reader is given the place once per view, what a key does inside a book's text, and how "Go" beside the page field commits. Read before touching epub-place.ts, use-epub-theme.ts, EpubReader's place, the EPUB key listener or PageJumpInput.
+updated: 2026-12-26
 ---
 
 # The EPUB reader's place, its keys in the text, and "Go"
@@ -75,8 +75,29 @@ before the anchor, and it no longer adds up.
 jump goes through the function `useEpubTheme` returns (`whenPlaceHolds`). It runs at once, or once the anchor is shown
 again. Before, the anchor undid the move. Letting the anchor go instead was tried and is worse: right after a resize
 epub.js has laid out 3020 px of a chapter that is 5436 px wide, takes page 5 for the last one, and turns to the next
-chapter. A scroll by wheel or finger in that moment (less than half a second) is still undone, because the browser
-makes it by itself. Letting the anchor go for it would leave the reader up to 919 px early.
+chapter.
+
+**A scroll right after a resize** can't wait, because the browser makes it by itself, and showing the anchor undoes it.
+Letting the anchor go for it would leave the reader up to 919 px early. So in scroll view `listenToScrolls` adds up what
+the wheel and the finger do while the busy flag is on, and `scrollOn` does it again once the anchor is shown.
+
+- The distance is taken from the events, not from the scroll position, which epub.js moves in the same moment. What the
+  text runs on after the finger is up isn't counted.
+- Each text is listened to, for its events stay in its frame, and so is `.epub-container`: twice after a resize there is
+  no text for a moment, and the wheel is heard there.
+- A finger that is down is waited for, before the text is cleared and before the anchor is shown for the last time. A
+  finger on a text that is cleared isn't heard any more, and it is taken as lifted.
+- The place it leads to is saved: epub.js tells of a place it has shown a frame later, and by then the scroll is made.
+
+Measured on 2026-12-26 with the same fixture, from 1000 x 700 to 900 x 650 and back, 300 px down by a wheel or by a finger
+that rests before it lifts. How far the line that was on top ends above it, by the time between the resize and the scroll:
+
+| | 20 to 220 ms | 260 to 350 ms | 400 ms and later |
+|---|---|---|---|
+| Wheel, before | 0 px | 0 px | 300 px |
+| Finger, before | 0 px | not told apart from the text running on | the same |
+| Wheel, after | 300 px | 300 px | 300 px |
+| Finger, after | 300 px | 300 px | 296 to 300 px |
 
 ## The place that is saved, and a book that is opened or switched
 
@@ -123,5 +144,5 @@ screen reader, commits the same way. If the field had no focus, the number was u
 place when the window changes its size": both views through 900 x 650, 560 x 520, 420 x 500 and back, twice, then the
 four sizes with no wait between them; scroll view from two places, one of them the cut last line above; pages turned at
 the small size), with "an EPUB's place in scroll view, saved, opened again and switched" and "a move made at once
-after the window changed its size" beside it. No spec there measures how long the machine took. Browser specs are not
+after the window changed its size" (the wheel and the finger too) beside it. No spec there measures how long the machine took. Browser specs are not
 in `npm run check`.

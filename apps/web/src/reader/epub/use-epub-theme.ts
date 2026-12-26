@@ -204,6 +204,8 @@ export function useEpubTheme(rendition: Rendition | null): (move: () => void) =>
   const topLineRef = useRef<string | null>(null);
   const busyRef = useRef(false);
   const waitingMovesRef = useRef<(() => void)[]>([]);
+  const scrolledRef = useRef(0);
+  const isFingerDownRef = useRef<() => boolean>(() => false);
   const generationRef = useRef(0);
   const nudgeRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
@@ -219,11 +221,17 @@ export function useEpubTheme(rendition: Rendition | null): (move: () => void) =>
       clearTimeout(nudgeRef.current);
       nudgeRef.current = setTimeout(() => {
         const anchor = anchorRef.current;
-        if (!anchor) return endBusy();
-        void redisplayAt(shown, anchor.cfi, () => generationRef.current !== generation).finally(() => {
+        if (!anchor) {
+          scrolledRef.current = 0;
+          return endBusy();
+        }
+        const isStale = () => generationRef.current !== generation;
+        void redisplayAt(shown, anchor.cfi, isStale, () => isFingerDownRef.current()).finally(() => {
           if (generationRef.current !== generation) return;
           anchor.landed = placeNow(shown);
-          topLineRef.current = anchor.landed;
+          scrollOn(shown, scrolledRef.current);
+          scrolledRef.current = 0;
+          topLineRef.current = placeNow(shown);
           endBusy();
         });
       }, 180);
@@ -239,6 +247,7 @@ export function useEpubTheme(rendition: Rendition | null): (move: () => void) =>
       anchorRef.current = null;
       busyRef.current = false;
       waitingMovesRef.current = [];
+      scrolledRef.current = 0;
     } else {
       anchorRef.current = keepOrTakeAnchor(anchorRef.current, placeNow(rendition), busyRef.current);
       busyRef.current = true;
@@ -300,10 +309,77 @@ export function useEpubTheme(rendition: Rendition | null): (move: () => void) =>
     };
   }, [rendition, showAnchorSoon, forgetNudge]);
 
+  // In scroll view the browser scrolls by itself and can't be told to wait, so the kept place undoes it.
+  useEffect(() => {
+    if (!rendition || !isScrolled(rendition)) return;
+    const { isFingerDown, stop } = listenToScrolls(rendition, (by) => {
+      if (busyRef.current) scrolledRef.current += by;
+    });
+    isFingerDownRef.current = isFingerDown;
+    return () => {
+      isFingerDownRef.current = () => false;
+      stop();
+    };
+  }, [rendition]);
+
   return useCallback((move: () => void) => {
     if (busyRef.current) waitingMovesRef.current.push(move);
     else move();
   }, []);
+}
+
+interface Text {
+  document?: Document;
+}
+
+/** Tells how many pixels down the reader moves the text with the wheel or a finger. What a text hears stays in its
+ * frame, so each one is listened to, and so is the view around them: a resize clears it for a moment. */
+function listenToScrolls(rendition: Rendition, moved: (by: number) => void) {
+  // Firefox gives the distance in pixels too, as long as nobody reads its deltaMode. With Ctrl the wheel zooms.
+  const onWheel = (event: Event) => {
+    const { deltaY, ctrlKey } = event as WheelEvent;
+    if (!ctrlKey) moved(deltaY);
+  };
+  // The text moves under the finger, and its own coordinates with it. The screen's don't. Two fingers zoom.
+  let finger: { at: number | null; on: Element } | null = null;
+  const onTouch = (event: Event) => {
+    const { type, touches, changedTouches, target } = event as TouchEvent;
+    const from = finger?.at ?? null;
+    const to = changedTouches[0]?.screenY;
+    if (type !== "touchstart" && from !== null && to !== undefined) moved(from - to);
+    const at = touches.length === 1 ? (touches[0]?.screenY ?? null) : null;
+    finger = touches.length > 0 ? { at, on: target as Element } : null;
+  };
+  // A finger on a text that is gone is never heard to lift.
+  const isFingerDown = () => finger !== null && finger.on.isConnected && finger.on.ownerDocument.defaultView !== null;
+
+  const listeners = {
+    wheel: onWheel,
+    touchstart: onTouch,
+    touchmove: onTouch,
+    touchend: onTouch,
+    touchcancel: onTouch,
+  };
+  const places = (text: Text) => [text.document, text.document?.defaultView?.frameElement?.closest(".epub-container")];
+  const listen = (text: Text) => {
+    for (const place of places(text))
+      for (const [type, listener] of Object.entries(listeners))
+        place?.addEventListener(type, listener, { passive: true });
+  };
+  const texts = () => rendition.getContents() as unknown as Text[];
+  rendition.hooks.content.register(listen);
+  texts().forEach(listen);
+  const stop = () => {
+    rendition.hooks.content.deregister(listen);
+    for (const place of texts().flatMap(places))
+      for (const [type, listener] of Object.entries(listeners)) place?.removeEventListener(type, listener);
+  };
+  return { isFingerDown, stop };
+}
+
+function scrollOn(rendition: Rendition, by: number): void {
+  const { manager } = rendition as unknown as { manager?: { container?: HTMLElement } };
+  if (manager?.container && by !== 0) manager.container.scrollTop += by;
 }
 
 function keepOrTakeAnchor(
@@ -315,15 +391,29 @@ function keepOrTakeAnchor(
   return currentStart ? { cfi: currentStart, landed: null } : null;
 }
 
-async function redisplayAt(rendition: Rendition, cfi: string, isStale: () => boolean): Promise<void> {
+async function redisplayAt(
+  rendition: Rendition,
+  cfi: string,
+  isStale: () => boolean,
+  isFingerDown: () => boolean,
+): Promise<void> {
+  const fingerIsUp = async () => {
+    while (isFingerDown() && !isStale()) await new Promise((resolve) => requestAnimationFrame(resolve));
+  };
   try {
     // First in line behind what epub.js is still showing: clearing under a text that is loading leaves its queue stuck.
     await rendition.display(cfi);
+    // A finger that is on the text isn't heard any more once the text is cleared, and one that goes on after the place
+    // is shown would be counted in part. So both times it lifts first.
+    await fingerIsUp();
     if (isStale()) return;
     (rendition as unknown as { clear(): void }).clear();
     await rendition.display(cfi);
     if (isStale()) return;
-    await showAgain(rendition, isStale, () => rendition.display(cfi));
+    await showAgain(rendition, isStale, async () => {
+      await fingerIsUp();
+      if (!isStale()) await rendition.display(cfi);
+    });
   } catch {
     /* repaint nudge is best-effort */
   }

@@ -67,3 +67,33 @@ All settled. None is open.
 - Captures at 390 and 360 px, light and dark, match the drawing. With a two-line message the page's first line of ink
   is in full view.
 - `npm run check` exits 0.
+
+## Outcome (2026-12-26)
+
+Built in the commit whose subject ends in "(brief 115)". Web only, the owner deploys it.
+
+- **As the Decisions say:** while "Handwriting to text" is on, the folded "More tools" is in the accent colour with an 8 px
+  dot and is named "More tools, handwriting to text is on". A message takes the 8 px under the buttons and the 24 px above
+  the page. From 768 px up nothing changes, and the switch is kept where it was.
+- **The built page is the drawing.** 16 captures (switch on and off, folded and open, and a message, each at 390 and 360 px,
+  light and dark) are the same as the ones the drawing was made from, pixel for pixel. No difference to name.
+- **A message that comes while a line is drawn:** the top edge of the page is at 204 px before, during and after it at
+  390 px, and at 252 at 360 px. The line's points have one height. The message is 32 px high and ends where the page
+  begins, so the page's first line is in full view.
+- **Three new cases** in `apps/web/e2e/note-tools.spec.ts`. The message in them is the reader's failure, which stays until
+  the switch is pressed. The ten cases that were there pass unchanged. On the old code all three failed: the name was "More
+  tools", and the message ended 11 px inside the page. Then each rule was broken once in a scratch copy:
+
+| Test | Break | Message |
+|---|---|---|
+| folded, the button says that handwriting to text is on | the name doesn't say it | expected "More tools, handwriting to text is on", received "More tools" |
+| the same | the colour stays | not expected, and received: the idle button's colour |
+| a message of two lines ... at 390 and at 360 px | the message pushes the page down | 390 px: expected 204, received 228 |
+| the same two | it starts at the row's edge | 390 px: expected <= 204, received 211 |
+
+- **No test holds the dot,** only the captures do.
+- **Left as it is:** two messages at once, or one of three lines on a phone narrower than 360 px, still reach over the
+  page's top. That was so before, and the drawing doesn't show it.
+- **Checks:** `note-tools.spec.ts` (13), `writing-assist.spec.ts` and `field-size.spec.ts` pass with one worker,
+  `check:fast` and `check:conventions` exit 0. The full `npm run check` runs once for the briefs 114 to 118, and its result
+  is in brief 118's outcome. Not run: the other browser specs, a real phone.

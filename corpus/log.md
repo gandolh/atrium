@@ -3877,7 +3877,7 @@ code before it became a brief. Nothing was built.
   hast-util-raw moves to 9.2.2, which reads raw HTML with the forced parse5 8.
 - [Brief 114](briefs/done/114-a-question-in-the-jukebox-is-answered-with-cancel.md), waits for its drawing, Every
   question that can be called off says Cancel: the Jukebox and the version picker say Cancel where they said No.
-- [Brief 115](briefs/todo/115-the-folded-tools-show-that-handwriting-to-text-is-on.md), waits for its drawing, The
+- [Brief 115](briefs/done/115-the-folded-tools-show-that-handwriting-to-text-is-on.md), waits for its drawing, The
   folded note tools show that handwriting to text is on: folded, the note tools show that handwriting to text is on,
   and a message no longer covers the page.
 - [Brief 116](briefs/todo/116-the-black-ink-has-an-edge-in-the-dark.md), waits for its drawing, The black ink can
@@ -3927,7 +3927,7 @@ count, as before. Five assertions and one title of `progress.replay.spec.ts` cou
 ## [2026-12-25] approved | Briefs 114 to 118: the owner's yes to the drawings
 
 [114](briefs/done/114-a-question-in-the-jukebox-is-answered-with-cancel.md),
-[115](briefs/todo/115-the-folded-tools-show-that-handwriting-to-text-is-on.md),
+[115](briefs/done/115-the-folded-tools-show-that-handwriting-to-text-is-on.md),
 [116](briefs/todo/116-the-black-ink-has-an-edge-in-the-dark.md),
 [117](briefs/todo/117-the-note-header-has-two-rows-at-360-px.md) and
 [118](briefs/todo/118-reset-zoom-stands-above-the-bottom-bar.md) are free to build. The pictures are in `design/`, one
@@ -4107,3 +4107,10 @@ The Jukebox and a document's list of versions said "No" where every other questi
 The list is 32 px wider, so "Version 2" stays on one line, and a song's title keeps at least 160 px beside the question: at
 412 and 430 px it was squeezed into a column of letters. The built page is the drawing, pixel for pixel. The owner deploys
 the web app. [The brief](briefs/done/114-a-question-in-the-jukebox-is-answered-with-cancel.md).
+
+## [2026-12-26] done | Brief 115: the folded note tools show that handwriting to text is on
+
+On a phone the button "More tools" is in the accent colour with a dot while "Handwriting to text" is on, and its name says
+it. A message of the tools takes the gap above the page, 32 px for two lines, so it covers nothing and moves nothing, also
+while a line is being written. The built page is the drawing, pixel for pixel. The owner deploys the web app.
+[The brief](briefs/done/115-the-folded-tools-show-that-handwriting-to-text-is-on.md), [note-kit.md](wiki/note-kit.md).

@@ -1,6 +1,6 @@
 ---
 summary: The note kit (apps/web/src/note-kit/, 2026-12-02) — the note editor's writing half behind one entry file; what is in it and what stays in NoteEditor, the useNoteKit / NoteToolbar / NoteSheet interface with exact types, the "Handwriting to text" fields (the reader itself is on note-kit-writing-assist.md), the toolbar's fold below 768 px (2026-12-24), the Tailwind tokens and CSS variables a host must provide, and the two dependency-cruiser rules that keep it extractable into a library.
-updated: 2026-12-24
+updated: 2026-12-26
 ---
 
 # The note kit
@@ -139,15 +139,19 @@ index to the restored page count, redo doesn't; seeding the pages from the serve
 
 ## The toolbar below 768 px
 
-Since 2026-12-24 the toolbar folds wherever Tailwind's `md:` is off (`ToolFold.tsx`; `useToolsFold()` reads
-`not all and (min-width: 48rem)`). The row keeps the tool group, the ink button (a dot in the ink's colour, sized by the
-thickness, on a `bg-note-sheet` disc) and "More tools", named "Fewer tools" while open. The panel lies over the page, so
-unfolding moves nothing: "Color", "Thickness" beside "Pages", "Paper" (background and orientation) and "Handwriting to
-text" with its words. It opens folded every time; nothing is stored. A pointer down outside the toolbar folds it (a
-capture listener on `document`; the nib menu and the colour popup count as inside), choosing something doesn't. Escape
-folds it and puts the focus on the button, once an open menu or popup has closed. Both `role="status"` lines stay
-mounted in the panel's block in either state; folded, a message is a strip under the row, over the page. From 768 px
-up the markup is what it was. The browser spec is `apps/web/e2e/note-tools.spec.ts`.
+Since 2026-12-24 the toolbar folds wherever Tailwind's `md:` is off (`ToolFold.tsx`; `useToolsFold()` reads `not all and
+(min-width: 48rem)`). The row keeps the tool group, the ink button (a dot in the ink's colour, sized by the thickness,
+on a `bg-note-sheet` disc) and "More tools", named "Fewer tools" while open. The panel lies over the page, so unfolding
+moves nothing: "Color", "Thickness" beside "Pages", "Paper" (background and orientation) and "Handwriting to text" with
+its words. While that switch is on, the folded button is in the accent colour with an 8 px dot, and its name is "More
+tools, handwriting to text is on" (2026-12-26). It opens folded every time; nothing is stored. A pointer down outside
+the toolbar folds it (a capture listener on `document`; the nib menu and the colour popup count as inside), choosing
+something doesn't. Escape folds it and puts the focus on the button, once an open menu or popup has closed. Both
+`role="status"` lines stay mounted in the panel's block in either state. Folded, a message takes the 8 px under the
+buttons and the 24 px that the host leaves above the page (`py-6` in `NoteEditor`), 32 px for two lines, so it covers
+nothing and the page never moves: a line that is being written stays whole. Two messages at once, or three lines, still
+reach over the page's top. From 768 px up the markup is what it was. The browser spec is
+`apps/web/e2e/note-tools.spec.ts`.
 
 ## Saving, which the host does
 
@@ -196,6 +200,5 @@ entry, so the public exports nobody calls yet (`renderPageSvg`, the types) are n
 `onnxruntime-web/ort-wasm-simd-threaded.wasm?url`, which Vite resolves through the package's exports map and the
 cruiser's resolver can't (2026-12-04).
 
-Briefs 22 to 24 build their editor features inside the kit: the pen picker, the New page banner, the colour wheel and
-page orientation. A feature that needs storage or the server (the custom colour's `localStorage`, Save) takes a prop or
-a callback from the host.
+A feature that needs storage or the server (the custom colour's `localStorage`, Save) takes a prop or a callback from
+the host.

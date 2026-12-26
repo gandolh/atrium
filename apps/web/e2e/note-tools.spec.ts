@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 
 import type { Locator, Page } from "@playwright/test";
 
-import { expect, test } from "./fixtures";
+import { apiJson, expect, test } from "./fixtures";
 
 interface Control {
   role: "button" | "radio";
@@ -195,6 +195,92 @@ test.describe("the note tools on a phone", () => {
     await expect(message).toBeInViewport({ ratio: 1 });
     letGo();
   });
+
+  test("folded, the button says that handwriting to text is on, also after a reload", async ({ page, baseURL }) => {
+    // The reader never arrives here: only the switch is looked at.
+    await page.route(/reader\.worker|latin-rec/, () => undefined);
+    await openNewNote(page, baseURL ?? "");
+    await expect(moreTools(page)).toHaveAccessibleName("More tools");
+    const idle = await moreTools(page).evaluate((button) => getComputedStyle(button).color);
+    await unfold(page);
+    await page.getByRole("button", { name: "Handwriting to text" }).tap();
+    await fewerTools(page).tap();
+    await expect(moreTools(page)).toHaveAccessibleName("More tools, handwriting to text is on");
+    await expect(moreTools(page)).not.toHaveCSS("color", idle);
+    await page.reload();
+    await expect(page.getByRole("textbox", { name: "Note title" })).toHaveValue(title);
+    await expectFolded(page);
+    await expect(moreTools(page)).toHaveAccessibleName("More tools, handwriting to text is on");
+    await unfold(page);
+    await page.getByRole("button", { name: "Handwriting to text" }).tap();
+    await fewerTools(page).tap();
+    await expect(moreTools(page)).toHaveAccessibleName("More tools");
+  });
+
+  for (const width of [390, 360]) {
+    test(`a message of two lines that comes while a line is drawn at ${width} px covers and moves nothing`, async ({
+      page,
+      baseURL,
+    }) => {
+      await page.setViewportSize({ width, height: 844 });
+      let refuse = () => undefined as void;
+      const isRefused = new Promise<void>((resolve) => (refuse = resolve));
+      // The reader is refused once, while the line is drawn. Asked for again, it never arrives.
+      let asked = 0;
+      await page.route(/reader\.worker/, async (route) => {
+        if (asked++ > 0) return;
+        await isRefused;
+        await route.abort();
+      });
+      await openNewNote(page, baseURL ?? "");
+      const before = await sheet(page).boundingBox();
+      if (!before) throw new Error("no sheet");
+      await unfold(page);
+      await page.getByRole("button", { name: "Handwriting to text" }).tap();
+      await fewerTools(page).tap();
+      await expectFolded(page);
+
+      const y = before.y + 0.5 * before.width;
+      await page.mouse.move(before.x + 0.2 * before.width, y);
+      await page.mouse.down();
+      await page.mouse.move(before.x + 0.4 * before.width, y, { steps: 10 });
+      refuse();
+      const message = toolbar(page).getByRole("status").filter({ hasText: "The handwriting reader didn't load" });
+      await expect(message).toBeInViewport({ ratio: 1 });
+      const during = await sheet(page).boundingBox();
+      const words = await message.boundingBox();
+      const tools = await page.getByRole("radiogroup", { name: "Tool" }).boundingBox();
+      await page.mouse.move(before.x + 0.8 * before.width, y, { steps: 10 });
+      await page.mouse.up();
+
+      if (!during || !words || !tools) throw new Error("nothing to measure");
+      expect(words.height, "the message has two lines of 16 px").toBe(32);
+      expect(words.y, "the message starts under the buttons").toBeGreaterThanOrEqual(tools.y + tools.height);
+      expect(words.y + words.height, "the message ends above the page").toBeLessThanOrEqual(during.y);
+      expect(during.y).toBe(before.y);
+
+      const drawn = async () => {
+        const note = await apiJson<{ pages: { strokes: { points: number[][] }[] }[] }>(
+          page,
+          baseURL ?? "",
+          `/notes/${noteId}`,
+        );
+        return note.pages[0]?.strokes[0]?.points ?? [];
+      };
+      await page.keyboard.press("Control+s");
+      await expect.poll(async () => (await drawn()).length).toBeGreaterThan(10);
+      const heights = (await drawn()).map((point) => point[1] ?? 0);
+      expect(Math.max(...heights) - Math.min(...heights), "the line is straight").toBeLessThan(0.001);
+
+      // The switch takes the message away: on, which asks for the reader once more, and off.
+      await unfold(page);
+      await page.getByRole("button", { name: "Handwriting to text" }).tap();
+      await page.getByRole("button", { name: "Handwriting to text" }).tap();
+      await fewerTools(page).tap();
+      await expect(message).toHaveCount(0);
+      await expect.poll(async () => (await sheet(page).boundingBox())?.y).toBe(before.y);
+    });
+  }
 
   test("the reason a page can't turn landscape stays on the screen while they are folded", async ({
     page,

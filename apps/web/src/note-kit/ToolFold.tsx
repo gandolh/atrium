@@ -11,7 +11,7 @@ const OPEN_POPUP = '[aria-haspopup][aria-expanded="true"], [data-popup-open]';
 
 const BUTTON =
   "grid h-11 w-11 flex-none place-items-center rounded-sm border border-line-soft/60 focus-visible:outline-2 focus-visible:outline-accent";
-const MESSAGE = "font-ui text-xs text-ink-variant not-empty:mt-1";
+const MESSAGE = "font-ui text-xs text-ink-variant";
 
 function isNarrow(): boolean {
   return typeof window !== "undefined" && window.matchMedia(NARROW_QUERY).matches;
@@ -76,7 +76,7 @@ export function ToolFold({ tools, ink, colours, thickness, pages, paper, refusal
 
   const says = Boolean(refusal ?? assist.status);
   const dot = 6 + ink.thickness * 6;
-  const name = open ? "Fewer tools" : "More tools";
+  const name = open ? "Fewer tools" : assist.on ? "More tools, handwriting to text is on" : "More tools";
 
   return (
     <div ref={rootRef} onKeyDown={onKeyDown} className="relative border-t border-line-soft/50">
@@ -105,20 +105,23 @@ export function ToolFold({ tools, ink, colours, thickness, pages, paper, refusal
           onClick={() => setOpen((was) => !was)}
           className={cn(
             BUTTON,
-            "ml-auto",
-            open ? "bg-paper-raised text-accent shadow-sm" : "bg-paper-low text-ink-variant",
+            "relative ml-auto",
+            open ? "bg-paper-raised shadow-sm" : "bg-paper-low",
+            open || assist.on ? "text-accent" : "text-ink-variant",
           )}
         >
           <MoreIcon />
+          {assist.on && !open && <span className="absolute top-1.5 right-1.5 size-2 rounded-full bg-accent" />}
         </button>
       </div>
-      {/* The two messages keep their place in this block whether it is folded or not, so they are never made anew. */}
+      {/* The two messages keep their place in this block whether it is folded or not, so they are never made anew.
+          Folded, two lines fill the 8 px under the buttons and the 24 px a host leaves above the page. */}
       <div
         id={panelId}
         className={cn(
           "absolute inset-x-0 top-full flex flex-col bg-paper px-4",
           open && "border-y border-line-soft/50 pt-2 pb-4 shadow-float",
-          !open && says && "border-b border-line-soft/50 pb-1.5",
+          !open && says && "-mt-2",
         )}
       >
         {open && <Group word="Color">{colours}</Group>}
@@ -133,7 +136,7 @@ export function ToolFold({ tools, ink, colours, thickness, pages, paper, refusal
             <div className="flex items-center gap-2">{paper}</div>
           </Group>
         )}
-        <span role="status" className={MESSAGE}>
+        <span role="status" className={cn(MESSAGE, open && "not-empty:mt-1")}>
           {refusal}
         </span>
         {open && (
@@ -146,7 +149,7 @@ export function ToolFold({ tools, ink, colours, thickness, pages, paper, refusal
             Handwriting to text
           </Toggle>
         )}
-        <span role="status" className={MESSAGE}>
+        <span role="status" className={cn(MESSAGE, open && "not-empty:mt-1")}>
           {assist.status}
         </span>
       </div>

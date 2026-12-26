@@ -86,7 +86,7 @@ where it was old. The owner deploys the web app.
   the earlier time. The error text of the run is lost, so this is worked out, not read. Alone the case passed 10 times
   of 10. With the phone's clock put 35 seconds back between the two pages it fails 2 times of 2, and on the code from
   before this brief as well: page 2 is shown.
-  [Brief 112](../todo/112-the-tests-no-longer-measure-the-machine.md) repairs the test, the numbers are in
+  [Brief 112](112-the-tests-no-longer-measure-the-machine.md) repairs the test, the numbers are in
   [the reading-place todo](../../todos/what-the-reading-place-and-lookup-pause-briefs-left.md).
 - **Checks:** `reading-place.spec.ts` (40), `progress.replay.spec.ts` (15), `downloaded-document.spec.ts` (25) and
   `document-place.spec.ts` (47) pass whole with one worker, the last three unchanged. The full `npm run check` runs once

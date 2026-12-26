@@ -2,12 +2,13 @@ import type { Page } from "@playwright/test";
 
 import { it, PAST_THE_DEBOUNCE_MS, pageField, type Book, type Devices } from "./devices";
 import { expect, test } from "./fixtures";
+import { expectToWaitFor } from "./stopped-clock";
 
 // A document published from LaTeX has a new file after each publishing. A book's file never changes.
 
+const SERVER_WAIT_MS = 2000;
 const FILE_WAIT_MS = 3000;
 const DOWNLOAD_WAIT_MS = 2000;
-const ROOM_MS = 900;
 
 test.describe.configure({ timeout: 90_000 });
 
@@ -98,16 +99,25 @@ test.describe("a downloaded document", () => {
     expect(answers).toEqual([200]);
   });
 
-  it("opens its copy after three seconds when the server is silent", async ({ devices }) => {
+  it("opens its copy after two seconds when the server is silent", async ({ devices }) => {
     const { phone } = devices;
     const book = await devices.publish("First");
     await devices.download(book);
-    const usual = Math.max(await devices.openByAddress(book), await devices.openByAddress(book));
     await publishAgain(devices, book, "Second");
     devices.libraryNetwork("is silent");
-    const alone = await devices.openByAddress(book);
+    await expectToWaitFor(phone, book, SERVER_WAIT_MS);
     await expectEdition(phone, "First");
-    expect(alone).toBeLessThan(usual + FILE_WAIT_MS + ROOM_MS);
+  });
+
+  it("opens its copy after three seconds when only the new version's file doesn't come", async ({ devices }) => {
+    const { phone } = devices;
+    const book = await devices.publish("First");
+    await devices.download(book);
+    await publishAgain(devices, book, "Second");
+    let isAsked = false;
+    await phone.route(`**/library/${book.id}/file*`, () => void (isAsked = true));
+    await expectToWaitFor(phone, book, FILE_WAIT_MS, () => isAsked);
+    await expectEdition(phone, "First");
   });
 
   it("isn't swapped by an answer that comes too late, and opens with it the next time", async ({ devices }) => {

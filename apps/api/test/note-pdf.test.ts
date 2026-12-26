@@ -1,4 +1,4 @@
-import { after, before, describe, it } from "node:test";
+import { after, afterEach, before, describe, it, mock } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
@@ -74,6 +74,8 @@ async function textOf(bytes: Uint8Array): Promise<string | null> {
 }
 
 describe("text in a note's PDF", () => {
+  afterEach(() => mock.timers.reset());
+
   function written(text: string): NotePage {
     return { ...page("portrait"), texts: [{ id: "t", x: 0.05, y: 0.1, w: 0.9, text, size: 0.02 }] };
   }
@@ -86,11 +88,13 @@ describe("text in a note's PDF", () => {
   });
 
   it("a note with ink alone, or with a box left empty, carries no font", async () => {
+    // A PDF carries the time it was made, so the two are only alike when that is the same.
+    mock.timers.enable({ apis: ["Date"], now: Date.parse("2026-12-01T00:00:00.000Z") });
     // 1505 bytes is what this note took with the built-in Helvetica.
     const ink = await renderNotePdf("Ink", [page("portrait", [dot(0.5, 0.5)])]);
     assert.ok(ink.length <= 1505, `${ink.length} bytes`);
     const empty = await renderNotePdf("Ink", [{ ...written("  \n"), strokes: [dot(0.5, 0.5)] }]);
-    assert.equal(empty.length, ink.length);
+    assert.ok(Buffer.from(empty).equals(ink), `the same bytes: ${empty.length} and ${ink.length}`);
   });
 });
 

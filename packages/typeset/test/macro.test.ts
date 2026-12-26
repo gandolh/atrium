@@ -196,10 +196,10 @@ test("mutual recursion is stopped by the budget too", () => {
 });
 
 test("a macro that doubles its own body is stopped, and quickly", () => {
-  const started = Date.now();
+  const started = performance.now();
   const { diagnostics } = expand("\\newcommand{\\l}{\\l\\l}\\l", 5_000_000);
   assert.deepEqual(codes(diagnostics), ["budget-exceeded"]);
-  assert.ok(Date.now() - started < 10_000, "runaway expansion must fail fast");
+  assert.ok(performance.now() - started < 10_000, "runaway expansion must fail fast");
 });
 
 test("a recursive macro that consumes an argument still terminates against the budget", () => {

@@ -2,9 +2,9 @@ import type { Page } from "@playwright/test";
 
 import { it, PAST_THE_DEBOUNCE_MS, pageField, type Book, type Devices } from "./devices";
 import { apiJson, expect, test } from "./fixtures";
+import { expectToWaitFor, expectToWaitAtMost } from "./stopped-clock";
 
 const SERVER_WAIT_MS = 2000;
-const ROOM_MS = 900;
 
 test.describe.configure({ timeout: 90_000 });
 
@@ -715,13 +715,11 @@ test.describe("a downloaded book opened by its address", () => {
       const ownPage = await devices.turnPages(2);
       const ownPlace = await devices.placeOnServer(book);
       expect(ownPlace).not.toBe(elsewhere);
-      const usual = Math.max(await devices.openByAddress(book), await devices.openByAddress(book));
-      await devices.settledPage();
       await devices.readElsewhere(book, elsewhere);
 
       devices.libraryNetwork(network);
-      const alone = await devices.openByAddress(book);
-      expect(alone, "it waits two seconds at most").toBeLessThan(usual + SERVER_WAIT_MS + ROOM_MS);
+      if (network === "is silent") await expectToWaitFor(devices.phone, book, SERVER_WAIT_MS);
+      else await expectToWaitAtMost(devices.phone, book, SERVER_WAIT_MS);
 
       devices.writes.length = 0;
       devices.libraryNetwork("works");

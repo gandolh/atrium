@@ -27,7 +27,7 @@ const entries = (dir: string) => (existsSync(dir) ? readdirSync(dir).sort() : []
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 async function eventually(check: () => boolean, ms = 3000): Promise<boolean> {
-  for (const end = Date.now() + ms; Date.now() < end; await sleep(25)) {
+  for (const end = performance.now() + ms; performance.now() < end; await sleep(25)) {
     if (check()) return true;
   }
   return check();

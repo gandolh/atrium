@@ -195,12 +195,12 @@ for (const size of [
 
       const line = exactLine();
       await drawLine(page, line, size.touch);
-      const lifted = Date.now();
+      const lifted = performance.now();
       const strokes = await inkPaths(page).count();
       expect(strokes).toBeGreaterThan(0);
       const box = page.locator("[data-textbox] textarea");
       await expect(box).toHaveValue(EXACT_LINE, { timeout: 15_000 });
-      expect(Date.now() - lifted).toBeGreaterThanOrEqual(1500);
+      expect(performance.now() - lifted).toBeGreaterThanOrEqual(1500);
       await expect(inkPaths(page)).toHaveCount(0);
 
       await page.getByRole("button", { name: "Undo" }).click();

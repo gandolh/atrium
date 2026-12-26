@@ -9,7 +9,7 @@ tags: [reader, reading-place, tests]
 
 Promoted on 2026-12-25 to [brief 97](../briefs/done/97-a-page-turned-elsewhere-stays-when-any-book-opens.md), [brief
 101](../briefs/done/101-a-page-of-an-older-version-outlives-the-tab.md) and [brief
-112](../briefs/todo/112-the-tests-no-longer-measure-the-machine.md).
+112](../briefs/done/112-the-tests-no-longer-measure-the-machine.md).
 
 Seen by the builder of briefs [87](../briefs/done/87-the-page-you-turned-last-wins.md) and
 [88](../briefs/done/88-the-musicbrainz-pause-counts-from-the-last-request-let-through.md) on 2026-12-24. Nothing here
@@ -30,7 +30,7 @@ was changed.
 - **`apps/web/e2e/document-place.spec.ts` sets no phone clock in its table of cases,** so a clock step can fail them.
   Seen on 2026-12-25: the clock was 35 seconds behind for 15 seconds, and one case of the 47 failed. Alone it passed 10
   times of 10. With the phone's clock put 35 seconds back it failed 2 times of 2, on the code from before brief 98 too.
-  [Brief 112](../briefs/todo/112-the-tests-no-longer-measure-the-machine.md) has it.
+  [Brief 112](../briefs/done/112-the-tests-no-longer-measure-the-machine.md) has it.
 - **`check:fast` doesn't run the conventions check.** A circular import between two files in `lib/` shows only in the
   full gate; `npm run check:conventions` finds it sooner.
 

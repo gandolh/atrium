@@ -93,7 +93,8 @@ async function expectEdition(phone: Page, edition: string): Promise<void> {
 async function readElsewhere(devices: Devices, book: Book, server: Server): Promise<void> {
   const [newest, older] = (await devices.versionsOf(book)).versions;
   if (server === "no version") return;
-  await devices.readElsewhere(book, "2", (server === "the newest version" ? newest : older)?.id);
+  // An hour ago, so a step of the machine's clock can't make it later than what is read here.
+  await devices.readElsewhere(book, "2", (server === "the newest version" ? newest : older)?.id, 60);
 }
 
 async function expectOpened(devices: Devices, book: Book, { edition, page }: Opened): Promise<void> {

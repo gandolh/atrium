@@ -3871,7 +3871,7 @@ code before it became a brief. Nothing was built.
   catalog: CATALOG_REFRESH=off starts the server without fetching the Gutenberg catalog.
 - [Brief 111](briefs/done/111-a-fetched-songs-name-always-fits.md), A fetched song's file name always fits: a fetched
   song's name is cleaned before it is cut, so it never passes 255 bytes.
-- [Brief 112](briefs/todo/112-the-tests-no-longer-measure-the-machine.md), The tests no longer fail because the
+- [Brief 112](briefs/done/112-the-tests-no-longer-measure-the-machine.md), The tests no longer fail because the
   machine is slow or its clock steps: nine tests wait for the thing or fix the clock and no longer time the machine.
 - [Brief 113](briefs/done/113-the-raw-html-parser-moves-to-9-2-2.md), The raw HTML parser moves to 9.2.2:
   hast-util-raw moves to 9.2.2, which reads raw HTML with the forced parse5 8.
@@ -4074,3 +4074,12 @@ songs from the same machine: 166 bytes, and the whole title in the library. API 
 forced here. 9.2.2 keeps it. One entry of the lockfile changed. The 50 built pages are the same but for empty lines in
 front of the tables. The docs site's deploy is the owner's.
 [The brief](briefs/done/113-the-raw-html-parser-moves-to-9-2-2.md).
+
+## [2026-12-26] done | Brief 112: the tests no longer measure the machine
+
+Nine test files compared times from the machine's clock, which steps on this kind of machine, or gave a slow machine a
+fixed time. They use a clock that doesn't step now, one fixed time, or the browser's clock moved by hand
+(`apps/web/e2e/stopped-clock.ts`). Each was broken once and failed. A document opens its copy after two seconds when the
+server says nothing, and after three when only the new file doesn't come: the old test had room for both, and there is one
+for each now. Tests only, nothing to deploy. One flaky case of `reading-place.spec.ts` stays, with what is known of it in
+[the brief](briefs/done/112-the-tests-no-longer-measure-the-machine.md).

@@ -59,7 +59,7 @@ describe("a failed conversion status write cannot wedge conversions", () => {
   };
 
   const waitFor = async (check: () => boolean | Promise<boolean>, ms: number, what: string) => {
-    for (const end = Date.now() + ms; Date.now() < end; await sleep(50)) if (await check()) return;
+    for (const end = performance.now() + ms; performance.now() < end; await sleep(50)) if (await check()) return;
     assert.fail(`timed out waiting for ${what}`);
   };
 

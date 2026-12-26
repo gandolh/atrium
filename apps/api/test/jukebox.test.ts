@@ -1,4 +1,4 @@
-import { before, after, describe, it } from "node:test";
+import { before, after, describe, it, mock } from "node:test";
 import assert from "node:assert/strict";
 import { JUKEBOX_FAILURE_BUDGET, type BotCommandsResponse, type Player, type Track } from "@ebook-reader/shared";
 import { runMigrations } from "../src/db/bootstrap.js";
@@ -28,6 +28,9 @@ const GUILD = {
   noVoice: "100000000000000016",
 };
 
+// How far a time lies past its limit.
+const FIVE_MINUTES = 5 * 60_000;
+
 async function seedTrack(id: string, title: string, author: string, series: string, index: number): Promise<void> {
   await knex("books").insert({
     id,
@@ -50,12 +53,15 @@ describe("the Jukebox API", () => {
   let person: string;
 
   before(async () => {
+    // A Player is online for 30 seconds after its bot was heard, and the machine's clock can step further than that.
+    mock.timers.enable({ apis: ["Date"], now: Date.now() });
     t = await buildTestApp();
     bot = await t.signIn("subject-bot", "jukebox");
     person = await t.signIn("subject-person");
   });
   after(async () => {
     await t.close();
+    mock.timers.reset();
   });
 
   const send = async (cookie: string, method: "GET" | "POST" | "PATCH" | "DELETE", url: string, payload?: object) => {
@@ -144,7 +150,7 @@ describe("the Jukebox API", () => {
 
     await knex("jukebox_players")
       .where("guild_id", GUILD.basics)
-      .update({ last_seen_at: new Date(Date.now() - 31_000).toISOString() });
+      .update({ last_seen_at: new Date(Date.now() - FIVE_MINUTES).toISOString() });
     assert.equal((await player(GUILD.basics)).online, false);
   });
 
@@ -369,7 +375,7 @@ describe("the Jukebox API", () => {
     await report(g);
     await knex("jukebox_players")
       .where("guild_id", g)
-      .update({ last_seen_at: new Date(Date.now() - 31_000).toISOString() });
+      .update({ last_seen_at: new Date(Date.now() - FIVE_MINUTES).toISOString() });
     const refused = await send(person, "POST", `/jukebox/players/${g}/control`, { action: "play" });
     assert.equal(refused.status, 409);
     assert.equal(refused.body.error, "PLAYER_OFFLINE");
@@ -475,7 +481,7 @@ describe("the Jukebox API", () => {
 
     await knex("jukebox_players")
       .where("guild_id", g)
-      .update({ idle_reported_at: new Date(Date.now() - IDLE_REPORT_GRACE_MS - 1000).toISOString() });
+      .update({ idle_reported_at: new Date(Date.now() - IDLE_REPORT_GRACE_MS - FIVE_MINUTES).toISOString() });
     const listed = (await send(person, "GET", "/jukebox/players")).body as Player[];
     const p = listed.find((one) => one.guildId === g)!;
     assert.equal(p.state, "idle");

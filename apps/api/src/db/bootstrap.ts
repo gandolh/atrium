@@ -34,7 +34,8 @@ async function freeLeftOverLock(): Promise<boolean> {
 }
 
 /**
- * Also starts on a database that a newer server has upgraded: a migration only adds, so this code goes on working.
+ * Also starts on a database that a newer server has upgraded: from here on a migration only adds, so this code goes on
+ * working. Some older ones drop or delete, and every build that has this setting lists those.
  *
  * `freeLock` is for the server's start alone. One server runs on a library, so a lock it finds there is always one that
  * an earlier process left. A script may run while a server starts, and has to respect it. Answers whether one was freed.

@@ -122,11 +122,18 @@ table is already locked" before any migration runs. One server runs on a library
 for a left-over: `runMigrations({ freeLock: true })` takes it off, and the log has one warning. `seed:user` doesn't free
 it, because it may run while a server starts. After a kill it stops with Knex's sentence until the server has started once.
 
-**A migration only adds** (2026-12-26). `runMigrations` sets `disableMigrationsListValidation`, so a server whose list
-is shorter than the database's starts, and the image from before an upgrade can be put back: its queries name their
-columns and don't see the new ones. A migration that removes or renames something breaks that server, so it needs its
-own plan for going back, written in its brief. An image built before 2026-12-26 still refuses with "The migration
-directory is corrupt".
+**From here on a migration only adds** (2026-12-26). `runMigrations` sets `disableMigrationsListValidation`, so a server
+whose list is shorter than the database's starts, and the image from before an upgrade can be put back: its queries name
+their columns and don't see the new ones. A migration that removes or renames something breaks that server, so it needs
+its own plan for going back, written in its brief. Four older ones do drop or delete (the baseline, the Ward cutover, the
+orphan prune, local accounts). That is harmless, because every image with the setting lists them. Three limits:
+
+- An image built before 2026-12-26 still refuses with "The migration directory is corrupt".
+- **An image from before a newer sign-in library is refused.** That library checks its own schema (`SchemaTooNewError` in
+  `vendor/ward/ward-auth.js`, reached from `openAccounts` right after `runMigrations`). A release that brings a new
+  version of `auth_migrations` can't be taken back by the image alone.
+- **An older server doesn't write a newer column,** so a row that it updates keeps that column's old value. Whoever adds
+  a column says what a stale value does.
 
 ## Tests (2026-10-03)
 

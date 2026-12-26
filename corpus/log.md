@@ -4004,3 +4004,10 @@ lock on, and the next start stopped with "Migration table is already locked" bef
 server's start frees a lock it finds now and logs one warning; `seed:user` doesn't. A test kills a process with SIGKILL
 at that point, and so did a run on a scratch server. No row changes but Knex's own. Server only, the owner deploys.
 [The brief](briefs/done/106-a-start-that-stopped-between-two-steps-starts-again.md), [api-layering.md](wiki/api-layering.md).
+
+## [2026-12-26] note | Brief 107: what putting an older server back doesn't cover
+
+[api-layering.md](wiki/api-layering.md) names three limits now. An image from before the setting refuses. One from before
+a newer sign-in library is refused by that library, which checks its own schema. And an older server doesn't write a
+newer column, so a row it updates keeps the old value there. "A migration only adds" is a rule from here on; four older
+ones drop or delete. Words only. [The brief](briefs/done/107-an-older-server-starts-on-a-newer-database.md).

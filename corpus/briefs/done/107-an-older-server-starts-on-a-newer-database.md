@@ -78,3 +78,20 @@ From that image on, the one before an upgrade can be put back. The images that a
   `npm run check` runs once for briefs 106 to 110, after the last of them, and is recorded in [brief
   110](110-a-test-run-can-leave-the-catalog-alone.md).
 - **Not run:** two real images, one put back over the other.
+
+## Note (2026-12-26)
+
+An audit found that the texts said more than is true. The code is the same, but for a comment on `runMigrations`. In a
+second commit whose subject ends in "(brief 107)".
+
+- **"A migration only adds" holds from here on,** not for the whole folder. The baseline, the Ward cutover, the orphan
+  prune and local accounts drop or delete something. Every image that has the setting lists all four, so none
+  of them can be the unknown one.
+- **A newer sign-in library is an exception.** It keeps its own list, `auth_migrations`, and refuses a database that is
+  ahead of it. On a scratch database with a made-up version 99 there, the server stopped with `SchemaTooNewError`, and
+  nothing in the database changed. So the image from before a release with a newer schema of that library can't be put back.
+- **An older server leaves newer columns as they are.** On a scratch database the tree from before the newest migration
+  saved a new place in a row that had a `device` and a `turn`, and both kept their old values.
+- **The checked model** covers `bootstrap.ts`: `run`, then `sync`.
+- **Checks, for the repair of brief 106 and this note:** the full `npm run check` exits 0 after the last change of
+  code, with 1116 tests (647 in the typesetting engine, 436 in the API, 33 in the web app). The image was not built.

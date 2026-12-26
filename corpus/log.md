@@ -4083,3 +4083,12 @@ fixed time. They use a clock that doesn't step now, one fixed time, or the brows
 server says nothing, and after three when only the new file doesn't come: the old test had room for both, and there is one
 for each now. Tests only, nothing to deploy. One flaky case of `reading-place.spec.ts` stays, with what is known of it in
 [the brief](briefs/done/112-the-tests-no-longer-measure-the-machine.md).
+
+## [2026-12-26] todo | Brief 119 filed: a page that is sometimes not sent
+
+The flaky case that brief 112 left is a brief of its own:
+[brief 119](briefs/todo/119-a-page-turned-behind-a-late-answer-is-sent-every-time.md). A page turned while the answer for
+the one before is on its way didn't reach the server in 3 of 36 runs alone. For one browser the server goes by the count of page
+turns and not by the times, so the stepping clock doesn't explain it. The brief shows the fault first, then mends the test
+or the reader, whichever is wrong.
+

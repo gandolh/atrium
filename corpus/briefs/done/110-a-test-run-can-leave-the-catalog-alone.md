@@ -76,3 +76,12 @@ The owner deploys it with the next server deploy and sets nothing.
 - **The existing tests of the file pass unchanged.**
 - **Checks, for briefs 106 to 110 together:** the full `npm run check` exits 0 after the last change of code, with 1113
   tests (647 in the typesetting engine, 433 in the API, 33 in the web app). The image was not built.
+
+## Repair (2026-12-26)
+
+With `CATALOG_REFRESH=off` exported in the shell, which is what the setting is for, three older tests of
+`catalog-refresh.test.ts` failed, and the full check with them. `test/setup.ts` pins the setting to `on` now, in a second
+commit whose subject ends in "(brief 110)". The settings file doesn't replace a value that is set, so it can't change the
+result either. The new tests give their own process its own value and still see it: the ones for `off` and for a
+wrong value pass. The API's tests (436) pass with `off` exported and in a clean shell, and `check:fast` and
+`check:conventions` pass. The full check wasn't run again for this one line of the test setup.

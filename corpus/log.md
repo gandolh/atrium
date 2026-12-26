@@ -4011,3 +4011,8 @@ at that point, and so did a run on a scratch server. No row changes but Knex's o
 a newer sign-in library is refused by that library, which checks its own schema. And an older server doesn't write a
 newer column, so a row it updates keeps the old value there. "A migration only adds" is a rule from here on; four older
 ones drop or delete. Words only. [The brief](briefs/done/107-an-older-server-starts-on-a-newer-database.md).
+
+## [2026-12-26] repair | Brief 110: the API's tests don't depend on the shell's `CATALOG_REFRESH`
+
+With the setting on `off` in the shell, three tests of the catalog's refresh failed. The test setup pins it to `on`, as it
+does the other settings. Tests only, nothing to deploy. [The brief](briefs/done/110-a-test-run-can-leave-the-catalog-alone.md).

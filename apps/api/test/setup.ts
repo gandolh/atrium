@@ -27,6 +27,7 @@ Object.assign(process.env, {
   MAX_UPLOAD_MB: "50",
   CONVERT_JOB_TIMEOUT_MS: "60000",
   PUBLIC_ORIGIN: "http://localhost:5173",
+  CATALOG_REFRESH: "on",
   YTDLP_PATH: fileURLToPath(new URL("./fixtures/fake-yt-dlp.ts", import.meta.url)),
 });
 

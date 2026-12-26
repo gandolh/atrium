@@ -1,6 +1,6 @@
 ---
 summary: The /latex destination — projects, the compile job, publishing into the library as versioned documents, the order a save and a delete work in and what a failure leaves (2026-12-25), where the sandbox actually lives now that the engine is pure, the worker thread the engine is hosted on, and the editor's panes and its own PDF preview viewer.
-updated: 2026-12-25
+updated: 2026-12-26
 ---
 
 # LaTeX in Atrium
@@ -34,8 +34,8 @@ its own version — page 40 of v3 is not page 40 of v4.
 
 ## A save is whole or not there
 
-`publishProject` and `deleteVersion` are in `features/latex/publish.service.ts`, their transactions in
-`db/publish-store.ts` (2026-12-25).
+`publishProject` and `deleteVersion` are in `features/latex/publish.service.ts`, their routes and the versions list in
+`publish.routes.ts` beside it (2026-12-26), their transactions in `db/publish-store.ts` (2026-12-25).
 
 - **A save writes its files first, then every row in one transaction.** The version's PDF and archive, the library
   file, then the book and the project's link to it (a first save), the version, the book's title and size, and the end

@@ -6,20 +6,11 @@ import { pipeline } from "node:stream/promises";
 import type { FastifyPluginAsyncZod } from "@fastify/type-provider-zod";
 import type { FastifyRequest } from "fastify";
 import { z } from "zod";
-import {
-  documentVersionSchema,
-  libraryBookSchema,
-  latexCompileResultSchema,
-  latexFileSchema,
-  latexProjectSchema,
-} from "@ebook-reader/shared";
+import { latexCompileResultSchema, latexFileSchema, latexProjectSchema } from "@ebook-reader/shared";
 
 import { attachmentDisposition } from "../../lib/content-disposition.js";
 import { projectDirFor } from "../../lib/paths.js";
 
-import { getBook } from "../../db/library-store.js";
-
-import { getProfileProgress } from "../../db/profiles-store.js";
 import {
   cancelAndSettleLatexCompile,
   draftPdfPathFor,
@@ -33,7 +24,6 @@ import {
   getLatexProject,
   getRunningLatexCompile,
   insertLatexProject,
-  listDocumentVersions,
   listLatexProjects,
   touchLatexProject,
   updateLatexProject,
@@ -65,11 +55,9 @@ import {
   totalBytes,
   uid,
   updateProjectSchema,
-  versionToWire,
   zipProjectTree,
   type ExpectedFile,
 } from "./service.js";
-import { deleteVersion, publishProject } from "./publish.service.js";
 import { removeProjectTree } from "./project-tree.service.js";
 import { present } from "../../lib/present.js";
 import { errorBody } from "../../plugins/errors.js";
@@ -77,12 +65,6 @@ import { errorBody } from "../../plugins/errors.js";
 const idParams = z.object({ id: z.string() });
 const fileParams = z.object({ id: z.string(), "*": z.string() });
 const cancelSchema = z.object({ cancelled: z.boolean() });
-const publishedSchema = z.object({ book: libraryBookSchema, version: documentVersionSchema });
-const compileFailedSchema = z.object({ error: z.string(), message: z.string(), result: latexCompileResultSchema });
-const versionListSchema = z.object({
-  versions: z.array(documentVersionSchema),
-  currentVersionId: z.string().nullable(),
-});
 
 export const latexRoutes: FastifyPluginAsyncZod = async (app) => {
   const wildcard = (request: FastifyRequest): string => (request.params as Record<string, string>)["*"] ?? "";
@@ -529,81 +511,6 @@ export const latexRoutes: FastifyPluginAsyncZod = async (app) => {
         return reply.status(404).send({ error: "NOT_COMPILED", message: "This project has never been compiled." });
       }
       return reply.send(result);
-    },
-  );
-
-  app.post(
-    "/latex/:id/publish",
-    {
-      schema: {
-        params: idParams,
-        response: {
-          200: publishedSchema,
-          201: publishedSchema,
-          404: errorBody,
-          409: errorBody,
-          422: compileFailedSchema,
-          500: errorBody,
-        },
-      },
-    },
-    async (request, reply) => {
-      const project = await requireProject(request, reply);
-      if (!project) return reply;
-
-      const outcome = await publishProject(project, request);
-      switch (outcome.kind) {
-        case "published":
-          return reply.status(outcome.created ? 201 : 200).send({ book: outcome.book, version: outcome.version });
-        case "busy":
-          return reply.status(409).send({
-            error: "COMPILE_BUSY",
-            message: outcome.message,
-            runningProjectId: outcome.runningProjectId,
-          });
-        case "compile-failed":
-          return reply.status(422).send({ error: "COMPILE_FAILED", message: outcome.message, result: outcome.result });
-        case "no-pdf":
-          return reply.status(500).send({ error: "NO_PDF", message: outcome.message });
-        case "tree-truncated":
-          return reply.status(409).send({ error: "PROJECT_TREE_TRUNCATED", message: outcome.message });
-        case "not-found":
-          return reply.status(404).send({ error: "NOT_FOUND" });
-        case "raced":
-          return reply.status(409).send({ error: "PUBLISH_RACED", message: outcome.message });
-      }
-    },
-  );
-
-  app.get(
-    "/library/:id/versions",
-    { schema: { params: idParams, response: { 200: versionListSchema, 404: errorBody } } },
-    async (request, reply) => {
-      const { id } = request.params;
-      const book = await getBook(id);
-      if (!book) return reply.status(404).send({ error: "Book not found." });
-
-      const versions = await Promise.all((await listDocumentVersions(id)).map(versionToWire));
-      return reply.send({
-        versions,
-        currentVersionId: (await getProfileProgress(pid(request), id))?.version_id ?? null,
-      });
-    },
-  );
-
-  app.delete(
-    "/library/:id/versions/:versionId",
-    {
-      schema: {
-        params: z.object({ id: z.string(), versionId: z.string() }),
-        response: { 204: z.null(), 404: errorBody },
-      },
-    },
-    async (request, reply) => {
-      const outcome = await deleteVersion(request.params.id, request.params.versionId, request);
-      if (outcome.kind === "no-book") return reply.status(404).send({ error: "Book not found." });
-      if (outcome.kind === "no-version") return reply.status(404).send({ error: "Version not found." });
-      return reply.status(204).send(null);
     },
   );
 };

@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
-import type { FastifyRequest } from "fastify";
+import type { FastifyBaseLogger } from "fastify";
 import { kindForFormat, type DocumentVersion, type LatexCompileResult, type LibraryBook } from "@ebook-reader/shared";
 import { DOCUMENT_VERSIONS_DIR } from "../../config.js";
 import { filePathFor, versionPdfPathFor, versionZipPathFor } from "../../lib/paths.js";
@@ -16,7 +16,7 @@ import {
 import { deleteOneOfSeveralVersions, savePublishedVersion, type SavedVersion } from "../../db/publish-store.js";
 import { deleteBookWithArtifacts, toLibraryBook } from "../library/index.js";
 import { draftPdfPathFor, startLatexCompile } from "./compile.service.js";
-import { pid, toDocumentVersion, uid, writeLibraryCover, writeLibraryFile, zipProjectTree } from "./service.js";
+import { toDocumentVersion, writeLibraryCover, writeLibraryFile, zipProjectTree } from "./service.js";
 
 export type PublishOutcome =
   | { kind: "published"; created: boolean; book: LibraryBook; version: DocumentVersion }
@@ -26,6 +26,12 @@ export type PublishOutcome =
   | { kind: "tree-truncated"; message: string }
   | { kind: "not-found" }
   | { kind: "raced"; message: string };
+
+export interface PublishCaller {
+  accountId: string;
+  profileId: string;
+  log: FastifyBaseLogger;
+}
 
 export type DeleteVersionOutcome = { kind: "deleted" } | { kind: "no-book" } | { kind: "no-version" };
 
@@ -56,8 +62,8 @@ async function putLibraryFileBack(bookId: string): Promise<void> {
  * save. The files are written first, then every row in one transaction. When a step up to there fails, the files are
  * taken back, and once the rows are in nothing can fail the save.
  */
-export async function publishProject(project: LatexProjectRow, request: FastifyRequest): Promise<PublishOutcome> {
-  const started = await startLatexCompile(project, uid(request));
+export async function publishProject(project: LatexProjectRow, caller: PublishCaller): Promise<PublishOutcome> {
+  const started = await startLatexCompile(project, caller.accountId);
   if (started.kind === "busy") {
     return { kind: "busy", message: started.message, runningProjectId: started.runningProject.id };
   }
@@ -75,7 +81,7 @@ export async function publishProject(project: LatexProjectRow, request: FastifyR
   try {
     pdfBytes = await readFile(draftPdfPathFor(project.id));
   } catch (err) {
-    request.log.error({ err, projectId: project.id }, "publish: compile reported ready with no PDF");
+    caller.log.error({ err, projectId: project.id }, "publish: compile reported ready with no PDF");
     return { kind: "no-pdf", message: "The compile succeeded but its PDF could not be read. Try compiling again." };
   }
 
@@ -86,7 +92,7 @@ export async function publishProject(project: LatexProjectRow, request: FastifyR
     return { kind: "tree-truncated", message: archive.message };
   }
 
-  const fresh = await getLatexProject(pid(request), project.id);
+  const fresh = await getLatexProject(caller.profileId, project.id);
   if (!fresh) {
     return { kind: "not-found" };
   }
@@ -124,7 +130,7 @@ export async function publishProject(project: LatexProjectRow, request: FastifyR
   ];
   const takeFilesBack = () =>
     runEach(undo, (failure) => {
-      request.log.error(failure, "publish: a file of a save that failed could not be taken back");
+      caller.log.error(failure, "publish: a file of a save that failed could not be taken back");
     });
 
   let saved: SavedVersion | "raced";
@@ -139,7 +145,7 @@ export async function publishProject(project: LatexProjectRow, request: FastifyR
       bookId,
       newBook,
       projectId: project.id,
-      profileId: pid(request),
+      profileId: caller.profileId,
       title: fresh.title,
       sizeBytes,
       now,
@@ -155,7 +161,7 @@ export async function publishProject(project: LatexProjectRow, request: FastifyR
       message: "Another save of this project to the gallery finished first. Save again to add your version to it.",
     };
   }
-  await writeLibraryCover(bookId, pdfBytes, fresh.title, request);
+  await writeLibraryCover(bookId, pdfBytes, fresh.title, caller.log);
 
   return {
     kind: "published",
@@ -173,7 +179,7 @@ export async function publishProject(project: LatexProjectRow, request: FastifyR
 export async function deleteVersion(
   bookId: string,
   versionId: string,
-  request: FastifyRequest,
+  log: FastifyBaseLogger,
 ): Promise<DeleteVersionOutcome> {
   const book = await getBook(bookId);
   if (!book) return { kind: "no-book" };
@@ -184,7 +190,7 @@ export async function deleteVersion(
 
   const wasLatest = (await getLatestDocumentVersion(bookId))?.id === version.id;
   if (!(await deleteOneOfSeveralVersions(version))) {
-    await deleteBookWithArtifacts(book, request.log);
+    await deleteBookWithArtifacts(book, log);
     return { kind: "deleted" };
   }
 
@@ -194,7 +200,7 @@ export async function deleteVersion(
       [versionZipPathFor(version.id), remove],
     ],
     (failure) => {
-      request.log.warn(failure, "version delete: a file of the version could not be removed");
+      log.warn(failure, "version delete: a file of the version could not be removed");
     },
   );
 
@@ -204,9 +210,9 @@ export async function deleteVersion(
       const pdfBytes = await readFile(versionPdfPathFor(latest.id));
       await writeLibraryFile(bookId, pdfBytes);
       await updatePublishedBook(bookId, book.title, pdfBytes.byteLength);
-      await writeLibraryCover(bookId, pdfBytes, book.title, request);
+      await writeLibraryCover(bookId, pdfBytes, book.title, log);
     } catch (err) {
-      request.log.warn({ err, bookId }, "version delete: library file could not follow the new newest version");
+      log.warn({ err, bookId }, "version delete: library file could not follow the new newest version");
     }
   }
   return { kind: "deleted" };

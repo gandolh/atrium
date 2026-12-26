@@ -15,7 +15,7 @@ import {
 } from "node:fs/promises";
 import { dirname, extname, join, relative, sep } from "node:path";
 import AdmZip from "adm-zip";
-import type { FastifyReply, FastifyRequest } from "fastify";
+import type { FastifyBaseLogger, FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
 import {
   latexFileSchema,
@@ -430,7 +430,7 @@ export async function writeLibraryCover(
   bookId: string,
   pdfBytes: Buffer,
   fallbackTitle: string,
-  request: FastifyRequest,
+  log: FastifyBaseLogger,
 ): Promise<void> {
   try {
     const meta = await extractMeta(pdfBytes, "pdf", `${fallbackTitle}.pdf`);
@@ -439,6 +439,6 @@ export async function writeLibraryCover(
       await writeAtomic(coverPathFor(bookId), meta.cover);
     }
   } catch (err) {
-    request.log.warn({ err, bookId }, "publish: cover extraction failed");
+    log.warn({ err, bookId }, "publish: cover extraction failed");
   }
 }

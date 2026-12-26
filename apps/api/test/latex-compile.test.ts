@@ -65,6 +65,14 @@ describe("LaTeX compile on the post-cutover schema", () => {
       assert.equal(res.json().runningProjectId, held);
     });
 
+    it("saving another project to the gallery gets the 409 too", async () => {
+      const id = await newProject(owner, "Saved while the other one compiles");
+      const res = await post(owner, `/latex/${id}/publish`);
+      assert.equal(res.statusCode, 409, res.body);
+      assert.equal(res.json().error, "COMPILE_BUSY");
+      assert.equal(res.json().runningProjectId, held);
+    });
+
     it("a different subject is not blocked", async () => {
       const project = await newProject(otherSubject, "Someone else's");
       const res = await post(otherSubject, `/latex/${project}/compile`);

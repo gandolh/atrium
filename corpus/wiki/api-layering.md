@@ -33,7 +33,7 @@ src/
     library/      routes · service · mapper + extract · calibre · convert · maintenance services
     catalog/      routes · service · store · mapper · refresh · sources services + catalog-csv · download-counts
     notes/        routes · service · store · folders-store · mapper · note-pdf service
-    latex/        routes · service · compile service · publish service · latex-paths · latex-worker · project-tree service
+    latex/        routes · publish routes · service · compile service · publish service · latex-paths · latex-worker · project-tree service
     jukebox/      routes · service · store · mapper · types
     lookup/       routes · service · musicbrainz · openlibrary services
                   + lookup-http (User-Agent, timeouts, RateGate, TtlCache)

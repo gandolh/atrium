@@ -61,3 +61,26 @@ All settled. None is open.
 - On a scratch server with an invented project, two saves and one deleted version leave the same files and rows as the
   code from before does.
 - `npm run check` exits 0.
+
+## Outcome (2026-12-26)
+
+Built in the commit whose subject ends in "(brief 108)". Server only, and nothing a person can see or a client can hear
+changes. The owner deploys it with the next server deploy.
+
+- **`publish.routes.ts` is a plugin of its own,** `publishRoutes`, with the three routes and the three schemas only they
+  use. `routes.ts` has 516 lines. `idParams`, one line, stands in both files, as in the other features.
+- **The service doesn't know the request.** `publishProject` takes the project and `{ accountId, profileId, log }`,
+  `deleteVersion` the two ids and the logger, `writeLibraryCover` the logger. The steps and their order are the same.
+- **Before and after were compared on scratch servers:** 19 steps on two invented projects, each on an empty data folder.
+  Saves, a list of versions, deletes, a save and a delete that a refused row or a locked folder breaks, a draft that
+  doesn't compile, two saves at once, and the 404s. Status, content type, length and body of every answer, the
+  rows, the names and contents of every file, and the lines in the log are identical once ids, times and measured
+  milliseconds are replaced.
+- **The three tests the brief names pass unchanged** (58). The profile's id handed over as the account's, and the plugin
+  not registered, were each tried in a scratch copy, and these tests failed.
+- **One test is new, past the brief's list.** The other way round, the account's id replaced by the profile's, passed all
+  three: a save would then go ahead while another project of the account compiles. `latex-compile.test.ts` has a case
+  for it, "saving another project to the gallery gets the 409 too", which fails with the wrong id.
+- **Checks:** the API's tests (421), `check:fast` and `check:conventions` pass. The full `npm run check` runs once for
+  briefs 106 to 110, after the last of them, and is recorded in [brief
+  110](../todo/110-a-test-run-can-leave-the-catalog-alone.md).

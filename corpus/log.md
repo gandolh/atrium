@@ -3862,7 +3862,7 @@ code before it became a brief. Nothing was built.
   of an upgrade starts again by itself: a migration that ran and wasn't noted yet runs again without an error.
 - [Brief 107](briefs/done/107-an-older-server-starts-on-a-newer-database.md), The server from before an upgrade can be
   put back: the server starts on a database that has a migration it doesn't know.
-- [Brief 108](briefs/todo/108-the-version-routes-are-a-plugin-and-publish-takes-a-logger.md), Saving to the gallery
+- [Brief 108](briefs/done/108-the-version-routes-are-a-plugin-and-publish-takes-a-logger.md), Saving to the gallery
   has its own routes and doesn't know the request: the three version routes are a plugin of their own, and the publish
   service takes ids and a logger.
 - [Brief 109](briefs/todo/109-an-empty-catalog-download-tries-the-next-source.md), An empty download from Project
@@ -3970,3 +3970,12 @@ by putting the old image up. `disableMigrationsListValidation` leaves that compa
 newest migration was refused on a database that has it, and with the setting it signs in, lists the books and saves a
 place. The rule it rests on is on [api-layering.md](wiki/api-layering.md): a migration only adds. It holds from this
 version on. Server only, the owner deploys. [The brief](briefs/done/107-an-older-server-starts-on-a-newer-database.md).
+
+## [2026-12-26] done | Brief 108: saving to the gallery has its own routes and doesn't know the request
+
+A move. The three routes for saving a project and for its versions are in `features/latex/publish.routes.ts`, a plugin
+of their own, and `publishProject`, `deleteVersion` and `writeLibraryCover` take ids and a logger where they took the
+whole request. Nineteen steps on scratch servers gave the same answers, rows, files and log lines as before. One case
+is new in `latex-compile.test.ts`: a save waits its turn when another project of the account compiles. Items 7 and 8 of
+[the publishing todo](todos/what-the-latex-publishing-move-found.md) are closed. Server only, the owner deploys.
+[The brief](briefs/done/108-the-version-routes-are-a-plugin-and-publish-takes-a-logger.md).

@@ -113,8 +113,14 @@ both a fresh database and a pre-Knex one to the same place. **A migration after 
 that adds a table or a column looks first** (`hasTable`, `hasColumn`, each one on
 its own, inside its transaction), since 2026-12-26: Knex records a migration only
 after its transaction is in, so a server stopped between the two runs it again at the
-next start. `test/migrations.test.ts` replays that for every migration in the list but
-the Ward cutover, which still fails on its second run. A migration's name and place in the list never change.
+next start. `test/migrations.test.ts` runs every migration in the list a second time but
+the Ward cutover, which still fails then. A migration's name and place in the list never change.
+
+**The server's start frees Knex's lock** (2026-12-26). Knex sets `knex_migrations_lock` at every start, also with nothing
+to migrate, and takes it off at the end, so a process killed in between leaves it on, and Knex refuses with "Migration
+table is already locked" before any migration runs. One server runs on a library, so `initDatabase` takes a lock it finds
+for a left-over: `runMigrations({ freeLock: true })` takes it off, and the log has one warning. `seed:user` doesn't free
+it, because it may run while a server starts. After a kill it stops with Knex's sentence until the server has started once.
 
 **A migration only adds** (2026-12-26). `runMigrations` sets `disableMigrationsListValidation`, so a server whose list
 is shorter than the database's starts, and the image from before an upgrade can be put back: its queries name their

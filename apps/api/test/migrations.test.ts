@@ -1,8 +1,11 @@
 import { after, beforeEach, describe, it } from "node:test";
 import assert from "node:assert/strict";
+import { execFile } from "node:child_process";
 import { existsSync, rmSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import { promisify } from "node:util";
 import { DB_PATH } from "../src/config.js";
-import { runMigrations } from "../src/db/bootstrap.js";
+import { initDatabase, runMigrations } from "../src/db/bootstrap.js";
 import { closeDatabase, knex } from "../src/db/knex.js";
 import { migrationSource } from "../src/db/migrations/index.js";
 
@@ -42,12 +45,12 @@ describe("migrations", () => {
   });
 });
 
-describe("a start that stopped after a migration ran and before it was recorded", () => {
+describe("a migration that ran and whose record was not written", () => {
   beforeEach(emptyDatabase);
   after(closeDatabase);
 
   for (const name of names.filter((each) => each !== FAILS_TWICE)) {
-    it(`starts again after ${name}`, async () => {
+    it(`${name} runs a second time`, async () => {
       await runMigrations();
       const uninterrupted = await schema();
 
@@ -139,5 +142,92 @@ describe("a database that a newer server has upgraded", () => {
       [await schema(), await knex("knex_migrations").select("*"), await knex("books").select("*")],
       before,
     );
+  });
+});
+
+describe("a server that was killed while it migrated", () => {
+  beforeEach(emptyDatabase);
+  after(closeDatabase);
+
+  const run = promisify(execFile);
+  const path = (file: string) => fileURLToPath(new URL(file, import.meta.url));
+  const KILLED = "20990101000000-killed";
+
+  async function inAProcess(file: string, args: string[], extra: NodeJS.ProcessEnv = {}): Promise<string> {
+    const env: NodeJS.ProcessEnv = { ...process.env, ...extra };
+    delete env.NODE_TEST_CONTEXT;
+    return (await run(process.execPath, ["--import", "tsx", path(file), ...args], { env })).stdout;
+  }
+
+  const locks = (): Promise<number[]> => knex("knex_migrations_lock").pluck("is_locked");
+
+  async function allButKnexsOwn(): Promise<Record<string, unknown[]>> {
+    const tables: string[] = await knex("sqlite_master")
+      .where({ type: "table" })
+      .whereNot("name", "like", "sqlite_%")
+      .whereNot("name", "like", "knex_%")
+      .orderBy("name")
+      .pluck("name");
+    return Object.fromEntries(await Promise.all(tables.map(async (table) => [table, await knex(table).select("*")])));
+  }
+
+  async function aDatabaseInUse(): Promise<void> {
+    await initDatabase();
+    const at = "2026-01-02T03:04:05.000Z";
+    await knex("books").insert({ id: "b1", title: "Invented", format: "pdf", size_bytes: 1, created_at: at });
+    await knex("jukebox_players").insert({
+      guild_id: "g1",
+      guild_name: "Guild",
+      current_book_id: "b1",
+      updated_at: at,
+    });
+  }
+
+  it("before the migration was recorded starts again, and records it once", async () => {
+    await aDatabaseInUse();
+    await assert.rejects(inAProcess("fixtures/migrate-until-killed.ts", ["kill"]), { signal: "SIGKILL" });
+
+    assert.equal(await knex.schema.hasColumn("books", "from_the_killed_upgrade"), true);
+    assert.deepEqual(await recorded(), names);
+    assert.deepEqual(await locks(), [1]);
+    const left = await allButKnexsOwn();
+
+    const told = await inAProcess("fixtures/migrate-until-killed.ts", []);
+    assert.deepEqual(JSON.parse(told), { freedMigrationLock: true });
+
+    assert.deepEqual(await recorded(), [...names, KILLED]);
+    assert.deepEqual(await locks(), [0]);
+    assert.deepEqual(await allButKnexsOwn(), left);
+    assert.equal(left.books?.length, 1);
+  });
+
+  it("with nothing to migrate starts again, and says so once", async () => {
+    await aDatabaseInUse();
+    await knex("knex_migrations_lock").update({ is_locked: 1 });
+    const left = [await allButKnexsOwn(), await knex("knex_migrations").select("*")];
+
+    assert.equal((await initDatabase()).freedMigrationLock, true);
+
+    assert.deepEqual(await locks(), [0]);
+    assert.deepEqual([await allButKnexsOwn(), await knex("knex_migrations").select("*")], left);
+    assert.equal((await initDatabase()).freedMigrationLock, false);
+  });
+
+  it("leaves a lock that the script for accounts doesn't free", async () => {
+    await aDatabaseInUse();
+    await knex("knex_migrations_lock").update({ is_locked: 1 });
+
+    const seed = inAProcess("../src/scripts/seed-user.ts", [], {
+      SEED_USERNAME: "invented",
+      SEED_PASSWORD: "x".repeat(20),
+    });
+    await assert.rejects(seed, (err: { code: number; stderr: string }) => {
+      assert.equal(err.code, 1);
+      assert.match(err.stderr, /Migration table is already locked/);
+      return true;
+    });
+
+    assert.deepEqual(await locks(), [1]);
+    assert.deepEqual(await knex("auth_users").select("*"), []);
   });
 });

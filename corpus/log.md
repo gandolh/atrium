@@ -3996,3 +3996,11 @@ that out, and the hourly check too; a copy that is there is still opened and sea
 `off` stops the start and names the setting. Unset, nothing changes. Item 7 of
 [the todo](todos/what-the-profile-delete-empty-file-and-more-briefs-left.md) is closed. Server only, the owner deploys.
 [The brief](briefs/done/110-a-test-run-can-leave-the-catalog-alone.md), [discover.md](wiki/discover.md).
+
+## [2026-12-26] repair | Brief 106: a server killed in the middle of an upgrade starts again
+
+The first build covered a migration whose record couldn't be written, not a kill. A killed process also leaves Knex's
+lock on, and the next start stopped with "Migration table is already locked" before it reached the new checks. The
+server's start frees a lock it finds now and logs one warning; `seed:user` doesn't. A test kills a process with SIGKILL
+at that point, and so did a run on a scratch server. No row changes but Knex's own. Server only, the owner deploys.
+[The brief](briefs/done/106-a-start-that-stopped-between-two-steps-starts-again.md), [api-layering.md](wiki/api-layering.md).

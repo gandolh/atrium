@@ -19,14 +19,35 @@ import type { Accounts } from "../../vendor/ward/ward-auth.js";
 export const CONVERT_INTERRUPTED_ERROR =
   "The conversion stopped when the server restarted. Nothing was lost — start it again when you're ready.";
 
-/** Also starts on a database that a newer server has upgraded: a migration only adds, so this code goes on working. */
-export async function runMigrations(): Promise<void> {
+const MIGRATIONS_TABLE = "knex_migrations";
+const LOCK_TABLE = `${MIGRATIONS_TABLE}_lock`;
+
+/**
+ * Knex sets its lock before the first migration and takes it off after the last record, in writes of their own, so a
+ * killed process leaves it on and every later run refuses.
+ */
+async function freeLeftOverLock(): Promise<boolean> {
+  if (!(await knex.schema.hasTable(LOCK_TABLE))) return false;
+  if (!(await knex(LOCK_TABLE).where({ is_locked: 1 }).first())) return false;
+  await knex.migrate.forceFreeMigrationsLock({ tableName: MIGRATIONS_TABLE });
+  return true;
+}
+
+/**
+ * Also starts on a database that a newer server has upgraded: a migration only adds, so this code goes on working.
+ *
+ * `freeLock` is for the server's start alone. One server runs on a library, so a lock it finds there is always one that
+ * an earlier process left. A script may run while a server starts, and has to respect it. Answers whether one was freed.
+ */
+export async function runMigrations(options: { freeLock?: boolean } = {}): Promise<boolean> {
+  const freed = options.freeLock === true && (await freeLeftOverLock());
   await knex.migrate.latest({
     migrationSource,
-    tableName: "knex_migrations",
+    tableName: MIGRATIONS_TABLE,
     disableTransactions: true,
     disableMigrationsListValidation: true,
   });
+  return freed;
 }
 
 export async function ensureDefaultProfile(subject: string, db: Knex = knex): Promise<void> {
@@ -85,10 +106,13 @@ export interface MigratedAccount {
 export interface BootDatabase {
   accounts: Accounts;
   migratedAccounts: MigratedAccount[];
+  freedMigrationLock: boolean;
 }
 
 export async function initDatabase(): Promise<BootDatabase> {
-  const accounts = await openMigratedAccounts();
+  refuseFreshDatabaseBesideFiles();
+  const freedMigrationLock = await runMigrations({ freeLock: true });
+  const accounts = await openAccounts();
   const subjects = await linkWardSubjects(accounts);
   const migratedAccounts: MigratedAccount[] = [];
   for (const subject of subjects) {
@@ -98,7 +122,7 @@ export async function initDatabase(): Promise<BootDatabase> {
   await settleConvertStatuses();
   await reapInterruptedConversions();
   await reapInterruptedLatexCompiles();
-  return { accounts, migratedAccounts };
+  return { accounts, migratedAccounts, freedMigrationLock };
 }
 
 export interface BootLog {

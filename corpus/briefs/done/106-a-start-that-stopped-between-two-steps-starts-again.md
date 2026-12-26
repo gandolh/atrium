@@ -84,3 +84,31 @@ Built in the commit whose subject ends in "(brief 106)". Server only, nothing ne
 - **Checks:** the API's tests (419), `check:fast` and `check:conventions` pass. The full `npm run check` runs once for
   briefs 106 to 110, after the last of them, and is recorded in [brief
   110](110-a-test-run-can-leave-the-catalog-alone.md).
+
+## Repair (2026-12-26)
+
+An audit found that the first build didn't do what the title says. It is repaired in a second commit whose subject ends in
+"(brief 106)".
+
+- **A killed server still didn't start.** Knex sets its own lock before the first migration and takes it off after the
+  last record. A process that dies in between leaves it on, and the next start stops with "Migration table is already
+  locked" before any migration runs, so the checks above were never reached.
+- **What the first build covered** is a record that couldn't be written: Knex takes the lock off then, and the next start
+  gave "duplicate column name". Its test and its run on a scratch server deleted the record after a clean start, where the
+  lock is off. That is the same case, and no kill.
+- **The server's start frees a lock it finds,** and logs one warning. One server runs on a library, so such a lock is
+  always a left-over. `seed:user` frees nothing: it may run while a server starts.
+- **Three tests are new,** in `migrations.test.ts`. A process runs one migration more and ends itself with SIGKILL once that
+  transaction is in: the column is there, no record, and the lock is on. The next start records it once, the lock
+  is off, and every other table is the same. The second sets the lock on a database with nothing to migrate. Both failed
+  first with Knex's sentence. The third holds that `seed:user` stops at a lock, leaves it on and makes no account.
+- **Each rule was broken once** in a scratch copy: nothing freed (the first two fail), freed for the script too (the third),
+  "freed" said without a lock (the second), and no look whether the lock's table is there (all three, on a new database).
+- **On a scratch server** with invented rows, `kill -9` was sent when the newest migration's transaction was in. The code of
+  the first build stopped with "Migration table is already locked". The repaired one started, logged the warning, signed
+  in and saved a place. Of 18 tables the record and the lock changed, and what the walk itself did: one session, one
+  place. The start after that changed nothing and logged nothing.
+- **The titles of the first tests say what they do now:** "a migration that ran and whose record was not written".
+- **The checked model** covers `bootstrap.ts` and `server.ts`. No step of it changed: `run`, then `sync`.
+- **Checks:** the API's tests (436), `check:fast` and `check:conventions` pass. The full `npm run check` runs once after the
+  note on brief 107, and its result stands [there](107-an-older-server-starts-on-a-newer-database.md).

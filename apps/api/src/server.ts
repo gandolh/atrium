@@ -35,7 +35,7 @@ import { cancelAllLatexCompiles } from "./features/latex/index.js";
 import { startCatalogRefresh, stopCatalogRefresh } from "./features/catalog/index.js";
 import { createWardClient, wardClientOptionsFromEnv } from "../vendor/ward/ward-auth.js";
 
-const { accounts, migratedAccounts } = await initDatabase().catch((err: unknown) => {
+const { accounts, migratedAccounts, freedMigrationLock } = await initDatabase().catch((err: unknown) => {
   console.error("database bootstrap failed:", err);
   process.exit(1);
 });
@@ -104,6 +104,9 @@ async function start(): Promise<void> {
   try {
     await checkCalibre();
     checkTrustedProxies();
+    if (freedMigrationLock) {
+      app.log.warn("freed the migration lock that an earlier process left: it was killed during a start");
+    }
     logMigratedAccounts(app.log, migratedAccounts, { signInWithWard: wardClient !== undefined });
     await sweepOutputs();
     await sweepFetchFolders();

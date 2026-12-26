@@ -54,3 +54,25 @@ All settled. None is open.
 - A scratch server on an empty folder with `CATALOG_REFRESH=off` writes no catalog file in two minutes, and its log
   has the line. With `CATALOG_REFRESH=of` it doesn't start and names the setting.
 - `npm run check` exits 0.
+
+## Outcome (2026-12-26)
+
+Built in the commit whose subject ends in "(brief 110)". Server only, and a server without the setting does what it did.
+The owner deploys it with the next server deploy and sets nothing.
+
+- **`CATALOG_REFRESH` is read in `config.ts`:** unset, empty and `on` are today's behaviour, `off` turns the fetch off, and
+  anything else stops the start, also `OFF`, `false` and `0`. Empty counts as unset, as for the other optional settings.
+- **With `off`** the copy on disk is opened and searched, however old it is. Nothing is asked for and nothing is
+  written. The log says "CATALOG_REFRESH is off: the Gutenberg catalog is neither fetched nor refreshed".
+- **A copy that can't be opened** stays as it is too, and the log no longer promises a new one in that case. The brief
+  didn't name it.
+- **On a scratch server with an empty folder and `off`** the folder held only the library's database after 125 seconds,
+  and the log had the line. With `CATALOG_REFRESH=of` the server stopped with exit code 1 and "CATALOG_REFRESH: expected
+  on or off, got "of"".
+- **The nine new tests start a process of their own** (`test/fixtures/start-catalog-refresh.ts`), because a setting is read
+  once, when the server starts. A fake fetch counts, and 31 days pass on the process's own clock. Seven of the nine
+  failed before the change, and the two for `on` and empty hold what was there. Each of five rules was broken once in a
+  scratch copy and a test failed.
+- **The existing tests of the file pass unchanged.**
+- **Checks, for briefs 106 to 110 together:** the full `npm run check` exits 0 after the last change of code, with 1113
+  tests (647 in the typesetting engine, 433 in the API, 33 in the web app). The image was not built.

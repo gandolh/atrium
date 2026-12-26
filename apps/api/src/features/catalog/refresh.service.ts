@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync, renameSync, rmSync, statSync } from "node:fs";
 import { dirname } from "node:path";
 import type { FastifyBaseLogger } from "fastify";
-import { CATALOG_DB_PATH } from "../../config.js";
+import { CATALOG_DB_PATH, CATALOG_REFRESH_ON } from "../../config.js";
 import { importCatalogCsv } from "./catalog-csv.js";
 import { readDownloadCounts } from "./download-counts.js";
 import {
@@ -149,8 +149,13 @@ export function startCatalogRefresh(log: FastifyBaseLogger, options: Pick<Source
     try {
       live = openCatalogStore(CATALOG_DB_PATH);
     } catch (err) {
-      log.warn({ reason: describeError(err) }, "the Gutenberg catalog copy could not be opened; importing a new one");
+      const next = CATALOG_REFRESH_ON ? "; importing a new one" : "";
+      log.warn({ reason: describeError(err) }, `the Gutenberg catalog copy could not be opened${next}`);
     }
+  }
+  if (!CATALOG_REFRESH_ON) {
+    log.info("CATALOG_REFRESH is off: the Gutenberg catalog is neither fetched nor refreshed");
+    return;
   }
   const controller = new AbortController();
   stopping = controller;

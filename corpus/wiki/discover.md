@@ -66,6 +66,9 @@ copy exists, and never leaves the server. The page's error state says the catalo
 - **Failure** keeps the old copy, deletes the partial file and logs one warn line naming each source's
   reason (`no Gutenberg source served ...: gutenberg.pglaf.org: ...; www.gutenberg.org: HTTP 503`).
 - Refreshes run one at a time. The shutdown aborts one in flight.
+- **`CATALOG_REFRESH=off`** (2026-12-26) is for a test server: the copy on disk is opened, nothing is fetched or
+  written, at the start or later, and one log line says so. Without a copy, search stays at its 503. Unset, empty or
+  `on` is the above, and any other value stops the start.
 
 **Streaming.** The CSV (5.6 MB gzipped, 79,769 books on 2026-11-30) is gunzipped, parsed and written in
 batches of 500. The counts come from `rdf-files.tar.bz2` (127 MB; about 1.9 GB unpacked): bunzipped in

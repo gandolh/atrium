@@ -140,6 +140,21 @@ function gutenbergSources(raw: string | undefined): string[] {
   });
 }
 
+export const CATALOG_REFRESH_ON = catalogRefreshOn(process.env.CATALOG_REFRESH);
+
+function catalogRefreshOn(raw: string | undefined): boolean {
+  if (raw === undefined || raw.trim() === "" || raw === "on") return true;
+  if (raw === "off") return false;
+  console.error(
+    `\n============================================================\n` +
+      `  Invalid environment configuration.\n\n` +
+      `  - CATALOG_REFRESH: expected on or off, got ${JSON.stringify(raw)}\n` +
+      `\n  (This variable is optional — unset it to keep the Project Gutenberg catalog up to date.)\n` +
+      `============================================================\n`,
+  );
+  process.exit(1);
+}
+
 export const TRUSTED_PROXIES: readonly string[] = (process.env.AUTH_TRUSTED_PROXIES ?? "")
   .split(/[\s,]+/)
   .filter((entry) => entry !== "");

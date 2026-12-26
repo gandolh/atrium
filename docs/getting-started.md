@@ -61,6 +61,7 @@ The copy runs on local accounts as it is: the `WARD_OIDC_*` lines in `.env.examp
 | `MAX_UPLOAD_MB` | Largest file one upload may be | `50` |
 | `CONVERT_JOB_TIMEOUT_MS` | Last-resort ceiling on one Convert job | `86400000` (24 hours) |
 | `GUTENBERG_SOURCES` | Optional. Where Discover's catalog, covers and books come from: base URLs, tried in order, separated by commas or spaces | `https://gutenberg.pglaf.org`, then `https://www.gutenberg.org` |
+| `CATALOG_REFRESH` | Optional. `off` leaves Discover's catalog as it is on disk: nothing is fetched at the start or later, for a test server. A server without a copy then has no books in Discover | `on` |
 | `NOTE_MAX_MB` | Largest note one save may be | `16` |
 | `LATEX_TIMEOUT_MS`, `LATEX_MAX_OUTPUT_MB`, `LATEX_MAX_PROJECT_MB` | Optional LaTeX limits | defaults in `.env.example` |
 | `YTDLP_PATH` | Optional. The yt-dlp a fetch runs | `yt-dlp` on the `PATH` when unset |

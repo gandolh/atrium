@@ -76,5 +76,5 @@ From that image on, the one before an upgrade can be put back. The images that a
   `run`, then `sync`.
 - **Checks:** `migrations.test.ts` (14), the API's tests, `check:fast` and `check:conventions` pass. The full
   `npm run check` runs once for briefs 106 to 110, after the last of them, and is recorded in [brief
-  110](../todo/110-a-test-run-can-leave-the-catalog-alone.md).
+  110](110-a-test-run-can-leave-the-catalog-alone.md).
 - **Not run:** two real images, one put back over the other.

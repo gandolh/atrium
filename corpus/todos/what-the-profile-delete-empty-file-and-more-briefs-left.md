@@ -5,7 +5,7 @@ status: promoted
 ---
 
 Promoted on 2026-12-25 to [brief 109](../briefs/done/109-an-empty-catalog-download-tries-the-next-source.md) and
-[brief 110](../briefs/todo/110-a-test-run-can-leave-the-catalog-alone.md).
+[brief 110](../briefs/done/110-a-test-run-can-leave-the-catalog-alone.md).
 
 Left by briefs 72 (a deleted profile keeps its LaTeX projects), 74 (every book has a name, an empty file is refused)
 and 83 ("More" in Discover adds books). None of it blocks them.
@@ -26,4 +26,4 @@ and 83 ("More" in Discover adds books). None of it blocks them.
    `profile-switch.spec.ts` deletes a profile without notes or projects through the API when it cleans up.
 7. **A scratch API with an empty data folder fetches the whole public catalog at start.** A builder who wipes that
    folder between runs fetches it again. Keep one data folder for a run, or give the API a switch that leaves the
-   catalog alone in a test run.
+   catalog alone in a test run. Done by brief 110 on 2026-12-26: `CATALOG_REFRESH=off`.

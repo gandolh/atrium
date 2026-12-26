@@ -3867,7 +3867,7 @@ code before it became a brief. Nothing was built.
   service takes ids and a logger.
 - [Brief 109](briefs/done/109-an-empty-catalog-download-tries-the-next-source.md), An empty download from Project
   Gutenberg tries the next source: an empty EPUB from one Gutenberg source is asked for at the next one.
-- [Brief 110](briefs/todo/110-a-test-run-can-leave-the-catalog-alone.md), A test server can start without fetching the
+- [Brief 110](briefs/done/110-a-test-run-can-leave-the-catalog-alone.md), A test server can start without fetching the
   catalog: CATALOG_REFRESH=off starts the server without fetching the Gutenberg catalog.
 - [Brief 111](briefs/todo/111-a-fetched-songs-name-always-fits.md), A fetched song's file name always fits: a fetched
   song's name is cleaned before it is cut, so it never passes 255 bytes.
@@ -3988,3 +3988,11 @@ source sends one, the answer is 422 "This file is empty." and the card says "Imp
 there before. Item 5 of [the todo](todos/what-the-profile-delete-empty-file-and-more-briefs-left.md) is closed. Server only, the
 owner deploys. [The brief](briefs/done/109-an-empty-catalog-download-tries-the-next-source.md),
 [discover.md](wiki/discover.md).
+
+## [2026-12-26] done | Brief 110: a test server can start without fetching the catalog
+
+A server on an empty data folder fetches the whole Project Gutenberg catalog when it starts. `CATALOG_REFRESH=off` leaves
+that out, and the hourly check too; a copy that is there is still opened and searched. A value that is neither `on` nor
+`off` stops the start and names the setting. Unset, nothing changes. Item 7 of
+[the todo](todos/what-the-profile-delete-empty-file-and-more-briefs-left.md) is closed. Server only, the owner deploys.
+[The brief](briefs/done/110-a-test-run-can-leave-the-catalog-alone.md), [discover.md](wiki/discover.md).

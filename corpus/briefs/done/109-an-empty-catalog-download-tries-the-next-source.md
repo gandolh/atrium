@@ -80,4 +80,4 @@ Built in the commit whose subject ends in "(brief 109)". Server only. The owner 
   still give the 502. The next source is asked there too.
 - **Checks:** the API's tests (424), `check:fast` and `check:conventions` pass. The full `npm run check` runs once for
   briefs 106 to 110, after the last of them, and is recorded in [brief
-  110](../todo/110-a-test-run-can-leave-the-catalog-alone.md).
+  110](110-a-test-run-can-leave-the-catalog-alone.md).

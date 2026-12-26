@@ -1,6 +1,10 @@
 import { afterEach, describe, it, mock } from "node:test";
 import assert from "node:assert/strict";
-import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { execFile } from "node:child_process";
+import { existsSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { dirname } from "node:path";
+import { fileURLToPath } from "node:url";
+import { promisify } from "node:util";
 import { gzipSync } from "node:zlib";
 import type { FastifyBaseLogger } from "fastify";
 import { CATALOG_DB_PATH } from "../src/config.js";
@@ -241,4 +245,60 @@ describe("the refresh timer", () => {
     assert.equal(lines[1]?.msg, "imported the Project Gutenberg catalog");
     assert.equal(search("frankenstein")[0]?.id, 84);
   });
+});
+
+describe("CATALOG_REFRESH", () => {
+  const run = promisify(execFile);
+  const script = fileURLToPath(new URL("fixtures/start-catalog-refresh.ts", import.meta.url));
+  const OFF = "CATALOG_REFRESH is off: the Gutenberg catalog is neither fetched nor refreshed";
+  const onDisk = () => readdirSync(dirname(CATALOG_DB_PATH)).filter((name) => name.startsWith("catalog"));
+
+  async function start(setting: string): Promise<{ calls: number; lines: string[]; books: number | null }> {
+    const env: NodeJS.ProcessEnv = { ...process.env, CATALOG_REFRESH: setting };
+    delete env.NODE_TEST_CONTEXT;
+    const { stdout } = await run(process.execPath, ["--import", "tsx", script], { env });
+    return JSON.parse(stdout);
+  }
+
+  it("off asks for nothing in a month and makes no copy", async () => {
+    assert.deepEqual(await start("off"), { calls: 0, lines: [OFF], books: null });
+    assert.deepEqual(onDisk(), []);
+  });
+
+  it("off opens the copy that is there, however old, and never writes to it", async () => {
+    await refreshCatalog(fakeFetch(feeds()));
+    await stopCatalogRefresh();
+    const copy = readFileSync(CATALOG_DB_PATH);
+
+    assert.deepEqual(await start("off"), { calls: 0, lines: [OFF], books: 13 });
+    assert.deepEqual(readFileSync(CATALOG_DB_PATH), copy);
+    assert.deepEqual(onDisk(), ["catalog.db"]);
+  });
+
+  it("off leaves a copy it can't open as it is, and doesn't say that a new one comes", async () => {
+    writeFileSync(CATALOG_DB_PATH, "not a database");
+    const { calls, lines, books } = await start("off");
+    assert.deepEqual({ calls, books }, { calls: 0, books: null });
+    assert.deepEqual(lines, ["the Gutenberg catalog copy could not be opened", OFF]);
+    assert.equal(readFileSync(CATALOG_DB_PATH, "utf8"), "not a database");
+  });
+
+  for (const setting of ["on", ""]) {
+    it(`${JSON.stringify(setting)} asks both sources, as without the setting`, async () => {
+      const { calls, lines } = await start(setting);
+      assert.equal(calls, 2);
+      assert.deepEqual(lines, ["Gutenberg catalog import failed; Discover has no catalog until the next try"]);
+    });
+  }
+
+  for (const setting of ["of", "OFF", "false", "0"]) {
+    it(`${JSON.stringify(setting)} stops the start and names the setting`, async () => {
+      await assert.rejects(start(setting), (err: { code: number; stderr: string; stdout: string }) => {
+        assert.equal(err.code, 1);
+        assert.match(err.stderr, new RegExp(`- CATALOG_REFRESH: expected on or off, got "${setting}"`));
+        assert.equal(err.stdout, "");
+        return true;
+      });
+    });
+  }
 });

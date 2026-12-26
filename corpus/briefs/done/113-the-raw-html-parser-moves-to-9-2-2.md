@@ -46,3 +46,20 @@ All settled. None is open.
 - A scratch Markdown file with `<div>y` built through the site's own pipeline keeps the `y`. The file isn't committed.
 - The built pages are the same before and after, apart from hashed file names.
 - `npm run check` exits 0.
+
+## Outcome (2026-12-26)
+
+Built in the commit whose subject ends in "(brief 113)". The lockfile only. The owner deploys the docs site, and nothing on
+it changes to the eye.
+
+- **Nothing in the corpus pins either package.** `parse5` 8 is forced since 2026-12-22 because of a security notice, and
+  9.2.2 asks for `parse5` 8 itself.
+- **`npm update hast-util-raw`** changed one entry of the lockfile, from 9.1.0 to 9.2.2. No other package moved.
+  `npm ls hast-util-raw` shows 9.2.2 and exits 0.
+- **A scratch page that ends in `<div>y`,** built through the site's own pipeline: with 9.1.0 the built page has an empty
+  `<div>`, with 9.2.2 the `y` is there, and in the search too. The page isn't committed.
+- **The built pages before and after differ in one thing besides the hashed names:** 9.1.0 left a run of empty lines in
+  front of every table in the HTML, and 9.2.2 leaves none. With empty lines folded, all 50 pages, the search index and the
+  site map are equal. A browser shows empty lines between two blocks as nothing. Both builds started from a clean cache.
+- **Checks:** `check:fast` and `check:conventions`. The full `npm run check` runs once for the briefs 111, 113 and 112,
+  and its result is in brief 112's outcome.

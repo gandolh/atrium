@@ -3873,7 +3873,7 @@ code before it became a brief. Nothing was built.
   song's name is cleaned before it is cut, so it never passes 255 bytes.
 - [Brief 112](briefs/todo/112-the-tests-no-longer-measure-the-machine.md), The tests no longer fail because the
   machine is slow or its clock steps: nine tests wait for the thing or fix the clock and no longer time the machine.
-- [Brief 113](briefs/todo/113-the-raw-html-parser-moves-to-9-2-2.md), The raw HTML parser moves to 9.2.2:
+- [Brief 113](briefs/done/113-the-raw-html-parser-moves-to-9-2-2.md), The raw HTML parser moves to 9.2.2:
   hast-util-raw moves to 9.2.2, which reads raw HTML with the forced parse5 8.
 - [Brief 114](briefs/todo/114-a-question-in-the-jukebox-is-answered-with-cancel.md), waits for its drawing, Every
   question that can be called off says Cancel: the Jukebox and the version picker say Cancel where they said No.
@@ -4067,3 +4067,10 @@ A song whose title is full of `:` and `/` couldn't be fetched: yt-dlp replaces s
 name is cut, and the disk refused the name. They become `_` before the cut now. Tried with the pinned yt-dlp on made-up
 songs from the same machine: 166 bytes, and the whole title in the library. API only, the owner deploys the server.
 [The brief](briefs/done/111-a-fetched-songs-name-always-fits.md), [music-fetch.md](wiki/music-fetch.md).
+
+## [2026-12-26] done | Brief 113: the raw HTML parser moves to 9.2.2
+
+`hast-util-raw` 9.1.0 was written for `parse5` 7 and dropped the text that ends a raw HTML block, because `parse5` 8 is
+forced here. 9.2.2 keeps it. One entry of the lockfile changed. The 50 built pages are the same but for empty lines in
+front of the tables. The docs site's deploy is the owner's.
+[The brief](briefs/done/113-the-raw-html-parser-moves-to-9-2-2.md).

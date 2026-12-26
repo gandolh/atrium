@@ -1,6 +1,6 @@
 ---
 summary: How Discover works since 2026-11-30 (D64) — Atrium's own copy of the Project Gutenberg catalog (catalog.db, FTS5) built from the PGLAF mirror's feeds, what q/topic/languages/sort/page mean on it, the weekly refresh with its file swap and failure path, the monthly download counts for Popular, the mirror-then-gutenberg.org source order, and adding a book. Read before touching features/catalog or /discover.
-updated: 2026-11-30
+updated: 2026-12-26
 ---
 
 # Discover
@@ -83,7 +83,8 @@ import costs roughly 2.5 minutes of CPU a month, with the loop held up to about 
 
 [sources.service.ts](../../apps/api/src/features/catalog/sources.service.ts). Every file is tried on each
 source in `GUTENBERG_SOURCES` order, the **PGLAF mirror** (`https://gutenberg.pglaf.org/`) then
-**gutenberg.org**, and the whole attempt counts: a download cut halfway moves on to the next source.
+**gutenberg.org**, and the whole attempt counts: a download cut halfway moves on to the next source, and so
+does an EPUB with no bytes in it (2026-12-26).
 `GUTENBERG_SOURCES` (optional) replaces the list. Paths come from the book id:
 
 - feeds: `cache/epub/feeds/pg_catalog.csv.gz`, `cache/epub/feeds/rdf-files.tar.bz2`
@@ -95,5 +96,6 @@ source in `GUTENBERG_SOURCES` order, the **PGLAF mirror** (`https://gutenberg.pg
 
 `POST /library/import { gutenbergId }`: the copy says whether the book exists (404) and is a text (422);
 the EPUB comes from the first source that serves it under the upload cap (413 over it; 422 when every
-source answers 404; 502 "Couldn't reach Project Gutenberg to download the EPUB" otherwise), then runs the
-upload pipeline. Without a copy yet, the download alone decides.
+source answers 404, or when every source sends an empty file, "This file is empty."; 502 "Couldn't reach
+Project Gutenberg to download the EPUB" otherwise, also when they fail in different ways), then runs the
+upload pipeline. The card says "Couldn't reach Project Gutenberg." for the 502 and "Import failed." for the others. Without a copy yet, the download alone decides.

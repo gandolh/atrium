@@ -17,7 +17,7 @@ export type ImportResult =
   | { ok: false; reason: "NOT_FOUND" }
   | { ok: false; reason: "NO_EPUB" }
   | { ok: false; reason: "TOO_LARGE" }
-  | { ok: false; reason: "DOWNLOAD_FAILED"; cause: unknown };
+  | { ok: false; reason: "EMPTY" | "DOWNLOAD_FAILED"; cause: unknown };
 
 const words = (text: string | undefined) => text?.match(/[\p{L}\p{N}]+/gu) ?? [];
 
@@ -80,7 +80,8 @@ export async function importGutenbergBook(
     if (cause instanceof SourcesFailedError && cause.notFound) {
       return { ok: false, reason: book === undefined ? "NOT_FOUND" : "NO_EPUB" };
     }
-    return { ok: false, reason: "DOWNLOAD_FAILED", cause };
+    const empty = cause instanceof SourcesFailedError && cause.empty;
+    return { ok: false, reason: empty ? "EMPTY" : "DOWNLOAD_FAILED", cause };
   }
 
   const imported = await importBook({
@@ -93,6 +94,6 @@ export async function importGutenbergBook(
     fallback: { title, author: book?.authors[0] ?? null, subjects: book?.subjects ?? [] },
     log,
   });
-  if (imported === "EMPTY") return { ok: false, reason: "DOWNLOAD_FAILED", cause: new Error("empty download") };
+  if (imported === "EMPTY") return { ok: false, reason: "EMPTY", cause: new Error("empty download") };
   return imported === null ? { ok: false, reason: "TOO_LARGE" } : { ok: true, book: imported };
 }

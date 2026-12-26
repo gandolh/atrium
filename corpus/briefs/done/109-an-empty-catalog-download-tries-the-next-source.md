@@ -59,3 +59,25 @@ All settled. None is open.
 - On a scratch server whose two sources are a local one that sends empty files, the card in Discover says "Import
   failed.", with a capture you looked at.
 - `npm run check` exits 0.
+
+## Outcome (2026-12-26)
+
+Built in the commit whose subject ends in "(brief 109)". Server only. The owner deploys it.
+
+- **The fault is real.** On a scratch server with two local sources, the first sending an empty file, the card said
+  "Couldn't reach Project Gutenberg." and the second source was never asked, also when it had the book.
+- **An empty file is a failure of its source now** (`EmptyFileError`), so the next one is tried. With a good second
+  source the card says "Added to library.", with one row and one file.
+- **When every source sends an empty file** the API answers 422 "This file is empty." and the card says "Import failed."
+  with "Retry". Both sources were asked, and there was no row, no file and no cover before and after. The picture was looked at.
+- **A mix of failures** stays the 502 of before: one empty and one busy, or one without the book and one empty.
+- **The log** has a line of its own for it, "Gutenberg EPUB download was empty", with each source's reason. The brief
+  names none. The empty file was logged as a failed download before.
+- **The test of the 502** passes unchanged. Three tests are new, and the first two failed before the change. Each of the
+  three rules was broken once in a scratch copy and a test failed: no error for an empty file, one empty source taken
+  for all, and the 502 for all empty ones.
+- **Noticed, not changed:** a source that answers 204, with no body at all, counts as "sent no body", so two of those
+  still give the 502. The next source is asked there too.
+- **Checks:** the API's tests (424), `check:fast` and `check:conventions` pass. The full `npm run check` runs once for
+  briefs 106 to 110, after the last of them, and is recorded in [brief
+  110](../todo/110-a-test-run-can-leave-the-catalog-alone.md).

@@ -1,6 +1,6 @@
 ---
 summary: Dated snapshot (2026-11-02) of Atrium, per area — the media library (books, music, video) and its readers, Notes, the LaTeX editor on its own typesetting engine, profiles, accounts (local plus "Sign in with Ward", in production since 2026-10-13), the Jukebox, the two improvement sweeps (done 2026-10-03 and 2026-10-27), the metadata lookup (2026-10-28); what is deployed, what the owner still owes, and where the older history lives. The web app wears the "Rail and reading table" redesign (D63, 2026-11-13): a rail and bottom bar shell, stronger tints, sentence-case labels; it needs the web deploy.
-updated: 2026-12-24
+updated: 2026-12-26
 ---
 
 # Status — 2026-11-02
@@ -24,7 +24,8 @@ in `briefs/todo/`, and briefs 53 and 54 wait in `briefs/blocked/`.
   An inbox folder imports like an upload ([inbox.md](inbox.md)), and a command
   fetches a song from YouTube into it ([music-fetch.md](music-fetch.md)), both
   2026-12-22 and not deployed. Since 2026-12-24 (not deployed) an
-  empty file is refused and a blank title takes the file's name.
+  empty file is refused and a blank title takes the file's name. An empty download from Project Gutenberg tries
+  the next source (2026-12-26, not deployed).
 - **The readers** (2026-07-02, Reading Room since 2026-08-24). PDF and EPUB
   read in the browser, with per-profile progress and resume (the later reading
   wins over an older one sent later, 2026-12-23, not deployed; an EPUB keeps its line through a resize, a key in

@@ -50,6 +50,9 @@ export const catalogRoutes: FastifyPluginAsyncZod = async (app) => {
             return reply.status(422).send({ error: "This book has no EPUB edition to import." });
           case "TOO_LARGE":
             return reply.status(413).send({ error: "The book's EPUB exceeds the size limit." });
+          case "EMPTY":
+            request.log.error({ err: result.cause, gutenbergId }, "Gutenberg EPUB download was empty");
+            return reply.status(422).send({ error: "This file is empty." });
           case "DOWNLOAD_FAILED":
             request.log.error({ err: result.cause, gutenbergId }, "Gutenberg EPUB download failed");
             return reply

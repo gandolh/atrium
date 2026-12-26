@@ -1,9 +1,9 @@
 import { after, before, describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { gzipSync } from "node:zlib";
 import sharp from "sharp";
-import { LIBRARY_FILES_DIR, MAX_UPLOAD_BYTES } from "../src/config.js";
+import { LIBRARY_FILES_DIR, MAX_UPLOAD_BYTES, THUMBNAILS_DIR } from "../src/config.js";
 import { knex } from "../src/db/knex.js";
 import { coverPathFor } from "../src/lib/paths.js";
 import { refreshCatalog, refreshDownloadCounts } from "../src/features/catalog/refresh.service.js";
@@ -136,6 +136,51 @@ describe("adding a book from Discover", () => {
     const res = await addBook(46);
     assert.equal(res.statusCode, 502);
     assert.deepEqual(res.json(), { error: "Couldn't reach Project Gutenberg to download the EPUB. Please retry." });
+  });
+
+  it("takes the book from the second source when the first one sends an empty file", async () => {
+    routes[epubUrl(1342)] = () => new Response("");
+    routes[epubUrl(1342, ORIGIN)] = () => new Response(Buffer.from("an epub from gutenberg.org"));
+    calls.length = 0;
+
+    const res = await addBook(1342);
+    assert.equal(res.statusCode, 201, res.body);
+    assert.deepEqual(calls, [epubUrl(1342), epubUrl(1342, ORIGIN)]);
+    const { id } = res.json();
+    assert.equal(readFileSync(`${LIBRARY_FILES_DIR}/${id}.epub`, "utf8"), "an epub from gutenberg.org");
+  });
+
+  const stored = async () => ({
+    rows: await knex("books").orderBy("id").pluck("id"),
+    files: readdirSync(LIBRARY_FILES_DIR).sort(),
+    covers: existsSync(THUMBNAILS_DIR) ? readdirSync(THUMBNAILS_DIR).sort() : [],
+  });
+
+  it("says the file is empty when every source sends an empty one, and leaves nothing behind", async () => {
+    routes[epubUrl(1342)] = () => new Response("");
+    routes[epubUrl(1342, ORIGIN)] = () => new Response("");
+    const before = await stored();
+    calls.length = 0;
+
+    const res = await addBook(1342);
+    assert.equal(res.statusCode, 422, res.body);
+    assert.deepEqual(res.json(), { error: "This file is empty." });
+    assert.deepEqual(calls, [epubUrl(1342), epubUrl(1342, ORIGIN)]);
+    assert.deepEqual(await stored(), before);
+  });
+
+  it("says Gutenberg could not be reached when one source sends an empty file and the other fails", async () => {
+    const could = { error: "Couldn't reach Project Gutenberg to download the EPUB. Please retry." };
+    for (const [first, second] of [
+      [() => new Response(""), () => new Response("busy", { status: 503 })],
+      [() => new Response("not found", { status: 404 }), () => new Response("")],
+    ] as const) {
+      routes[epubUrl(1342)] = first;
+      routes[epubUrl(1342, ORIGIN)] = second;
+      const res = await addBook(1342);
+      assert.equal(res.statusCode, 502, res.body);
+      assert.deepEqual(res.json(), could);
+    }
   });
 
   it("refuses a book the catalog lacks, a recording, and a text no source has", async () => {

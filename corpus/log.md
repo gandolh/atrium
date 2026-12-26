@@ -3865,7 +3865,7 @@ code before it became a brief. Nothing was built.
 - [Brief 108](briefs/done/108-the-version-routes-are-a-plugin-and-publish-takes-a-logger.md), Saving to the gallery
   has its own routes and doesn't know the request: the three version routes are a plugin of their own, and the publish
   service takes ids and a logger.
-- [Brief 109](briefs/todo/109-an-empty-catalog-download-tries-the-next-source.md), An empty download from Project
+- [Brief 109](briefs/done/109-an-empty-catalog-download-tries-the-next-source.md), An empty download from Project
   Gutenberg tries the next source: an empty EPUB from one Gutenberg source is asked for at the next one.
 - [Brief 110](briefs/todo/110-a-test-run-can-leave-the-catalog-alone.md), A test server can start without fetching the
   catalog: CATALOG_REFRESH=off starts the server without fetching the Gutenberg catalog.
@@ -3979,3 +3979,12 @@ whole request. Nineteen steps on scratch servers gave the same answers, rows, fi
 is new in `latex-compile.test.ts`: a save waits its turn when another project of the account compiles. Items 7 and 8 of
 [the publishing todo](todos/what-the-latex-publishing-move-found.md) are closed. Server only, the owner deploys.
 [The brief](briefs/done/108-the-version-routes-are-a-plugin-and-publish-takes-a-logger.md).
+
+## [2026-12-26] done | Brief 109: an empty download from Project Gutenberg tries the next source
+
+A source that sent an empty file counted as having served the book. The second source was never asked, and the card in
+Discover said that Project Gutenberg couldn't be reached. An empty file is a failure of its source now. When every
+source sends one, the answer is 422 "This file is empty." and the card says "Import failed." Both sentences were
+there before. Item 5 of [the todo](todos/what-the-profile-delete-empty-file-and-more-briefs-left.md) is closed. Server only, the
+owner deploys. [The brief](briefs/done/109-an-empty-catalog-download-tries-the-next-source.md),
+[discover.md](wiki/discover.md).

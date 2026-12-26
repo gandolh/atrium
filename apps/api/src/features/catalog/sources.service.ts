@@ -24,8 +24,16 @@ class SourceStatusError extends Error {
   }
 }
 
+class EmptyFileError extends Error {
+  constructor() {
+    super("the file is empty");
+    this.name = "EmptyFileError";
+  }
+}
+
 export class SourcesFailedError extends Error {
   readonly notFound: boolean;
+  readonly empty: boolean;
 
   constructor(path: string, failures: { url: string; err: unknown }[]) {
     super(
@@ -34,6 +42,7 @@ export class SourcesFailedError extends Error {
     );
     this.name = "SourcesFailedError";
     this.notFound = failures.every(({ err }) => err instanceof SourceStatusError && err.status === 404);
+    this.empty = failures.every(({ err }) => err instanceof EmptyFileError);
   }
 }
 
@@ -98,6 +107,7 @@ async function readCapped(response: Response, maxBytes: number): Promise<Buffer>
     if (total > maxBytes) throw new OverCapError();
     chunks.push(Buffer.from(chunk));
   }
+  if (total === 0) throw new EmptyFileError();
   return Buffer.concat(chunks);
 }
 

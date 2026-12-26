@@ -117,3 +117,27 @@ describe("a start that stopped after a migration ran and before it was recorded"
     assert.ok(before.every((each) => (each as unknown[]).length === 1));
   });
 });
+
+describe("a database that a newer server has upgraded", () => {
+  beforeEach(emptyDatabase);
+  after(closeDatabase);
+
+  it("starts, and stays as it is", async () => {
+    await runMigrations();
+    const newer = "20990101000000-from-a-newer-server";
+    await knex.schema.alterTable("books", (table) => {
+      table.text("made_by_the_newer_server").defaultTo("kept");
+    });
+    await knex("books").insert({ id: "b1", title: "Invented", format: "pdf", size_bytes: 1, created_at: "2026-01-02" });
+    await knex("knex_migrations").insert({ name: newer, batch: 2, migration_time: 0 });
+    const before = [await schema(), await knex("knex_migrations").select("*"), await knex("books").select("*")];
+
+    await runMigrations();
+
+    assert.deepEqual(await recorded(), [...names, newer]);
+    assert.deepEqual(
+      [await schema(), await knex("knex_migrations").select("*"), await knex("books").select("*")],
+      before,
+    );
+  });
+});

@@ -28,7 +28,7 @@
       "apps/api/src/features/library/convert.service.ts": "e75c1582784597604d55f1a6c2bf28bd64546690",
       "apps/api/src/features/library/service.ts": "be013b166a4bda657b3922ea971956dba9f67bed",
       "apps/api/src/db/library-store.ts": "3f9000913392e0c27c397d0003181fef3b06cdf7",
-      "apps/api/src/db/bootstrap.ts": "570462503be1e6802b7b4abbd60eb866dcc64846",
+      "apps/api/src/db/bootstrap.ts": "ab39c316c9a49f0629f02e7a1d4ad4a9e6ff5857",
       "apps/api/src/server.ts": "5f748552798fa533f5f5c49a716183a69d783c41"
     },
     "model": "c738ac3e507ecd3a8a27613f5d4434d55e0f4172f49f9c09b8de4a34923bf10e"

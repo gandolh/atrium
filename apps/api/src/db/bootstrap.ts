@@ -19,11 +19,13 @@ import type { Accounts } from "../../vendor/ward/ward-auth.js";
 export const CONVERT_INTERRUPTED_ERROR =
   "The conversion stopped when the server restarted. Nothing was lost — start it again when you're ready.";
 
+/** Also starts on a database that a newer server has upgraded: a migration only adds, so this code goes on working. */
 export async function runMigrations(): Promise<void> {
   await knex.migrate.latest({
     migrationSource,
     tableName: "knex_migrations",
     disableTransactions: true,
+    disableMigrationsListValidation: true,
   });
 }
 

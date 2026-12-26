@@ -116,6 +116,12 @@ after its transaction is in, so a server stopped between the two runs it again a
 next start. `test/migrations.test.ts` replays that for every migration in the list but
 the Ward cutover, which still fails on its second run. A migration's name and place in the list never change.
 
+**A migration only adds** (2026-12-26). `runMigrations` sets `disableMigrationsListValidation`, so a server whose list
+is shorter than the database's starts, and the image from before an upgrade can be put back: its queries name their
+columns and don't see the new ones. A migration that removes or renames something breaks that server, so it needs its
+own plan for going back, written in its brief. An image built before 2026-12-26 still refuses with "The migration
+directory is corrupt".
+
 ## Tests (2026-10-03)
 
 `npm run test -w @ebook-reader/api` runs `node --import tsx --import ./test/setup.ts --test 'test/**/*.test.ts'`. Each file is its own process and so owns its own database.

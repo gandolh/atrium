@@ -9,7 +9,7 @@ Promoted on 2026-12-25 to [brief 96](../briefs/done/96-a-page-is-marked-as-sent-
 99](../briefs/done/99-every-page-on-the-way-out-has-its-count.md), [brief
 100](../briefs/done/100-a-browser-behind-the-server-counts-on-from-it.md), [brief
 106](../briefs/done/106-a-start-that-stopped-between-two-steps-starts-again.md) and [brief
-107](../briefs/todo/107-an-older-server-starts-on-a-newer-database.md).
+107](../briefs/done/107-an-older-server-starts-on-a-newer-database.md).
 
 Left by brief 93 (the list Home kept does not replace a page that was sent). The rules are on
 [the PWA page](../wiki/pwa.md), "Which place wins".
@@ -59,7 +59,8 @@ Left by brief 93 (the list Home kept does not replace a page that was sent). The
     from before a migration can't be put back. The queries of that image name their columns and would work, since a
     migration here only adds. Shown on 2026-12-24 with a throwaway database: the list without the newest migration
     was refused on a database that had it. Decided for the brief: `disableMigrationsListValidation`, because a
-    migration that only adds leaves the older code working, and a server that doesn't start locks everyone out.
+    migration that only adds leaves the older code working, and a server that doesn't start locks everyone out. Done
+    by brief 107 on 2026-12-26.
 11. **The Ward cutover still fails when it runs a second time.** `20260906000000-ward-cutover.ts` makes
     `profile_selections` without looking, so a new database whose first start is stopped right after it doesn't start
     again. A database that has it recorded is not concerned. Shown by the test of brief 106 on 2026-12-26, which leaves

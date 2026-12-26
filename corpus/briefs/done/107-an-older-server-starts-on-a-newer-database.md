@@ -54,3 +54,27 @@ All settled. None is open.
   its list starts, signs in, lists the books and saves a reading place.
 - After that run the made-up rows that the walk didn't touch are the same as before.
 - `npm run check` exits 0.
+
+## Outcome (2026-12-26)
+
+Built in the commit whose subject ends in "(brief 107)". Server only, nothing new on the screen. The owner deploys it.
+From that image on, the one before an upgrade can be put back. The images that are out there now still refuse.
+
+- **The fault is real.** The tree from before the newest migration (the commit before brief 94) was started on a
+  throwaway database that has it, and stopped with "The migration directory is corrupt, the following files are
+  missing: 20261224000000-progress-page-turn". No table changed.
+- **With the one setting the same tree starts.** It signs in, lists the three invented books and saves a reading place.
+  A copy of today's code without the newest migration does the same.
+- **Every row that the walk didn't touch is the same,** compared table by table over all 18: one session more, one
+  reading place changed, nothing else. `knex_migrations` keeps the row that the older list doesn't know. Today's code
+  then started on that database again and read the place the older one had saved.
+- **The test** makes a column and a record from a made-up later server, starts again, and compares the schema, the
+  records and the row. It failed with Knex's sentence before the change, which is also what taking the setting out does.
+- **The rule stands on [api-layering.md](../../wiki/api-layering.md):** a migration only adds, and one that doesn't
+  needs its own plan for going back. Nothing checks that but a review.
+- **The checked model** covers `bootstrap.ts`. No step of it changed: all its configs gave the recorded result in a
+  `run`, then `sync`.
+- **Checks:** `migrations.test.ts` (14), the API's tests, `check:fast` and `check:conventions` pass. The full
+  `npm run check` runs once for briefs 106 to 110, after the last of them, and is recorded in [brief
+  110](../todo/110-a-test-run-can-leave-the-catalog-alone.md).
+- **Not run:** two real images, one put back over the other.

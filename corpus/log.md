@@ -3860,7 +3860,7 @@ code before it became a brief. Nothing was built.
   size is kept: what the reader scrolls while a resize settles is added to the kept place.
 - [Brief 106](briefs/done/106-a-start-that-stopped-between-two-steps-starts-again.md), A server stopped in the middle
   of an upgrade starts again by itself: a migration that ran and wasn't noted yet runs again without an error.
-- [Brief 107](briefs/todo/107-an-older-server-starts-on-a-newer-database.md), The server from before an upgrade can be
+- [Brief 107](briefs/done/107-an-older-server-starts-on-a-newer-database.md), The server from before an upgrade can be
   put back: the server starts on a database that has a migration it doesn't know.
 - [Brief 108](briefs/todo/108-the-version-routes-are-a-plugin-and-publish-takes-a-logger.md), Saving to the gallery
   has its own routes and doesn't know the request: the three version routes are a plugin of their own, and the publish
@@ -3962,3 +3962,11 @@ now, and the rule on [api-layering.md](wiki/api-layering.md) says so for every l
 the whole list. It found a fifth, the Ward cutover, which only a new database can meet: item 11 of
 [the kept-list todo](todos/what-the-kept-list-brief-left.md). No row and no schema changes. Server only, the owner
 deploys. [The brief](briefs/done/106-a-start-that-stopped-between-two-steps-starts-again.md).
+
+## [2026-12-26] done | Brief 107: the server from before an upgrade can be put back
+
+Knex refused to start when the database knew a migration that the code didn't, so a bad release couldn't be taken back
+by putting the old image up. `disableMigrationsListValidation` leaves that comparison out. The tree from before the
+newest migration was refused on a database that has it, and with the setting it signs in, lists the books and saves a
+place. The rule it rests on is on [api-layering.md](wiki/api-layering.md): a migration only adds. It holds from this
+version on. Server only, the owner deploys. [The brief](briefs/done/107-an-older-server-starts-on-a-newer-database.md).

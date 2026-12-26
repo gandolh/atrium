@@ -3858,7 +3858,7 @@ code before it became a brief. Nothing was built.
   missing version file has the sentence a book's missing file has.
 - [Brief 105](briefs/todo/105-a-scroll-right-after-a-resize-is-kept.md), A scroll right after the window changes its
   size is kept: what the reader scrolls while a resize settles is added to the kept place.
-- [Brief 106](briefs/todo/106-a-start-that-stopped-between-two-steps-starts-again.md), A server stopped in the middle
+- [Brief 106](briefs/done/106-a-start-that-stopped-between-two-steps-starts-again.md), A server stopped in the middle
   of an upgrade starts again by itself: a migration that ran and wasn't noted yet runs again without an error.
 - [Brief 107](briefs/todo/107-an-older-server-starts-on-a-newer-database.md), The server from before an upgrade can be
   put back: the server starts on a database that has a migration it doesn't know.
@@ -3953,3 +3953,12 @@ place in the copy goes first, so a later page there still wins. No upgrade of th
 is touched. An item of [the todo](todos/what-the-reading-place-and-lookup-pause-briefs-left.md) is closed. Web only, the
 owner deploys. [The brief](briefs/done/101-a-page-of-an-older-version-outlives-the-tab.md),
 [document-versions.md](wiki/document-versions.md), split off [pwa.md](wiki/pwa.md).
+
+## [2026-12-26] done | Brief 106: a server stopped in the middle of an upgrade starts again by itself
+
+Knex records a migration after its transaction is in. A server stopped between the two ran it again at the next start,
+failed on "duplicate column name" and stayed down. The jukebox's migration and the three that add columns look first
+now, and the rule on [api-layering.md](wiki/api-layering.md) says so for every later one. The test replays the stop for
+the whole list. It found a fifth, the Ward cutover, which only a new database can meet: item 11 of
+[the kept-list todo](todos/what-the-kept-list-brief-left.md). No row and no schema changes. Server only, the owner
+deploys. [The brief](briefs/done/106-a-start-that-stopped-between-two-steps-starts-again.md).

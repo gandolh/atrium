@@ -1,6 +1,6 @@
 ---
 summary: How apps/api is organised (the house code structure since 2026-11-12, D62) — server.ts and app.ts, config.ts, plugins/, features/<name>/ used through their index, the stores in db/, zod route schemas through the type provider, what routes/service/store may do, the tagged-union outcome convention, profile scoping in SQL, the error bodies, Knex migrations, and the test harness.
-updated: 2026-12-24
+updated: 2026-12-26
 ---
 
 # API layering (`apps/api/src`)
@@ -109,8 +109,12 @@ Two conventions that carry weight:
 import** in its `index.ts` (a scanned directory picks a loader by file extension,
 which breaks between `.ts` under tsx in dev and `.js` under `dist/` in
 production). `20260830000000-baseline.ts` is idempotent because it has to bring
-both a fresh database and a pre-Knex one to the same place; **every migration
-after it is an ordinary forward migration and must not be.**
+both a fresh database and a pre-Knex one to the same place. **A migration after it
+that adds a table or a column looks first** (`hasTable`, `hasColumn`, each one on
+its own, inside its transaction), since 2026-12-26: Knex records a migration only
+after its transaction is in, so a server stopped between the two runs it again at the
+next start. `test/migrations.test.ts` replays that for every migration in the list but
+the Ward cutover, which still fails on its second run. A migration's name and place in the list never change.
 
 ## Tests (2026-10-03)
 

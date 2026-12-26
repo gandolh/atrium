@@ -11,14 +11,22 @@ import type { Knex } from "knex";
  * the Jukebox page shows, until the next play starts.
  *
  * Runs in its own transaction: the migrator has transactions disabled for the
- * baseline's sake (`bootstrap.ts`).
+ * baseline's sake (`bootstrap.ts`). Knex records it only after that, so a
+ * server stopped in between runs it again: it looks before it adds, each
+ * column on its own.
  */
 export async function up(knex: Knex): Promise<void> {
   await knex.transaction(async (trx) => {
-    await trx.schema.alterTable("jukebox_players", (table) => {
-      table.integer("failed_advances").notNullable().defaultTo(0);
-      table.text("failure");
-    });
+    if (!(await trx.schema.hasColumn("jukebox_players", "failed_advances"))) {
+      await trx.schema.alterTable("jukebox_players", (table) => {
+        table.integer("failed_advances").notNullable().defaultTo(0);
+      });
+    }
+    if (!(await trx.schema.hasColumn("jukebox_players", "failure"))) {
+      await trx.schema.alterTable("jukebox_players", (table) => {
+        table.text("failure");
+      });
+    }
   });
 }
 

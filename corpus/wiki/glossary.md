@@ -1,6 +1,6 @@
 ---
 summary: The project's vocabulary — one canonical name per concept Atrium uses in a specific way, with the synonyms it displaces; the page that stops the same thing being called three names.
-updated: 2026-12-21
+updated: 2026-12-26
 ---
 
 # Glossary
@@ -194,8 +194,8 @@ _Avoid_: controller (the old name), router, endpoint, handler
 `20260830000000-baseline.ts` — the one **idempotent** migration, needed because
 the pre-Knex schema was rebuilt on every boot and left no history to replay: it
 must be correct on a fresh database AND on a live one already migrated with
-nothing recording that. **Every later migration is an ordinary forward migration
-and must NOT be idempotent.**
+nothing recording that. A later migration may assume the schema before it, and
+only looks whether what it adds is there already.
 _Avoid_: initial migration, schema migration, the setup migration
 
 > **Authored content** (Note, Note page, Stroke, Text box, LaTeX project, Draft,

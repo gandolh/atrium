@@ -22,56 +22,65 @@ import type { Knex } from "knex";
  *   that fact has to be recorded when the Track starts.
  *
  * Runs in its own transaction: the migrator has transactions disabled for the
- * baseline's sake (`bootstrap.ts`).
+ * baseline's sake (`bootstrap.ts`). Knex records it only after that, so a
+ * server stopped in between runs it again: it looks before it makes a table.
  */
 export async function up(knex: Knex): Promise<void> {
   await knex.transaction(async (trx) => {
-    await trx.schema.createTable("jukebox_players", (table) => {
-      table.text("guild_id").primary();
-      table.text("guild_name").notNullable();
-      table.text("voice_channel_id");
-      table.text("voice_channel_name");
-      table.text("voice_channels").notNullable().defaultTo("[]");
-      table.text("state").notNullable().defaultTo("idle").checkIn(["idle", "playing", "paused"]);
-      table.integer("play_id").notNullable().defaultTo(0);
-      table.text("current_book_id").references("id").inTable("books").onDelete("SET NULL");
-      table.integer("current_from_playlist").notNullable().defaultTo(0);
-      table.integer("position_ms").notNullable().defaultTo(0);
-      table.text("position_at");
-      table.text("playlist_cursor_book_id").references("id").inTable("books").onDelete("SET NULL");
-      table.integer("shuffle").notNullable().defaultTo(0);
-      table.text("shuffle_picks").notNullable().defaultTo("[]");
-      table.text("repeat").notNullable().defaultTo("off").checkIn(["off", "one", "all"]);
-      table.text("last_seen_at");
-      table.text("updated_at").notNullable();
-    });
+    if (!(await trx.schema.hasTable("jukebox_players"))) {
+      await trx.schema.createTable("jukebox_players", (table) => {
+        table.text("guild_id").primary();
+        table.text("guild_name").notNullable();
+        table.text("voice_channel_id");
+        table.text("voice_channel_name");
+        table.text("voice_channels").notNullable().defaultTo("[]");
+        table.text("state").notNullable().defaultTo("idle").checkIn(["idle", "playing", "paused"]);
+        table.integer("play_id").notNullable().defaultTo(0);
+        table.text("current_book_id").references("id").inTable("books").onDelete("SET NULL");
+        table.integer("current_from_playlist").notNullable().defaultTo(0);
+        table.integer("position_ms").notNullable().defaultTo(0);
+        table.text("position_at");
+        table.text("playlist_cursor_book_id").references("id").inTable("books").onDelete("SET NULL");
+        table.integer("shuffle").notNullable().defaultTo(0);
+        table.text("shuffle_picks").notNullable().defaultTo("[]");
+        table.text("repeat").notNullable().defaultTo("off").checkIn(["off", "one", "all"]);
+        table.text("last_seen_at");
+        table.text("updated_at").notNullable();
+      });
+    }
 
-    await trx.schema.createTable("jukebox_queue_entries", (table) => {
-      table.increments("id");
-      table.text("guild_id").notNullable().references("guild_id").inTable("jukebox_players").onDelete("CASCADE");
-      table.text("book_id").notNullable().references("id").inTable("books").onDelete("CASCADE");
-      table.integer("sort_key").notNullable();
-      table.text("added_by_kind").notNullable().checkIn(["profile", "discord"]);
-      table.text("added_by_name").notNullable();
-      table.text("added_at").notNullable();
-      table.index(["guild_id", "sort_key"], "jukebox_queue_entries_guild_order");
-    });
+    if (!(await trx.schema.hasTable("jukebox_queue_entries"))) {
+      await trx.schema.createTable("jukebox_queue_entries", (table) => {
+        table.increments("id");
+        table.text("guild_id").notNullable().references("guild_id").inTable("jukebox_players").onDelete("CASCADE");
+        table.text("book_id").notNullable().references("id").inTable("books").onDelete("CASCADE");
+        table.integer("sort_key").notNullable();
+        table.text("added_by_kind").notNullable().checkIn(["profile", "discord"]);
+        table.text("added_by_name").notNullable();
+        table.text("added_at").notNullable();
+        table.index(["guild_id", "sort_key"], "jukebox_queue_entries_guild_order");
+      });
+    }
 
-    await trx.schema.createTable("jukebox_history", (table) => {
-      table.increments("id");
-      table.text("guild_id").notNullable().references("guild_id").inTable("jukebox_players").onDelete("CASCADE");
-      table.text("book_id").notNullable().references("id").inTable("books").onDelete("CASCADE");
-      table.integer("from_playlist").notNullable().defaultTo(0);
-      table.text("played_at").notNullable();
-      table.index(["guild_id", "id"], "jukebox_history_guild_newest");
-    });
+    if (!(await trx.schema.hasTable("jukebox_history"))) {
+      await trx.schema.createTable("jukebox_history", (table) => {
+        table.increments("id");
+        table.text("guild_id").notNullable().references("guild_id").inTable("jukebox_players").onDelete("CASCADE");
+        table.text("book_id").notNullable().references("id").inTable("books").onDelete("CASCADE");
+        table.integer("from_playlist").notNullable().defaultTo(0);
+        table.text("played_at").notNullable();
+        table.index(["guild_id", "id"], "jukebox_history_guild_newest");
+      });
+    }
 
-    await trx.schema.createTable("jukebox_commands", (table) => {
-      table.increments("id");
-      table.text("guild_id").notNullable().references("guild_id").inTable("jukebox_players").onDelete("CASCADE");
-      table.text("body").notNullable();
-      table.text("created_at").notNullable();
-    });
+    if (!(await trx.schema.hasTable("jukebox_commands"))) {
+      await trx.schema.createTable("jukebox_commands", (table) => {
+        table.increments("id");
+        table.text("guild_id").notNullable().references("guild_id").inTable("jukebox_players").onDelete("CASCADE");
+        table.text("body").notNullable();
+        table.text("created_at").notNullable();
+      });
+    }
   });
 }
 

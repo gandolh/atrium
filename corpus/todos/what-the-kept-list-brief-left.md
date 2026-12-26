@@ -8,7 +8,7 @@ Promoted on 2026-12-25 to [brief 96](../briefs/done/96-a-page-is-marked-as-sent-
 98](../briefs/done/98-both-rows-of-a-pair-follow-a-sent-page.md), [brief
 99](../briefs/done/99-every-page-on-the-way-out-has-its-count.md), [brief
 100](../briefs/done/100-a-browser-behind-the-server-counts-on-from-it.md), [brief
-106](../briefs/todo/106-a-start-that-stopped-between-two-steps-starts-again.md) and [brief
+106](../briefs/done/106-a-start-that-stopped-between-two-steps-starts-again.md) and [brief
 107](../briefs/todo/107-an-older-server-starts-on-a-newer-database.md).
 
 Left by brief 93 (the list Home kept does not replace a page that was sent). The rules are on
@@ -52,7 +52,7 @@ Left by brief 93 (the list Home kept does not replace a page that was sent). The
    that is already there (`20261027000000-jukebox-idle-report.ts`, `20261027000001-jukebox-failures.ts`,
    `20261224000000-progress-page-turn.ts`), so the next start fails on "duplicate column" and the server exits
    until someone repairs it by hand. No data is lost. The baseline checks with `hasColumn` first. Read from the code
-   on 2026-12-24, never seen.
+   on 2026-12-24, never seen. Done by brief 106 on 2026-12-26, for these three and `20261008000000-jukebox.ts`.
 10. **The API from before a migration doesn't start on a database that ran it.** `runMigrations` in
     `apps/api/src/db/bootstrap.ts` lets Knex compare the list, and Knex refuses with "The migration directory is
     corrupt, the following files are missing" when the database knows a migration the code doesn't. So the image
@@ -60,3 +60,7 @@ Left by brief 93 (the list Home kept does not replace a page that was sent). The
     migration here only adds. Shown on 2026-12-24 with a throwaway database: the list without the newest migration
     was refused on a database that had it. Decided for the brief: `disableMigrationsListValidation`, because a
     migration that only adds leaves the older code working, and a server that doesn't start locks everyone out.
+11. **The Ward cutover still fails when it runs a second time.** `20260906000000-ward-cutover.ts` makes
+    `profile_selections` without looking, so a new database whose first start is stopped right after it doesn't start
+    again. A database that has it recorded is not concerned. Shown by the test of brief 106 on 2026-12-26, which leaves
+    it out: the brief kept the file closed. One `hasTable` would do.

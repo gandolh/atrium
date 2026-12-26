@@ -3847,7 +3847,7 @@ code before it became a brief. Nothing was built.
   browser holds back eight counts, so a second page on the way out has one too.
 - [Brief 100](briefs/done/100-a-browser-behind-the-server-counts-on-from-it.md), A browser put back from a backup
   keeps the pages you turn: a browser whose count is behind the server's counts on from it and sends its page again.
-- [Brief 101](briefs/todo/101-a-page-of-an-older-version-outlives-the-tab.md), A page read in an older version of a
+- [Brief 101](briefs/done/101-a-page-of-an-older-version-outlives-the-tab.md), A page read in an older version of a
   document is kept when the tab closes: a page that can't be kept as the copy's place has a record of its own until it
   is sent.
 - [Brief 102](briefs/todo/102-home-opens-the-format-you-read-last.md), Home opens the format you read last: a book
@@ -3943,3 +3943,13 @@ place is from and to no other. The browser counts on from there and sends the pa
 one kept here and was read after the server's place. An older server or web app goes on as before. Item 7 of
 [the kept-list todo](todos/what-the-kept-list-brief-left.md) is closed. Server and web, the owner deploys both.
 [The brief](briefs/done/100-a-browser-behind-the-server-counts-on-from-it.md), [pwa.md](wiki/pwa.md).
+
+## [2026-12-26] done | Brief 101: a page read in an older download is kept when the tab closes
+
+A document that is open without a network can get another version as its download, from a second tab. A page turned after
+that was only in memory, because the place kept here belongs to the new copy, and closing the tab lost it. It has a
+record of its own beside that place now, until it is sent or doesn't count any more, and only sending it reads it. The
+place in the copy goes first, so a later page there still wins. No upgrade of the browser database, and no other record
+is touched. An item of [the todo](todos/what-the-reading-place-and-lookup-pause-briefs-left.md) is closed. Web only, the
+owner deploys. [The brief](briefs/done/101-a-page-of-an-older-version-outlives-the-tab.md),
+[document-versions.md](wiki/document-versions.md), split off [pwa.md](wiki/pwa.md).

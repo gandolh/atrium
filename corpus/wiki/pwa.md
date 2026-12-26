@@ -135,48 +135,7 @@ The later reading, not the later sending. Only the server compares times, becaus
 `apps/api/test/reading-place.test.ts` has the server's half and `apps/web/e2e/reading-place.spec.ts` the phone's.
 `apps/web/e2e/progress.replay.spec.ts` has the paths that the checked model found.
 `downloaded-document.spec.ts` beside it has the new version of a document.
-
-## Which version of a document opens (2026-12-23)
-
-**A page counts in the version it was read in, and in no other** ([latex.md](latex.md)). `document-version.ts` has the
-rules, `use-hydrate-book.ts` uses them in one place, and the version menu only shows and switches.
-
-- **The version is the one the server has a place in for this reader, or else the newest.** The server is asked for the
-  place and the versions at every opening, so version, page and file are decided together. A download goes by the same
-  rule.
-- **The copy says which version it is** (`versionId`), and so does every page read in it. When another version is to
-  open, its file is fetched and takes the copy's place. When it's the same one, no file is asked for.
-- **The new file is asked for once the server has said version and page,** so a new version never opens at a guessed
-  page. It gets a second more than the two, and three between two pieces of it. When it comes too late the copy opens,
-  and the file goes on coming for the next opening, which joins it.
-- **Silence ends no download.** One that has been silent for half a minute isn't joined: the next opening starts it anew.
-  Books go by the same rule.
-- **A page read without a network is sent when its version is still the newest, or the one the server has.** Otherwise
-  a new version came out since, and that starts at its own page, like for everybody who was in the version before.
-- **A copy from before 2026-12-23 doesn't say its version.** Its bytes are compared with the versions of the same size,
-  once, before its place is sent.
-- **After an opening without the server's word** a page turn asks for the versions first: the copy may be an old one,
-  whose pages no longer count. When that answer takes long, the page is sent with the time it was turned. When the new
-  file has replaced the copy meanwhile, the page of the old one isn't kept here: the place here is the new version's.
-- **A page that was neither kept nor sent stays in memory** (2026-12-24), the last one of each book and reader. It is sent
-  with the time it was turned, when Home opens and when the network is back, also while the reader is open. A 404, or an
-  answer that its version isn't read any more, drops it. Closing the tab loses it.
-- **Another version that is picked counts like a page turn,** also when it opens at the same page. No page is cut to a
-  number of pages before the file on the screen has said its own.
-- **Deleting a version ends the places in it.** Whoever was in it opens the newest one that is left, at its
-  start.
-
-| The copy | The server has a place in | Read on without a network | Not read |
-|---|---|---|---|
-| The only version | that one, or none | the phone's page | the server's page, or the start |
-| The newest of two | the newest | the phone's page | the server's page |
-| The newest of two | none | the phone's page | the start |
-| The newest of two, from before 2026-12-23 | the older | the phone's page in the newest | the older, at the server's page |
-| The older of two, because the reader is in that one | the older | the phone's page in the older | the older, at the server's page |
-| The older, and a newer came out since | the newer | the newer, at the server's page | the same |
-| The older, and a newer came out since | none | the newer, at the start | the same |
-
-`apps/web/e2e/document-place.spec.ts` has each row.
+Which version of a document opens has [a page of its own](document-versions.md).
 
 ## Known edges
 

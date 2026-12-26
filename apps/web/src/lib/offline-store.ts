@@ -18,6 +18,12 @@ function progressKey(bookId: string, profileId: string | null): string {
   return `${profileId ?? DEVICE_PROFILE_KEY}${PROGRESS_KEY_SEP}${bookId}`;
 }
 
+// A page of a version that the downloaded copy isn't any more. It stands beside the place of the copy, which is the
+// other version's, and only sending it reads it. No id has the separator in it.
+function asideKeyOf(bookId: string, profileId: string | null, versionId: string): string {
+  return `${progressKey(bookId, profileId)}${PROGRESS_KEY_SEP}${versionId}`;
+}
+
 export interface LocalProgress {
   progress: number;
   locator: string | null;
@@ -515,26 +521,38 @@ export async function getLocalProgress(id: string, profileId: string | null): Pr
   }
 }
 
+/** `asideKey` is the key of a page that is kept beside the copy's place, and null for one that is the place. */
+interface KeptPage {
+  isKept: boolean;
+  pageTurn: PageTurn | null;
+  asideKey: string | null;
+}
+
 /**
  * Resolves to whether the page is kept, and to which page turn of this browser it is: none when the browser can't keep
- * a count. With `onlyForItsCopy` the page isn't kept when the downloaded copy is another version by now: the place here
- * is that one's, and the next opening without a network needs it. `ahead` is the count the page went with already.
+ * a count. With `onlyForItsCopy` the page doesn't become the place here when the downloaded copy is another version by
+ * now: the place is that one's, and the next opening without a network needs it. The page is kept beside it then, or
+ * not at all when nobody knows its version. `ahead` is the count the page went with already.
  */
 export async function putLocalProgress(
   id: string,
   record: LocalProgress,
   { onlyForItsCopy = false, ahead = null as PageTurn | null } = {},
-): Promise<{ isKept: boolean; pageTurn: PageTurn | null }> {
-  if (!isOfflineSupported()) return { isKept: false, pageTurn: null };
+): Promise<KeptPage> {
+  if (!isOfflineSupported()) return { isKept: false, pageTurn: null, asideKey: null };
   try {
     const { held, ...kept } = await tx([BOOKS_STORE, PROFILE_PROGRESS_STORE], "readwrite", async (getStore) => {
       const store = getStore(PROFILE_PROGRESS_STORE);
       const { pageTurn, held } = await countPageTurn(store, ahead);
+      let asideKey: string | null = null;
       if (onlyForItsCopy) {
         const copy = (await reqDone(getStore(BOOKS_STORE).get(id))) as StoredBookMeta | undefined;
-        if (copy?.versionId && copy.versionId !== record.versionId) return { isKept: false, pageTurn, held };
+        if (copy?.versionId && copy.versionId !== record.versionId) {
+          if (!record.versionId) return { isKept: false, pageTurn, asideKey, held };
+          asideKey = asideKeyOf(id, record.profileId, record.versionId);
+        }
       }
-      const key = progressKey(id, record.profileId);
+      const key = asideKey ?? progressKey(id, record.profileId);
       const existing = (await reqDone(store.get(key))) as StoredProgress | undefined;
       await reqDone(
         store.put({
@@ -550,13 +568,13 @@ export async function putLocalProgress(
           turn: pageTurn.turn,
         } satisfies StoredProgress),
       );
-      return { isKept: true, pageTurn, held };
+      return { isKept: true, pageTurn, asideKey, held };
     });
     // The transaction is through, so the browser's record has those counts as used.
     heldBack = held;
     return kept;
   } catch {
-    return { isKept: false, pageTurn: null };
+    return { isKept: false, pageTurn: null, asideKey: null };
   }
 }
 
@@ -566,7 +584,7 @@ export async function putLocalProgress(
  * later one: another was turned here since, or this one was read before the server's.
  */
 export async function countOnFrom(
-  { id, profileId, locator, updatedAt }: LocalProgress & { id: string },
+  { id, profileId, locator, updatedAt, asideKey }: LocalProgress & { id: string; asideKey: string | null },
   sent: PageTurn,
   onServer: { turn: number; lastReadAt: string | null },
 ): Promise<PageTurn | null> {
@@ -576,8 +594,14 @@ export async function countOnFrom(
       const none = { pageTurn: null, held: null };
       const places = getStore(PROFILE_PROGRESS_STORE);
       const browser = await browserIn(places);
-      const kept = (await reqDone(places.get(progressKey(id, profileId)))) as StoredProgress | undefined;
+      const kept = (await reqDone(places.get(asideKey ?? progressKey(id, profileId)))) as StoredProgress | undefined;
       if (kept?.turn === undefined || browser?.device !== sent.device) return none;
+      if (asideKey !== null) {
+        // The copy may have been read on after this page. Both times are from this browser's clock, and the server's may
+        // be behind it.
+        const place = (await reqDone(places.get(progressKey(id, profileId)))) as StoredProgress | undefined;
+        if (place?.turn !== undefined && place.updatedAt > updatedAt) return none;
+      }
       const { device } = browser;
       // The same page went twice, and the other one's answer was here first: it has its new count already.
       const hasNewCount = kept.turn > onServer.turn && kept.updatedAt === updatedAt && kept.locator === locator;
@@ -643,7 +667,14 @@ export async function markLocalProgressSynced(
   }
 }
 
-export async function listPendingProgress(): Promise<Array<LocalProgress & { id: string; pageTurn: PageTurn | null }>> {
+/** A place that is still to be sent, or a page beside the copy's place, with its key then. */
+export interface PendingPlace extends LocalProgress {
+  id: string;
+  pageTurn: PageTurn | null;
+  asideKey: string | null;
+}
+
+export async function listPendingProgress(): Promise<PendingPlace[]> {
   if (!isOfflineSupported()) return [];
   try {
     return await tx(PROFILE_PROGRESS_STORE, "readonly", async (getStore) => {
@@ -660,10 +691,27 @@ export async function listPendingProgress(): Promise<Array<LocalProgress & { id:
           profileId: r.profileId ?? null,
           versionId: r.versionId ?? null,
           pageTurn: pageTurnOf(r, browser),
+          asideKey: r.key === progressKey(r.id, r.profileId ?? null) ? null : r.key,
         }));
     });
   } catch {
     return [];
+  }
+}
+
+/**
+ * For a page beside the copy's place that was answered, or that counts no more. One that was turned since has another
+ * count, and stays.
+ */
+export async function deleteAside(asideKey: string, pageTurn: PageTurn | null): Promise<void> {
+  try {
+    await tx(PROFILE_PROGRESS_STORE, "readwrite", async (getStore) => {
+      const store = getStore(PROFILE_PROGRESS_STORE);
+      const kept = (await reqDone(store.get(asideKey))) as StoredProgress | undefined;
+      if (kept && kept.turn === pageTurn?.turn) await reqDone(store.delete(asideKey));
+    });
+  } catch {
+    /* It is sent again, and the server has it already. */
   }
 }
 

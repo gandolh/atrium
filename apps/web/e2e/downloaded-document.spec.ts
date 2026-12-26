@@ -36,6 +36,27 @@ async function publishAgain(devices: Devices, book: Book, edition: string): Prom
   return (await devices.versionsOf(book)).versions[0]?.id;
 }
 
+/** Every record that is kept in this browser, but for the browser's own count. A file stands there by its size. */
+async function everyRecord(phone: Page): Promise<Record<string, unknown>[]> {
+  return phone.evaluate(async () => {
+    const db = await new Promise<IDBDatabase>((resolve, reject) => {
+      const request = indexedDB.open("ebook-reader:offline");
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    const records: Record<string, unknown>[] = [];
+    for (const store of db.objectStoreNames) {
+      const rows = await new Promise<Record<string, unknown>[]>((resolve) => {
+        const request = db.transaction(store).objectStore(store).getAll();
+        request.onsuccess = () => resolve(request.result as Record<string, unknown>[]);
+      });
+      for (const row of rows) records.push({ store, ...row, ...(row.blob instanceof Blob && { blob: row.blob.size }) });
+    }
+    db.close();
+    return records.filter(({ key }) => key !== "~this-browser");
+  });
+}
+
 test.describe("a downloaded document", () => {
   it("opens at its new version, and goes on doing so without a network", async ({ devices }) => {
     const { phone } = devices;
@@ -200,11 +221,14 @@ test.describe("a downloaded document", () => {
   });
 
   test.describe("whose copy became another version while it was open without a network", () => {
+    const PHONE_IS_AHEAD_BY = 30;
+
     // The phone shows the second version, which is still the newest. The copy is the first one by now.
-    async function turnAlone(devices: Devices): Promise<Book> {
-      await devices.setPhoneClock(30);
+    async function openAlone(devices: Devices, { isVersionKnown = true } = {}): Promise<Book> {
+      await devices.setPhoneClock(PHONE_IS_AHEAD_BY);
       const book = await devices.publish("First", "Second");
       await devices.download(book);
+      if (!isVersionKnown) await devices.forgetWhichFileTheCopyIs(book);
       await devices.readElsewhere(book, "2", (await devices.versionsOf(book)).versions[1]?.id);
       devices.libraryNetwork("refuses");
       await devices.openByAddress(book);
@@ -215,9 +239,33 @@ test.describe("a downloaded document", () => {
       await expectEdition(tab.phone, "First");
       expect(await tab.settledPage()).toBe("2");
       await tab.phone.close();
+      return book;
+    }
+
+    async function turnAlone(devices: Devices): Promise<Book> {
+      const book = await openAlone(devices);
       await devices.goToPage("5");
       expect(await devices.placeOnServer(book)).toBe("2");
       return book;
+    }
+
+    /** Another tab of the browser, with the same clock, in which nothing is open yet. */
+    async function tabBeside(devices: Devices): Promise<Devices> {
+      const tab = await devices.anotherTab();
+      await tab.setPhoneClock(PHONE_IS_AHEAD_BY);
+      return tab;
+    }
+
+    async function closeTheTab(devices: Devices): Promise<Devices> {
+      const tab = await tabBeside(devices);
+      await devices.phone.close();
+      return tab;
+    }
+
+    async function expectInTheNewest(devices: Devices, book: Book, page: string): Promise<void> {
+      await expect.poll(() => devices.placeOnServer(book)).toBe(page);
+      const { versions, currentVersionId } = await devices.versionsOf(book);
+      expect(currentVersionId, "in the version it was read in").toBe(versions[0]?.id);
     }
 
     for (const way of ["while it is open", "when Home opens"] as const) {
@@ -228,11 +276,136 @@ test.describe("a downloaded document", () => {
           devices.libraryNetwork("works");
           await devices.backToHome(book);
         }
-        await expect.poll(() => devices.placeOnServer(book)).toBe("5");
-        const { versions, currentVersionId } = await devices.versionsOf(book);
-        expect(currentVersionId, "in the version it was read in").toBe(versions[0]?.id);
+        await expectInTheNewest(devices, book, "5");
       });
     }
+
+    it("sends its page after the tab was closed, when Home opens with the network back", async ({ devices }) => {
+      const book = await openAlone(devices);
+      const before = (await everyRecord(devices.phone)).filter(({ store }) => store === "profile-progress");
+      await devices.goToPage("5");
+      expect(await devices.placeOnServer(book)).toBe("2");
+
+      const tab = await closeTheTab(devices);
+      await tab.phone.goto("");
+      await expectInTheNewest(tab, book, "5");
+      await tab.phone.waitForTimeout(PAST_THE_DEBOUNCE_MS);
+      expect(tab.writes).toHaveLength(1);
+      const after = (await everyRecord(tab.phone)).filter(({ store }) => store === "profile-progress");
+      expect(after).toEqual(before);
+    });
+
+    it("opens the new copy at its own place without a network, and sends the page after that", async ({ devices }) => {
+      const book = await turnAlone(devices);
+      const tab = await closeTheTab(devices);
+      tab.libraryNetwork("refuses");
+      await tab.openByAddress(book);
+      await expectEdition(tab.phone, "First");
+      expect(await tab.settledPage()).toBe("2");
+
+      tab.libraryNetwork("works");
+      await tab.phone.goto("");
+      await expectInTheNewest(tab, book, "5");
+    });
+
+    it("leaves every other record in the browser as it was, once its page was sent", async ({ devices }) => {
+      const book = await openAlone(devices);
+      const before = await everyRecord(devices.phone);
+      await devices.goToPage("5");
+      const kept = await everyRecord(devices.phone);
+      expect(kept).toHaveLength(before.length + 1);
+      expect(kept).toEqual(expect.arrayContaining(before));
+      await devices.networkComesBack();
+      await expectInTheNewest(devices, book, "5");
+      expect(await everyRecord(devices.phone)).toEqual(before);
+    });
+
+    it("keeps the page that was turned while the answer for the one before was on its way", async ({ devices }) => {
+      const { phone } = devices;
+      const book = await openAlone(devices);
+      devices.libraryNetwork("works");
+      const write = await devices.holdFirstAnswer("**/progress");
+      await devices.goToPage("5");
+      await expect.poll(write.asked).toBe(1);
+      devices.libraryNetwork("refuses");
+      await devices.goToPage("6");
+      const answered = phone.waitForResponse((answer) => answer.request().method() === "PATCH");
+      write.letGo();
+      await answered;
+      await phone.waitForTimeout(PAST_THE_DEBOUNCE_MS);
+
+      const tab = await closeTheTab(devices);
+      await tab.phone.goto("");
+      await expectInTheNewest(tab, book, "6");
+    });
+
+    it("sends the page the tab was left by, also when another tab counted on meanwhile", async ({ devices }) => {
+      const book = await turnAlone(devices);
+      const tab = await tabBeside(devices);
+      await tab.openByAddress(book);
+      await tab.goToPage("3");
+      expect(await devices.placeOnServer(book)).toBe("3");
+      await pageField(devices.phone).fill("6");
+      await devices.phone.keyboard.press("Enter");
+      await expect(pageField(devices.phone)).toHaveValue("6");
+      await devices.phone.evaluate(() => window.dispatchEvent(new Event("pagehide")));
+      await devices.phone.waitForTimeout(PAST_THE_DEBOUNCE_MS);
+      await devices.phone.close();
+
+      await tab.phone.goto("");
+      await expectInTheNewest(tab, book, "6");
+    });
+
+    for (const where of ["on Home", "in the copy"] as const) {
+      it(`gives way to a later page of the new copy when the network comes back ${where}`, async ({ devices }) => {
+        const book = await turnAlone(devices);
+        const tab = await closeTheTab(devices);
+        tab.libraryNetwork("refuses");
+        await tab.openByAddress(book);
+        await expectEdition(tab.phone, "First");
+        await tab.goToPage("3");
+        if (where === "on Home") await tab.backToHome(book);
+        await tab.networkComesBack();
+        if (where === "in the copy") await tab.backToHome(book);
+
+        await expect.poll(() => tab.placeOnServer(book)).toBe("3");
+        await tab.phone.waitForTimeout(PAST_THE_DEBOUNCE_MS);
+        expect(await tab.placeOnServer(book)).toBe("3");
+        const { versions, currentVersionId } = await tab.versionsOf(book);
+        expect(currentVersionId, "in the version of the copy").toBe(versions[1]?.id);
+      });
+    }
+
+    it("is sent when the later page of the new copy is in a version that isn't read any more", async ({ devices }) => {
+      const book = await turnAlone(devices);
+      const tab = await closeTheTab(devices);
+      tab.libraryNetwork("refuses");
+      await tab.openByAddress(book);
+      await expectEdition(tab.phone, "First");
+      await tab.goToPage("3");
+      await tab.readElsewhere(book, "4", (await tab.versionsOf(book)).versions[0]?.id);
+      await tab.networkComesBack();
+      await expectInTheNewest(tab, book, "5");
+    });
+
+    it("goes with the download when that is removed", async ({ devices }) => {
+      const book = await turnAlone(devices);
+      const tab = await closeTheTab(devices);
+      tab.libraryNetwork("refuses");
+      await tab.phone.goto("");
+      const ofTheBook = async () =>
+        (await everyRecord(tab.phone)).filter((row) => JSON.stringify(row).includes(book.id));
+      expect(await ofTheBook()).toHaveLength(4);
+      await tab.phone.getByRole("button", { name: `Remove ${book.title} from offline downloads` }).click();
+      await expect.poll(ofTheBook).toEqual([]);
+    });
+
+    it("keeps no record of its page when nobody knows which version that is", async ({ devices }) => {
+      await openAlone(devices, { isVersionKnown: false });
+      const before = await everyRecord(devices.phone);
+      await devices.goToPage("5");
+      expect(await everyRecord(devices.phone)).toEqual(before);
+    });
 
     it("sends each of its pages once", async ({ devices }) => {
       await turnAlone(devices);
@@ -247,7 +420,9 @@ test.describe("a downloaded document", () => {
 
     for (const end of ["the document is gone", "its version isn't read any more"] as const) {
       it(`forgets its page when ${end}`, async ({ devices }) => {
-        const book = await turnAlone(devices);
+        const book = await openAlone(devices);
+        const before = await everyRecord(devices.phone);
+        await devices.goToPage("5");
         if (end === "the document is gone") await devices.remove(book);
         else await publishAgain(devices, book, "Third");
         let asked = 0;
@@ -261,6 +436,18 @@ test.describe("a downloaded document", () => {
         await devices.networkComesBack();
         expect(asked, "and not again").toBe(0);
         expect(devices.writes).toEqual([]);
+        expect(await everyRecord(devices.phone), "no record of it is left").toEqual(before);
+      });
+
+      it(`keeps no record of a page that is turned when ${end}`, async ({ devices }) => {
+        const book = await openAlone(devices);
+        const before = await everyRecord(devices.phone);
+        if (end === "the document is gone") await devices.remove(book);
+        else await publishAgain(devices, book, "Third");
+        devices.libraryNetwork("works");
+        await devices.goToPage("5");
+        expect(devices.writes).toEqual([]);
+        expect(await everyRecord(devices.phone)).toEqual(before);
       });
     }
   });

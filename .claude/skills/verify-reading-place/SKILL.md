@@ -136,7 +136,7 @@ A change that touches a covered file and none of the steps needs only step 3, af
   written on the way out). A second tab that turned pages of the same book is not in the model either.
 - A browser whose data was put back from an older copy is not in the model: its count is behind the server's, and it
   sends a page once more (`countOnFrom`). `reading-place.spec.ts` replays it.
-- Left out: documents and their versions, a page kept in memory because the copy is another version, the pair of a
+- Left out: documents and their versions, a page kept beside its place because the copy is another version, the pair of a
   converted book, a second profile, saving a book for offline reading (`putServerPlace`), a second list in another
   order, and a clock that is set back. Until 2026-12-25 `markLocalProgressSynced` compared times of the device's own clock,
   so when that clock went back between two page turns, the answer for the first marked the second as sent. It goes by

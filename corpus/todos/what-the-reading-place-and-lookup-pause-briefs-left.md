@@ -8,7 +8,7 @@ tags: [reader, reading-place, tests]
 # What the reading-place and lookup-pause briefs left open
 
 Promoted on 2026-12-25 to [brief 97](../briefs/done/97-a-page-turned-elsewhere-stays-when-any-book-opens.md), [brief
-101](../briefs/todo/101-a-page-of-an-older-version-outlives-the-tab.md) and [brief
+101](../briefs/done/101-a-page-of-an-older-version-outlives-the-tab.md) and [brief
 112](../briefs/todo/112-the-tests-no-longer-measure-the-machine.md).
 
 Seen by the builder of briefs [87](../briefs/done/87-the-page-you-turned-last-wins.md) and
@@ -23,7 +23,7 @@ was changed.
   replaces a page turned on another device in that time (`flush` in `apps/web/src/lib/use-progress-sync.ts`). Brief 87
   repaired this for a converted pair only. Brief 97 repaired it for every book on 2026-12-25.
 - **A page that could be neither kept nor sent is lost when the tab closes.** It is held in memory until the network is
-  back or Home opens.
+  back or Home opens. Brief 101 keeps it in the browser since 2026-12-26, when its version is known.
 - **Three API tests compare real time.** `apps/api/test/jukebox.test.ts` measures with `Date.now()`, so a clock that is
   set back or forward can fail it. `write-races.test.ts` and `reading-place.test.ts` compare real time too, with wide
   margins.

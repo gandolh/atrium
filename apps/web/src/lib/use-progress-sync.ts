@@ -9,6 +9,7 @@ import { isStillRead, versionOfCopy } from "./document-version";
 import { fetchBookVersions, updateProgress } from "./library-api";
 import {
   countOnFrom,
+  deleteAside,
   deleteLocalProgress,
   listPendingProgress,
   markLocalProgressSynced,
@@ -16,6 +17,7 @@ import {
   putLocalProgress,
   type LocalProgress,
   type PageTurn,
+  type PendingPlace,
 } from "./offline-store";
 import { queryClient } from "./query-client";
 import { libraryProfileKey } from "./use-library";
@@ -65,7 +67,8 @@ interface PageInMemory extends LocalProgress {
 }
 
 // The last page of each book and reader, until it is kept in this browser or sent. It stays longer only when it can't be
-// kept, because the copy is another version by now, and the server is away too. Closing the tab loses it then.
+// kept, because nobody knows its version and the copy is another one by now, and the server is away too. Closing the tab
+// loses it then.
 const inMemory = new Map<string, PageInMemory>();
 
 function readerAndBook(page: PageInMemory): string {
@@ -76,16 +79,30 @@ function forget(page: PageInMemory): void {
   if (inMemory.get(readerAndBook(page)) === page) inMemory.delete(readerAndBook(page));
 }
 
-let sendingFromMemory: Promise<void> | null = null;
+let sendingTheRest: Promise<void> | null = null;
 
-function sendFromMemory(): Promise<void> {
-  sendingFromMemory ??= doSendFromMemory().finally(() => {
-    sendingFromMemory = null;
+/** The pages that are nobody's place here: those beside a copy's place, and those in memory. */
+function sendTheRest(): Promise<void> {
+  sendingTheRest ??= doSendTheRest().finally(() => {
+    sendingTheRest = null;
   });
-  return sendingFromMemory;
+  return sendingTheRest;
 }
 
-async function doSendFromMemory(): Promise<void> {
+async function doSendTheRest(): Promise<void> {
+  const waiting = await listPendingProgress();
+  for (const page of waiting) {
+    if (page.asideKey === null) continue;
+    // The place in the copy goes first: once this page is taken, the copy's version isn't read any more, and a later
+    // page in it would never be sent.
+    const place = waiting.find((p) => p.asideKey === null && p.id === page.id && p.profileId === page.profileId);
+    try {
+      if (place) await sendPendingPlace(place, true);
+      await sendPendingPlace(page, true);
+    } catch {
+      // It stays where it is.
+    }
+  }
   for (const page of [...inMemory.values()]) {
     const { id, progress, locator, updatedAt, profileId, versionId = null, isDocument, pageTurn } = page;
     try {
@@ -102,7 +119,7 @@ async function doSendFromMemory(): Promise<void> {
   }
 }
 
-window.addEventListener("online", () => void sendFromMemory());
+window.addEventListener("online", () => void sendTheRest());
 
 function isGone(err: unknown): boolean {
   return err instanceof ApiError && err.status === 404;
@@ -145,8 +162,8 @@ interface Sending {
   reader: string | undefined;
   readAt?: string;
   keepalive?: boolean;
-  /** Settles once the page is kept here. */
-  kept?: Promise<unknown>;
+  /** Of a page beside the copy's place. Settles once the page is kept here. */
+  asideKey: string | null | Promise<string | null>;
 }
 
 /**
@@ -157,15 +174,15 @@ interface Sending {
 async function sendPage(
   page: LocalProgress & { id: string },
   pageTurn: PageTurn | null,
-  { reader, readAt, keepalive, kept }: Sending,
+  { reader, readAt, keepalive, asideKey }: Sending,
 ): Promise<{ onServer: LibraryBook; countedOn: PageTurn | null }> {
   const { id, progress, locator, updatedAt, versionId } = page;
   const first = await updateProgress(id, progress, locator, reader, versionId, { readAt, keepalive, pageTurn });
   if (pageTurn === null || first.turn === undefined || first.turn <= pageTurn.turn)
     return { onServer: first.book, countedOn: null };
 
-  await kept;
-  const countedOn = await countOnFrom(page, pageTurn, { turn: first.turn, lastReadAt: first.book.lastReadAt });
+  const kept = { ...page, asideKey: await asideKey };
+  const countedOn = await countOnFrom(kept, pageTurn, { turn: first.turn, lastReadAt: first.book.lastReadAt });
   if (countedOn === null) return { onServer: first.book, countedOn };
   const again = { readAt: new Date(updatedAt).toISOString(), keepalive, pageTurn: countedOn };
   const second = await updateProgress(id, progress, locator, reader, versionId, again);
@@ -227,30 +244,36 @@ export function useProgressSync({
     // The write on the way out can't wait until the page is kept and counted: it goes with the count that was held
     // back for it, or with none, and the page is kept with that one.
     const ahead = exit ? pageTurnAhead() : null;
-    const counted = putLocalProgress(p.bookId, place, { onlyForItsCopy: p.isUnsure, ahead }).then((kept) => {
+    const keeping = putLocalProgress(p.bookId, place, { onlyForItsCopy: p.isUnsure, ahead }).then((kept) => {
       page.pageTurn = kept.pageTurn;
       if (kept.isKept) forget(page);
-      return kept.pageTurn;
+      return kept;
     });
+    const drop = async () => {
+      forget(page);
+      const { asideKey, pageTurn } = await keeping;
+      if (asideKey !== null) await deleteAside(asideKey, pageTurn);
+    };
     const send = async () => {
-      if (p.isUnsure && !(await isInVersionStillRead(p.bookId, p.versionId))) return forget(page);
+      if (p.isUnsure && !(await isInVersionStillRead(p.bookId, p.versionId))) return drop();
       if (lastSent.current !== p.signature) return;
-      const pageTurn = exit ? ahead : await counted;
+      const pageTurn = exit ? ahead : (await keeping).pageTurn;
       const reader = p.profileId ?? undefined;
       // The answer about the versions may have taken long, and another device may have read on meanwhile. After a quick
       // one the page is read now, whatever the phone's clock says.
       const isLate = performance.now() - askedVersionsAt > LONG_WAIT_MS;
       const readAt = isLate || p.openingAt !== null ? new Date(updatedAt).toISOString() : undefined;
-      const options = { reader, readAt, keepalive: exit, kept: counted };
+      const options = { reader, readAt, keepalive: exit, asideKey: keeping.then((kept) => kept.asideKey) };
       const { onServer, countedOn } = await sendPage({ ...place, id: p.bookId }, pageTurn, options);
       forget(page);
       await takeIntoLists(onServer, p.profileId);
       // The count that the page is kept with, also when it went without one on the way out.
-      await markLocalProgressSynced(p.bookId, p.profileId, updatedAt, countedOn ?? (await counted), onServer);
+      const kept = await keeping;
+      await takeAnswer({ ...place, id: p.bookId, asideKey: kept.asideKey }, countedOn ?? kept.pageTurn, onServer);
     };
     send().catch((err: unknown) => {
       // Offline / server down: the local record stays pending and is sent later, with the time it was read.
-      if (isGone(err)) forget(page);
+      if (isGone(err)) void drop();
     });
   }, []);
 
@@ -343,17 +366,28 @@ export function flushPendingProgress(rows: LibraryBook[]): Promise<void> {
 async function doFlushPendingProgress(rows: LibraryBook[]): Promise<void> {
   const documents = new Set(rows.filter((r) => r.source === "latex").map((r) => r.id));
   for (const place of await listPendingProgress()) {
+    if (place.asideKey !== null) continue;
     try {
       await sendPendingPlace(place, documents.has(place.id));
     } catch {
       // It stays pending.
     }
   }
-  await sendFromMemory();
+  await sendTheRest();
 }
 
 async function isInVersionStillRead(id: string, versionId: string | null): Promise<boolean> {
   return isStillRead(versionId, await fetchBookVersions(id));
+}
+
+/** The place here is the one in the answer. A page beside the copy's place never becomes the place: it is done, and goes. */
+async function takeAnswer(
+  { id, profileId, updatedAt, asideKey }: LocalProgress & { id: string; asideKey: string | null },
+  pageTurn: PageTurn | null,
+  onServer: LibraryBook,
+): Promise<void> {
+  if (asideKey === null) await markLocalProgressSynced(id, profileId, updatedAt, pageTurn, onServer);
+  else await deleteAside(asideKey, pageTurn);
 }
 
 /**
@@ -362,25 +396,29 @@ async function isInVersionStillRead(id: string, versionId: string | null): Promi
  * document's page in a version that isn't read any more: it isn't sent. Throws when the server can't be reached.
  */
 export async function sendPendingPlace(
-  place: LocalProgress & { id: string; pageTurn: PageTurn | null },
+  place: Omit<PendingPlace, "asideKey"> & { asideKey?: string | null },
   isDocument: boolean,
 ): Promise<LibraryBook | null> {
-  const { id, updatedAt, profileId, pageTurn } = place;
+  const { id, updatedAt, profileId, pageTurn, asideKey = null } = place;
   const reader = profileId ?? useAuthStore.getState().activeProfileId ?? undefined;
   try {
     let versionId: string | null = null;
     if (isDocument) {
       const versions = await fetchBookVersions(id);
       versionId = place.versionId ?? (await versionOfCopy(id, versions));
-      if (!isStillRead(versionId, versions)) return null;
+      if (!isStillRead(versionId, versions)) {
+        if (asideKey !== null) await deleteAside(asideKey, pageTurn);
+        return null;
+      }
     }
     const readAt = new Date(updatedAt).toISOString();
-    const { onServer, countedOn } = await sendPage({ ...place, versionId }, pageTurn, { reader, readAt });
+    const options = { reader, readAt, asideKey };
+    const { onServer, countedOn } = await sendPage({ ...place, versionId }, pageTurn, options);
     await takeIntoLists(onServer, profileId);
-    await markLocalProgressSynced(id, profileId, updatedAt, countedOn ?? pageTurn, onServer);
+    await takeAnswer({ ...place, asideKey }, countedOn ?? pageTurn, onServer);
     return onServer;
   } catch (err) {
-    if (isGone(err)) await deleteLocalProgress(id, profileId);
+    if (isGone(err)) await (asideKey === null ? deleteLocalProgress(id, profileId) : deleteAside(asideKey, pageTurn));
     throw err;
   }
 }

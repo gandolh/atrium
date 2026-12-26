@@ -3850,7 +3850,7 @@ code before it became a brief. Nothing was built.
 - [Brief 101](briefs/done/101-a-page-of-an-older-version-outlives-the-tab.md), A page read in an older version of a
   document is kept when the tab closes: a page that can't be kept as the copy's place has a record of its own until it
   is sent.
-- [Brief 102](briefs/todo/102-home-opens-the-format-you-read-last.md), Home opens the format you read last: a book
+- [Brief 102](briefs/done/102-home-opens-the-format-you-read-last.md), Home opens the format you read last: a book
   with a converted copy opens in the format that was read last.
 - [Brief 103](briefs/todo/103-closing-a-book-while-it-starts-breaks-nothing.md), Closing a book while it starts no
   longer breaks the next one: an EPUB closed before its first page is drawn no longer takes the reader down.
@@ -4022,3 +4022,12 @@ does the other settings. Tests only, nothing to deploy. [The brief](briefs/done/
 The review of brief 106's repair left two notes, both read in the code and neither seen: the account script can meet a
 server that frees its lock, and the warning about a freed lock is lost when the start fails after it. Items 12 and 13 of
 [the list](todos/what-the-kept-list-brief-left.md).
+
+## [2026-12-26] done | Brief 102: Home opens the format you read last
+
+A book with a converted copy opened as the original, at its own older page, also right after reading on in the copy. The
+reader page asks the server for both by id now, each with its own place, and opens the one that was read last. A switch
+in the open reader holds. The copy that opens gets its own address, so "Show original" works after it. When the server
+doesn't say, the book that was asked for opens. One case of the reading-place file goes to the original through "Show
+original", because its address opens the copy now. Web only, the owner deploys.
+[The brief](briefs/done/102-home-opens-the-format-you-read-last.md), [conversion.md](wiki/conversion.md).

@@ -327,6 +327,16 @@ export class Devices {
     await this.phone.getByRole("button", { name: new RegExp(`^Version ${no}`) }).click();
   }
 
+  /** From the converted EPUB that is open, by the button in its popover. */
+  async showOriginal(): Promise<void> {
+    const name = "Show original PDF";
+    await this.phone.keyboard.press("Shift");
+    await this.phone.getByRole("button", { name }).click();
+    await this.phone.getByRole("dialog", { name }).getByRole("button", { name }).click();
+    // The copy stays on the screen until the PDF is there.
+    await expect(this.phone.locator("canvas").first()).toBeVisible({ timeout: 20_000 });
+  }
+
   async backToHome(book: Book): Promise<void> {
     await this.phone.keyboard.press("Shift");
     await this.phone.getByRole("button", { name: "Back to library" }).click();

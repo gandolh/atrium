@@ -554,6 +554,7 @@ test.describe("the row that Home has for a book and its converted copy", () => {
     const { book, copy } = await withCopy(devices, "pdf");
     await devices.readElsewhere(copy, "epubcfi(/6/2!/4/2)");
     await devices.openByAddress(book);
+    await devices.showOriginal();
     await devices.goToPage("3");
 
     devices.libraryNetwork("refuses");

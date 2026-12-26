@@ -1,6 +1,6 @@
 ---
 summary: Convert — the same book in either format, as linked library rows produced by an async Calibre job. Both directions, cancellable, quality-graded, and read in-app.
-updated: 2026-12-23
+updated: 2026-12-26
 ---
 
 # Convert (PDF ⇄ EPUB)
@@ -9,9 +9,7 @@ updated: 2026-12-23
 **converted book** — its own `books` row, linked to its **source book** — which
 is read in-app like any other. It is not an export.
 
-This page was rewritten by the convert work (2026-08-26). Everything it previously described (a
-single stateless `POST /convert`, a 60s cap, a downloaded file that could not be
-read in the app) is gone; see "What changed, and why" at the foot.
+What it was before 2026-08-26 is under "What changed, and why" at the foot.
 
 ## The shape
 
@@ -19,11 +17,9 @@ A converted book is a **linked row**, not a second file on the source's row:
 `books.converted_from` points at the source, `ON DELETE CASCADE`, with a unique
 index so a source has at most one conversion.
 
-The payoff is that almost everything comes for free. Per-format resume position
-is just two `reading_progress` rows. "Which format did I last use" is whichever
-row has the newer `updated_at`. The readers open a book id, as they always
-have — so neither reader changed. And a third format later is another row, not
-another column pair.
+The payoff is that almost everything comes for free. Per-format resume position is just two `reading_progress` rows.
+"Which format did I last use" is whichever row has the newer `updated_at`. The readers open a book id, as they always
+have, so neither reader changed. And a third format later is another row, not another column pair.
 
 The cost is one `WHERE converted_from IS NULL` on the three list statements in
 [db/library-store.ts](../../apps/api/src/db/library-store.ts). Because cross-library
@@ -31,10 +27,14 @@ search, kind chips, grouping and counts are all **client-side over that list**,
 they inherit the hiding from those three statements and nowhere else — which is
 the thing to remember before adding a fourth.
 
-**One card per book.** The card stands for the book, not for one of its rows: it
-merges the pair's progress by whichever half was read more recently, and
-"recent" orders on the pair's latest activity. Without that, reading a PDF's
-EPUB twin left the card at 0% and out of the Continue strip.
+**One card per book.** The card stands for the book, not for one of its rows: it merges the pair's progress by whichever
+half was read more recently, and "recent" orders on the pair's latest activity. Without that, reading a PDF's EPUB twin
+left the card at 0% and out of the Continue strip.
+
+**Home opens the one that was read last** (2026-12-26). The card can't say which: its row has the later time of the two.
+So the reader page asks the server for both by id, anew at every opening, and compares their own times. If that fails,
+or without a network, the book that was asked for opens. A switch in an open reader always holds. When the other one
+opens, its address replaces the one asked for: "Show original" works, a reload opens the same book, Back leads to Home.
 
 ## The job
 

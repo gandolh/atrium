@@ -60,30 +60,38 @@ function BookReader() {
   const sourceRow = libraryQuery.data?.find((b) => b.id === book) ?? null;
   const partnerId = sourceRow?.convertedFrom ?? sourceRow?.convertedTo ?? null;
 
-  const partnerRowQuery = useQuery({
-    queryKey: ["library", "book", partnerId] as const,
-    queryFn: () => fetchBookById(partnerId as string),
-    enabled: Boolean(partnerId),
-  });
-
   // Which of the pair opens is settled once per requested id: a later refetch that moves lastReadAt must not swap
   // the open book out from under the reader.
   const [settled, setSettled] = useState<{ requested: string; resolved: string } | null>(null);
+  // This open reader had the other one, so the address changed because the reader chose this one.
+  const isSwitch = partnerId !== null && settled?.resolved === partnerId;
+
+  // The list says only that there is a pair: its row has the later time of the two. So the server is asked for both,
+  // each with its own place, and anew at every opening.
+  const pairQuery = useQuery({
+    queryKey: ["library", "pair", book, partnerId] as const,
+    queryFn: () => Promise.all([fetchBookById(book as string), fetchBookById(partnerId as string)]),
+    enabled: Boolean(book && partnerId) && settled?.requested !== book && !isSwitch,
+    gcTime: 0,
+    retry: false,
+  });
+
   let candidate: string | undefined;
   if (book) {
     if (!libraryQuery.data) {
       candidate = libraryQuery.isError || libraryQuery.isPaused ? book : undefined;
     } else if (!partnerId) {
       candidate = book;
-    } else if (partnerRowQuery.data?.id === partnerId) {
-      const isExplicitSwitch = loadedBookId === partnerId;
-      const partnerIsNewer = isNewer(partnerRowQuery.data.lastReadAt, sourceRow?.lastReadAt ?? null);
-      candidate = !isExplicitSwitch && partnerIsNewer ? partnerId : book;
+    } else if (isSwitch || pairQuery.isError || pairQuery.isPaused) {
+      candidate = book;
+    } else if (pairQuery.data) {
+      const [asked, partner] = pairQuery.data;
+      candidate = isNewer(partner.lastReadAt, asked.lastReadAt) ? partnerId : book;
     }
   }
   // The server says which one was read last. Without its word a downloaded book opens itself.
   const opening = useOpening(book);
-  const isServerAway = [libraryQuery, partnerRowQuery].some((query) => query.failureCount > 0 || query.isPaused);
+  const isServerAway = [libraryQuery, pairQuery].some((query) => query.failureCount > 0 || query.isPaused);
   if (candidate === undefined && opening.isFileHere && (opening.isOver || isServerAway)) candidate = book;
   if (book && candidate !== undefined && settled?.requested !== book) {
     setSettled({ requested: book, resolved: candidate });
@@ -116,7 +124,14 @@ function BookReader() {
   useProgressSync(hydrate);
   useEffect(() => keepBookOnScreen(), []);
 
+  // The other one of the pair opened. It gets its own address, or "Show original" would lead to where it is already.
   const navigate = useNavigate();
+  const openedFormat = hydrate.isOpen && resolvedBookId !== book ? loadedFormat : null;
+  useEffect(() => {
+    if (openedFormat === null) return;
+    void navigate({ to: "/read", search: { book: resolvedBookId, format: openedFormat }, replace: true });
+  }, [openedFormat, resolvedBookId, navigate]);
+
   const deletion = useCancelConvert();
   const deleteCopyOf = (original: string, originalFormat: FileType) => {
     deletion.mutate(original, {
@@ -137,7 +152,9 @@ function BookReader() {
     return <MediaRoute key={book ?? ""} bookId={book} kind={hydrate.book.kind} />;
   }
 
-  const isFromBefore = !hydrate.isOpen && loadedBookId !== null && loadedBookId === (resolvedBookId ?? book);
+  // Until the server has said which of the pair opens, either of them may be the one.
+  const mayOpen = resolvedBookId === undefined ? [book, partnerId] : [resolvedBookId];
+  const isFromBefore = !hydrate.isOpen && loadedBookId !== null && mayOpen.includes(loadedBookId);
   // The book that was open before stays on the screen until this one is there, and not when it can't be opened.
   const isOpenFailed = hydrate.status !== "idle" && hydrate.status !== "loading";
   const file = (isFromBefore || isOpenFailed ? null : loadedFile) ?? devFile;

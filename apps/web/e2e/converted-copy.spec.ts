@@ -5,7 +5,6 @@ import { expect, test } from "./fixtures";
 
 const NOT_ON_THE_SERVER = "Its file isn't on the server.";
 const NOT_FINISHED = "The download didn't finish. The connection may have dropped.";
-const THE_LIST = /\/atrium-api\/library(\?.*)?$/;
 const IS_A_COPY = "This is a converted copy. Delete it to go back to the original PDF.";
 
 test.describe.configure({ timeout: 90_000 });
@@ -14,6 +13,8 @@ const switchButton = (page: Page): Locator => page.getByRole("button", { name: /
 const convertButton = (page: Page): Locator => page.getByRole("button", { name: "Convert to EPUB" });
 const deleteButton = (page: Page): Locator => page.getByRole("button", { name: "Delete the EPUB" });
 const question = (page: Page): Locator => page.getByRole("dialog", { name: "Delete the converted EPUB?" });
+const showOriginal = (page: Page): Locator => page.getByRole("button", { name: "Show original PDF" });
+const addressOf = (page: Page): string | null => new URL(page.url()).searchParams.get("book");
 
 /** What the phone asks to be deleted, in order. */
 function deletesOf(page: Page): string[] {
@@ -44,6 +45,132 @@ async function askToDelete(page: Page): Promise<void> {
   await deleteButton(page).click();
   await expect(question(page)).toBeVisible();
 }
+
+test.describe("Home opens the one of the two that was read last", () => {
+  const A_PLACE_IN_THE_COPY = "epubcfi(/6/2!/4/2)";
+
+  /**
+   * The original is at page 3, and two pages of the copy were read after it. The phone's clock is behind, so every
+   * opening is half an hour older than a page turn, whatever the clock of this machine does.
+   */
+  async function readOnInTheCopy(devices: Devices): Promise<{ book: Book; copy: string; page: string }> {
+    const { phone } = devices;
+    await devices.setPhoneClock(-30);
+    const book = await devices.upload("pdf");
+    await devices.readElsewhere(book, "3", undefined, 60);
+    const copy = await devices.convert(book);
+    await phone.goto("");
+    await devices.openFromHome(book);
+    expect(await devices.settledPage()).toBe("3");
+    await choose(phone, /^Switch to EPUB/);
+    await expect(showOriginal(phone)).toBeVisible();
+    await devices.settledPage();
+    const page = await devices.turnPages(2);
+    await devices.backToHome(book);
+    return { book, copy, page };
+  }
+
+  /** The copy was read an hour ago, and the original half an hour before that. */
+  async function readTheCopyLast(devices: Devices): Promise<{ book: Book; copy: string }> {
+    await devices.setPhoneClock(-30);
+    const book = await devices.upload("pdf");
+    const copy = await devices.convert(book);
+    await devices.readElsewhere(book, "5", undefined, 90);
+    await devices.readElsewhere({ ...book, id: copy }, A_PLACE_IN_THE_COPY, undefined, 60);
+    await devices.phone.goto("");
+    return { book, copy };
+  }
+
+  for (const isReloaded of [false, true]) {
+    it(`the copy, at its own page${isReloaded ? ", after Home was loaded again" : ""}`, async ({ devices }) => {
+      const { phone } = devices;
+      const { book, page } = await readOnInTheCopy(devices);
+      if (isReloaded) await phone.reload();
+      await devices.openFromHome(book);
+      await expect(showOriginal(phone)).toBeAttached();
+      expect(await devices.settledPage()).toBe(page);
+      await expect(showOriginal(phone)).toBeAttached();
+      expect(await devices.placeOnServer(book), "the original stays where it was").toBe("3");
+    });
+  }
+
+  it("neither of them as long as the server hasn't said which", async ({ devices }) => {
+    const { phone } = devices;
+    const { book, copy, page } = await readOnInTheCopy(devices);
+    const place = await devices.holdFirstAnswer(new RegExp(`/library/${copy}$`));
+    await phone
+      .getByRole("button", { name: `Open ${book.title}` })
+      .first()
+      .click();
+    await expect.poll(place.asked).toBe(1);
+    await expect(phone.getByRole("progressbar", { name: "Downloading book" })).toBeVisible();
+    await expect(phone.locator(".epub-container")).toHaveCount(0);
+    place.letGo();
+    await expect(showOriginal(phone)).toBeAttached();
+    expect(await devices.settledPage()).toBe(page);
+  });
+
+  it("the original, once it was chosen in the copy that Home opened", async ({ devices }) => {
+    const { phone } = devices;
+    const { book } = await readTheCopyLast(devices);
+    await devices.openFromHome(book);
+    await expect(showOriginal(phone)).toBeAttached();
+    await devices.settledPage();
+
+    await choose(phone, "Show original PDF");
+    await expect(switchButton(phone)).toBeAttached();
+    expect(await devices.settledPage()).toBe("5");
+    await devices.backToHome(book);
+    await devices.openFromHome(book);
+    await expect(switchButton(phone)).toBeAttached();
+    expect(await devices.settledPage()).toBe("5");
+    await expect(switchButton(phone)).toBeAttached();
+  });
+
+  it("the copy, under its own address: a reload opens it again, and Back leads to Home", async ({ devices }) => {
+    const { phone } = devices;
+    const { book, copy } = await readTheCopyLast(devices);
+    await devices.openFromHome(book);
+    await expect.poll(() => addressOf(phone)).toBe(copy);
+    await phone.reload();
+    await expect(showOriginal(phone)).toBeAttached({ timeout: 20_000 });
+    expect(addressOf(phone)).toBe(copy);
+
+    await phone.goBack();
+    await expect(phone.getByRole("button", { name: `Open ${book.title}` }).first()).toBeVisible();
+  });
+
+  it("the one that was asked for, when the server doesn't say", async ({ devices }) => {
+    const { phone } = devices;
+    const { book, copy } = await readTheCopyLast(devices);
+    await phone.route(new RegExp(`/library/${copy}$`), (route) =>
+      route.fulfill({ status: 500, json: { error: "No." } }),
+    );
+    await devices.openFromHome(book);
+    await expect(switchButton(phone)).toBeAttached();
+    expect(await devices.settledPage()).toBe("5");
+    expect(addressOf(phone)).toBe(book.id);
+  });
+
+  it("the one that was asked for, without a network, when it is only loaded", async ({ devices }) => {
+    const { phone } = devices;
+    const { book, copy } = await readTheCopyLast(devices);
+    await devices.openFromHome(book);
+    await expect(showOriginal(phone)).toBeAttached();
+    await choose(phone, "Show original PDF");
+    await expect(switchButton(phone)).toBeAttached();
+    expect(await devices.settledPage()).toBe("5");
+    await devices.backToHome(book);
+    await devices.readElsewhere({ ...book, id: copy }, A_PLACE_IN_THE_COPY);
+
+    // The phone says that it is offline, and a request fails. Really offline the PDF couldn't get its worker here.
+    devices.libraryNetwork("refuses");
+    await phone.evaluate(() => window.dispatchEvent(new Event("offline")));
+    await devices.openFromHome(book);
+    await expect(switchButton(phone)).toBeAttached();
+    expect(await devices.settledPage()).toBe("5");
+  });
+});
 
 test.describe("the popover of a finished conversion", () => {
   it("deletes the copy after a question, and the book can be converted again", async ({ devices }) => {
@@ -115,15 +242,9 @@ test.describe("the popover of a finished conversion", () => {
 });
 
 test.describe("a book whose file is gone", () => {
-  /** Home opens the copy when that was read after what its list says. So its list is from before. */
+  /** The copy was read last, so Home opens that. */
   async function openCopyFromHome(devices: Devices, book: Book, copy: string): Promise<void> {
     await devices.readElsewhere({ ...book, id: copy }, "epubcfi(/6/2!/4/2)");
-    await devices.phone.route(THE_LIST, async (route) => {
-      const answer = await route.fetch();
-      const rows = (await answer.json()) as Book[];
-      const json = rows.map((row) => (row.id === book.id ? { ...row, lastReadAt: null } : row));
-      await route.fulfill({ response: answer, json });
-    });
     await devices.phone.goto("");
     await devices.phone
       .getByRole("button", { name: `Open ${book.title}` })
@@ -135,7 +256,7 @@ test.describe("a book whose file is gone", () => {
   it("says so, and deleting the converted copy opens the original", async ({ devices }) => {
     const { phone } = devices;
     const book = await devices.upload("pdf");
-    await devices.readElsewhere(book, "5");
+    await devices.readElsewhere(book, "5", undefined, 60);
     const copy = await devices.convert(book);
     await loseFileOf(phone, copy);
     const deletes = deletesOf(phone);

@@ -4053,3 +4053,10 @@ showed its kept place again. What the reader scrolls in that time is added up no
 stay 300 px at every moment measured. A finger that is down is waited for. Three specs hold it, and the numbers are on
 [reader-place.md](wiki/reader-place.md). Item 5 of [the resize todo](todos/what-the-resize-brief-left.md) is closed. Web
 only, the owner deploys. [The brief](briefs/done/105-a-scroll-right-after-a-resize-is-kept.md).
+
+## [2026-12-26] repair | Brief 67: a browser spec of the LaTeX editor holds today's rule
+
+"Stays open, with its text, files and cursor, when a second load fails" was written when the editor never read its open
+file twice. Since brief 67 it reads it again when the window comes back, so the case counted one request too many. It
+expects that one read now, and a new case holds that the window's focus reads nothing while the file has unsaved text.
+Tests only, nothing to deploy.

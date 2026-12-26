@@ -37,10 +37,13 @@ async function answerGets(page: Page, pattern: RegExp, status: number): Promise<
 
 // The app reads its open document again when the window comes back.
 async function comeBack(page: Page): Promise<void> {
-  await page.evaluate(() => {
-    window.dispatchEvent(new Event("visibilitychange"));
-    window.dispatchEvent(new Event("focus"));
-  });
+  await page.evaluate(() => window.dispatchEvent(new Event("visibilitychange")));
+  await getFocus(page);
+}
+
+// Another window was in front, and this one stayed in sight.
+async function getFocus(page: Page): Promise<void> {
+  await page.evaluate(() => window.dispatchEvent(new Event("focus")));
 }
 
 test.describe("a note", () => {
@@ -100,6 +103,9 @@ test.describe("a note", () => {
 test.describe("a LaTeX project", () => {
   let id: string;
   const everyRead = () => new RegExp(`/atrium-api/latex/${id}(/files(/[^?]*)?)?$`);
+  const projectAndFiles = () => new RegExp(`/atrium-api/latex/${id}(/files)?$`);
+  const listOfFiles = () => new RegExp(`/atrium-api/latex/${id}/files$`);
+  const openFileRead = () => new RegExp(`/atrium-api/latex/${id}/files/main\\.tex$`);
   test.beforeEach(async ({ page, baseURL }) => {
     id = await make(page, baseURL ?? "", "/latex");
     const written = await page.context().request.put(api(baseURL ?? "", `/latex/${id}/files/main.tex`), {
@@ -133,15 +139,36 @@ test.describe("a LaTeX project", () => {
     const source = page.getByRole("textbox", { name: "main.tex source" });
     await source.getByText("The paragraph.").click();
     await page.keyboard.press("End");
-    const count = await answerGets(page, everyRead(), 500);
+    const around = await answerGets(page, projectAndFiles(), 500);
+    const openFile = await answerGets(page, openFileRead(), 500);
     await comeBack(page);
-    // The project and its files, three times each. The open file is not read again.
-    await expect.poll(() => count.asked, GIVEN_UP).toBe(6);
+    // The project and its files, three times each. The open file has nothing unsaved, so it is read once more.
+    await expect.poll(() => around.asked, GIVEN_UP).toBe(6);
     await page.waitForTimeout(500);
+    expect(openFile.asked, "reads of the open file").toBe(1);
     await expect(source).toBeFocused();
     await page.keyboard.type(" More.");
     await expect(source).toContainText("The paragraph. More.");
     await expect(page.getByRole("complementary", { name: "Project files" })).toContainText("main.tex");
+  });
+
+  test("doesn't read its open file when the window gets the focus while that has unsaved text", async ({ page }) => {
+    await page.goto(`latex?project=${id}`);
+    const source = page.getByRole("textbox", { name: "main.tex source" });
+    await source.getByText("The paragraph.").click();
+    await page.keyboard.press("End");
+    // Every save is refused, so the text stays unsaved however long this takes.
+    await page.route(openFileRead(), (route) => route.fulfill({ status: 500, json: { error: "FORCED" } }));
+    const list = await answerGets(page, listOfFiles(), 500);
+    const openFile = await answerGets(page, openFileRead(), 500);
+    await page.keyboard.type(" More.");
+    await expect(source).toContainText("The paragraph. More.");
+    await getFocus(page);
+    await expect.poll(() => list.asked, GIVEN_UP).toBe(3);
+    await page.waitForTimeout(500);
+    expect(openFile.asked, "reads of the open file").toBe(0);
+    await expect(source).toBeFocused();
+    await expect(source).toContainText("The paragraph. More.");
   });
 });
 

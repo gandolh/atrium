@@ -3875,7 +3875,7 @@ code before it became a brief. Nothing was built.
   machine is slow or its clock steps: nine tests wait for the thing or fix the clock and no longer time the machine.
 - [Brief 113](briefs/done/113-the-raw-html-parser-moves-to-9-2-2.md), The raw HTML parser moves to 9.2.2:
   hast-util-raw moves to 9.2.2, which reads raw HTML with the forced parse5 8.
-- [Brief 114](briefs/todo/114-a-question-in-the-jukebox-is-answered-with-cancel.md), waits for its drawing, Every
+- [Brief 114](briefs/done/114-a-question-in-the-jukebox-is-answered-with-cancel.md), waits for its drawing, Every
   question that can be called off says Cancel: the Jukebox and the version picker say Cancel where they said No.
 - [Brief 115](briefs/todo/115-the-folded-tools-show-that-handwriting-to-text-is-on.md), waits for its drawing, The
   folded note tools show that handwriting to text is on: folded, the note tools show that handwriting to text is on,
@@ -3926,7 +3926,7 @@ count, as before. Five assertions and one title of `progress.replay.spec.ts` cou
 
 ## [2026-12-25] approved | Briefs 114 to 118: the owner's yes to the drawings
 
-[114](briefs/todo/114-a-question-in-the-jukebox-is-answered-with-cancel.md),
+[114](briefs/done/114-a-question-in-the-jukebox-is-answered-with-cancel.md),
 [115](briefs/todo/115-the-folded-tools-show-that-handwriting-to-text-is-on.md),
 [116](briefs/todo/116-the-black-ink-has-an-edge-in-the-dark.md),
 [117](briefs/todo/117-the-note-header-has-two-rows-at-360-px.md) and
@@ -4100,3 +4100,10 @@ met that in 10 of 50 runs. A call that comes during a run sets one more off afte
 has a fourth rule for it. Another of the three cases failed once in 92 because the server's clock stepped back between two
 pages. That case no longer measures it, and is as strict as it was. The owner deploys web and server (`all`).
 [The brief](briefs/done/119-a-page-turned-behind-a-late-answer-is-sent-every-time.md), [pwa.md](wiki/pwa.md).
+
+## [2026-12-26] done | Brief 114: every question that can be called off says Cancel
+
+The Jukebox and a document's list of versions said "No" where every other question says "Cancel". They say "Cancel" now.
+The list is 32 px wider, so "Version 2" stays on one line, and a song's title keeps at least 160 px beside the question: at
+412 and 430 px it was squeezed into a column of letters. The built page is the drawing, pixel for pixel. The owner deploys
+the web app. [The brief](briefs/done/114-a-question-in-the-jukebox-is-answered-with-cancel.md).

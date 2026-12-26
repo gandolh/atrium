@@ -1,6 +1,6 @@
 ---
 summary: Reading Room's components (rail, bottom bar, band, buttons, chips, tiles, Notes list, the note tools' fold on a phone, dock, reader chrome, inputs) and the motion rules, as shipped by D63. Split from design.md.
-updated: 2026-12-24
+updated: 2026-12-26
 ---
 
 # Design — components and motion
@@ -19,6 +19,8 @@ Split from [design.md](design.md), which holds the premise, colours, type, struc
   under the page title.
 - **Buttons — primary:** solid `ink-fill`, `on-ink-fill` text, 44 px, 12px radius (a plus and the word for Add).
 - **Buttons — secondary:** 1px `outline` edge on `paper-raised`. **Quiet:** no edge, `ink-variant`.
+- **Questions** before something is deleted: the way out is a button "Cancel", in a dialog and in a row alike
+  (2026-12-26). In a row of a playlist the title keeps 160 px while the question is open.
 - **Filter chips:** pill, `outline` edge on `paper-raised`; active chip inverts to `ink-fill`. The count
   is full strength (`ink-variant` on an idle chip), zeros included.
 - **Tiles:** `tint-*` ground by kind, 1px `line`, 16px radius, artwork at 8px, the offline button and ⋮

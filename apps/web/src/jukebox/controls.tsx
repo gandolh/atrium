@@ -108,7 +108,7 @@ export function ConfirmStep({
           onClick={onCancel}
           className="rounded-card px-2 py-1 font-ui text-xs text-ink-variant transition hover:text-ink focus-visible:outline-2 focus-visible:outline-accent"
         >
-          No
+          Cancel
         </button>
       </span>
     </span>

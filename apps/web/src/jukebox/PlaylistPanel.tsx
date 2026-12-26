@@ -128,7 +128,7 @@ function PlaylistRow({
       className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2 pr-2 pl-3"
     >
       <TrackArt book={track} className="w-10" />
-      <div className="min-w-0 flex-1">
+      <div className={`flex-1 ${confirming ? "min-w-40" : "min-w-0"}`}>
         <p
           className={`flex items-center gap-1.5 font-ui text-sm font-semibold tracking-[-0.01em] wrap-anywhere ${
             current ? "text-accent" : "text-ink"

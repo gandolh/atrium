@@ -62,3 +62,34 @@ All settled. None is open.
 - No button in `apps/web/src` is named "No" any more.
 - Captures of the three places at 390 px and 1280 px match the drawing.
 - `npm run check` exits 0.
+
+## Outcome (2026-12-26)
+
+Built in the commit whose subject ends in "(brief 114)". Web only, the owner deploys it.
+
+- **As the Decisions say:** both places say "Cancel", the list of versions is 320 px wide (288 before), and in a playlist
+  the title keeps at least 160 px while the question is open. Colour, order and the 24 px of the buttons are as they were.
+- **The built page is the drawing.** Captured at 360, 390, 412, 430 and 1280 px with the same invented songs and document,
+  all 15 pictures (queue, playlist, long title, versions) are the same as the ones the drawing was made from, pixel for
+  pixel. No difference to name. No button in `apps/web/src` is named "No" any more.
+- **The long title** (90 letters) with the question open, in px:
+
+| Width | Title before | Title now | The row before | The row now |
+|---|---|---|---|---|
+| 360, 390 | 3 lines | 3 lines | 121 | 121 |
+| 412 | 43 lines, 18 wide | 3 lines, 306 wide | 1085 | 121 |
+| 430 | 19 lines, 36 wide | 2 lines, 324 wide | 493 | 101 |
+| 1280 | 1 line | 1 line | 57 | 57 |
+
+- **Tests** in `apps/web/e2e/removing.spec.ts`: the Jukebox case presses "Cancel", and two cases are new. All three failed
+  on the old code, because there was no "Cancel". Each rule was then broken once in a scratch copy:
+
+| Test | Break | Message |
+|---|---|---|
+| the question beside a song leaves its title room | the title has no least width | 430 px: expected <= 3 lines, received 57 |
+| deleting a version asks first, on the one line the version has | the list is 288 px wide | 360 px: expected 1 line, received 2 |
+| the same | the button says "No" | no button "Cancel" |
+
+- **Checks:** `removing.spec.ts` (5) and `document-place.spec.ts` (47) pass with one worker, `check:fast` and
+  `check:conventions` exit 0. The full `npm run check` runs once for the briefs 114 to 118, and its result is in brief
+  118's outcome. Not run: the other browser specs, a real phone.

@@ -116,7 +116,7 @@ export function VersionPicker({ book }: { book: LibraryBook }) {
         </PopoverTrigger>
         <PopoverPopup
           align="end"
-          className="w-72 rounded-card border border-reader-border bg-reader-bg p-3 text-reader-fg shadow-float transition data-ending-style:scale-95 data-ending-style:opacity-0 data-starting-style:scale-95 data-starting-style:opacity-0 motion-reduce:transition-none"
+          className="w-80 rounded-card border border-reader-border bg-reader-bg p-3 text-reader-fg shadow-float transition data-ending-style:scale-95 data-ending-style:opacity-0 data-starting-style:scale-95 data-starting-style:opacity-0 motion-reduce:transition-none"
         >
           <PopoverTitle className="mb-2 px-1 font-ui text-micro font-semibold text-reader-fg/80 ">
             Versions
@@ -227,7 +227,7 @@ function VersionRow({
             disabled={busy}
             className="rounded-card px-1.5 py-1 font-ui text-micro text-reader-fg/80 transition hover:text-reader-fg focus-visible:outline-2 focus-visible:outline-reader-accent"
           >
-            No
+            Cancel
           </button>
         </span>
       ) : (

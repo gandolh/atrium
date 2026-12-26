@@ -1,5 +1,6 @@
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 
+import { it } from "./devices";
 import { expect, test } from "./fixtures";
 
 const MINIMAL_PDF =
@@ -8,6 +9,14 @@ const MINIMAL_PDF =
 
 /** Keeps this run's books and notes apart from what an earlier run left. */
 const TAG = Date.now().toString(36);
+
+const WIDTHS = [360, 390, 412, 430, 1280];
+
+async function linesOf(text: Locator): Promise<number> {
+  return text.evaluate((el) =>
+    Math.round(el.getBoundingClientRect().height / parseFloat(getComputedStyle(el).lineHeight)),
+  );
+}
 
 function deletesOf(page: Page): string[] {
   const deletes: string[] = [];
@@ -109,7 +118,7 @@ test("deleting a song in the Jukebox asks first", async ({ page, baseURL }) => {
   await trash.click();
   await expect(page.getByText("Delete from Atrium for everyone?")).toBeVisible();
   expect(deletes).toEqual([]);
-  await page.getByRole("button", { name: "No", exact: true }).click();
+  await page.getByRole("button", { name: "Cancel", exact: true }).click();
   await expect(trash).toBeVisible();
   expect(deletes).toEqual([]);
 
@@ -117,4 +126,52 @@ test("deleting a song in the Jukebox asks first", async ({ page, baseURL }) => {
   await page.getByRole("button", { name: "Delete", exact: true }).click();
   await expect(trash).toHaveCount(0);
   expect(deletes).toHaveLength(1);
+});
+
+test("the question beside a song leaves its title room", async ({ page, baseURL }) => {
+  const title = `The Made Up Night Train to the Seaside That Nobody Remembered to Wake Up For ${TAG}`;
+  const frame = Buffer.alloc(417);
+  frame.set([0xff, 0xfb, 0x90, 0x00]);
+  const song = await upload(page, baseURL ?? "", `${title}.mp3`, "audio/mpeg", Buffer.concat([frame, frame, frame]));
+  const words = page.getByRole("region", { name: "Playlist" }).getByText(title);
+  await page.goto("jukebox");
+  for (const width of WIDTHS) {
+    await page.setViewportSize({ width, height: 844 });
+    const lines = await linesOf(words);
+    expect(lines, `the title is on the screen at ${width} px`).toBeGreaterThanOrEqual(1);
+    await page.getByRole("button", { name: `Delete ${title}` }).click();
+    await expect(page.getByText("Delete from Atrium for everyone?")).toBeVisible();
+    expect(await linesOf(words), `the title's lines at ${width} px`).toBeLessThanOrEqual(lines);
+    await page.getByRole("button", { name: "Cancel", exact: true }).click();
+  }
+  const { api, headers } = apiOf(baseURL ?? "");
+  await page.context().request.delete(`${api}/library/${song}`, { headers });
+});
+
+it("deleting a version asks first, on the one line the version has", async ({ devices }) => {
+  const { phone } = devices;
+  const deletes = deletesOf(phone);
+  const book = await devices.publish("First", "Second");
+  // A date is as wide as its month and day, so both versions get one of the widest.
+  await phone.route(/\/library\/[^/]+\/versions$/, async (route) => {
+    const answer = await route.fetch();
+    const said = (await answer.json()) as { versions: object[] };
+    const versions = said.versions.map((version) => ({ ...version, publishedAt: "2026-11-30T10:00:00.000Z" }));
+    await route.fulfill({ response: answer, json: { ...said, versions } });
+  });
+  await devices.openByAddress(book);
+  for (const width of WIDTHS) {
+    await phone.setViewportSize({ width, height: 844 });
+    await phone.keyboard.press("Shift");
+    await phone.getByRole("button", { name: "Choose a version" }).click();
+    const trash = phone.getByRole("button", { name: "Delete version 2" });
+    await trash.click();
+    await expect(phone.getByRole("button", { name: "Delete?" })).toBeVisible();
+    expect(await linesOf(phone.getByText("Version 2", { exact: true }).last()), `lines at ${width} px`).toBe(1);
+    await phone.getByRole("button", { name: "Cancel", exact: true }).click();
+    await expect(trash).toBeVisible();
+    await phone.keyboard.press("Escape");
+    await expect(trash).toHaveCount(0);
+  }
+  expect(deletes).toEqual([]);
 });

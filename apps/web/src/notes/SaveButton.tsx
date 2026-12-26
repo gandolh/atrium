@@ -31,7 +31,7 @@ function CheckIcon() {
   return (
     <svg
       viewBox="0 0 24 24"
-      className="h-4 w-4"
+      className="h-4 w-4 max-[380px]:hidden"
       fill="none"
       stroke="currentColor"
       strokeWidth={1.75}
@@ -63,7 +63,14 @@ export function SaveButton({
   const label = saving ? "Saving…" : confirmed ? `Saved ${TIME.format(at)}` : "Save";
   return (
     <>
-      <span role="status" className={failing && !saving ? "font-ui text-xs text-danger" : "sr-only"}>
+      <span
+        role="status"
+        className={
+          failing && !saving
+            ? "font-ui text-xs text-danger max-[380px]:order-last max-[380px]:w-full max-[380px]:text-right"
+            : "sr-only"
+        }
+      >
         {failing && !saving ? FAILURE[status] : confirmed ? label : ""}
       </span>
       <button
@@ -72,7 +79,7 @@ export function SaveButton({
         disabled={saving}
         aria-label={label}
         title={confirmed ? `Saved on ${DAY.format(at)} at ${TIME.format(at)}` : "Save now (Ctrl+S)"}
-        className={cn(BUTTON, "px-2.5 md:h-9", saving && "disabled:opacity-100")}
+        className={cn(BUTTON, "px-2.5 max-[380px]:ml-auto md:h-9", saving && "disabled:opacity-100")}
       >
         {saving ? <SpinnerIcon /> : confirmed ? <CheckIcon /> : null}
         {label}

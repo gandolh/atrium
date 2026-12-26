@@ -30,8 +30,8 @@
   "confirmed": {
     "code": {
       "apps/web/src/notes/use-notes.ts": "a626ad221a4daf1f69bf5e35d0e9f1109e08fba4",
-      "apps/web/src/notes/NoteEditor.tsx": "9e4d83508194bf9b1245235756db61fe6f7cd872",
-      "apps/web/src/notes/SaveButton.tsx": "1c0e2057b0dc8bd6c364540e9e86c43e273547d6",
+      "apps/web/src/notes/NoteEditor.tsx": "9dee8ff8d4510a05d454e4c81e4cbf0248e71108",
+      "apps/web/src/notes/SaveButton.tsx": "ab364ed8ac8cbcd389f9ac636d52df830a3cf4d8",
       "apps/web/src/notes/same-note.ts": "7e3d34caff264559e3c45490e840eee4f3cdfa79",
       "apps/web/src/notes/notes-api.ts": "64390823fb9c5850a9c5eadbc0c10d3ff6fc1f76",
       "apps/web/src/lib/unsaved-stash.ts": "2d726ed9d9ca0802f8583c57db6af1a34a43e74a",

@@ -4,7 +4,7 @@ created: 2026-12-24
 status: promoted
 ---
 
-Promoted on 2026-12-25 to [brief 115](../briefs/done/115-the-folded-tools-show-that-handwriting-to-text-is-on.md), [brief 116](../briefs/done/116-the-black-ink-has-an-edge-in-the-dark.md) and [brief 117](../briefs/todo/117-the-note-header-has-two-rows-at-360-px.md) (approved, free to build).
+Promoted on 2026-12-25 to [brief 115](../briefs/done/115-the-folded-tools-show-that-handwriting-to-text-is-on.md), [brief 116](../briefs/done/116-the-black-ink-has-an-edge-in-the-dark.md) and [brief 117](../briefs/done/117-the-note-header-has-two-rows-at-360-px.md).
 
 Left by brief 85 (on a phone the note tools fold into one row). The fold is described on
 [the note-kit page](../wiki/note-kit.md). The first three change what a person sees, so each is drawn before it is

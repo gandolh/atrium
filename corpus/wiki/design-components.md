@@ -1,6 +1,6 @@
 ---
 summary: Reading Room's components (rail, bottom bar, band, buttons, chips, tiles, Notes list, the note tools' fold on a phone, dock, reader chrome, inputs) and the motion rules, as shipped by D63. Split from design.md.
-updated: 2026-12-26
+updated: 2026-12-27
 ---
 
 # Design — components and motion
@@ -49,9 +49,10 @@ Split from [design.md](design.md), which holds the premise, colours, type, struc
   wide toolbar, so black ink shows on the dark ground too (2026-12-26). A message of the toolbar shows under its group
   while the panel is open. While it is folded two lines of it fill the 32 px between the buttons and the page, which
   stays where it is, and "More tools" is `accent` with a dot while "Handwriting to text" is on (2026-12-26, drawn in
-  `design/115-the-folded-tools-show-that-handwriting-to-text-is-on/`). Header and folded tools take 180 px at 390 and
-  767 (366 and 248 before) and 228 px at 360 (414 before), where the header's Save button has a row of its own; the
-  panel is 312 px. From 768 px up the toolbar is one wrapping row, as it was.
+  `design/115-the-folded-tools-show-that-handwriting-to-text-is-on/`). Header and folded tools take 180 px at 360, 390
+  and 767 (414, 366 and 248 before). Below 380 px the header's Save button has no check mark, and the words of a failed
+  save take a short line under it, 200 px in all (2026-12-27). The panel is 312 px. From 768 px up the toolbar is one
+  wrapping row, as it was.
 - **Resume cards:** artwork + title + source + **time remaining** + a 3px bar.
 - **Player dock:** `paper-raised`, 1px top `line`; artwork, title, transport, scrub track, tabular times.
   Survives navigation. It clears the rail (at 1280) and sits above the bottom bar (on a phone).

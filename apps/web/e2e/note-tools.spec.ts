@@ -361,6 +361,71 @@ test.describe("the note tools on a phone", () => {
   });
 });
 
+// In Spanish the time is longer: "02:39 p.m.".
+for (const locale of ["en-US", "es-MX"]) {
+  test.describe(`the note's header on a small phone, ${locale}`, () => {
+    test.use({ hasTouch: true, viewport: { width: 360, height: 800 }, locale });
+
+    test("at 360 px Save stands beside Undo when the note is saved, not yet saved and refused", async ({
+      page,
+      baseURL,
+    }) => {
+      // One time for every run, because the label is as wide as its digits.
+      await page.route(/\/atrium-api\/notes\/[^/?]+$/, async (route) => {
+        if (route.request().method() !== "GET") return route.fallback();
+        const answer = await route.fetch();
+        const note = (await answer.json()) as object;
+        await route.fulfill({ response: answer, json: { ...note, updatedAt: "2026-12-26T20:08:00.000Z" } });
+      });
+      await openNewNote(page, baseURL ?? "");
+      const undo = page.getByRole("button", { name: "Undo" });
+      const expectTwoRows = async (save: Locator, toolsEnd: number) => {
+        await expect(save).toBeVisible();
+        const [first, last, block] = await Promise.all([
+          undo.boundingBox(),
+          save.boundingBox(),
+          bar(page).boundingBox(),
+        ]);
+        if (!first || !last || !block) throw new Error("nothing to measure");
+        expect(last.y, "Save is on Undo's row").toBe(first.y);
+        expect(last.height).toBe(44);
+        expect(last.x + last.width, "Save ends where the row does").toBeCloseTo(344, 0);
+        expect(block.y + block.height, "the bottom of the note tools").toBeLessThanOrEqual(toolsEnd);
+      };
+      await expectTwoRows(page.getByRole("button", { name: /^Saved \d\d:08/ }), 184);
+
+      let refuse = () => undefined as void;
+      const isRefused = new Promise<void>((resolve) => (refuse = resolve));
+      await page.route(/\/atrium-api\/notes\/[^/?]+$/, async (route) => {
+        if (route.request().method() !== "PATCH") return route.fallback();
+        await isRefused;
+        await route.fulfill({ status: 503, json: { error: "UNAVAILABLE" } });
+      });
+      // The browser's clock stands still, so the note stays unsaved for as long as the test looks.
+      await page.clock.install();
+      await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 1000);
+      await touchSheet(page, 0.5, 0.5);
+      await expectTwoRows(page.getByRole("button", { name: "Save", exact: true }), 184);
+      await page.clock.runFor(1000);
+      await expectTwoRows(page.getByRole("button", { name: "Saving…" }), 184);
+      await page.clock.resume();
+      refuse();
+      const words = bar(page).getByText("Not saved, retrying");
+      await expect(words).toBeVisible();
+      await expectTwoRows(page.getByRole("button", { name: "Save", exact: true }), 204);
+      const said = await words.evaluate((line) => {
+        const text = document.createRange();
+        text.selectNodeContents(line);
+        const { top, right } = text.getBoundingClientRect();
+        return { top, right };
+      });
+      const pressed = await page.getByRole("button", { name: "Save", exact: true }).boundingBox();
+      expect(said.top, "the words stand under Save").toBeGreaterThanOrEqual((pressed?.y ?? Infinity) + 44);
+      expect(said.right, "and end where it does").toBeCloseTo(344, 0);
+    });
+  });
+}
+
 test.describe("the note tools from 768 px up", () => {
   test.use({ hasTouch: true, viewport: { width: 768, height: 1024 } });
 

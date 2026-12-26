@@ -63,3 +63,48 @@ All settled. None is open.
 - A capture at 390 px is the same as before the change.
 - Captures at 360 px match the drawing in all three states.
 - `npm run check` exits 0.
+
+## Outcome (2026-12-27)
+
+Built in the commit whose subject ends in "(brief 117)". Web only, the owner deploys it.
+
+- **As the Decisions say:** below 380 px (`max-[380px]`) Save stands on Undo's row, without its check mark, and the words of
+  a failed save take a short line under it, at the right. Classes only, in `NoteEditor.tsx` and `SaveButton.tsx`. Each
+  button is 44 px high, and no word changed.
+- **The bottom of the note tools,** in px (the page's own edge is 24 lower):
+
+| Width | Saved | Not yet saved | "Not saved, retrying" |
+|---|---|---|---|
+| 360 before | 228 | 180 | 228 |
+| 360 and 379 now | 180 | 180 | 200 |
+| 380 and 390, before and now | 180 | 180 | 228 |
+
+  So at 360 px the page doesn't jump by 48 px any more each time a note is changed and saved.
+- **The built page is the drawing.** Nine captures (three states at 360 px, with a 12-hour and a 24-hour clock, and at
+  390 px) are the same as the ones the drawing was made from, pixel for pixel, but for the Undo arrow: in "not yet saved" it
+  fades to its full colour while the picture is taken, 8 of 255 at most.
+- **390 px is as before:** the three states captured on the code before this brief and after it are the same, pixel for
+  pixel.
+- **Every minute of the day fits** at 360 px in English, Romanian, German and Mexican Spanish. The longest is
+  "Saved 12:00 a.m.".
+- **Two new cases** in `apps/web/e2e/note-tools.spec.ts`, one test in English and in Mexican Spanish. It goes through saved,
+  not yet saved (the browser's clock stands still), "Saving…" and refused. On the old code it failed: Save's top edge was at
+  106 px and Undo's at 58. Then each rule was broken once in a scratch copy:
+
+| Break | Message |
+|---|---|
+| the check mark stays | saved: Save at 106, Undo at 58 |
+| the 4 px between the buttons stay | the same, in Spanish only |
+| Save and the words stay one block | refused: Save at 106, Undo at 58 |
+| the words stay before Save | refused: Save at 126, Undo at 58 |
+| Save isn't pushed to the right | Save ends at 326, expected 344 |
+| the words' line isn't as wide as the row, or not set to the right | the words end at 118, expected 344 |
+
+- **The checked model** `verify-notes` covers both files. Its 16 runs end as recorded, and the files are synced: when and how
+  a note is saved wasn't touched.
+- **Left as it is:** at 320 px a saved note's header still has three rows, and the page there is 22 px wider than the
+  screen, as before. No drawing goes below 360 px.
+- **Checks:** `note-tools.spec.ts` (15), `notes-state.spec.ts` (5), `notes.replay.spec.ts` (16) and `overflow.spec.ts` (9)
+  pass with one worker, `check:fast` and `check:conventions` exit 0. The full
+  `npm run check` runs once for the briefs 114 to 118, and its result is in brief 118's outcome. Not run: the other browser
+  specs, a real phone.

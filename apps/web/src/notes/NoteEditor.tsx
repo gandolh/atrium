@@ -410,7 +410,7 @@ function OpenNote({ id }: { id: string }) {
             className="min-w-0 flex-1 rounded-sm bg-transparent px-1 font-display text-lg font-semibold text-ink outline-none focus:bg-paper-low"
             placeholder="Untitled note"
           />
-          <div className="flex w-full flex-wrap items-center gap-1 min-[821px]:w-auto min-[821px]:flex-nowrap">
+          <div className="flex w-full flex-wrap items-center gap-1 max-[380px]:gap-x-0 min-[821px]:w-auto min-[821px]:flex-nowrap">
             <IconBtn label="Undo" disabled={!kit.canUndo} onClick={kit.undo}>
               ↶
             </IconBtn>
@@ -423,7 +423,7 @@ function OpenNote({ id }: { id: string }) {
               onExportPng={() => void exportPng()}
               pageLabel={`page ${pageIndex + 1}`}
             />
-            <div className="ml-auto flex items-center gap-2">
+            <div className="ml-auto flex items-center gap-2 max-[380px]:contents">
               <SaveButton status={saveStatus} saving={saving} dirty={dirty} savedAt={savedAt} onSave={saveNow} />
             </div>
           </div>

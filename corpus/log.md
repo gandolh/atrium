@@ -3882,7 +3882,7 @@ code before it became a brief. Nothing was built.
   and a message no longer covers the page.
 - [Brief 116](briefs/done/116-the-black-ink-has-an-edge-in-the-dark.md), waits for its drawing, The black ink can
   be seen in the dark theme: each ink swatch lies on a disc in the paper's colour.
-- [Brief 117](briefs/todo/117-the-note-header-has-two-rows-at-360-px.md), waits for its drawing, The note header
+- [Brief 117](briefs/done/117-the-note-header-has-two-rows-at-360-px.md), waits for its drawing, The note header
   has two rows on a small phone too: at 360 px the note's Save button is in the second row and no longer in a third.
 - [Brief 118](briefs/todo/118-reset-zoom-stands-above-the-bottom-bar.md), waits for its drawing, The Reset zoom
   button of a note can be pressed on a phone: a note's Reset zoom button stands above the bottom bar.
@@ -3929,7 +3929,7 @@ count, as before. Five assertions and one title of `progress.replay.spec.ts` cou
 [114](briefs/done/114-a-question-in-the-jukebox-is-answered-with-cancel.md),
 [115](briefs/done/115-the-folded-tools-show-that-handwriting-to-text-is-on.md),
 [116](briefs/done/116-the-black-ink-has-an-edge-in-the-dark.md),
-[117](briefs/todo/117-the-note-header-has-two-rows-at-360-px.md) and
+[117](briefs/done/117-the-note-header-has-two-rows-at-360-px.md) and
 [118](briefs/todo/118-reset-zoom-stands-above-the-bottom-bar.md) are free to build. The pictures are in `design/`, one
 folder for each. What the drawings showed is in the briefs: the longer word needs two widths, a message must not move
 the page while somebody writes, and a thin edge does what a disc of paper did.
@@ -4121,3 +4121,10 @@ The five inks of the note tools have a thin edge in the `outline` colour, on a p
 the edge of the black ink has a contrast of 3.8 to 1 against the ink and 4.0 to 1 against the panel, where it had 1.1 and
 1.0. The built page is the drawing, pixel for pixel. The owner deploys the web app.
 [The brief](briefs/done/116-the-black-ink-has-an-edge-in-the-dark.md).
+
+## [2026-12-27] done | Brief 117: the note header has two rows on a small phone too
+
+Below 380 px Save stands beside Undo, without its check mark, so the note tools end at 180 px and not at 228, and the page
+doesn't jump when a note is saved. The words of a failed save take a short line under Save (200 px). From 380 px up nothing
+changed. The built page is the drawing. The model `verify-notes` was run and synced, saving wasn't touched. The owner
+deploys the web app. [The brief](briefs/done/117-the-note-header-has-two-rows-at-360-px.md).

@@ -65,3 +65,13 @@ Left by brief 93 (the list Home kept does not replace a page that was sent). The
     `profile_selections` without looking, so a new database whose first start is stopped right after it doesn't start
     again. A database that has it recorded is not concerned. Shown by the test of brief 106 on 2026-12-26, which leaves
     it out: the brief kept the file closed. One `hasTable` would do.
+12. **The account script can meet a server that frees its lock.** Since brief 106's repair the server's start frees a
+    migration lock that is on, as one an earlier process left. `seed:user` holds the same lock for a moment while it
+    migrates, so a server that starts in that moment frees a live one and both migrate. With nothing to migrate that
+    does no harm. During an upgrade or on a new database one of the two can stop with an error, and the server is
+    started again. No row is lost. Read in the code on 2026-12-26 by the review of brief 106, never seen. The texts
+    say such a lock is "always" a left-over: "nearly always" is right, and the script shouldn't run while a server
+    starts for the first time or upgrades.
+13. **The warning about a freed lock can be lost.** `server.ts` writes it after the database is open. When the start
+    fails after the lock was freed, the process ends before the line, and the next start finds no lock to report.
+    Only a log line is missing. Read in the code on 2026-12-26.

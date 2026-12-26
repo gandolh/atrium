@@ -4016,3 +4016,9 @@ ones drop or delete. Words only. [The brief](briefs/done/107-an-older-server-sta
 
 With the setting on `off` in the shell, three tests of the catalog's refresh failed. The test setup pins it to `on`, as it
 does the other settings. Tests only, nothing to deploy. [The brief](briefs/done/110-a-test-run-can-leave-the-catalog-alone.md).
+
+## [2026-12-26] todo | Two small ends of the migration lock
+
+The review of brief 106's repair left two notes, both read in the code and neither seen: the account script can meet a
+server that frees its lock, and the warning about a freed lock is lost when the start fails after it. Items 12 and 13 of
+[the list](todos/what-the-kept-list-brief-left.md).

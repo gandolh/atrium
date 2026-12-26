@@ -173,7 +173,7 @@ The kit keeps Atrium's look. A host (or a future library's consumer) provides:
   optional (the reset-zoom chip sits above it, `0px` when unset). The SVG and PNG export read the sheet, rule, ink
   and font variables at export time, with fixed light fallbacks.
 - **Tailwind colour tokens**: `accent`, `danger`, `ink`, `ink-variant`, `paper`, `paper-low`, `paper-raised`,
-  `paper-container`, `line`, `line-soft`, `note-sheet`, `note-sheet-ink`.
+  `paper-container`, `line`, `line-soft`, `outline` (the inks' edge), `note-sheet`, `note-sheet-ink`.
 - **Other tokens**: radii `rounded-card`, `rounded-chip` (plus `rounded-sm`, `rounded-full`); shadows `shadow-l1`,
   `shadow-float` (plus `shadow-sm`); z-index `z-chrome`, `z-popup`; the `font-ui` and `font-code` families and the `text-micro` size.
   `text-white` and `ring-black/10` are Tailwind's own.

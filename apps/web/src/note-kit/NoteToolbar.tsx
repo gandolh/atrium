@@ -123,7 +123,7 @@ export function NoteToolbar({ kit, customColor, onCustomColorChange }: NoteToolb
             className="group grid h-11 w-11 place-items-center rounded-full focus-visible:outline-2 focus-visible:outline-accent md:h-6 md:w-6"
           >
             <span
-              className="block size-6 rounded-full ring-1 ring-black/10 transition group-data-checked:outline-2 group-data-checked:outline-offset-2 group-data-checked:outline-accent"
+              className="block size-6 rounded-full ring-1 ring-outline transition group-data-checked:outline-2 group-data-checked:outline-offset-2 group-data-checked:outline-accent"
               style={{ background: `var(${ink.token})` }}
             />
           </RadioItem>

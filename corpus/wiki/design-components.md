@@ -45,9 +45,10 @@ Split from [design.md](design.md), which holds the premise, colours, type, struc
   filled dots; open, it is named "Fewer tools" and looks pressed like the toolbar's pressed buttons (`paper-raised`,
   `accent`). The panel lies over the page, as wide as the screen, on `paper` with a hairline and the float shadow:
   "Color", "Thickness" beside "Pages", "Paper", then "Handwriting to text" as a 44 px button with its sign and its
-  words. The four group words are 12 px `ink-variant`. A message of the toolbar shows under its group while the panel is
-  open. While it is folded two lines of it fill the 32 px between the buttons and the page, which stays where it is, and
-  "More tools" is `accent` with a dot while "Handwriting to text" is on (2026-12-26, drawn in
+  words. The four group words are 12 px `ink-variant`. Each of the five inks has a 1 px `outline` edge, here and in the
+  wide toolbar, so black ink shows on the dark ground too (2026-12-26). A message of the toolbar shows under its group
+  while the panel is open. While it is folded two lines of it fill the 32 px between the buttons and the page, which
+  stays where it is, and "More tools" is `accent` with a dot while "Handwriting to text" is on (2026-12-26, drawn in
   `design/115-the-folded-tools-show-that-handwriting-to-text-is-on/`). Header and folded tools take 180 px at 390 and
   767 (366 and 248 before) and 228 px at 360 (414 before), where the header's Save button has a row of its own; the
   panel is 312 px. From 768 px up the toolbar is one wrapping row, as it was.

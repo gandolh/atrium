@@ -3880,7 +3880,7 @@ code before it became a brief. Nothing was built.
 - [Brief 115](briefs/done/115-the-folded-tools-show-that-handwriting-to-text-is-on.md), waits for its drawing, The
   folded note tools show that handwriting to text is on: folded, the note tools show that handwriting to text is on,
   and a message no longer covers the page.
-- [Brief 116](briefs/todo/116-the-black-ink-has-an-edge-in-the-dark.md), waits for its drawing, The black ink can
+- [Brief 116](briefs/done/116-the-black-ink-has-an-edge-in-the-dark.md), waits for its drawing, The black ink can
   be seen in the dark theme: each ink swatch lies on a disc in the paper's colour.
 - [Brief 117](briefs/todo/117-the-note-header-has-two-rows-at-360-px.md), waits for its drawing, The note header
   has two rows on a small phone too: at 360 px the note's Save button is in the second row and no longer in a third.
@@ -3928,7 +3928,7 @@ count, as before. Five assertions and one title of `progress.replay.spec.ts` cou
 
 [114](briefs/done/114-a-question-in-the-jukebox-is-answered-with-cancel.md),
 [115](briefs/done/115-the-folded-tools-show-that-handwriting-to-text-is-on.md),
-[116](briefs/todo/116-the-black-ink-has-an-edge-in-the-dark.md),
+[116](briefs/done/116-the-black-ink-has-an-edge-in-the-dark.md),
 [117](briefs/todo/117-the-note-header-has-two-rows-at-360-px.md) and
 [118](briefs/todo/118-reset-zoom-stands-above-the-bottom-bar.md) are free to build. The pictures are in `design/`, one
 folder for each. What the drawings showed is in the briefs: the longer word needs two widths, a message must not move
@@ -4114,3 +4114,10 @@ On a phone the button "More tools" is in the accent colour with a dot while "Han
 it. A message of the tools takes the gap above the page, 32 px for two lines, so it covers nothing and moves nothing, also
 while a line is being written. The built page is the drawing, pixel for pixel. The owner deploys the web app.
 [The brief](briefs/done/115-the-folded-tools-show-that-handwriting-to-text-is-on.md), [note-kit.md](wiki/note-kit.md).
+
+## [2026-12-26] done | Brief 116: the black ink can be seen in the dark theme
+
+The five inks of the note tools have a thin edge in the `outline` colour, on a phone and on a wide screen. In the dark theme
+the edge of the black ink has a contrast of 3.8 to 1 against the ink and 4.0 to 1 against the panel, where it had 1.1 and
+1.0. The built page is the drawing, pixel for pixel. The owner deploys the web app.
+[The brief](briefs/done/116-the-black-ink-has-an-edge-in-the-dark.md).

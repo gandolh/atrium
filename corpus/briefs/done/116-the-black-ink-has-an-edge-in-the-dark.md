@@ -59,3 +59,27 @@ All settled. None is open.
   measured in the capture.
 - `apps/web/e2e/note-tools.spec.ts` passes unchanged.
 - `npm run check` exits 0.
+
+## Outcome (2026-12-26)
+
+Built in the commit whose subject ends in "(brief 116)". Web only, the owner deploys it.
+
+- **As the Decisions say:** one class in `NoteToolbar.tsx`, the five inks have a 1 px edge in the app's `outline` colour, in
+  the phone's panel and in the wide toolbar. The inks are 24 px as before, and 44 and 24 px to press. The swatch of your
+  own colour wasn't touched.
+- **The built page is the drawing.** Eight captures (the five inks, and with a colour of your own, at 390 and 1280 px,
+  dark and light) are the same as the ones the drawing was made from, pixel for pixel. No difference to name.
+- **The contrast, read from the pixels of the captures,** the black ink not in use:
+
+| Capture | Edge to ink before | Edge to panel before | Edge to ink now | Edge to panel now |
+|---|---|---|---|---|
+| dark, 390 and 1280 px | 1.08 | 1.02 | 3.79 | 4.02 |
+| light, 390 px | 11.97 | 1.26 | 4.44 | 3.40 |
+| light, 1280 px | 12.15 | 1.25 | 4.44 | 3.43 |
+
+- **Sepia,** which the drawing leaves out, was looked at in captures at 390 and 1280 px, with the inks and with what brief
+  115 built: the edge is brown there, and every ink stands out.
+- **No test holds the edge:** the brief leaves the spec as it is, so only the captures do.
+- **Checks:** `note-tools.spec.ts` (13) passes unchanged with one worker, `check:fast` and `check:conventions` exit 0. The
+  full `npm run check` runs once for the briefs 114 to 118, and its result is in brief 118's outcome. Not run: the other
+  browser specs, a real phone.

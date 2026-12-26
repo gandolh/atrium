@@ -59,3 +59,40 @@ All settled. None is open.
 - The spec fails before the change and passes after it.
 - Captures at 390 px, with and without the player, match the drawing. One at 1280 px is the same as before.
 - `npm run check` exits 0.
+
+## Outcome (2026-12-27)
+
+Built in the commit whose subject ends in "(brief 118)". Web only, the owner deploys it.
+
+- **As the Decisions say:** two lines in `NoteSheet.tsx`. The button's distance from the bottom has `--bar-offset` in it,
+  `0px` when a host sets none, and below 768 px the button is 44 px high. The variable is on the note kit's page.
+- **Where it stands,** 844 px high, the button's top and height in px, and what a press on its middle reaches:
+
+| Width | Before | Now |
+|---|---|---|
+| 390 | 798, 30, the bar | 720, 44, the button |
+| 390 with the music player | 734, 30, the player | 656, 44, the button |
+| 360 with the music player | 734, 30, the player | 656, 44, the button |
+| 767 | not measured | 720, 44, the button |
+| 800 | not measured | 734, 30, the button |
+| 821 | not measured | 798, 30, the button |
+| 1280 | 798, 30, the button | the same |
+
+- **The built page is the drawing** at 390 px: without the player pixel for pixel, with it but for 12 pixels of the song's
+  progress line, which was photographed at another moment. The drawings at 360 and 1280 px are older than the briefs 116 and
+  117, so the header at 360 and the inks' edge at 1280 differ from them, and nothing else does.
+- **1280 px is as before:** the capture on the code before this brief and the one after it are the same, pixel for pixel.
+- **The gap is 15 px on the screen,** where the drawing's text says 16: the app counts the bar as 64 px, and the line on top
+  of it makes it 65. The picture has the same 15.
+- **Two new cases** in `apps/web/e2e/note-marks.spec.ts`, at 390 px. Both failed on the old code, the first because the bar
+  took the press ("subtree intercepts pointer events"). Each rule was then broken once in a scratch copy:
+
+| Test | Break | Message |
+|---|---|---|
+| Reset zoom stands above the bottom bar, and a tap on it takes the zoom back | `--bar-offset` isn't counted | the bar's sign takes the tap |
+| Reset zoom is 44 px high and clear of the bottom bar | the same | 15 px expected, received -49 |
+| the same | the button has no least height | 44 expected, received 30 |
+
+- **No test has the music player open,** only the captures do.
+- **Checks:** `note-marks.spec.ts` (8) passes with one worker. The one full `npm run check` for the briefs 114 to 118 ran on
+  the finished code of all five and exits 0. Not run: the other browser specs, a real phone, an image build.

@@ -140,6 +140,37 @@ test.describe("marks on a phone", () => {
       await expect.poll(async () => (await saved(page, baseURL ?? "")).strokes.length).toBe(1);
     });
   }
+
+  test("Reset zoom stands above the bottom bar, and a tap on it takes the zoom back", async ({ page, baseURL }) => {
+    await openNewNote(page, baseURL ?? "");
+    const whole = await sheet(page).boundingBox();
+    const [pinch] = gestures;
+    if (!pinch || !whole) throw new Error("nothing to pinch");
+    await twoFingers(page, pinch.first, pinch.second);
+    const reset = page.getByRole("button", { name: "Reset zoom" });
+    await expect(reset).toBeVisible();
+    expect((await sheet(page).boundingBox())?.width).toBeGreaterThan(whole.width * 1.2);
+    // Not a tap by force: it fails when something else lies over the button.
+    await reset.tap({ timeout: 5000 });
+    await expect(reset).toHaveCount(0);
+    // The page goes back to its size in a short movement.
+    await expect
+      .poll(async () => Math.round((await sheet(page).boundingBox())?.width ?? 0))
+      .toBe(Math.round(whole.width));
+  });
+
+  test("Reset zoom is 44 px high and clear of the bottom bar", async ({ page, baseURL }) => {
+    await openNewNote(page, baseURL ?? "");
+    const [pinch] = gestures;
+    if (!pinch) throw new Error("nothing to pinch");
+    await twoFingers(page, pinch.first, pinch.second);
+    const reset = await page.getByRole("button", { name: "Reset zoom" }).boundingBox();
+    const bar = await page.getByRole("navigation", { name: "Places" }).last().boundingBox();
+    if (!reset || !bar) throw new Error("nothing to measure");
+    expect(reset.height).toBe(44);
+    // 16 px over the bar's 64, and the bar has a line of 1 px on top.
+    expect(bar.y - (reset.y + reset.height)).toBe(15);
+  });
 });
 
 async function linesShown(field: Locator): Promise<{ lines: number; hidden: number }> {

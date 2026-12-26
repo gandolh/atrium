@@ -169,9 +169,9 @@ it reads, loads, caches and what it costs is in [note-kit-writing-assist.md](not
 The kit keeps Atrium's look. A host (or a future library's consumer) provides:
 
 - **CSS variables**: `--note-sheet`, `--note-sheet-rule`, `--note-sheet-ink`, the five inks `--note-ink-default`,
-  `--note-ink-blue`, `--note-ink-red`, `--note-ink-green`, `--note-ink-amber`, and `--font-ui`. `--dock-height` is
-  optional (the reset-zoom chip sits above it, `0px` when unset). The SVG and PNG export read the sheet, rule, ink
-  and font variables at export time, with fixed light fallbacks.
+  `--note-ink-blue`, `--note-ink-red`, `--note-ink-green`, `--note-ink-amber`, and `--font-ui`. `--dock-height` and
+  `--bar-offset` are optional (the reset-zoom chip sits 16 px over both, `0px` when unset). The SVG and PNG export read
+  the sheet, rule, ink and font variables at export time, with fixed light fallbacks.
 - **Tailwind colour tokens**: `accent`, `danger`, `ink`, `ink-variant`, `paper`, `paper-low`, `paper-raised`,
   `paper-container`, `line`, `line-soft`, `outline` (the inks' edge), `note-sheet`, `note-sheet-ink`.
 - **Other tokens**: radii `rounded-card`, `rounded-chip` (plus `rounded-sm`, `rounded-full`); shadows `shadow-l1`,

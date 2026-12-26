@@ -286,8 +286,8 @@ export function NoteSheet({ kit }: NoteSheetProps) {
         <button
           type="button"
           onClick={resetZoom}
-          style={{ bottom: "calc(1rem + var(--dock-height, 0px))" }}
-          className="fixed right-4 z-chrome flex items-center gap-1.5 rounded-chip border border-line-soft/60 bg-paper/95 px-3 py-1.5 font-ui text-xs font-medium text-ink-variant shadow-l1 backdrop-blur-sm transition hover:text-ink focus-visible:outline-2 focus-visible:outline-accent"
+          style={{ bottom: "calc(1rem + var(--bar-offset, 0px) + var(--dock-height, 0px))" }}
+          className="fixed right-4 z-chrome flex items-center gap-1.5 rounded-chip border border-line-soft/60 bg-paper/95 px-3 py-1.5 font-ui text-xs font-medium text-ink-variant shadow-l1 backdrop-blur-sm transition hover:text-ink focus-visible:outline-2 focus-visible:outline-accent max-md:min-h-11 max-md:px-4"
           aria-label="Reset zoom"
         >
           <span aria-hidden="true">⤢</span> {Math.round(view.scale * 100)}%

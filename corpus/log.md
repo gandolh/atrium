@@ -3884,7 +3884,7 @@ code before it became a brief. Nothing was built.
   be seen in the dark theme: each ink swatch lies on a disc in the paper's colour.
 - [Brief 117](briefs/done/117-the-note-header-has-two-rows-at-360-px.md), waits for its drawing, The note header
   has two rows on a small phone too: at 360 px the note's Save button is in the second row and no longer in a third.
-- [Brief 118](briefs/todo/118-reset-zoom-stands-above-the-bottom-bar.md), waits for its drawing, The Reset zoom
+- [Brief 118](briefs/done/118-reset-zoom-stands-above-the-bottom-bar.md), waits for its drawing, The Reset zoom
   button of a note can be pressed on a phone: a note's Reset zoom button stands above the bottom bar.
 
 ## [2026-12-25] done | Brief 96: a page is marked as sent by its count, not by the phone's clock
@@ -3930,7 +3930,7 @@ count, as before. Five assertions and one title of `progress.replay.spec.ts` cou
 [115](briefs/done/115-the-folded-tools-show-that-handwriting-to-text-is-on.md),
 [116](briefs/done/116-the-black-ink-has-an-edge-in-the-dark.md),
 [117](briefs/done/117-the-note-header-has-two-rows-at-360-px.md) and
-[118](briefs/todo/118-reset-zoom-stands-above-the-bottom-bar.md) are free to build. The pictures are in `design/`, one
+[118](briefs/done/118-reset-zoom-stands-above-the-bottom-bar.md) are free to build. The pictures are in `design/`, one
 folder for each. What the drawings showed is in the briefs: the longer word needs two widths, a message must not move
 the page while somebody writes, and a thin edge does what a disc of paper did.
 
@@ -4128,3 +4128,10 @@ Below 380 px Save stands beside Undo, without its check mark, so the note tools 
 doesn't jump when a note is saved. The words of a failed save take a short line under Save (200 px). From 380 px up nothing
 changed. The built page is the drawing. The model `verify-notes` was run and synced, saving wasn't touched. The owner
 deploys the web app. [The brief](briefs/done/117-the-note-header-has-two-rows-at-360-px.md).
+
+## [2026-12-27] done | Brief 118: the Reset zoom button of a note can be pressed on a phone
+
+The button lay under the bar at the bottom of the screen up to 820 px, and the bar took the press. It stands clear of the
+bar now, or above the music player, and is 44 px high on a phone. From 821 px up it is where it was. The built page is the
+drawing, pixel for pixel. The owner deploys the web app.
+[The brief](briefs/done/118-reset-zoom-stands-above-the-bottom-bar.md), [note-kit.md](wiki/note-kit.md).

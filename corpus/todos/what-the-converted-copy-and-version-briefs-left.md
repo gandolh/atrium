@@ -8,7 +8,7 @@ tags: [reader, reading-place, conversion]
 # What the converted-copy and document-version briefs left open
 
 Promoted on 2026-12-25 to [brief 102](../briefs/done/102-home-opens-the-format-you-read-last.md), [brief
-103](../briefs/todo/103-closing-a-book-while-it-starts-breaks-nothing.md) and [brief
+103](../briefs/done/103-closing-a-book-while-it-starts-breaks-nothing.md) and [brief
 104](../briefs/todo/104-a-missing-version-file-says-so.md).
 
 Seen by the builder of briefs [84](../briefs/done/84-a-converted-copy-can-be-deleted.md) and

@@ -748,3 +748,93 @@ test.describe("a move made at once after the window changed its size", () => {
     await expect(pageField).toHaveValue("2", { timeout: 20_000 });
   });
 });
+
+interface StartByHand {
+  hold: () => void;
+  waiting: () => number;
+  step: () => void;
+  letGo: () => void;
+}
+
+/** From the next page that is loaded, epub.js's queue can be held back and let through one step at a time. It takes a
+ * step a frame, and its frames are the ones whose code reads the queue. The rest of the page goes on by itself. */
+async function takeStartInHand(page: Page): Promise<void> {
+  await page.addInitScript(() => {
+    const request = window.requestAnimationFrame.bind(window);
+    let steps: FrameRequestCallback[] = [];
+    let isHeld = false;
+    window.requestAnimationFrame = (callback) => {
+      if (!isHeld || !String(callback).includes("._q")) return request(callback);
+      steps.push(callback);
+      return 0;
+    };
+    const step = () => {
+      const held = steps;
+      steps = [];
+      for (const callback of held) request(callback);
+    };
+    const letGo = () => {
+      isHeld = false;
+      step();
+    };
+    const byHand: StartByHand = { hold: () => (isHeld = true), waiting: () => steps.length, step, letGo };
+    Object.assign(window, { startByHand: byHand });
+  });
+}
+
+function byHand(page: Page, what: keyof StartByHand): Promise<number | void> {
+  return page.evaluate((name) => (window as unknown as { startByHand: StartByHand }).startByHand[name](), what);
+}
+
+/** One step, and what it started has the time to ask for the next one. */
+async function nextStep(page: Page): Promise<void> {
+  await expect.poll(() => byHand(page, "waiting"), "epub.js asks for its next step").toBeGreaterThan(0);
+  await byHand(page, "step");
+  await page.waitForTimeout(200);
+}
+
+test.describe("a book that is closed while it starts", () => {
+  test.afterEach(async ({ page, baseURL }) => {
+    await setPageMode(page, baseURL ?? "", "paged");
+    await removeBooks(page, baseURL ?? "", EPUB.title);
+  });
+
+  for (const mode of ["paged", "scroll"] as const) {
+    test(`breaks nothing, after any of its first steps in ${mode} view`, async ({ page, baseURL }) => {
+      const errors: string[] = [];
+      page.on("pageerror", (error) => errors.push(String(error)));
+      // What React catches while the reader closes goes to the console only.
+      page.on("console", (message) => {
+        const error = message.type() === "error" ? /TypeError: .*/.exec(message.text()) : null;
+        if (error) errors.push(error[0]);
+      });
+      await takeStartInHand(page);
+      await setPageMode(page, baseURL ?? "", mode);
+      await upload(page, baseURL ?? "", EPUB);
+      await page.goto("");
+      const tile = page.getByRole("button", { name: `Open ${EPUB.title}` }).first();
+      const text = page.locator(`[data-reader-flow="${mode}"] .epub-container`);
+
+      let closed = 0;
+      for (let hasPlace = false; !hasPlace; closed++) {
+        await expect(tile).toBeVisible();
+        await byHand(page, "hold");
+        await tile.click();
+        await expect.poll(() => byHand(page, "waiting"), "epub.js starts").toBeGreaterThan(0);
+        for (let step = 0; step < closed; step++) await nextStep(page);
+        hasPlace = (await text.count()) > 0;
+        await page.goBack();
+        await expect(page.locator("[data-reader-flow]")).toHaveCount(0);
+        await byHand(page, "letGo");
+        await page.waitForTimeout(200);
+        expect.soft(errors.splice(0), `closed after ${closed} steps`).toEqual([]);
+      }
+      expect(closed, "it was closed before its text had a place on the page").toBeGreaterThan(2);
+
+      await tile.click();
+      await expect(text).toBeVisible({ timeout: 20_000 });
+      await settledTop(page);
+      expect(errors, "and it opens after all of them").toEqual([]);
+    });
+  }
+});

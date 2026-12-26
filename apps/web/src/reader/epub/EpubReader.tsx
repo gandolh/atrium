@@ -35,6 +35,7 @@ import { EpubNavControls, EpubViewControls } from "./EpubControls";
 import { EpubSettings, fontStackFor } from "./EpubSettings";
 import { useEpubToc } from "./use-epub-toc";
 import { cssToken } from "../../lib/tokens";
+import { canCloseWhileStarting } from "./epub-closing";
 import { placeNow, showAgain } from "./epub-place";
 import { useEpubTheme, themeRules } from "./use-epub-theme";
 import { createEpubSearchProvider } from "./epub-search";
@@ -246,6 +247,7 @@ function EpubReaderView({ file, book }: { file: File; book?: LibraryBook | null 
 
   const onGetRendition = useCallback(
     (r: Rendition, opensAt: ReaderLocation) => {
+      canCloseWhileStarting(r);
       openingCfiRef.current = typeof opensAt === "string" ? opensAt : null;
       setRendition(r);
       bookRef.current = r.book;

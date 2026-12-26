@@ -59,3 +59,28 @@ All settled. None is open.
 - The walk shows the error page 0 times in 20, with nothing in the browser's console about `removeEventListener`.
 - The other specs in `apps/web/e2e/reader-state.spec.ts` pass unchanged.
 - `npm run check` exits 0.
+
+## Outcome (2026-12-26)
+
+Built in the commit whose subject ends in "(brief 103)". Web only: a wrong page no longer comes up. The owner deploys the
+web app.
+
+- **The fault is shown, in both view modes.** The spec holds back epub.js's own queue, which takes a step a frame, lets
+  it through one step at a time, and leaves the book after none, one, two steps and so on until the text has its place on
+  the page. On the old code, four runs of four: "reading 'removeEventListener'" after two steps, where the brief put it,
+  and two more that nobody had seen: "reading 'package'" when it is closed before the start, and "reading 'length'" from
+  the steps that go on after it. The last two reach only the browser's console.
+- **The page itself came up in 7 of 20 walks** on the code from before brief 102: read in the copy, Home, open the
+  original. With the repair alone on that same code it came up in 0 of 20, with an empty console.
+- **The repair is `canCloseWhileStarting` in `reader/epub/epub-closing.ts`,** called where the reader gets the rendition.
+  A rendition that is closed before its manager has rendered empties its queue and lets go of the manager. One that has
+  rendered closes as before. It is set on the one rendition, so the package stays as it is.
+- **The walk of this brief,** with "Show original" pressed as soon as the button was there: 0 of 20, nothing in the
+  console. It is 0 of 20 without the repair too, because brief 102 no longer draws the loaded copy while the server is
+  asked. So the spec and the walk above are what shows the repair.
+- **Broken once in a scratch copy:** with the queue left as it is the spec fails on "reading 'package'", and with the
+  manager kept on "reading 'removeEventListener'". A third break isn't caught by any test: letting go of a manager that
+  has rendered as well. The screen shows nothing of it, it would only leave that manager's listeners on the window.
+- **Checks:** `reader-state.spec.ts` whole with one worker (22), the others in it unchanged; `check:fast` and
+  `check:conventions` pass. The full `npm run check` runs once for briefs 102 to 105, after the last of them.
+- **Not run:** a phone, and the image build.

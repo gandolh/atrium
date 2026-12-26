@@ -3852,7 +3852,7 @@ code before it became a brief. Nothing was built.
   is sent.
 - [Brief 102](briefs/done/102-home-opens-the-format-you-read-last.md), Home opens the format you read last: a book
   with a converted copy opens in the format that was read last.
-- [Brief 103](briefs/todo/103-closing-a-book-while-it-starts-breaks-nothing.md), Closing a book while it starts no
+- [Brief 103](briefs/done/103-closing-a-book-while-it-starts-breaks-nothing.md), Closing a book while it starts no
   longer breaks the next one: an EPUB closed before its first page is drawn no longer takes the reader down.
 - [Brief 104](briefs/todo/104-a-missing-version-file-says-so.md), A document whose file is gone says so: a document's
   missing version file has the sentence a book's missing file has.
@@ -4031,3 +4031,10 @@ in the open reader holds. The copy that opens gets its own address, so "Show ori
 doesn't say, the book that was asked for opens. One case of the reading-place file goes to the original through "Show
 original", because its address opens the copy now. Web only, the owner deploys.
 [The brief](briefs/done/102-home-opens-the-format-you-read-last.md), [conversion.md](wiki/conversion.md).
+
+## [2026-12-26] done | Brief 103: closing a book while it starts no longer breaks the next one
+
+"Couldn't load the reader" came up when an EPUB was closed in the moment between two steps of epub.js's start, in 7 of 20
+walks on the code from before brief 102. Such a rendition empties its queue and lets go of its manager now, and it was 0
+of 20. A spec closes a book after each of its first steps, in both views. Web only, the owner deploys.
+[The brief](briefs/done/103-closing-a-book-while-it-starts-breaks-nothing.md).

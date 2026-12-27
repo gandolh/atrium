@@ -1,11 +1,13 @@
 ---
 title: A list that is being handed over replaces a page that was just sent
 created: 2026-12-25
-status: open
+status: promoted
 tags: [reader, reading-place, offline]
 ---
 
 # A list that is being handed over replaces a page that was just sent
+
+Promoted on 2026-12-27 to [brief 120](../briefs/todo/120-a-list-handed-over-never-replaces-a-page-just-sent.md).
 
 Seen by the builder of [brief 96](../briefs/done/96-a-page-is-marked-as-sent-by-its-count.md) on 2026-12-25, on the code
 from before that brief as well as after it. Nothing here was changed.

@@ -4135,3 +4135,13 @@ The button lay under the bar at the bottom of the screen up to 820 px, and the b
 bar now, or above the music player, and is 44 px high on a phone. From 821 px up it is where it was. The built page is the
 drawing, pixel for pixel. The owner deploys the web app.
 [The brief](briefs/done/118-reset-zoom-stands-above-the-bottom-bar.md), [note-kit.md](wiki/note-kit.md).
+
+## [2026-12-27] todo | Brief 120 filed: the open todos become briefs
+
+The owner had the Backlog's open todos read on 2026-12-27 and asked for every item to be built, with two rules: stored
+data stays as it is, and a person sees no difference without an approved drawing. Each item was checked again in the
+code before it became a brief. Nothing was built.
+
+- [Brief 120](briefs/todo/120-a-list-handed-over-never-replaces-a-page-just-sent.md), A list that is being handed over
+  never replaces a page that was just sent: Home reads its list at the moment it writes the places, so a page that was
+  sent meanwhile stays.

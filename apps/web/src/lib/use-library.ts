@@ -212,6 +212,7 @@ export interface LibraryListResult {
 }
 
 export function useLibraryList(sort: LibrarySort): LibraryListResult {
+  const qc = useQueryClient();
   const profileId = useActiveProfileId();
   const query = useLibrary(sort);
   const offline = useOfflineBooksQuery();
@@ -224,8 +225,9 @@ export function useLibraryList(sort: LibrarySort): LibraryListResult {
     const list = `${profileId ?? ""}|${sort}`;
     const hasCome = seen.current?.list === list && seen.current.cameAt !== cameAt;
     seen.current = { list, cameAt };
-    if (hasCome && data) void refreshOfflineSnapshots(data, profileId);
-  }, [data, cameAt, profileId, sort]);
+    const keptList = () => qc.getQueryData<LibraryBook[]>(libraryKey(profileId, sort));
+    if (hasCome && data) void refreshOfflineSnapshots(data, profileId, keptList);
+  }, [qc, data, cameAt, profileId, sort]);
 
   const serverBooks = query.data ?? null;
   const cachedBooks = offline.data ?? EMPTY_SUMMARIES;

@@ -1,6 +1,6 @@
 ---
 summary: The PWA layer (2026-07-16) — installable shell via vite-plugin-pwa/generateSW with prompt-mode updates, cover-only runtime caching, and offline reading via a three-store IndexedDB (metadata/blobs/progress) with explicit per-book downloads and a progress sync in which the later reading wins (2026-12-23).
-updated: 2026-12-26
+updated: 2026-12-28
 ---
 
 # PWA & offline reading
@@ -104,6 +104,11 @@ The later reading, not the later sending. Only the server compares times, becaus
 - **Home gives the places kept here only a list that has just come from the server** (2026-12-24), never the one
   react-query kept: that one may be older than a page this device has sent since. A new list that says the same is the
   same array, so the effect in `useLibraryList` hangs on when the list came (`dataUpdatedAt`), for each profile and order.
+- **A list writes only the places that no answer has replaced since it came** (2026-12-28, `refreshOfflineSnapshots`).
+  It writes the details of the downloaded copies first and the places after them. When it gets to the places it asks
+  for the kept list, in the tick in which their transaction is made, and leaves out each book whose row isn't the one
+  it came with any more. The answer for a page that was sent meanwhile has put its row there before it marked the
+  page. When the kept list is gone (another profile, signed out), no place is written.
 - **When a write of a place is answered, no list is fetched** (2026-12-24, `takeIntoLists` in
   `use-progress-sync.ts`). Three things happen first, before the place here is marked as sent. A list of that reader
   that is on its way is dropped, its first fetch too: it was asked for before the answer and may have the place from
@@ -150,13 +155,17 @@ Which version of a document opens has [a page of its own](document-versions.md).
   written over a page that was just sent, and one answer taken twice
   ([brief 93](../briefs/done/93-the-list-home-kept-does-not-replace-a-page-that-was-sent.md),
   [brief 95](../briefs/done/95-a-page-that-is-sent-no-longer-fetches-the-whole-library.md)).
+- **A fourth is closed too** (2026-12-28,
+  [brief 120](../briefs/done/120-a-list-handed-over-never-replaces-a-page-just-sent.md)): a list that had come before an
+  answer was taken got to the places after it, and wrote the one from before. A place that this left old in a browser
+  is corrected by the next list.
 - **A page with a count that is behind the server's is lost when the phone's clock is behind the last reading too:**
   browser data put back from an older copy, or the second of two tabs on one book. Nothing says then that it is the
   later page. It ends when the clock has passed that reading, or the count the server's.
 - **The row in a kept list is from the answer that was taken last,** which need not be the one the server gave last.
   When two answers for one book are taken the other way round, the row has the earlier place until the next list
-  comes. The place kept for reading without a network is not changed by it. Home's list stays in its old order until
-  then too.
+  comes. The place kept for reading without a network is not changed by it, also when a list is just being taken in.
+  Home's list stays in its old order until then too.
 - **After a write without a count the server goes by the times** (2026-12-25). When the first page turned after a load
   goes on the way out, and the clock is then set back to before the server's time, a next page that couldn't be sent at
   once loses to it.

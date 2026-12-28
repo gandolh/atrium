@@ -14,6 +14,8 @@
     "Reading.today-kept-turns.cfg": "holds",
     "Reading.today-calls.cfg": "holds",
     "Reading.kept-list.cfg": "LastReadWins",
+    "Reading.list-handed-over.cfg": "LastReadWins",
+    "Reading.list-kept-by-then.cfg": "LastReadWins",
     "Reading.answer-twice.cfg": "LastReadWins",
     "Reading.fresh-lists.cfg": "LastReadWins",
     "Reading.by-arrival.cfg": "LastReadWins",
@@ -29,12 +31,12 @@
   "confirmed": {
     "code": {
       "apps/web/src/lib/use-progress-sync.ts": "c34487acedb4c7dc3e68eea9889a5a6b226d1e5e",
-      "apps/web/src/lib/offline-store.ts": "0a19c5435b442dae1ae655a59dc24877b776baf1",
-      "apps/web/src/lib/use-library.ts": "e75833a0e3b6945e2a47c5545d7a4215712db2c7",
+      "apps/web/src/lib/offline-store.ts": "892976fa0c2b0c98c8f9ed5f8a9e534783f44858",
+      "apps/web/src/lib/use-library.ts": "4e54820139aea67bf55b0cd155d124228617a95d",
       "apps/web/src/lib/use-hydrate-book.ts": "9592e7d4b12fe8efb2891d07191a0c4bfda01923",
       "apps/api/src/features/library/routes.ts": "6aa1914649c8f8326ce28fb2d91c8a0d2232149c",
       "apps/api/src/db/profiles-store.ts": "3011045f24f0a4d26cec5229bf2da70908903b75"
     },
-    "model": "23fb8235767ff290fdcb61c1401d32691f321a2de409e5fdd9464ef0010c4c67"
+    "model": "64f5391ea16eaeed08a432e151cf1fc83162e3ac2113d3568828a8bc6fe5b49c"
   }
 }

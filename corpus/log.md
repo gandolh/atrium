@@ -4142,6 +4142,15 @@ The owner had the Backlog's open todos read on 2026-12-27 and asked for every it
 data stays as it is, and a person sees no difference without an approved drawing. Each item was checked again in the
 code before it became a brief. Nothing was built.
 
-- [Brief 120](briefs/todo/120-a-list-handed-over-never-replaces-a-page-just-sent.md), A list that is being handed over
+- [Brief 120](briefs/done/120-a-list-handed-over-never-replaces-a-page-just-sent.md), A list that is being handed over
   never replaces a page that was just sent: Home reads its list at the moment it writes the places, so a page that was
   sent meanwhile stays.
+
+## [2026-12-28] done | Brief 120: a list that is being taken in never replaces a page that was just sent
+
+Home writes the places of a list that has come after the details of the downloaded copies. A page that was sent in
+between counted as sent by then, and the list's older place went over it, so without a network the book could open there.
+The places go by the kept list now, as it is when they are written, and a book whose row an answer has replaced since is
+left out. The model `verify-reading-place` takes a list in two steps, has two configs more that break the first rule, and
+showed that the kept list alone was half a fix. Three new cases in `progress.replay.spec.ts`. Stored places are as they
+were. [The brief](briefs/done/120-a-list-handed-over-never-replaces-a-page-just-sent.md), [pwa.md](wiki/pwa.md).

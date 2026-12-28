@@ -92,3 +92,61 @@ All settled. None is open.
 - On a scratch profile with four invented books kept by the old code, a walk of a fifth book leaves the four records
   in the browser and their rows on the server the same, field by field.
 - `npm run check` exits 0.
+
+## Outcome (2026-12-28)
+
+Done, with one rule more than the Decisions have. A list that is being taken in no longer writes its older place over a
+page that was just sent. Web app only: `refreshOfflineSnapshots` in `offline-store.ts` and the effect in
+`useLibraryList`. Nothing on the screen changed, and no stored record is touched.
+
+**The moment, forced.** The new case, "is still that page when its write is answered while a list that came before is
+being handed over" (`progress.replay.spec.ts`), holds the store `books`, lets the list come, then lets the answer for page
+4 be taken, then lets go. On the old code page 1 stood there as sent, 10 times of 10.
+
+- **It goes by the order in which the writes are made.** In a private window, which the specs run in, Chromium 160 lets
+  one writing transaction run at a time in the whole database, so the answer's waits behind the held one and can't be
+  seen as done before the test lets go. In a profile on disk each store has its own. The order is the same in both, and
+  so is the fault.
+
+**The Decisions alone left one path open, and the model found it.** With the places read from the kept list by then,
+`today-list` broke `LastReadWins` in 17 steps: Home and an opening both send the same page, a page is turned elsewhere
+between the two, and the two answers are taken the other way round. The row in the kept list has the earlier place then,
+which is a known edge of `takeIntoLists`, and it was written over the later one. So a book is left out when its row isn't
+the one the list came with any more: the answer that brought the new row has seen to its place. What is written is still
+what the kept list has at that moment. `use-progress-sync.ts` is as it was.
+
+| Case | Old code | The Decisions alone | Now |
+|---|---|---|---|
+| is still that page when its write is answered while a list that came before is being handed over | fails, 10 of 10 | passes | passes, 10 of 10 |
+| keeps it too when both answers are taken the other way round while a list is being handed over | passes | fails: "the later place stays" | passes |
+| doesn't take the places of a list that is being handed over when the reader is signed out by then | fails | passes | passes |
+
+**Each rule broken once,** in a scratch copy:
+
+| Break | What fails |
+|---|---|
+| the kept list is asked at the hand-over | the first and the third case above |
+| the list that was handed over stands in for one that is gone | the third |
+| the list in another order is asked | "is taken after the server's list replaced the place here …" |
+| a place that is still to be sent isn't left alone | "leaves the first page turn of a later visit to be taken …", where that run stopped |
+
+**The case of today** ("leaves the first page turn of a later visit to be taken", unchanged) passed 10 of 10 now. On the
+old code it passed 10 of 10 in the same sitting too, so its failures of 2026-12-25 were not seen again. The new case is
+what shows the fault.
+
+**The model** takes a list in two steps (`TakeList`, `WritePlaces`). `Reading.list-handed-over.cfg` keeps the old way and
+breaks `LastReadWins` in 8 steps: the list is handed over, a page is read, its answer marks it as sent, the list writes
+its old place. In the new case the page was read before the list came. `Reading.list-kept-by-then.cfg` keeps the half fix.
+The other 17 configs give their recorded results.
+
+- **Three configs are smaller.** With the second step `today-list` has 5,761,904 states and `fixed` 1,695,200, and with
+  one worker on a busy laptop both pass the 120 s at which a run is cut off. Both held in one run by hand. `today-list` and
+  `fixed` have no failing write now, `fixed-list` has one and keeps its network, with three places in place of four.
+
+**Stored data:** a scratch profile with four invented books was made by the old code, one of them with a page still to be
+sent. After a walk of a fifth book with the new code the four records in the browser and all 8 rows on the server were
+the same, field by field, and so was the database's version.
+
+**Checks:** `progress.replay.spec.ts` (18), `reading-place.spec.ts` (57), `downloaded-document.spec.ts` (38) and
+`document-place.spec.ts` (47) pass whole with one worker on the finished code, the last three unchanged. The model's 19
+configs were run and synced. `npm run check` exits 0. Not run: the other browser specs, a real phone, an image build.

@@ -1,6 +1,6 @@
 ---
 summary: Dated snapshot (2026-11-02) of Atrium, per area — the media library (books, music, video) and its readers, Notes, the LaTeX editor on its own typesetting engine, profiles, accounts (local plus "Sign in with Ward", in production since 2026-10-13), the Jukebox, the two improvement sweeps (done 2026-10-03 and 2026-10-27), the metadata lookup (2026-10-28); what is deployed, what the owner still owes, and where the older history lives. The web app wears the "Rail and reading table" redesign (D63, 2026-11-13): a rail and bottom bar shell, stronger tints, sentence-case labels; it needs the web deploy.
-updated: 2026-12-26
+updated: 2026-12-28
 ---
 
 # Status — 2026-11-02
@@ -55,7 +55,8 @@ in `briefs/todo/`, and briefs 53 and 54 wait in `briefs/blocked/`.
   counts are held back for the pages a book is left by (brief 99). A browser whose
   count is behind the server's counts on from there (brief 100). A page of an older download outlives its
   tab (brief 101). A page is sent once more when the network comes back while a try to send it is
-  still failing (2026-12-26, brief 119). `npm run check` fails
+  still failing (2026-12-26, brief 119). A list of books that is being taken in never writes its older place over a
+  page that was just sent (2026-12-28, brief 120). `npm run check` fails
   when a file a model covers changes without it. The five main
   flows are drawn in [`docs/user-flows.md`](../../docs/user-flows.md).
 - **LaTeX** (2026-08-27). An editor with projects, drafts and published

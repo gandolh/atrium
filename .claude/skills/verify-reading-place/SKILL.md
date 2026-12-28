@@ -65,6 +65,17 @@ repaired the same day.
   without `online`, when Home is left while its try is on its way and drawn again after a page was turned.
   [Brief 119](../../../corpus/briefs/done/119-a-page-turned-behind-a-late-answer-is-sent-every-time.md). A call during
   a run now sets one more off after it (`oneAtATime`), however many calls there were.
+- **`LastReadWins`, repaired 2026-12-28: a list that had come wrote its old place over a page that was just sent**
+  (`list-handed-over` still writes the place the list came with and breaks the rule, `today-list` holds). A page was
+  read on without a network. Back at Home with one, the list came with the place from before, and
+  `refreshOfflineSnapshots` wrote the copies' details. The answer for the page was taken meanwhile, so the page counted
+  as sent when the same function got to the places, and the old one went over it. When the network went before the next
+  list came, the book opened there. The model took a list in one step until then, so it could not find this.
+  [Brief 120](../../../corpus/briefs/done/120-a-list-handed-over-never-replaces-a-page-just-sent.md). The places go by
+  the kept list now, as it is when their transaction is made: an answer puts its row there before it marks the page.
+  That alone was half a fix (`list-kept-by-then`). The same page can go twice, and when its two answers are taken the
+  other way round the kept row has the earlier place, which was then written over the later one. So a book is left out
+  when its row isn't the one the list came with any more: the answer that brought the new row has seen to its place.
 - **`UnsentIsKept` and `SentHoldsWhatWasSent` hold today** (`today-kept`, `today-kept-turns`). Two guards keep them: the
   list leaves a place that is still to be sent (`list-over-unsent` breaks the second rule without it), and an answer
   marks the record only if it still holds that page turn (`marks-whatever` breaks the third).
@@ -111,13 +122,25 @@ A change that touches a covered file and none of the steps needs only step 3, af
 
 ## What it covers, and what it doesn't
 
-- Two devices and one book. Three places, the start included, in `fixed` (the list and a slow network together),
-  `today-kept` and `answer-twice`, and four in the others. One write fails: it never arrives, or its answer never does.
-  The first device loses its network once.
-- Every config ends within a minute, one after the other on a laptop: `fixed-list` and `today-list` 1,462,456 states
-  in 44 s, `fixed` 428,668 in 15 s, `fixed-turns`, `today-turns` and `today-kept-turns` 69,112 in 3 to 5 s,
-  `today-kept` 62,496 in 3 s, and each config that breaks a rule stops within 2 s and 5,000 states. The three with
-  the list are about three times the size they had before the kept list was in them.
+- Two devices and one book. Three places, the start included, in the four configs with a list that are named below and
+  in `answer-twice`, and four in the others. One write fails: it never arrives, or its answer never does. The first
+  device loses its network once.
+- The list in two steps made its configs about four times as large, so each of them leaves something out:
+
+  | Config | Places | A failing write | The network is lost | Slow network | States |
+  |---|---|---|---|---|---|
+  | `today-list` | 4 | no | yes | no | 963,056 |
+  | `today-kept` | 3 | no | yes | no | 248,032 |
+  | `fixed-list` | 3 | yes | no | no | 386,912 |
+  | `fixed` | 3 | no | yes | yes | 337,120 |
+  | `list-kept-by-then` | 3 | yes | no | no | 110,356, up to the broken rule |
+
+  On 2026-12-28 two larger ones were run once by hand, and the three rules held: `today-list` with a failing write in
+  5,761,904 states, and `fixed` with one in 1,695,200. With one worker on a busy laptop both pass the 120 s at which a
+  run is cut off.
+- `today-list` is the longest, with 103 s for itself on a busy laptop. `fixed-turns`, `today-turns` and
+  `today-kept-turns` have 69,112 states and take 3 to 5 s, and every config that breaks a rule but `list-kept-by-then`
+  stops within 2 s and 5,000 states.
 - `today-kept` has the list, no slow network and no failing write. `today-kept-turns` has a slow network, the failing
   write and no list. The code from before the list was repaired, with all of it together, was run once by hand: with
   three places the second and third rule held in 1,542,336 states and 41 s, and with four it did not finish in 160 s. A
@@ -130,11 +153,15 @@ A change that touches a covered file and none of the steps needs only step 3, af
   left out. `today-calls` has 100,300
   states in 4 s.
 - Each `today` config looks at one part: `today-list` has the list and no slow network, and `today-turns` has a slow
-  network and no list. Since the server knows the device they are `fixed-list` and `fixed-turns` under another name.
+  network and no list. Since the server knows the device, `today-turns` is `fixed-turns` under another name, and
+  `today-list` is `fixed-list` in another size.
+- A list that comes at Home is taken in two steps, as `refreshOfflineSnapshots` has two transactions: it is kept and
+  handed over, and its places are written later (`WritePlaces`). Anything can happen in between, but for one thing: a
+  second list waits until the places of the first are written. In the code its own places are written after them too.
 - At every answer the model drops a list on its way and the list that is kept takes the answer's place, as the code
-  does. No rule reads the kept list in a config of today's code, because Home hands over only a list that has just
-  come. With one book the model can't show the harm of a kept list that is handed over once a row was put into it: the
-  old row of another book. A replay holds that.
+  does. With another row there, nothing is left to write from a list that is being handed over. With one book the model
+  can't show the harm of a kept list that is handed over once a row was put into it: the old row of another book. A
+  replay holds that.
 - An answer that is taken after a later one of the same book puts its earlier place into the kept list. The record is
   not changed by it, and the next list corrects the row.
 - The model says that a device does not lose the last place once its record held it. It does not say when a device hears

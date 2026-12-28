@@ -20,6 +20,12 @@ CONSTANTS
                    \*   "fresh"               only one that has just come from the server
                    \*   "fresh, corrected"    the same, and when a write is answered a list that is on its way is
                    \*                         dropped and the one that is kept takes the answer's place (the code today)
+  Places,          \* which place of a list that has come refreshOfflineSnapshots writes, once the copies' details are
+                   \* written:
+                   \*   "as handed over"     the one the list came with
+                   \*   "as kept by then"    the one that is in the kept list when it gets to the places
+                   \*   "kept and the same"  that one too, but none when an answer or another list has put another row
+                   \*                        there for the book since (the code today)
   ListSkipsUnsent, \* TRUE: the list leaves a place that is still to be sent (the code today)
   Marks,           \* what markLocalProgressSynced marks as sent:
                    \*   "its own page"       the record, if it still holds the page that was sent (the code today)
@@ -63,6 +69,8 @@ VARIABLES
              \*  came from the server) and whether it is marked as sent (updatedAt <= syncedAt)]
   list,      \* [device -> the book's place in the list that Home keeps in memory]
   asked,     \* [device -> the list on its way back: "none", or "back" with the place the server gave]
+  handing,   \* [device -> the list that refreshOfflineSnapshots was given and whose places aren't written yet: "none",
+             \*  or "handed", with the place it came with where that is what is written]
   way,       \* [device -> its writes on their way: the place, whether its time goes along (readAt), "going" or
              \*  "back", and the place in the answer]
   queued,    \* [device -> a page waits for the write before it]
@@ -71,7 +79,7 @@ VARIABLES
   own,       \* [device -> the last place that was read on it, 0 for none]
   had        \* [device -> its record has held the place that was read last: it was read here, or taken from the server]
 
-vars == <<read, failures, srv, reached, net, wasOff, where, rec, list, asked, way, queued, run, own, had>>
+vars == <<read, failures, srv, reached, net, wasOff, where, rec, list, asked, handing, way, queued, run, own, had>>
 
 Init ==
   /\ read = 0
@@ -84,6 +92,7 @@ Init ==
   /\ rec = [d \in Devices |-> [place |-> 0, turn |-> 0, sent |-> TRUE]]
   /\ list = [d \in Devices |-> 0]
   /\ asked = [d \in Devices |-> NoList]
+  /\ handing = [d \in Devices |-> NoList]
   /\ way = [d \in Devices |-> {}]
   /\ queued = [d \in Devices |-> FALSE]
   /\ run = [d \in Devices |-> [stage |-> "none", again |-> FALSE]]
@@ -105,9 +114,9 @@ Ended(r) == [stage |-> IF r.again THEN "called" ELSE "none", again |-> FALSE]
 Open(d) ==
   /\ where[d] = "home"
   /\ where' = [where EXCEPT ![d] = "book"]
-  /\ UNCHANGED <<read, failures, srv, reached, net, wasOff, rec, list, asked, way, queued, run, own, had>>
+  /\ UNCHANGED <<read, failures, srv, reached, net, wasOff, rec, list, asked, handing, way, queued, run, own, had>>
 
-(* refreshOfflineSnapshots, for the one book. *)
+(* refreshOfflineSnapshots, for the place of the one book. *)
 Refreshed(r, p) ==
   IF (ListSkipsUnsent /\ ~r.sent) \/ p = r.place THEN r ELSE [place |-> p, turn |-> 0, sent |-> TRUE]
 
@@ -119,7 +128,7 @@ Home(d) ==
   /\ rec' = [rec EXCEPT ![d] = IF ListsInPlay /\ Lists = "kept too" THEN Refreshed(@, list[d]) ELSE @]
   /\ had' = [had EXCEPT ![d] = @ \/ rec'[d].place = read]
   /\ run' = [run EXCEPT ![d] = Called(@)]
-  /\ UNCHANGED <<read, failures, srv, reached, net, wasOff, list, asked, way, queued, own>>
+  /\ UNCHANGED <<read, failures, srv, reached, net, wasOff, list, asked, handing, way, queued, own>>
 
 (* A page turn, and flush in use-progress-sync.ts: putLocalProgress, then updateProgress without a time. *)
 (* Without a network the write fails at once and the place stays to be sent.                           *)
@@ -137,7 +146,7 @@ Read(d) ==
   /\ had' = [e \in Devices |-> e = d]
   /\ way' = [way EXCEPT ![d] = IF goes THEN @ \cup {Write(n, FALSE)} ELSE @]
   /\ queued' = [queued EXCEPT ![d] = net[d] /\ ~goes]
-  /\ UNCHANGED <<failures, srv, reached, net, wasOff, where, list, asked, run>>
+  /\ UNCHANGED <<failures, srv, reached, net, wasOff, where, list, asked, handing, run>>
 
 (* Flush = "waits": the page that waited goes once the write before it is done, as read now. *)
 SendWaiting(d) ==
@@ -146,7 +155,7 @@ SendWaiting(d) ==
   /\ ~rec[d].sent
   /\ way' = [way EXCEPT ![d] = {Write(rec[d].place, FALSE)}]
   /\ queued' = [queued EXCEPT ![d] = FALSE]
-  /\ UNCHANGED <<read, failures, srv, reached, net, wasOff, where, rec, list, asked, run, own, had>>
+  /\ UNCHANGED <<read, failures, srv, reached, net, wasOff, where, rec, list, asked, handing, run, own, had>>
 
 (* sendPendingPlace, from flushPendingProgress when Home has its list, or when the book opens: the place that *)
 (* is still to be sent goes with the time it was read.                                                      *)
@@ -160,7 +169,7 @@ SendPending(d) ==
   /\ way' = [way EXCEPT ![d] = @ \cup {Write(rec[d].place, TRUE)}]
   /\ queued' = [queued EXCEPT ![d] = FALSE]
   /\ run' = [run EXCEPT ![d].stage = IF Calls = "any time" THEN @ ELSE "trying"]
-  /\ UNCHANGED <<read, failures, srv, reached, net, wasOff, where, rec, list, asked, own, had>>
+  /\ UNCHANGED <<read, failures, srv, reached, net, wasOff, where, rec, list, asked, handing, own, had>>
 
 (* The same without a network. The write is refused, and the run doesn't know it yet: the network may be back by *)
 (* the time it does.                                                                                           *)
@@ -169,14 +178,14 @@ RefusePending(d) ==
   /\ ~net[d]
   /\ ~rec[d].sent
   /\ run' = [run EXCEPT ![d].stage = "trying"]
-  /\ UNCHANGED <<read, failures, srv, reached, net, wasOff, where, rec, list, asked, way, queued, own, had>>
+  /\ UNCHANGED <<read, failures, srv, reached, net, wasOff, where, rec, list, asked, handing, way, queued, own, had>>
 
 (* The run found nothing that is still to be sent, or its write was answered, refused or lost. *)
 EndRun(d) ==
   /\ \/ run[d].stage = "called" /\ rec[d].sent
      \/ run[d].stage = "trying" /\ ~\E w \in way[d] : w.timed
   /\ run' = [run EXCEPT ![d] = Ended(@)]
-  /\ UNCHANGED <<read, failures, srv, reached, net, wasOff, where, rec, list, asked, way, queued, own, had>>
+  /\ UNCHANGED <<read, failures, srv, reached, net, wasOff, where, rec, list, asked, handing, way, queued, own, had>>
 
 (* PATCH /library/:id/progress and upsertProfileProgress, one statement. *)
 Stored(d, w) ==
@@ -196,7 +205,11 @@ ArriveWrite(d, w) ==
   /\ srv' = Stored(d, w)
   /\ reached' = reached \cup {w.place}
   /\ way' = [way EXCEPT ![d] = (@ \ {w}) \cup {[w EXCEPT !.stage = "back", !.got = srv'.place]}]
-  /\ UNCHANGED <<read, failures, net, wasOff, where, rec, list, asked, queued, run, own, had>>
+  /\ UNCHANGED <<read, failures, net, wasOff, where, rec, list, asked, handing, queued, run, own, had>>
+
+(* The kept list gets a row for the book. One that says the same is the row it had, and with another one there is *)
+(* nothing left to write from the list that is handed over, also when an earlier place comes back.               *)
+AfterNewRow(h, before, p) == IF Places = "kept and the same" /\ p # before THEN NoList ELSE h
 
 (* The answer is here: takeIntoLists, then markLocalProgressSynced with the place the server has. *)
 AnswerWrite(d, w) ==
@@ -212,6 +225,7 @@ AnswerWrite(d, w) ==
   /\ way' = [way EXCEPT ![d] = @ \ {w}]
   /\ asked' = [asked EXCEPT ![d] = IF corrects THEN NoList ELSE @]
   /\ list' = [list EXCEPT ![d] = IF corrects THEN w.got ELSE @]
+  /\ handing' = [handing EXCEPT ![d] = IF corrects THEN AfterNewRow(@, list[d], w.got) ELSE @]
   /\ UNCHANGED <<read, failures, srv, reached, net, wasOff, where, queued, run, own>>
 
 (* The write never arrives, or its answer never does. The place stays as it is in the browser. *)
@@ -220,7 +234,7 @@ LoseWrite(d, w) ==
   /\ failures < MaxFailures
   /\ failures' = failures + 1
   /\ way' = [way EXCEPT ![d] = @ \ {w}]
-  /\ UNCHANGED <<read, srv, reached, net, wasOff, where, rec, list, asked, queued, run, own, had>>
+  /\ UNCHANGED <<read, srv, reached, net, wasOff, where, rec, list, asked, handing, queued, run, own, had>>
 
 (* useLibrary and GET /library: the list is asked for when Home is drawn, again when one was dropped while it *)
 (* is drawn, and by the reader too. The server answers with the place it has then. A list that only the     *)
@@ -231,19 +245,31 @@ AskList(d) ==
   /\ net[d]
   /\ asked[d].stage = "none"
   /\ asked' = [asked EXCEPT ![d] = [stage |-> "back", place |-> srv.place]]
-  /\ UNCHANGED <<read, failures, srv, reached, net, wasOff, where, rec, list, way, queued, run, own, had>>
+  /\ UNCHANGED <<read, failures, srv, reached, net, wasOff, where, rec, list, handing, way, queued, run, own, had>>
 
-(* The list is here, and is the one that is kept. Home hands it to refreshOfflineSnapshots; with the book *)
-(* open it is only kept.                                                                                 *)
+(* The list is here, and is the one that is kept. Home hands it to refreshOfflineSnapshots, which writes the   *)
+(* copies' details first. With the book open it is only kept. One that comes while the places of another are     *)
+(* still to be written waits here: in the code its places are written after them as well.                       *)
 TakeList(d) ==
   LET p == asked[d].place
       isAtHome == where[d] = "home" IN
   /\ asked[d].stage = "back"
+  /\ isAtHome => handing[d].stage = "none"
   /\ asked' = [asked EXCEPT ![d] = NoList]
   /\ list' = [list EXCEPT ![d] = IF Lists = "fresh" THEN @ ELSE p]
-  /\ rec' = [rec EXCEPT ![d] = IF isAtHome THEN Refreshed(@, p) ELSE @]
+  /\ handing' = [handing EXCEPT ![d] =
+       IF ~isAtHome THEN AfterNewRow(@, list[d], p)
+       ELSE [stage |-> "handed", place |-> IF Places = "as handed over" THEN p ELSE 0]]
+  /\ UNCHANGED <<read, failures, srv, reached, net, wasOff, where, rec, way, queued, run, own, had>>
+
+(* The second transaction of refreshOfflineSnapshots: the details are written, and the places are next. The     *)
+(* reader may be anywhere by now, and an answer may have been taken in between.                                 *)
+WritePlaces(d) ==
+  /\ handing[d].stage = "handed"
+  /\ handing' = [handing EXCEPT ![d] = NoList]
+  /\ rec' = [rec EXCEPT ![d] = Refreshed(@, IF Places = "as handed over" THEN handing[d].place ELSE list[d])]
   /\ had' = [had EXCEPT ![d] = @ \/ rec'[d].place = read]
-  /\ UNCHANGED <<read, failures, srv, reached, net, wasOff, where, way, queued, run, own>>
+  /\ UNCHANGED <<read, failures, srv, reached, net, wasOff, where, list, asked, way, queued, run, own>>
 
 (* The network is gone. What had left the device has arrived by now or never does, and no answer comes. *)
 LoseNetwork(d) ==
@@ -254,14 +280,14 @@ LoseNetwork(d) ==
   /\ way' = [way EXCEPT ![d] = {}]
   /\ asked' = [asked EXCEPT ![d] = NoList]
   /\ queued' = [queued EXCEPT ![d] = FALSE]
-  /\ UNCHANGED <<read, failures, srv, reached, where, rec, list, run, own, had>>
+  /\ UNCHANGED <<read, failures, srv, reached, where, rec, list, handing, run, own, had>>
 
 (* The browser says so with `online`, and Home listens. *)
 NetworkIsBack(d) ==
   /\ ~net[d]
   /\ net' = [net EXCEPT ![d] = TRUE]
   /\ run' = [run EXCEPT ![d] = IF where[d] = "home" THEN Called(@) ELSE @]
-  /\ UNCHANGED <<read, failures, srv, reached, wasOff, where, rec, list, asked, way, queued, own, had>>
+  /\ UNCHANGED <<read, failures, srv, reached, wasOff, where, rec, list, asked, handing, way, queued, own, had>>
 
 Next == \E d \in Devices :
   \/ Open(d)
@@ -273,6 +299,7 @@ Next == \E d \in Devices :
   \/ EndRun(d)
   \/ AskList(d)
   \/ TakeList(d)
+  \/ WritePlaces(d)
   \/ LoseNetwork(d)
   \/ NetworkIsBack(d)
   \/ \E w \in way[d] : ArriveWrite(d, w) \/ AnswerWrite(d, w) \/ LoseWrite(d, w)

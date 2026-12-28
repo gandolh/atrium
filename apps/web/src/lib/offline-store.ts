@@ -419,7 +419,17 @@ export async function listOfflineBooks(profileId: string | null): Promise<Offlin
   }
 }
 
-export async function refreshOfflineSnapshots(books: LibraryBook[], profileId: string | null): Promise<void> {
+/**
+ * Takes the details and the places of a list that has just come. The places are written after the details, and `keptList`
+ * is asked for that list then: a page may have been sent in between, and its answer has put its place here and its row
+ * into the kept list. So a place is written only for a book whose row is still the one that came, and for none when the
+ * list is gone.
+ */
+export async function refreshOfflineSnapshots(
+  books: LibraryBook[],
+  profileId: string | null,
+  keptList: () => LibraryBook[] | undefined,
+): Promise<void> {
   if (!isOfflineSupported() || books.length === 0) return;
   const byId = new Map(books.map((b) => [b.id, b]));
   const downloaded: string[] = [];
@@ -456,11 +466,14 @@ export async function refreshOfflineSnapshots(books: LibraryBook[], profileId: s
   if (downloaded.length === 0) return;
   try {
     await tx(PROFILE_PROGRESS_STORE, "readwrite", async (getStore) => {
+      // Asked in the tick in which the transaction is made. An answer whose row isn't in the list by then marks its page
+      // in a later one, so the page is still to be sent here.
+      const kept = new Set(keptList());
       const store = getStore(PROFILE_PROGRESS_STORE);
       const now = Date.now();
       for (const id of downloaded) {
         const fresh = byId.get(id);
-        if (!fresh) continue;
+        if (!fresh || !kept.has(fresh)) continue;
         const key = progressKey(id, profileId);
         const existing = (await reqDone(store.get(key))) as StoredProgress | undefined;
         if (existing && existing.updatedAt > existing.syncedAt) continue;

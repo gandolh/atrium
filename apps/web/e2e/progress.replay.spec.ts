@@ -143,6 +143,48 @@ async function countPlaceWrites(phone: Page): Promise<() => Promise<number>> {
   return () => phone.evaluate(() => (window as unknown as { placeWrites: number }).placeWrites);
 }
 
+/**
+ * Every write of the copies' details waits until `letGo`, as behind another tab that writes them, and `waiting` says how
+ * many do. In a private window, which these specs run in, the browser lets the writes of the places wait as well, though
+ * those are another store. Until the page is loaded again.
+ */
+async function holdCopyWrites(phone: Page): Promise<{ waiting: () => Promise<number>; letGo: () => Promise<void> }> {
+  await phone.evaluate(async () => {
+    const hold = { waiting: 0, isOver: false };
+    (window as unknown as { copyWrites: typeof hold }).copyWrites = hold;
+    const db = await new Promise<IDBDatabase>((resolve, reject) => {
+      const request = indexedDB.open("ebook-reader:offline");
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    const store = db.transaction("books", "readwrite").objectStore("books");
+    // A transaction is over once nothing is asked of it, so this one asks until it is let go.
+    await new Promise<void>((isHeld) => {
+      const ask = () => {
+        store.count().onsuccess = () => {
+          isHeld();
+          if (hold.isOver) db.close();
+          else ask();
+        };
+      };
+      ask();
+    });
+    const transaction = IDBDatabase.prototype.transaction;
+    IDBDatabase.prototype.transaction = function (stores, mode, options) {
+      const names = typeof stores === "string" ? [stores] : Array.from(stores);
+      if (mode === "readwrite" && names.includes("books")) hold.waiting += 1;
+      return transaction.call(this, stores, mode, options);
+    };
+  });
+  const held = () =>
+    phone.evaluate(() => (window as unknown as { copyWrites: { waiting: number } }).copyWrites.waiting);
+  const letGo = () =>
+    phone.evaluate(() => {
+      (window as unknown as { copyWrites: { isOver: boolean } }).copyWrites.isOver = true;
+    });
+  return { waiting: held, letGo };
+}
+
 /** The next write of a place stays on its way until it is let go. Every later one goes at once. */
 async function holdNextWrite(phone: Page): Promise<{ letGo: () => void }> {
   let writes = 0;
@@ -595,6 +637,72 @@ test.describe("the place of a book whose page waited and was sent by Home", () =
     ).toBeVisible();
   });
 
+  it("is still that page when its write is answered while a list that came before is being handed over", async ({
+    devices,
+  }) => {
+    const { phone } = devices;
+    const book = await devices.upload("pdf");
+    await devices.download(book);
+    const opened = nextWriteAnswered(phone);
+    await devices.openFromHome(book);
+    await opened;
+    devices.libraryNetwork("refuses");
+    expect(await devices.turnPages(3)).toBe("4");
+    await expect.poll(() => placeHere(phone, book), "page 4 waits to be sent").toEqual({ locator: "4", isSent: false });
+
+    // The copies' details are written first and the places after them, so the list is stopped before it gets to those.
+    const copies = await holdCopyWrites(phone);
+    const writes = await holdWrites(phone, 1);
+    devices.libraryNetwork("works");
+    await devices.backToHome(book);
+    await expect.poll(() => writes.books().length, "Home sends the place that waits").toBe(1);
+    await expect.poll(copies.waiting, "a list with the place from before has come and is handed over").toBe(1);
+
+    // The browser goes through the writes of the places in the order they were made: the answer's is the first.
+    const placeWrites = await countPlaceWrites(phone);
+    const before = await placeWrites();
+    writes.letNextGo();
+    await expect.poll(placeWrites, "the server has page 4, and its answer is taken").toBe(before + 1);
+    expect(await devices.placeOnServer(book)).toBe("4");
+    await copies.letGo();
+    await expect.poll(placeWrites, "the list gets to the places after it").toBe(before + 2);
+    expect(await placeHere(phone, book), "page 4 stays, marked as sent").toEqual({ locator: "4", isSent: true });
+
+    devices.libraryNetwork("refuses");
+    await devices.openFromHome(book);
+    await expect(pageField(phone), "without a network the book opens where it was read last").toHaveValue("4");
+  });
+
+  it("doesn't take the places of a list that is being handed over when the reader is signed out by then", async ({
+    devices,
+  }) => {
+    const { phone } = devices;
+    const book = await devices.upload("pdf");
+    await devices.download(book);
+    const opened = nextWriteAnswered(phone);
+    await devices.openFromHome(book);
+    await opened;
+    await expect
+      .poll(() => placeHere(phone, book), "the place it opened at is sent")
+      .toEqual({ locator: "1", isSent: true });
+
+    await devices.readElsewhere(book, "5");
+    const copies = await holdCopyWrites(phone);
+    await devices.backToHome(book);
+    await expect.poll(copies.waiting, "a list with the page that was read elsewhere is handed over").toBe(1);
+    await phone.route(LISTS_BY_TITLE, (route) => route.fulfill({ status: 401, json: { error: "unauthorized" } }));
+    await phone.getByRole("combobox", { name: "Sort by" }).selectOption("title");
+    await expect(phone.getByRole("button", { name: `Open ${book.title}` }), "Home and its lists are gone").toHaveCount(
+      0,
+    );
+
+    const placeWrites = await countPlaceWrites(phone);
+    const before = await placeWrites();
+    await copies.letGo();
+    await expect.poll(placeWrites, "the list gets to the places").toBe(before + 1);
+    expect(await placeHere(phone, book), "the place is the one from before").toEqual({ locator: "1", isSent: true });
+  });
+
   it("leaves a place that came with a later list when the list Home kept takes the row of an answer", async ({
     devices,
   }) => {
@@ -688,5 +796,42 @@ test.describe("a page that waited and was sent twice, by an opening and by Home"
     expect(await placeHere(phone, book), "the later place stays").toEqual({ locator: "5", isSent: true });
     await devices.openFromHome(book);
     await expect(pageField(phone), "without a network the book opens there").toHaveValue("5");
+  });
+
+  it("keeps it too when both answers are taken the other way round while a list is being handed over", async ({
+    devices,
+  }) => {
+    const { phone } = devices;
+    await devices.setPhoneClock(-30);
+    const book = await devices.upload("pdf");
+    await devices.download(book);
+    const opened = nextWriteAnswered(phone);
+    await devices.openFromHome(book);
+    await opened;
+    devices.libraryNetwork("refuses");
+    expect(await devices.turnPages(1)).toBe("2");
+    await expect
+      .poll(() => placeHere(phone, book), "page 2 is still to be sent")
+      .toEqual({ locator: "2", isSent: false });
+
+    const first = await holdAnswers(phone, PLACE_WRITES, 1);
+    devices.libraryNetwork("works");
+    await devices.openByAddress(book);
+    await expect.poll(first.held, "the opening sent page 2, and the answer is on its way").toBe(1);
+    await expect(pageField(phone), "the book opens at the phone's page meanwhile").toHaveValue("2");
+    await devices.readElsewhere(book, "5");
+
+    const copies = await holdCopyWrites(phone);
+    const placeWrites = await countPlaceWrites(phone);
+    const before = await placeWrites();
+    await devices.backToHome(book);
+    await expect.poll(copies.waiting, "a list is handed over").toBe(1);
+    await expect.poll(placeWrites, "Home sent page 2 again, and its answer has the later page").toBe(before + 1);
+    // The row in the kept list is from the answer that is taken last, which has the earlier page.
+    first.letGo();
+    await expect.poll(placeWrites, "the answer that was held back is taken").toBe(before + 2);
+    await copies.letGo();
+    await expect.poll(placeWrites, "the list gets to the places").toBe(before + 3);
+    expect(await placeHere(phone, book), "the later place stays").toEqual({ locator: "5", isSent: true });
   });
 });

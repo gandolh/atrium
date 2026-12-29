@@ -24,7 +24,7 @@ stateDiagram-v2
   s5: Downloading…
   s6: Couldn't open the book
   s7: Reading
-  s8: Continue reading shows the book
+  s8: Continue shows the book
   s9: Downloaded for offline reading
   s10: You're offline, only downloaded books are shown
   [*] --> s0
@@ -58,8 +58,8 @@ A downloaded book asks for it when you open it, for two seconds at most. A docum
 you downloaded it opens as the new version, and the download is replaced. The new version has a place of its own, so a
 page you read in the old one doesn't carry over (2026-12-23).
 
-Left out: music and videos, which you add the same way and play, a book from Discover, a file that is broken inside, and
-deleting a book. You can also save a book for offline reading before you open it. Read from `fb2d4d2`.
+Left out: music and videos, which you add the same way and play, a book from Discover, a file that is broken inside or
+gone from the server, and deleting a book. You can also save a book for offline reading before you open it. Read from `fb2d4d2`.
 
 ## Convert a book
 
@@ -86,7 +86,7 @@ stateDiagram-v2
 ```
 
 This is the chart for a PDF. An EPUB is converted to a PDF with the same steps. The original stays as it is, and the two
-are one book in the library.
+are one book in the library. Each keeps its own place, and the library opens the one you read last (2026-12-26).
 
 A Cancel in the few milliseconds in which a conversion ends waits for that end, then takes the converted book away.
 
@@ -225,7 +225,7 @@ Ana and Bogdan stand for any two profiles of one account.
 
 | Changes with the profile | Stays the same |
 |---|---|
-| Your place in every book, and what "Continue reading" shows | The books, the music and the videos |
+| Your place in every book, and what "Continue" shows | The books, the music and the videos |
 | Notes and their folders | The books saved for offline reading on this device |
 | LaTeX projects | The Jukebox and its queue |
 | The theme and the reading settings | The account you are signed in with |

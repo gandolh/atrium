@@ -78,7 +78,8 @@ corpus/
   load-bearing, since a decision with no *why* can only be obeyed or broken, never
   revisited intelligently. Otherwise the page fills with obvious choices and stops
   being read.
-- **Never commit** corpus changes unless the user explicitly asks.
+- **Never commit** corpus changes unless the user explicitly asks, except during a
+  brief run, where each brief is committed with its corpus record.
 
 ## Project one-liner
 
@@ -102,13 +103,12 @@ deliberately kept (D32) — see `corpus/wiki/glossary.md`. Start at `corpus/wiki
 ## Design enforcement (load-bearing)
 
 **`corpus/wiki/design.md` ("Reading Room") is the enforced design system (D33).** Every
-`apps/web` change MUST conform. Before treating any frontend work as done, run
+`apps/web` change must conform. Before treating any frontend work as done, run
 its **conformance checklist** (bottom of `corpus/wiki/design.md`): theme tokens only (no raw
 hex in components), the Newsreader/Archivo split, tabular numerals, accent for
 state only, the radii + elevation + spacing rules, all three themes checked
 including artwork, a `prefers-reduced-motion` path, and the tint test (strip
 every badge — the grid must still read by kind).
 
-Reading Room replaced **Quiet Paper / Quiet Gallery** on 2026-08-24; the old
-`design/stitch_extracted/screen.png` reference is superseded by the comps linked
-from `corpus/wiki/design.md`.
+Reading Room replaced **Quiet Paper / Quiet Gallery** on 2026-08-24; its comps
+are linked from `corpus/wiki/design.md`.

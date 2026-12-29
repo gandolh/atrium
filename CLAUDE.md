@@ -35,8 +35,8 @@ Vite on the web, Fastify and SQLite behind it, and its own typesetting engine fo
 
 - **No secrets.** Never write a password, token or key into the corpus or the repo.
 - **No CI.** Don't add GitHub Actions, runners or other GitHub-specific automation.
-- **No pushes.** Commit locally on `main`. The owner pushes.
-- **Corpus changes are committed only when the owner asks**, unless a brief's closeout says to.
+- **Builders commit locally on `main`.** Pushing is the controller's job, after a secret scan.
+- **Corpus changes are committed only when the owner asks**, except during a brief run, where each brief is committed with its corpus record.
 - **Design gate:** every `apps/web` change meets the conformance checklist in
   [corpus/wiki/design.md](corpus/wiki/design.md).
 

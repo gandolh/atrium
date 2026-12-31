@@ -4154,3 +4154,8 @@ The places go by the kept list now, as it is when they are written, and a book w
 left out. The model `verify-reading-place` takes a list in two steps, has two configs more that break the first rule, and
 showed that the kept list alone was half a fix. Three new cases in `progress.replay.spec.ts`. Stored places are as they
 were. [The brief](briefs/done/120-a-list-handed-over-never-replaces-a-page-just-sent.md), [pwa.md](wiki/pwa.md).
+
+## [2026-12-31] maintenance | mise.toml beside .nvmrc
+
+`mise.toml` names Node 26.15.0 beside `.nvmrc`, because mise doesn't read that file by itself. `mise install` and
+`nvm install` now give the same Node, and a change of the version changes both files.
